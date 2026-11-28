@@ -25,6 +25,7 @@ var ownManyKey = map[string]string{
 // ownManyKeys are the catalog codes of the single rows.
 var ownManyKeys = []string{
 	"html.r3.issue.own_instructions_many", "html.r3.issue.own_config_many", "html.r3.issue.acts_many",
+	"html.r3.issue.own_instructions_many.short", "html.r3.issue.own_config_many.short", "html.r3.issue.acts_many.short",
 }
 
 // joinsOwn reports a problem of its own that a single row can take: one

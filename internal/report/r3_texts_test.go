@@ -36,7 +36,7 @@ var r3Texts = []struct{ key, es, en string }{
 	{"html.r3.col.level", "Nivel", "Level"},
 	{"html.r3.col.fix", "Cómo se arregla", "How to fix it"},
 	{"html.r3.group.cred.one", "Tu {service} está al alcance de 1 agente.", "Your {service} is within reach of 1 agent."},
-	{"html.r3.group.cred.other", "Tu {service} está al alcance de {n} agentes.", "Your {service} is within reach of {n} agents."},
+	{"html.r3.group.cred.other", "Tu clave de {service} está al alcance de {n} agentes.", "Your {service} key is within reach of {n} agents."},
 	{"html.r3.group.cred.project", "Tu proyecto de {service} está al alcance de {n} agentes.", "Your {service} project is within reach of {n} agents."},
 	{"html.r3.group.cred.project.one", "Tu proyecto de {service} está al alcance de 1 agente.", "Your {service} project is within reach of 1 agent."},
 	{"html.r3.group.cred.detail", "Pueden leer sus claves sin preguntarte: {agents}.", "These agents can read its keys without asking you: {agents}."},

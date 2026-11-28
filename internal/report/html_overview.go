@@ -211,6 +211,11 @@ func (o overviewText) lines(a rules.OverviewAgent, c rules.OverviewCell) []strin
 		}
 		return false
 	}
+	// Right under a sandboxed «runs any command»: what the sandbox does not
+	// wrap, when the agent has a local MCP server or a command hook.
+	if c.Row == rules.RowRunsCommands && c.Scope == rules.ScopeSandbox && a.RunsOutsideSandbox {
+		out = append(out, o.cat.Text("html.ov.scope.sandbox.outside", nil))
+	}
 	if c.Also != nil {
 		out = append(out, o.also(c))
 	}
@@ -562,7 +567,7 @@ func overviewKeys() []string {
 		"html.ov.data.creds.zero", "html.ov.data.creds.one", "html.ov.data.creds.other", "html.ov.data.creds.other.high_one", "html.ov.data.creds.other.high_none", "html.ov.data.ignore_env", "html.ov.data.ignore_env.also", "html.ov.cell.changes",
 		"html.ov.data.not_a_finding", "html.ov.data.preapproved.one", "html.ov.data.preapproved.other", "html.ov.data.launchers.one", "html.ov.data.launchers.other",
 		"html.ov.data.net_exceptions", "html.ov.data.no_targets_out", "html.ov.data.byo_key_routed", "html.ov.data.session_env",
-		"html.ov.data.run_everything", "html.ov.open", "html.ov.close", "html.ov.head.score", "html.ov.head.knowledge", "html.ov.head.knowledge.stale",
+		"html.ov.data.run_everything", "html.ov.scope.sandbox.outside", "html.ov.open", "html.ov.close", "html.ov.head.score", "html.ov.head.knowledge", "html.ov.head.knowledge.stale",
 		"html.ov.head.not_evaluated.no_inference", "html.ov.head.not_evaluated.coverage",
 		"html.ov.head.not_evaluated.antigravity_app", "html.ov.head.not_evaluated.copilot_jetbrains",
 		"html.ov.head.not_evaluated.cline_cli", "html.ov.head.not_evaluated.continue_unmaintained", "html.ov.tag.assumed",

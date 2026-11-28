@@ -258,7 +258,18 @@ func (c htmlCtx) renderTypedRows(part issue) {
 func (c htmlCtx) renderFoldedHead(n int, is issue) {
 	fam := issueFamily(is)
 	c.w(`<details class="r3-fold"><summary><span class="r3-n">%d</span>%s<span class="r3-fold-t">%s</span><span class="r3-fold-r">%s<span class="r3-fold-c">%s</span>%s<span class="chev" aria-hidden="true">›</span></span></summary>`,
-		n, c.familyIconSmall(fam, is.red()), c.issueTitle(is), c.soleVerdict(is), c.r3Count("html.r3.cfg.agent.count", len(c.issueRows(is))), c.pill(is))
+		n, c.familyIconSmall(fam, is.red()), c.foldedTitle(is), c.soleVerdict(is), c.r3Count("html.r3.cfg.agent.count", len(c.issueRows(is))), c.pill(is))
+}
+
+// foldedTitle is a folded line's title. A single row of several agents with
+// the same problem of their own shows its sentence without the list of
+// agents: the folded line shows only the title, and the list's lead-in would
+// end it in a colon.
+func (c htmlCtx) foldedTitle(is issue) string {
+	if is.kind == issueOwnMany {
+		return c.t(ownManyKey[is.findings[0].Rule]+".short", map[string]string{"n": strconv.Itoa(len(is.parts))})
+	}
+	return c.issueTitle(is)
 }
 
 // familyIconSmall is the folded line's 28 px box: the family's name is its

@@ -102,7 +102,9 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 **Verdict.** The first line of the report's block 1: one plain sentence for the level of the score block 1 shows (exposed, open gaps or contained). With no score there is none. See [the decision](decisions/0035-verdict-start-here-and-what-it-means.md).
 
-**Folded problem.** A problem of the report's detail past the first six: one line with its number, family box, title, count and level, opened by a click or by a link to it. See [the decision](decisions/0038-a-detail-you-can-manage.md).
+**Folded problem.** A problem of the report's detail past the first six: one line with its number, family box, title, count and level, opened by a click or by a link to it. See [the decision](decisions/0038-a-detail-you-can-manage.md). A «several agents» problem shows, when folded, its sentence without the list of agents ([ADR 0045](decisions/0045-what-the-sandbox-does-not-cover.md)).
+
+**Sandbox (of an agent).** The isolation an agent runs its terminal commands in, such as Claude Code's, Codex's, Cursor's or Hermes Agent's. It wraps terminal commands only: the agent's local MCP servers and its command hooks run outside it, with your permissions. The agents table says so under «runs any command» when the agent has one ([ADR 0045](decisions/0045-what-the-sandbox-does-not-cover.md)).
 
 **Problem of their own.** A problem about an agent itself: it can rewrite its own instructions, change its own settings, or act without you. When three agents or more have the same one at the same level, the report shows one row with a folded line per agent. See [the decision](decisions/0039-titles-that-say-whom-they-are-about.md).
 
