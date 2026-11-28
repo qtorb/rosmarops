@@ -44,14 +44,19 @@ What does not change:
 
 ## Not done: the group «Keys you have changed»
 
-The specification asks the window to show a key already recorded as changed in its own group, `findings.group.rotated`, so that unmarking it brings the finding back. This needs data that the report does not carry today:
-- a credential in `allow_list.rotated_credentials` gives no `cred_in_git` (`internal/rules/credingit.go`);
-- `rules.Silenced.Rotated` is not written to `report.v2.json` (`json:"-"`);
-- so the window, which reads the last review's `report.v2.json`, has no title, service or project for that key.
+The specification offered a group «Keys you have changed» (`findings.group.rotated`) in the window, so that unmarking a key there brings its finding back. Its option (a) was to build that group from data the review already has. It would change `schemas/v2/report.v2.schema.json`, so the group is left out of this version (block 242, BV-314):
+- a credential in `allow_list.rotated_credentials` gives no `cred_in_git` (`internal/rules/credingit.go`), and `rules.Silenced.Rotated` is not written to `report.v2.json` (`json:"-"`);
+- the window reads only the last review's `report.v2.json`, so it has no title, service or project for that key without a new field;
+- the schema has `additionalProperties: false` at its top level, so any new field is a schema change.
 
-Showing it would need either the rules to build those findings into a list, or a new field in `report.v2.json` and its schema. The block says to stop and ask before either. So:
-- the window and the console draw the group from cards in it, and both choices can be undone before saving;
-- nothing puts a card in that group yet.
+So:
+- the window does not draw the group; `findings.group.rotated` and `findings.console.rotated` are in the catalogs but unused;
+- a mark can be undone in the window or the console before saving;
+- after saving, a key marked by mistake is unmarked by removing its entry from `allow_list.rotated_credentials` in `~/.rosmarops/config.json`; the README says so.
+
+## The buttons
+
+The three choice buttons are 120 × 28 px, 6 px apart (block 242): at 96 px «Ya la he cambiado» was clipped. Their height, gap and style do not change, and the text is not shortened.
 
 ## Consequences
 

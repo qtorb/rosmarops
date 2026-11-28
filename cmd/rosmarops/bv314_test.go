@@ -8,7 +8,6 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/qtorb/rosmarops/internal/catalog"
 	"github.com/qtorb/rosmarops/internal/config"
 	"github.com/qtorb/rosmarops/internal/hash"
 	"github.com/qtorb/rosmarops/internal/report"
@@ -121,21 +120,17 @@ func TestBV314_MarkSaveReread(t *testing.T) {
 	}
 }
 
-// Unmarking a key recorded as changed and saving removes its entry; an entry
-// of a key no card shows (written by an agent or by hand) is kept with its
-// date and note.
+// Unmarking a key before saving writes nothing for it; an entry of a key no
+// card shows (written by an agent or by hand) is kept with its date and note,
+// and saving again with the key left marked keeps its first date.
 func TestBV314_Unmark(t *testing.T) {
 	cfgPath, stPath, reports := bv314Config(t)
-	bv314Save(t, cfgPath, stPath, reports, bv314Cards(), "1c\n", "2026-11-27")
-	cards := bv314Cards()
-	cards[0].Group = report.CardGroupRotated
-	cfg := bv314Save(t, cfgPath, stPath, reports, cards, "1c\n", "2026-11-28")
+	cfg := bv314Save(t, cfgPath, stPath, reports, bv314Cards(), "1c, 1c, 2\n", "2026-11-27")
 	if want := []config.AllowEntryRotated{{ID: "cred_9999999999999999", Date: "2026-11-01", Note: "rotated by my agent"}}; !reflect.DeepEqual(cfg.AllowList.RotatedCredentials, want) {
 		t.Errorf("rotated %v, want %v", cfg.AllowList.RotatedCredentials, want)
 	}
-	// Saving with the key left marked keeps its first date.
 	bv314Save(t, cfgPath, stPath, reports, bv314Cards(), "1c\n", "2026-11-27")
-	cfg = bv314Save(t, cfgPath, stPath, reports, cards, "2\n", "2026-12-01")
+	cfg = bv314Save(t, cfgPath, stPath, reports, bv314Cards(), "1c\n", "2026-12-01")
 	if cfg.AllowList.RotatedCredentials[0] != (config.AllowEntryRotated{ID: "cred_1111111111111111", Date: "2026-11-27", Note: ""}) {
 		t.Errorf("a kept mark lost its date: %v", cfg.AllowList.RotatedCredentials)
 	}
@@ -156,18 +151,6 @@ func TestBV314_Exclusive(t *testing.T) {
 	}
 	if !ids["cred_2222222222222222"] || !ids["cred_3333333333333333"] {
 		t.Errorf("rotated %v", cfg.AllowList.RotatedCredentials)
-	}
-	cards := bv314Cards()
-	cards[2].Group, cards[3].Group = report.CardGroupRotated, report.CardGroupRotated
-	cfg = bv314Save(t, cfgPath, stPath, reports, cards, "3a, 4\n", "2026-11-28")
-	if !reflect.DeepEqual(cfg.AllowList.Accepted, []config.AllowEntryAccepted{{ID: "f_git_dis", Date: "2026-11-28"}}) ||
-		!reflect.DeepEqual(cfg.AllowList.Dismissed, []config.AllowEntryDismissed{{ID: "f_git_acc", Date: "2026-11-28"}}) {
-		t.Errorf("dismissed %v accepted %v", cfg.AllowList.Dismissed, cfg.AllowList.Accepted)
-	}
-	for _, e := range cfg.AllowList.RotatedCredentials {
-		if e.ID == "cred_2222222222222222" || e.ID == "cred_3333333333333333" {
-			t.Errorf("%s still recorded as changed", e.ID)
-		}
 	}
 	// A choice the window sends in two lists counts as «Ya la he cambiado».
 	ch := findingChoice{Dismissed: []string{"f_git"}, Rotated: []string{"f_git"}}
@@ -196,21 +179,6 @@ func TestBV314_ConsoleNotAKey(t *testing.T) {
 	// Upper case works, as «A» does.
 	if ch, _, _ := applyConsoleToggles(cards, "1C\n"); !reflect.DeepEqual(ch.Rotated, []string{"f_git"}) {
 		t.Errorf("1C: %+v", ch)
-	}
-}
-
-// A key recorded as changed shows in the console list with its mark.
-func TestBV314_ConsoleMark(t *testing.T) {
-	for lang, want := range map[string]string{"en": "(key changed, declared by you)", "es": "(clave cambiada, declarado por ti)"} {
-		cat, err := catalog.Load(lang)
-		if err != nil {
-			t.Fatal(err)
-		}
-		c := bv314Cards()[0]
-		c.Group = report.CardGroupRotated
-		if l := consoleFindingLine(1, c, cat); l[len(l)-len(want):] != want {
-			t.Errorf("%s: %q lacks %q", lang, l, want)
-		}
 	}
 }
 

@@ -46,10 +46,6 @@ const (
 	CardGroupRest      = "rest"
 	CardGroupAccepted  = "accepted"
 	CardGroupDismissed = "dismissed"
-	// CardGroupRotated is «Keys you have changed»: a key saved in git the
-	// person recorded as changed. Its card starts with «I have changed it»
-	// chosen.
-	CardGroupRotated = "rotated"
 )
 
 // FindingCards renders, from a built v2 report, the cards the dismiss window

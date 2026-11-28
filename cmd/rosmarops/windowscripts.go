@@ -182,9 +182,9 @@ $rowW0 = (Px 704) - 2 - $vsb
 $titleLineH = [int][math]::Ceiling($fRow.GetHeight())
 $titleMaxH = $titleLineH * 2
 $subH = [int][math]::Ceiling($fSub.GetHeight())
-# BV-236 sec. 5: no checkbox; on the right, "Lo asumo" and "Descartar" (96x28, 6 px
+# BV-236 sec. 5: no checkbox; on the right, "Lo asumo" and "Descartar" (120x28 since BV-314, 6 px
 # apart, 16 px from the edge), and the "i" 12 px to their left.
-$chW = Px 96; $chH = Px 28; $chGap = Px 6
+$chW = Px 120; $chH = Px 28; $chGap = Px 6
 $chBlock = $chW + $chGap + $chW
 $textX = (Px 16) + (Px 76) + (Px 12)
 $rightInset = (Px 16) + $chBlock + (Px 12) + (Px 20) + (Px 12)
@@ -383,7 +383,7 @@ function Add-Row($card) {
   })
   $row.Controls.Add($icon)
 
-  # The two choice buttons (BV-236 sec. 5): owner-drawn, 96x28, border 1 px #8A867D,
+  # The choice buttons (BV-236 sec. 5; 120 px wide since BV-314, so "Ya la he cambiado" fits): owner-drawn, 120x28, border 1 px #8A867D,
   # radius 8, Segoe UI 9.5; chosen: fill #1B1A18 and white text. They exclude
   # each other; pressing the chosen one unchooses it (pending). On the right of
   # the row, 6 px apart, centred on the row's closed height.
@@ -524,7 +524,6 @@ foreach ($c in $cfg.cards) {
     elseif ($c.group -eq 'rest') { $label = $cfg.group_rest }
     elseif ($c.group -eq 'accepted') { $label = $cfg.group_accepted }
     elseif ($c.group -eq 'dismissed') { $label = $cfg.group_dismissed }
-    elseif ($c.group -eq 'rotated') { $label = $cfg.group_rotated }
     Add-Header $label
     $lastGroup = $c.group
   }
@@ -691,7 +690,7 @@ if ($shot) {
       # "tick" its "Ya la he cambiado" chosen so the tally shows it.
       if ($shotRotated) {
         foreach ($r in $script:rows) {
-          if ($r.Tag.card.rotatable -and $r.Tag.card.group -ne 'rotated') {
+          if ($r.Tag.card.rotatable) {
             if ($shotRotated -eq 'tick') { $script:choice[$r.Tag.card.id] = 'rotated'; Set-Choice $r.Tag; Update-Count }
             $list.ScrollControlIntoView($r)
             break

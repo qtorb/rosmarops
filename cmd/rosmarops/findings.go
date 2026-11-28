@@ -236,8 +236,6 @@ func consoleFindingLine(n int, c report.FindingCard, cat catalog.Catalog) string
 		line += " (" + cat.Text("findings.console.accepted", nil) + ")" // K2
 	case report.CardGroupDismissed:
 		line += " (" + cat.Text("findings.console.dismissed", nil) + ")" // K3
-	case report.CardGroupRotated:
-		line += " (" + cat.Text("findings.console.rotated", nil) + ")" // BV-314
 	}
 	return line
 }
@@ -264,8 +262,6 @@ func applyConsoleToggles(cards []report.FindingCard, answer string) (choice find
 			st[i] = dismissed
 		case report.CardGroupAccepted:
 			st[i] = accepted
-		case report.CardGroupRotated:
-			st[i] = rotated
 		}
 	}
 	changed := false

@@ -51,10 +51,9 @@ type dismissWindowConfig struct {
 	GroupRest    string `json:"group_rest"`
 	GroupAccept  string `json:"group_accepted"`
 	GroupDismiss string `json:"group_dismissed"`
-	GroupRotated string `json:"group_rotated"` // «Claves que has cambiado» (BV-314)
-	Accept       string `json:"accept"`        // «Lo asumo»
-	Dismiss      string `json:"dismiss"`       // «Descartar»
-	Rotate       string `json:"rotate"`        // «Ya la he cambiado» (BV-314)
+	Accept       string `json:"accept"`  // «Lo asumo»
+	Dismiss      string `json:"dismiss"` // «Descartar»
+	Rotate       string `json:"rotate"`  // «Ya la he cambiado» (BV-314)
 	Red          string `json:"red"`
 	Yellow       string `json:"yellow"`
 	SubNew       string `json:"sub_new"`
@@ -97,7 +96,6 @@ func dismissWindowConfigFrom(cat catalog.Catalog, cards []report.FindingCard) di
 		GroupRest:    cat.Text("findings.group.rest", nil),
 		GroupAccept:  cat.Text("findings.group.accepted", nil),
 		GroupDismiss: cat.Text("findings.group.dismissed", nil),
-		GroupRotated: cat.Text("findings.group.rotated", nil),
 		Accept:       cat.Text("findings.accept", nil),
 		Dismiss:      cat.Text("findings.dismiss", nil),
 		Rotate:       cat.Text("findings.rotated", nil),
@@ -142,8 +140,6 @@ func cardState(group string) string {
 		return "accepted"
 	case report.CardGroupDismissed:
 		return "dismissed"
-	case report.CardGroupRotated:
-		return "rotated"
 	}
 	return ""
 }
