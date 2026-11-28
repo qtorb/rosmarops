@@ -261,13 +261,16 @@ func (c htmlCtx) renderFoldedHead(n int, is issue) {
 		n, c.familyIconSmall(fam, is.red()), c.foldedTitle(is), c.soleVerdict(is), c.r3Count("html.r3.cfg.agent.count", len(c.issueRows(is))), c.pill(is))
 }
 
-// foldedTitle is a folded line's title. A single row of several agents with
-// the same problem of their own shows its sentence without the list of
-// agents: the folded line shows only the title, and the list's lead-in would
-// end it in a colon.
+// foldedTitle is a folded line's title. A single row of several agents (with
+// the same problem of their own, or changing other agents' settings) shows
+// its sentence without the list of agents: the folded line shows only the
+// title, and the list's lead-in would end it in a colon.
 func (c htmlCtx) foldedTitle(is issue) string {
 	if is.kind == issueOwnMany {
 		return c.t(ownManyKey[is.findings[0].Rule]+".short", map[string]string{"n": strconv.Itoa(len(is.parts))})
+	}
+	if is.kind == issueConfigMany {
+		return c.t("html.r3.issue.config_many.short", map[string]string{"n": strconv.Itoa(len(is.parts))})
 	}
 	return c.issueTitle(is)
 }

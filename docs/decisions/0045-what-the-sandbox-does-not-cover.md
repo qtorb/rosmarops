@@ -28,17 +28,17 @@ Date: 2026-11-28
    - `html.r3.issue.own_instructions_many.short`;
    - `html.r3.issue.own_config_many.short`;
    - `html.r3.issue.acts_many.short`.
+   - `html.r3.issue.config_many.short`, for the single row of agents that can change other agents' settings (block 251).
 
    Each is the sentence up to the colon, ending in a full stop. Open, the problem keeps its sentence with the list.
 4. **The same database password twice (read only, nothing changed).** It is the same credential, split by rule:
    - the report groups a credential's findings into rows by rule and by the exact set of credentials (`report.credRows`);
    - a password has no service, so each row stands as its own problem.
 
-   The agents that can send it out without anyone approving (`cred_read_and_send`, red) are one problem. Those that need a person to approve sending it (`cred_readable`, yellow) are another, with the same title and other agents. Two different passwords would also give two problems with the same title, each with its own `cred_…` id. `tests/trust/bv317_db_password_split_test.go` pins the first case. What to do about it is the advisor's decision.
+   The advisor confirmed this split is correct and stays (block 251). The agents that can send it out without anyone approving (`cred_read_and_send`, red) are one problem. Those that need a person to approve sending it (`cred_readable`, yellow) are another, with the same title and other agents. Two different passwords would also give two problems with the same title, each with its own `cred_…` id. `tests/trust/bv317_db_password_split_test.go` pins the first case.
 
 ## Not covered
 
-- `html.r3.issue.config_many` («{n} of your agents can change other agents' settings: {agents}.») would also end in a colon when folded. The specification gives it no short text, so it is left as it is.
 - The changed `html.ov.scope.commands.sandbox` is also shown for Grok Build with `profile = "strict"` and for Antigravity in auto mode, whose commands RosmarOps also places in a sandbox. The specification names only the four agents above, and the new line shows only for them.
 
 ## Consequences

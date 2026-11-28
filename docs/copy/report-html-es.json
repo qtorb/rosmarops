@@ -1132,6 +1132,7 @@
   "html.family.project": "Proyecto",
   "html.family.desktop": "Escritorio",
   "html.r3.issue.config_many": "{n} de tus agentes pueden cambiar la configuración de otros: {agents}.",
+  "html.r3.issue.config_many.short": "{n} de tus agentes pueden cambiar la configuración de otros.",
   "html.r3.issue.own_instructions_many": "{n} de tus agentes pueden reescribir sus propias instrucciones: {agents}.",
   "html.r3.issue.own_instructions_many.short": "{n} de tus agentes pueden reescribir sus propias instrucciones.",
   "html.r3.issue.own_config_many": "{n} de tus agentes pueden cambiar su propia configuración: {agents}.",

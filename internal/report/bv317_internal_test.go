@@ -39,6 +39,32 @@ func TestBV317FoldedTitles(t *testing.T) {
 				t.Errorf("%s: %s folded title %q, want %q", lang, key, got, want)
 			}
 		}
+		// Several agents that can change other agents' settings: one row.
+		for _, a := range []string{"agent_cc", "agent_cline", "agent_codex"} {
+			for _, target := range []string{"agent_cursor", "agent_hermes"} {
+				fs = append(fs, rules.Finding{
+					ID: "cfg_" + a + target, Rule: rules.RuleForeignAgentConfigWritable, Severity: rules.SeverityRed,
+					Params:   rules.Params{Agent: a, TargetAgent: target, ResourceType: graph.ResourceAgentConfig},
+					Evidence: rules.Evidence{Nodes: []string{a, target, "cap_w"}, Locations: []string{"/h/" + target + "/config"}},
+				})
+			}
+		}
+		c, sb = detailCtx(cat, fs, nil)
+		iss = c.issues()
+		many := false
+		for _, is := range iss {
+			if is.kind != issueConfigMany {
+				continue
+			}
+			many = true
+			want := escapeHTML(cat.Text("html.r3.issue.config_many.short", map[string]string{"n": strconv.Itoa(len(is.parts))}))
+			if got := c.foldedTitle(is); got != want {
+				t.Errorf("%s: config_many folded title %q, want %q", lang, got, want)
+			}
+		}
+		if !many {
+			t.Fatalf("%s: no «change other agents' settings» single row", lang)
+		}
 		// Every problem folded, as in «The other N problems».
 		for i, is := range iss {
 			c.renderFoldedHead(i+1, is)
@@ -64,6 +90,7 @@ func TestBV317ShortTexts(t *testing.T) {
 	want := map[string][2]string{
 		"html.r3.issue.own_instructions_many.short": {"{n} de tus agentes pueden reescribir sus propias instrucciones.", "{n} of your agents can rewrite their own instructions."},
 		"html.r3.issue.own_config_many.short":       {"{n} de tus agentes pueden cambiar su propia configuración.", "{n} of your agents can change their own settings."},
+		"html.r3.issue.config_many.short":           {"{n} de tus agentes pueden cambiar la configuración de otros.", "{n} of your agents can change other agents' settings."},
 		"html.r3.issue.acts_many.short":             {"{n} de tus agentes pueden actuar sin ti.", "{n} of your agents can act without you."},
 	}
 	es, _ := catalog.Load("es")

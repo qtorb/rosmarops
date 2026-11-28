@@ -933,6 +933,7 @@
   "html.family.project": "Project",
   "html.family.desktop": "Desktop",
   "html.r3.issue.config_many": "{n} of your agents can change other agents' settings: {agents}.",
+  "html.r3.issue.config_many.short": "{n} of your agents can change other agents' settings.",
   "html.r3.issue.own_instructions_many": "{n} of your agents can rewrite their own instructions: {agents}.",
   "html.r3.issue.own_instructions_many.short": "{n} of your agents can rewrite their own instructions.",
   "html.r3.issue.own_config_many": "{n} of your agents can change their own settings: {agents}.",
