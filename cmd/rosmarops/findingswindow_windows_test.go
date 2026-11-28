@@ -188,6 +188,18 @@ func TestDismissWindowSelfTest(t *testing.T) {
 	}
 	// The pill is rounded: its corner (1 px inside the rectangle) still shows the
 	// row background, not the pill fill — i.e. the pill is not a plain rectangle.
+	// BV-314 (block 244): the key row's three buttons are on a second line,
+	// from the title's left edge, 8 px under the date and 6 px apart, with the
+	// rows' usual 12 px under them; its title is whole and its date ends
+	// before the «i»; the paragraph ends on the list's right edge.
+	if kv["KEYTITLEFULL"] != "True" || kv["KEYDATERIGHT"] != "True" || kv["KEYBTNLEFT"] != "0" ||
+		kv["KEYBTNGAP"] != "8,6,6" || kv["KEYBOTTOM"] != "12" || kv["KEYBTNW"] != "120,28" {
+		t.Errorf("key row: KEYTITLEFULL=%s KEYDATERIGHT=%s KEYBTNLEFT=%s KEYBTNGAP=%s KEYBOTTOM=%s KEYBTNW=%s, want True True 0 8,6,6 12 120,28",
+			kv["KEYTITLEFULL"], kv["KEYDATERIGHT"], kv["KEYBTNLEFT"], kv["KEYBTNGAP"], kv["KEYBOTTOM"], kv["KEYBTNW"])
+	}
+	if r := atoi(kv["INTRORIGHT"]); kv["INTRORIGHT"] == "" || r < 0 || kv["INTROTOP"] != "20" {
+		t.Errorf("paragraph: INTRORIGHT=%s INTROTOP=%s, want ≥ 0 (inside the list's right edge) and 20", kv["INTRORIGHT"], kv["INTROTOP"])
+	}
 	if kv["PILLCORNER"] != "True" {
 		t.Errorf("PILLCORNER = %q, want True (the pill corner is filled — the pill is rectangular, not rounded)", kv["PILLCORNER"])
 	}

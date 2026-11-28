@@ -58,6 +58,16 @@ So:
 
 The three choice buttons are 120 × 28 px, 6 px apart (block 242): at 96 px «Ya la he cambiado» was clipped. Their height, gap and style do not change, and the text is not shortened.
 
+On a key's row the three buttons go on a second line (block 244). At 150 % they left the title too little room, and it was cut.
+- The second line sits under the date, 8 px below it.
+- The buttons keep their order: «Ya la he cambiado», «Lo asumo», «Descartar».
+- The first button starts at the title's left edge.
+- The title and the date take the width the buttons left, up to the «i», which stays 12 px right of the title.
+- The row keeps the other rows' bottom padding (12 px).
+- Rows with two buttons do not change.
+
+The paragraph under the question now wraps inside the window. Its right edge is on the list's right edge, also when Windows makes the window narrower than designed. This happens on a screen smaller than the window at 150 %, as on the screenshot runner. The cut paragraph was already there before this change.
+
 ## Consequences
 
 - RosmarOps now writes a third list into `~/.rosmarops/config.json`, only from `rosmarops findings` and the window after a review. `tests/trust/no_writes_out_of_scope_test.go` passes unchanged.

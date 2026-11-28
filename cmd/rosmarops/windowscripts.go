@@ -267,18 +267,27 @@ function Add-Header($text) {
 }
 
 function Add-Row($card) {
-  # BV-314: a key saved in git has a third button, "Ya la he cambiado", left
-  # of the other two, the same control with the same values.
-  $nBtn = 2
-  if ($card.rotatable) { $nBtn = 3 }
-  $rowBlock = ($chW * $nBtn) + ($chGap * ($nBtn - 1))
-  $rowInset = (Px 16) + $rowBlock + (Px 12) + (Px 20) + (Px 12)
+  # BV-314: a key saved in git has a third button, "Ya la he cambiado", before
+  # the other two. Its three buttons go on a second line, under the date and
+  # starting at the title's left edge (8 px below the date); the title and the
+  # date take the width the buttons left, up to the "i", which stays 12 px
+  # right of the title column. Rows with two buttons do not change.
+  $rowInset = (Px 16) + $chBlock + (Px 12) + (Px 20) + (Px 12)
+  if ($card.rotatable) { $rowInset = (Px 16) + (Px 20) + (Px 12) }
   $colW = $rowW0 - $textX - $rowInset
   $th = [System.Windows.Forms.TextRenderer]::MeasureText($card.title, $fRow, (New-Object System.Drawing.Size($colW, 0)), $wordBreak).Height
   if ($th -gt $titleMaxH) { $th = $titleMaxH }
   if ($th -lt $titleLineH) { $th = $titleLineH }
   $rowSubTop = (Px 12) + $th + (Px 2)
   $baseH = [System.Math]::Max((Px 56), $rowSubTop + $subH + (Px 12))
+  $btnTop = 0
+  $detTop = $rowSubTop + $subH + (Px 8)
+  if ($card.rotatable) {
+    # The same bottom padding as the other rows (12 px under the last line).
+    $btnTop = $rowSubTop + $subH + (Px 8)
+    $baseH = $btnTop + $chH + (Px 12)
+    $detTop = $btnTop + $chH + (Px 8)
+  }
 
   $row = New-Object System.Windows.Forms.Panel
   $row.Margin = New-Object System.Windows.Forms.Padding(0)
@@ -361,7 +370,7 @@ function Add-Row($card) {
   # Open: #1B1A18 fill, white "i". An elliptical Region clips it to a circle.
   $icon = New-Object System.Windows.Forms.Panel
   $icon.Size = New-Object System.Drawing.Size((Px 20), (Px 20))
-  $icon.Location = New-Object System.Drawing.Point(($rowW0 - (Px 16) - $rowBlock - (Px 12) - (Px 20)), (Px 12))
+  $icon.Location = New-Object System.Drawing.Point(($textX + $colW + (Px 12)), (Px 12))
   $icon.Anchor = $aTR
   $icon.BackColor = $cWhite
   $icon.Region = Rounded-Region (Px 20) (Px 20) (Px 10)
@@ -398,7 +407,9 @@ function Add-Row($card) {
   if ($card.rotatable) {
     $btnR = New-Object System.Windows.Forms.Panel
     $btnR.Size = New-Object System.Drawing.Size($chW, $chH)
-    $btnR.Location = New-Object System.Drawing.Point(($btnA.Left - $chGap - $chW), $chY)
+    $btnR.Location = New-Object System.Drawing.Point($textX, $btnTop)
+    $btnA.Location = New-Object System.Drawing.Point(($btnR.Right + $chGap), $btnTop)
+    $btnD.Location = New-Object System.Drawing.Point(($btnA.Right + $chGap), $btnTop)
     # Each pair is its own array: the list is written out in both branches so
     # PowerShell does not flatten a one-pair array into its elements.
     $pairs = @(@($btnR, 'rotated', $cfg.rotate), @($btnA, 'accepted', $cfg.accept), @($btnD, 'dismissed', $cfg.dismiss))
@@ -407,7 +418,8 @@ function Add-Row($card) {
   }
   foreach ($pair in $pairs) {
     $b = $pair[0]
-    $b.Anchor = $aTR; $b.BackColor = $cWhite; $b.Cursor = [System.Windows.Forms.Cursors]::Hand
+    if ($card.rotatable) { $b.Anchor = $aTL } else { $b.Anchor = $aTR }
+    $b.BackColor = $cWhite; $b.Cursor = [System.Windows.Forms.Cursors]::Hand
     $b.Tag = @{ id = $card.id; kind = $pair[1]; txt = $pair[2] }
     $b.Add_Paint({
       param($s, $e)
@@ -449,7 +461,7 @@ function Add-Row($card) {
   $row.Controls.Add($rtb)
 
   $state = @{ card = $card; open = $false; built = $false; row = $row; btnR = $btnR; btnA = $btnA; btnD = $btnD; title = $title;
-    subStatus = $subStatus; subAgent = $subAgent; icon = $icon; pill = $pill; rtb = $rtb; subtop = $rowSubTop; baseh = $baseH }
+    subStatus = $subStatus; subAgent = $subAgent; icon = $icon; pill = $pill; rtb = $rtb; subtop = $rowSubTop; baseh = $baseH; dettop = $detTop }
   $row.Tag = $state
   $icon.Tag = $state
   Set-Choice $state
@@ -492,7 +504,7 @@ function Open-Detail($row) {
   $st = $row.Tag
   $w = $st.title.Width
   $x = $st.title.Left
-  $y = $st.subtop + $subH + (Px 8)
+  $y = $st.dettop
   $st.rtb.Width = $w
   Build-Detail $st
   $st.rtb.BackColor = $row.BackColor # match the row, hovered or not (point 1)
@@ -509,6 +521,19 @@ function Close-Detail($row) {
   $st.open = $false
   $st.icon.Invalidate()
   $row.Height = $st.baseh
+}
+
+# The paragraph under the question wraps inside the window, its right edge on
+# the list's right edge. When Windows makes the window narrower than designed
+# (a screen smaller than the window at 150 %), the list shrinks with it and the
+# paragraph wraps again; the list starts 20 px under it.
+function Fit-Intro {
+  $w = $listHost.Right - $tl.Left
+  if ($w -lt (Px 200)) { return }
+  $tl.MaximumSize = New-Object System.Drawing.Size($w, 0)
+  $bottom = $listHost.Bottom
+  $listHost.Top = $tl.Bottom + (Px 20)
+  $listHost.Height = $bottom - $listHost.Top
 }
 
 function Fit-Rows {
@@ -666,6 +691,25 @@ function First-InkCol($row, $bg, $y0, $y1) {
   return $col
 }
 
+$form.Add_Shown({ Fit-Intro; Fit-Rows })
+$form.Add_ResizeEnd({ Fit-Intro; Fit-Rows })
+
+# Key-Fit measures, on the window, what BV-314's key row and the paragraph
+# must hold: the paragraph ends on the list's right edge; the key row's title
+# is whole, its date ends before the "i", and its three buttons start at the
+# title's left edge, 8 px under the date, 6 px apart, 12 px above the row's end.
+function Key-Fit {
+  $fit = 'INTRORIGHT=' + ($listHost.Right - $tl.Right) + ' INTROTOP=' + ($listHost.Top - $tl.Bottom)
+  $kr = $null
+  foreach ($r in $script:rows) { if ($r.Tag.card.rotatable) { $kr = $r; break } }
+  if ($kr -ne $null) {
+    $ks = $kr.Tag
+    $need = [System.Windows.Forms.TextRenderer]::MeasureText($ks.card.title, $fRow, (New-Object System.Drawing.Size($ks.title.Width, 0)), $wordBreak).Height
+    $fit += ' KEYTITLEFULL=' + ($need -le $ks.title.Height) + ' KEYDATERIGHT=' + ($ks.subStatus.Right -le $ks.icon.Left) + ' KEYBTNLEFT=' + ($ks.btnR.Left - $ks.title.Left) + ' KEYBTNGAP=' + ($ks.btnR.Top - ($ks.subtop + $subH)) + ',' + ($ks.btnA.Left - $ks.btnR.Right) + ',' + ($ks.btnD.Left - $ks.btnA.Right) + ' KEYBOTTOM=' + ($ks.baseh - $ks.btnR.Bottom) + ' KEYBTNW=' + $ks.btnR.Width + ',' + $ks.btnR.Height
+  }
+  return $fit
+}
+
 if ($shot) {
   $form.Add_Shown({
     try {
@@ -700,6 +744,8 @@ if ($shot) {
       if ($shotHover -and $target -ne $null) { Set-RowBack $target.Tag $cHover }
       if ($shotOpenI -and $target -ne $null) { Open-Detail $target }
       Start-Sleep -Milliseconds 300
+      $fit = Key-Fit
+      [Console]::Out.WriteLine('SHOTFIT=' + $fit); [Console]::Out.Flush()
       Capture-Form $shot
     } catch {
       [Console]::Out.WriteLine('SHOTERR=' + ($_.Exception.Message -replace '\s+', ' ')); [Console]::Out.Flush()
@@ -768,6 +814,7 @@ if ($selftest) {
       }
       [Console]::Out.WriteLine('TALLY=' + ($countl.Text -replace '\s', '_'))
       [Console]::Out.WriteLine('PILLCORNER=' + $pillCorner)
+      [Console]::Out.WriteLine((Key-Fit))
       $hbefore = 0; $hafter = 0; $detailText = $false; $iconFill = $false
       $gapFlush = $false; $gap1 = -1; $gap2 = -1; $detailBgRest = $false; $detailBgHover = $false; $pillCornerHover = $false
       $alignSub = $false; $alignNewT = -1; $alignNewS = -1; $alignRestT = -1; $alignRestS = -1
