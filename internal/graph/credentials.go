@@ -46,6 +46,7 @@ var credentialKinds = map[string]credentialKind{
 	"openai_project_key":             {CredentialAPIKey, "openai"},
 	"openai_api_key":                 {CredentialAPIKey, "openai"},
 	"openrouter_api_key":             {CredentialAPIKey, "openrouter"},
+	"google_api_key":                 {CredentialAPIKey, "google"},
 	"github_pat_fine_grained":        {CredentialAPIKey, "github"},
 	"github_pat_classic":             {CredentialAPIKey, "github"},
 	"github_oauth_token":             {CredentialOAuthToken, "github"},
