@@ -84,7 +84,7 @@ The entry point is `cmd/rosmarops`. Data flows from the readers to the engine to
 - `internal/scan/pyenv`: installed Python packages, from their folder names.
 - `internal/scan/repos`: per-repository checks: git status, hooks and committed secrets.
 - `internal/scan/scheduledtasks`: new Windows scheduled tasks since the baseline (v1).
-- `internal/scan/secrets`: the secret patterns and the redacted preview. Before a pattern's regex runs on a file, cheap checks that every match passes skip the files that cannot match: a literal every match contains, and for three patterns a further shape (`builtinShapes`); none changes what is found ([ADR 0041](docs/decisions/0041-a-review-that-ends.md)).
+- `internal/scan/secrets`: the secret patterns and the redacted preview. A pattern's id maps to a credential type and a service in `credentialKinds` (`internal/graph/credentials.go`); Google API keys (`AIza…`) are `google` ([ADR 0044](docs/decisions/0044-google-api-keys.md), [how to add a pattern](docs/how-to/add-a-key-pattern.md)). Before a pattern's regex runs on a file, cheap checks that every match passes skip the files that cannot match: a literal every match contains, and for three patterns a further shape (`builtinShapes`); none changes what is found ([ADR 0041](docs/decisions/0041-a-review-that-ends.md)).
 - `internal/scan/shellprofile`: changes to the PowerShell profile (v1).
 - `internal/scan/vscode`: new VS Code extensions (v1).
 - `internal/scan/workflows`: empty (a `.gitkeep` only).

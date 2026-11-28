@@ -53,6 +53,10 @@ var (
 	fakeNpmToken    = "npm_" + strings.Repeat("N", 30) + "NPMTK3"
 )
 
+// fakeGoogleKey is a synthetic Google API key (BV-316): "AIza" and 35
+// characters of [A-Za-z0-9_-], the shape of Google's own example.
+var fakeGoogleKey = "AIza" + "SyFAKE" + strings.Repeat("G", 25) + "LEAK"
+
 // BV-36 fakes: Railway CLI tokens, opaque strings read by key from
 // ~/.railway/config.json (no secret pattern matches them).
 var fakeRailwayTokens = map[string]string{
@@ -70,6 +74,7 @@ var fakeSecrets = []struct {
 	{"github_oauth", fakeGitHubOAuth, "github_oauth_token"},
 	{"github_u2s", fakeGitHubU2S, "github_user_to_server_token"},
 	{"npm_token", fakeNpmToken, "npm_access_token"},
+	{"google_key", fakeGoogleKey, "google_api_key"},
 }
 
 // TestFakeSecretsMatchRealPatterns guards against the fakes drifting away
@@ -263,6 +268,7 @@ func TestNoFullSecretInCredentialCollectorLog(t *testing.T) {
 	files := map[string]string{
 		filepath.Join(repo, ".env"):                       "LEAKCHECK_ANTHROPIC=" + fakeAnthropicKey + "\n",
 		filepath.Join(home, ".npmrc"):                     "//registry.npmjs.org/:_authToken=" + fakeNpmToken + "\n",
+		filepath.Join(home, ".gemini", ".env"):            "GEMINI_API_KEY=" + fakeGoogleKey + "\n",
 		filepath.Join(home, ".config", "gh", "hosts.yml"): "github.com:\n    oauth_token: " + fakeGitHubOAuth + "\nx.example.com:\n    oauth_token: " + fakeGitHubU2S + "\n",
 		filepath.Join(home, ".railway", "config.json"):    `{"user": {"token": "` + fakeRailwayTokens["token"] + `", "accessToken": "` + fakeRailwayTokens["accessToken"] + `", "refreshToken": "` + fakeRailwayTokens["refreshToken"] + `"}}`,
 		// Codex's auth.json and Hermes Agent's .env and a profile's (BV-88).
