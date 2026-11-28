@@ -27,7 +27,7 @@ func TestBV317FoldedTitles(t *testing.T) {
 			fs = append(fs, ownFinding(rules.RuleOwnConfigWritable, a, yellow, graph.ResourceAgentConfig))
 			fs = append(fs, ownFinding(rules.RuleActsWithoutYou, a, yellow, "hook"))
 		}
-		c, sb := detailCtx(cat, fs, nil)
+		c, _ := detailCtx(cat, fs, nil)
 		iss := c.issues()
 		for _, is := range iss {
 			if is.kind != issueOwnMany {
@@ -49,7 +49,7 @@ func TestBV317FoldedTitles(t *testing.T) {
 				})
 			}
 		}
-		c, sb = detailCtx(cat, fs, nil)
+		c, sb := detailCtx(cat, fs, nil)
 		iss = c.issues()
 		many := false
 		for _, is := range iss {
