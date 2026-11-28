@@ -360,6 +360,7 @@
   "html.cred.db.name": "La contraseña de una base de datos",
   "html.cred.generic.impact": "No sabemos a qué servicio pertenece.",
   "html.cred.generic.name": "Un secreto",
+  "html.cred.google.name": "Tu clave de Google",
   "html.cred.github.impact": "Con él alguien puede actuar en tus repositorios en tu nombre.",
   "html.cred.github.name": "Tu token de GitHub",
   "html.cred.model_api.impact": "Con ella alguien puede gastar a tu cuenta.",

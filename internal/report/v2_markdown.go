@@ -972,6 +972,7 @@ func execVariant(f rules.Finding, key string) string {
 var serviceNames = map[string]string{
 	"supabase": "Supabase", "openai": "OpenAI", "openrouter": "OpenRouter", "anthropic": "Anthropic",
 	"github": "GitHub", "npm": "npm", "railway": "Railway", "stripe": "Stripe", "aws": "AWS", "slack": "Slack",
+	"google": "Google (Gemini)",
 }
 
 // serviceName is the display name of a service; any other, unknown

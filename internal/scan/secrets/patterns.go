@@ -153,6 +153,7 @@ var builtinPrefilters = map[string]prefilter{
 	"openai_project_key":             {"sk-proj-", false},
 	"openai_api_key":                 {"T3BlbkFJ", false},
 	"openrouter_api_key":             {"sk-or-v1-", false},
+	"google_api_key":                 {"AIza", false},
 	"github_pat_fine_grained":        {"github_pat_", false},
 	"github_pat_classic":             {"ghp_", false},
 	"github_oauth_token":             {"gho_", false},
@@ -233,6 +234,18 @@ var builtinSpecs = []struct {
 		"openrouter_api_key",
 		"OpenRouter API key",
 		`\bsk-or-v1-[A-Za-z0-9]{64}\b`,
+	},
+	// Google API keys, used for the Gemini API among others. Shape from
+	// Google's own example on https://docs.cloud.google.com/docs/authentication/api-keys
+	// («API key components», read 2026-11-28): «The API key string is an
+	// encrypted string, for example, AIzaSyDaGmWKa4JsXZ-HjGw7ISLn_3namBGewQe»:
+	// "AIza" and 35 characters of [A-Za-z0-9_-], 39 in all. No closing \b: a
+	// key may end in "-", and the match must be the key alone, because the
+	// preview and the fingerprint are taken from it.
+	{
+		"google_api_key",
+		"Google API key",
+		`\bAIza[0-9A-Za-z_-]{35}`,
 	},
 
 	// ---- Source-control / VCS tokens ----------------------------------------
