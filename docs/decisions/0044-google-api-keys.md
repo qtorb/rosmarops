@@ -25,15 +25,13 @@ Signed by Albert on 28-11 at 20:54 (block 234, BV-316, piece 1 of the advisor's 
 
 Nothing new is read: not shell profiles, not the Windows registry, not `~/.config/gemini-api/`, not the OS keychain. No schema, invariant, rule or class changes.
 
-## Not done: the HTML's name and impact for this key
+## The HTML's name and impact for this key
 
-The HTML report names a key by the catalog keys `html.cred.<service>.name` and `.impact`, for example «Your OpenAI key» and «With it anyone can spend on your account.». There is no `html.cred.google.*` text. A Google key therefore shows in the HTML finding cards as «A secret» and «We could not tell which service it belongs to.».
+The HTML report names a key by the catalog keys `html.cred.<service>.name` and `.impact`. With the texts signed by Albert with block 238:
+- `html.cred.google.name` reads «Your Google key» (EN) and «Tu clave de Google» (ES). Other languages fall back to English.
+- `google` is one of the model APIs (`modelAPIs` in `internal/report/html.go`), so its impact is `html.cred.model_api.impact`, as for OpenAI, Anthropic and OpenRouter.
 
-The block allows only the service name, so this needs signed texts:
-- `html.cred.google.name`;
-- `.impact`, or listing `google` with the model APIs that use `html.cred.model_api.impact`.
-
-The Markdown, the space and the table's links use «Google (Gemini)».
+The class table (`classOf`) and the rules are unchanged.
 
 ## Consequences
 

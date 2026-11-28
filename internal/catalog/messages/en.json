@@ -444,6 +444,7 @@
   "html.cred.db.name": "A database password",
   "html.cred.generic.impact": "We could not tell which service it belongs to.",
   "html.cred.generic.name": "A secret",
+  "html.cred.google.name": "Your Google key",
   "html.cred.github.impact": "With it anyone can act on your repositories as you.",
   "html.cred.github.name": "Your GitHub token",
   "html.cred.model_api.impact": "With it anyone can spend on your account.",
