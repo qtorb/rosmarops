@@ -17,7 +17,7 @@ import (
 )
 
 // sampleDismissCards are the shared test set (BV-184, BV-236 §5): seven
-// findings — two new, three the rest, one accepted, one dismissed — with reds and yellows, the longest
+// findings — two new, three the rest (one a key saved in git), one accepted, one dismissed — with reds and yellows, the longest
 // (Spanish) texts, to stress the window's layout and scrolling. The «open
 // since» dates come from cat.LongDate, so they render in the catalog's long
 // form («25 de octubre de 2026» in Spanish) exactly as the real window does.
@@ -28,7 +28,7 @@ func sampleDismissCards(cat catalog.Catalog) []report.FindingCard {
 	return []report.FindingCard{
 		{ID: "f_1", Severity: "red", Title: "Una clave de Supabase que un agente puede leer y enviar fuera", WhatItMeans: "El agente puede leer esta clave y mandarla a un servicio de fuera.", WhenApplies: "Si esa clave es de prueba o no da acceso a nada real, aunque el agente pueda enviarla fuera.", New: true, Agent: "Claude Code", Group: report.CardGroupNew},
 		{ID: "f_2", Severity: "yellow", Title: "Otro agente puede escribir la configuración de este agente", WhatItMeans: "Otro agente puede cambiar cómo trabaja este.", WhenApplies: "Si usas a propósito este agente para configurar al otro y revisas cada cambio que hace.", New: true, Agent: "Cursor", Group: report.CardGroupNew},
-		{ID: "f_3", Severity: "red", Title: "Una credencial dentro de git", WhatItMeans: "Hay una credencial guardada en el historial del repositorio.", WhenApplies: "Si es una clave de prueba, ya revocada o de un proyecto que nunca se publicó, y no abre nada real.", Since: since(2026, time.October, 25), Agent: "Claude Code", Group: report.CardGroupRest},
+		{ID: "f_3", Severity: "red", Title: "Tu clave de Supabase: en git", WhatItMeans: "Al menos uno de estos repositorios tiene un remoto. RosmarOps no puede saber sin red si el commit con la clave se subió; si se subió, considera la clave comprometida y revócala en el proveedor.", WhenApplies: cat.Text("findings.when.cred_in_git", nil), Since: since(2026, time.October, 25), Group: report.CardGroupRest, CredID: "cred_3", WhenRotated: cat.Text("findings.when.rotated", nil)},
 		{ID: "f_4", Severity: "yellow", Title: "Una clave que un agente puede leer", WhatItMeans: "El agente puede leer esta clave.", WhenApplies: "Si esa clave es de prueba o de un entorno local que no da acceso a nada real.", Since: since(2026, time.November, 1), Agent: "Aider", Group: report.CardGroupRest},
 		{ID: "f_5", Severity: "red", Title: "Un hook del proyecto ejecuta un script del repositorio", WhatItMeans: "Un script del repositorio se ejecuta cuando salta un hook.", WhenApplies: "Si el proyecto es tuyo y conoces el script que ejecuta ese hook.", Since: since(2026, time.October, 30), Agent: "Codex", Group: report.CardGroupRest},
 		{ID: "f_7", Severity: "yellow", Title: "Claude Code puede cambiar la configuración de otros agentes", WhatItMeans: "El agente puede editar los ajustes de otro agente.", WhenApplies: "Si usas a propósito este agente para configurar al otro y revisas cada cambio que hace.", Since: since(2026, time.October, 28), Agent: "Claude Code", Group: report.CardGroupAccepted},
@@ -43,6 +43,10 @@ func TestDismissDriver(t *testing.T) {
 	ch, saved := driveDismissWindow(strings.NewReader("save\nf_1 cred_6\nf_7\n"))
 	if !saved || strings.Join(ch.Dismissed, ",") != "f_1,cred_6" || strings.Join(ch.Accepted, ",") != "f_7" {
 		t.Errorf("save: %+v saved=%v", ch, saved)
+	}
+	// BV-314: a third line carries the ids marked «Ya la he cambiado».
+	if ch, saved := driveDismissWindow(strings.NewReader("save\nf_1\n\nf_3\n")); !saved || strings.Join(ch.Rotated, ",") != "f_3" || strings.Join(ch.Dismissed, ",") != "f_1" {
+		t.Errorf("save with a key changed: %+v saved=%v", ch, saved)
 	}
 	if ch, saved := driveDismissWindow(strings.NewReader("save\n\n\n")); !saved || len(ch.Dismissed) != 0 || len(ch.Accepted) != 0 {
 		t.Errorf("save with nothing chosen: %+v saved=%v", ch, saved)
@@ -167,7 +171,7 @@ func TestDismissWindowSelfTest(t *testing.T) {
 		t.Errorf("no dark title text (#1B1A18) in the first row's text column")
 	}
 	// BV-236 §5: the chosen button is filled #1B1A18, a pending row's buttons
-	// are white; each button is 96x28, 6 px apart, 16 px from the row's right
+	// are white; each button is 120x28 (BV-314), 6 px apart, 16 px from the row's right
 	// edge and centred on the row; the tally counts both lists.
 	if kv["CHOSENINK"] != "True" {
 		t.Errorf("CHOSENINK = %q, want True (no #1B1A18 fill on a chosen button)", kv["CHOSENINK"])
@@ -175,14 +179,27 @@ func TestDismissWindowSelfTest(t *testing.T) {
 	if kv["PENDINGWHITE"] != "True" {
 		t.Errorf("PENDINGWHITE = %q, want True (a pending row's button is not white)", kv["PENDINGWHITE"])
 	}
-	if kv["BTN"] != "96,28" || kv["BTNGAP"] != "6" || kv["BTNRIGHT"] != "16" || kv["BTNVCENTER"] != "True" {
-		t.Errorf("buttons: BTN=%s BTNGAP=%s BTNRIGHT=%s BTNVCENTER=%s, want 96,28 6 16 True", kv["BTN"], kv["BTNGAP"], kv["BTNRIGHT"], kv["BTNVCENTER"])
+	if kv["BTN"] != "120,28" || kv["BTNGAP"] != "6" || kv["BTNRIGHT"] != "16" || kv["BTNVCENTER"] != "True" {
+		t.Errorf("buttons: BTN=%s BTNGAP=%s BTNRIGHT=%s BTNVCENTER=%s, want 120,28 6 16 True", kv["BTN"], kv["BTNGAP"], kv["BTNRIGHT"], kv["BTNVCENTER"])
 	}
-	if want := strings.ReplaceAll(cfg.TallyAOne+" · "+cfg.TallyDOne, " ", "_"); kv["TALLY"] != want {
+	// BV-314: with a key saved in git among the rows, the keys changed follow.
+	if want := strings.ReplaceAll(cfg.TallyAOne+" · "+cfg.TallyDOne+" · "+strings.ReplaceAll(cfg.TallyROther, "{n}", "0"), " ", "_"); kv["TALLY"] != want {
 		t.Errorf("TALLY = %q, want %q", kv["TALLY"], want)
 	}
 	// The pill is rounded: its corner (1 px inside the rectangle) still shows the
 	// row background, not the pill fill — i.e. the pill is not a plain rectangle.
+	// BV-314 (block 244): the key row's three buttons are on a second line,
+	// from the title's left edge, 8 px under the date and 6 px apart, with the
+	// rows' usual 12 px under them; its title is whole and its date ends
+	// before the «i»; the paragraph ends on the list's right edge.
+	if kv["KEYTITLEFULL"] != "True" || kv["KEYDATERIGHT"] != "True" || kv["KEYBTNLEFT"] != "0" ||
+		kv["KEYBTNGAP"] != "8,6,6" || kv["KEYBOTTOM"] != "12" || kv["KEYBTNW"] != "120,28" {
+		t.Errorf("key row: KEYTITLEFULL=%s KEYDATERIGHT=%s KEYBTNLEFT=%s KEYBTNGAP=%s KEYBOTTOM=%s KEYBTNW=%s, want True True 0 8,6,6 12 120,28",
+			kv["KEYTITLEFULL"], kv["KEYDATERIGHT"], kv["KEYBTNLEFT"], kv["KEYBTNGAP"], kv["KEYBOTTOM"], kv["KEYBTNW"])
+	}
+	if r := atoi(kv["INTRORIGHT"]); kv["INTRORIGHT"] == "" || r < 0 || kv["INTROTOP"] != "20" {
+		t.Errorf("paragraph: INTRORIGHT=%s INTROTOP=%s, want ≥ 0 (inside the list's right edge) and 20", kv["INTRORIGHT"], kv["INTROTOP"])
+	}
 	if kv["PILLCORNER"] != "True" {
 		t.Errorf("PILLCORNER = %q, want True (the pill corner is filled — the pill is rectangular, not rounded)", kv["PILLCORNER"])
 	}
@@ -266,6 +283,10 @@ func TestDismissWindowScreenshots(t *testing.T) {
 				{"-i", map[string]string{"TICK_NEW": "1", "OPEN_I": "1"}},
 				{"-rest", map[string]string{"SCROLL": "bottom"}},
 				{"-hover", map[string]string{"TICK_NEW": "1", "OPEN_I": "1", "HOVER": "1"}},
+				// BV-314: the key saved in git, pending and with «Ya la he
+				// cambiado» chosen.
+				{"-key", map[string]string{"ROTATED": "show"}},
+				{"-key-ticked", map[string]string{"ROTATED": "tick"}},
 			} {
 				name := "findings-" + lang + "-" + s.pct + v.suffix
 				out := filepath.Join(dir, name+".png")
@@ -277,6 +298,7 @@ func TestDismissWindowScreenshots(t *testing.T) {
 					"ROSMAROPS_FINDINGS_WINDOW_SHOT_SCROLL="+v.env["SCROLL"],
 					"ROSMAROPS_FINDINGS_WINDOW_SHOT_TICK_NEW="+v.env["TICK_NEW"],
 					"ROSMAROPS_FINDINGS_WINDOW_SHOT_HOVER="+v.env["HOVER"],
+					"ROSMAROPS_FINDINGS_WINDOW_SHOT_ROTATED="+v.env["ROTATED"],
 				)
 				cmd.Stderr = os.Stderr
 				stdin, _ := cmd.StdinPipe()

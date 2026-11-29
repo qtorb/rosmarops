@@ -40,6 +40,7 @@ $shotOpenI = $env:ROSMAROPS_FINDINGS_WINDOW_SHOT_OPEN_I
 $shotScroll = $env:ROSMAROPS_FINDINGS_WINDOW_SHOT_SCROLL     # "bottom" shows "the rest" and "dismissed"
 $shotTickNew = $env:ROSMAROPS_FINDINGS_WINDOW_SHOT_TICK_NEW  # choose "Descartar" on the first "new" row so the tally shows it
 $shotHover = $env:ROSMAROPS_FINDINGS_WINDOW_SHOT_HOVER       # paint one row in the hover colour
+$shotRotated = $env:ROSMAROPS_FINDINGS_WINDOW_SHOT_ROTATED   # BV-314: "tick" chooses "Ya la he cambiado" on the first key row; "show" brings the first key row into view
 $selftest = -not [string]::IsNullOrEmpty($env:ROSMAROPS_FINDINGS_WINDOW_SELFTEST)
 $f = 1.0
 if ($shot -and $shotScale) { $f = [double]$shotScale }
@@ -181,9 +182,9 @@ $rowW0 = (Px 704) - 2 - $vsb
 $titleLineH = [int][math]::Ceiling($fRow.GetHeight())
 $titleMaxH = $titleLineH * 2
 $subH = [int][math]::Ceiling($fSub.GetHeight())
-# BV-236 sec. 5: no checkbox; on the right, "Lo asumo" and "Descartar" (96x28, 6 px
+# BV-236 sec. 5: no checkbox; on the right, "Lo asumo" and "Descartar" (120x28 since BV-314, 6 px
 # apart, 16 px from the edge), and the "i" 12 px to their left.
-$chW = Px 96; $chH = Px 28; $chGap = Px 6
+$chW = Px 120; $chH = Px 28; $chGap = Px 6
 $chBlock = $chW + $chGap + $chW
 $textX = (Px 16) + (Px 76) + (Px 12)
 $rightInset = (Px 16) + $chBlock + (Px 12) + (Px 20) + (Px 12)
@@ -218,21 +219,30 @@ try {
   if ($subOff -lt 0) { $subOff = 0 }
 } catch { $subOff = 0 }
 
+$script:anyRotatable = $false
+foreach ($c in $cfg.cards) { if ($c.rotatable) { $script:anyRotatable = $true } }
 function Update-Count {
-  # W3: "{accepted} - {dismissed}" (the catalog template), each with its form of 1; both zero: tally_none.
-  $na = 0; $nd = 0
+  # W3: "{accepted} - {dismissed}" (the catalog template), each with its form of 1; all zero: tally_none.
+  # BV-314: when a row offers "Ya la he cambiado", the keys changed follow, after the same middle dot.
+  $na = 0; $nd = 0; $nr = 0
   foreach ($k in $script:choice.Keys) {
     if ($script:choice[$k] -eq 'accepted') { $na++ }
     elseif ($script:choice[$k] -eq 'dismissed') { $nd++ }
+    elseif ($script:choice[$k] -eq 'rotated') { $nr++ }
   }
-  if ($na -eq 0 -and $nd -eq 0) { $countl.Text = $cfg.tally_none; return }
+  if ($na -eq 0 -and $nd -eq 0 -and $nr -eq 0) { $countl.Text = $cfg.tally_none; return }
   if ($na -eq 1) { $ta = $cfg.tally_a_one } else { $ta = ($cfg.tally_a_other -replace '\{n\}', $na) }
   if ($nd -eq 1) { $td = $cfg.tally_d_one } else { $td = ($cfg.tally_d_other -replace '\{n\}', $nd) }
-  $countl.Text = (($cfg.tally -replace '\{accepted\}', $ta) -replace '\{dismissed\}', $td)
+  $text = (($cfg.tally -replace '\{accepted\}', $ta) -replace '\{dismissed\}', $td)
+  if ($script:anyRotatable) {
+    if ($nr -eq 1) { $tr = $cfg.tally_r_one } else { $tr = ($cfg.tally_r_other -replace '\{n\}', $nr) }
+    $text = $text + $mid + $tr
+  }
+  $countl.Text = $text
 }
 
 function Set-Choice($state) {
-  foreach ($b in @($state.btnA, $state.btnD)) { if ($b -ne $null) { $b.Invalidate() } }
+  foreach ($b in @($state.btnR, $state.btnA, $state.btnD)) { if ($b -ne $null) { $b.Invalidate() } }
 }
 
 function Set-RowBack($state, $col) {
@@ -240,7 +250,7 @@ function Set-RowBack($state, $col) {
   # title and subtitle labels, the pill (its corners outside the rounded fill
   # show this colour) and the open detail box (BV-184 polish, points 1-2).
   $state.row.BackColor = $col
-  foreach ($c in @($state.title, $state.subStatus, $state.subAgent, $state.pill, $state.rtb, $state.btnA, $state.btnD)) { if ($c -ne $null) { $c.BackColor = $col } }
+  foreach ($c in @($state.title, $state.subStatus, $state.subAgent, $state.pill, $state.rtb, $state.btnR, $state.btnA, $state.btnD)) { if ($c -ne $null) { $c.BackColor = $col } }
 }
 
 function Add-Header($text) {
@@ -257,12 +267,27 @@ function Add-Header($text) {
 }
 
 function Add-Row($card) {
-  $colW = $rowW0 - $textX - $rightInset
+  # BV-314: a key saved in git has a third button, "Ya la he cambiado", before
+  # the other two. Its three buttons go on a second line, under the date and
+  # starting at the title's left edge (8 px below the date); the title and the
+  # date take the width the buttons left, up to the "i", which stays 12 px
+  # right of the title column. Rows with two buttons do not change.
+  $rowInset = (Px 16) + $chBlock + (Px 12) + (Px 20) + (Px 12)
+  if ($card.rotatable) { $rowInset = (Px 16) + (Px 20) + (Px 12) }
+  $colW = $rowW0 - $textX - $rowInset
   $th = [System.Windows.Forms.TextRenderer]::MeasureText($card.title, $fRow, (New-Object System.Drawing.Size($colW, 0)), $wordBreak).Height
   if ($th -gt $titleMaxH) { $th = $titleMaxH }
   if ($th -lt $titleLineH) { $th = $titleLineH }
   $rowSubTop = (Px 12) + $th + (Px 2)
   $baseH = [System.Math]::Max((Px 56), $rowSubTop + $subH + (Px 12))
+  $btnTop = 0
+  $detTop = $rowSubTop + $subH + (Px 8)
+  if ($card.rotatable) {
+    # The same bottom padding as the other rows (12 px under the last line).
+    $btnTop = $rowSubTop + $subH + (Px 8)
+    $baseH = $btnTop + $chH + (Px 12)
+    $detTop = $btnTop + $chH + (Px 8)
+  }
 
   $row = New-Object System.Windows.Forms.Panel
   $row.Margin = New-Object System.Windows.Forms.Padding(0)
@@ -345,7 +370,7 @@ function Add-Row($card) {
   # Open: #1B1A18 fill, white "i". An elliptical Region clips it to a circle.
   $icon = New-Object System.Windows.Forms.Panel
   $icon.Size = New-Object System.Drawing.Size((Px 20), (Px 20))
-  $icon.Location = New-Object System.Drawing.Point(($rowW0 - (Px 16) - $chBlock - (Px 12) - (Px 20)), (Px 12))
+  $icon.Location = New-Object System.Drawing.Point(($textX + $colW + (Px 12)), (Px 12))
   $icon.Anchor = $aTR
   $icon.BackColor = $cWhite
   $icon.Region = Rounded-Region (Px 20) (Px 20) (Px 10)
@@ -367,7 +392,7 @@ function Add-Row($card) {
   })
   $row.Controls.Add($icon)
 
-  # The two choice buttons (BV-236 sec. 5): owner-drawn, 96x28, border 1 px #8A867D,
+  # The choice buttons (BV-236 sec. 5; 120 px wide since BV-314, so "Ya la he cambiado" fits): owner-drawn, 120x28, border 1 px #8A867D,
   # radius 8, Segoe UI 9.5; chosen: fill #1B1A18 and white text. They exclude
   # each other; pressing the chosen one unchooses it (pending). On the right of
   # the row, 6 px apart, centred on the row's closed height.
@@ -378,9 +403,23 @@ function Add-Row($card) {
   $btnA = New-Object System.Windows.Forms.Panel
   $btnA.Size = New-Object System.Drawing.Size($chW, $chH)
   $btnA.Location = New-Object System.Drawing.Point(($btnD.Left - $chGap - $chW), $chY)
-  foreach ($pair in @(@($btnA, 'accepted', $cfg.accept), @($btnD, 'dismissed', $cfg.dismiss))) {
+  $btnR = $null
+  if ($card.rotatable) {
+    $btnR = New-Object System.Windows.Forms.Panel
+    $btnR.Size = New-Object System.Drawing.Size($chW, $chH)
+    $btnR.Location = New-Object System.Drawing.Point($textX, $btnTop)
+    $btnA.Location = New-Object System.Drawing.Point(($btnR.Right + $chGap), $btnTop)
+    $btnD.Location = New-Object System.Drawing.Point(($btnA.Right + $chGap), $btnTop)
+    # Each pair is its own array: the list is written out in both branches so
+    # PowerShell does not flatten a one-pair array into its elements.
+    $pairs = @(@($btnR, 'rotated', $cfg.rotate), @($btnA, 'accepted', $cfg.accept), @($btnD, 'dismissed', $cfg.dismiss))
+  } else {
+    $pairs = @(@($btnA, 'accepted', $cfg.accept), @($btnD, 'dismissed', $cfg.dismiss))
+  }
+  foreach ($pair in $pairs) {
     $b = $pair[0]
-    $b.Anchor = $aTR; $b.BackColor = $cWhite; $b.Cursor = [System.Windows.Forms.Cursors]::Hand
+    if ($card.rotatable) { $b.Anchor = $aTL } else { $b.Anchor = $aTR }
+    $b.BackColor = $cWhite; $b.Cursor = [System.Windows.Forms.Cursors]::Hand
     $b.Tag = @{ id = $card.id; kind = $pair[1]; txt = $pair[2] }
     $b.Add_Paint({
       param($s, $e)
@@ -421,8 +460,8 @@ function Add-Row($card) {
   $rtb.Add_Enter({ try { $list.Focus() } catch { } })
   $row.Controls.Add($rtb)
 
-  $state = @{ card = $card; open = $false; built = $false; row = $row; btnA = $btnA; btnD = $btnD; title = $title;
-    subStatus = $subStatus; subAgent = $subAgent; icon = $icon; pill = $pill; rtb = $rtb; subtop = $rowSubTop; baseh = $baseH }
+  $state = @{ card = $card; open = $false; built = $false; row = $row; btnR = $btnR; btnA = $btnA; btnD = $btnD; title = $title;
+    subStatus = $subStatus; subAgent = $subAgent; icon = $icon; pill = $pill; rtb = $rtb; subtop = $rowSubTop; baseh = $baseH; dettop = $detTop }
   $row.Tag = $state
   $icon.Tag = $state
   Set-Choice $state
@@ -444,6 +483,10 @@ function Build-Detail($st) {
   $rtb.SelectionFont = $fDetail; $rtb.SelectionColor = $cDetail; $rtb.AppendText($st.card.what + [Environment]::NewLine + [Environment]::NewLine)
   $rtb.SelectionFont = $fDetailB; $rtb.SelectionColor = $cInk; $rtb.AppendText($cfg.when_label + ' ')
   $rtb.SelectionFont = $fDetail; $rtb.SelectionColor = $cDetail; $rtb.AppendText($st.card.when)
+  if ($st.card.when_rotated) {
+    # BV-314: under "When it doesn't apply", on a key saved in git only.
+    $rtb.SelectionFont = $fDetail; $rtb.SelectionColor = $cDetail; $rtb.AppendText([Environment]::NewLine + [Environment]::NewLine + $st.card.when_rotated)
+  }
   $rtb.SelectionStart = 0; $rtb.SelectionLength = 0
   $st.built = $true
 }
@@ -461,7 +504,7 @@ function Open-Detail($row) {
   $st = $row.Tag
   $w = $st.title.Width
   $x = $st.title.Left
-  $y = $st.subtop + $subH + (Px 8)
+  $y = $st.dettop
   $st.rtb.Width = $w
   Build-Detail $st
   $st.rtb.BackColor = $row.BackColor # match the row, hovered or not (point 1)
@@ -478,6 +521,19 @@ function Close-Detail($row) {
   $st.open = $false
   $st.icon.Invalidate()
   $row.Height = $st.baseh
+}
+
+# The paragraph under the question wraps inside the window, its right edge on
+# the list's right edge. When Windows makes the window narrower than designed
+# (a screen smaller than the window at 150 %), the list shrinks with it and the
+# paragraph wraps again; the list starts 20 px under it.
+function Fit-Intro {
+  $w = $listHost.Right - $tl.Left
+  if ($w -lt (Px 200)) { return }
+  $tl.MaximumSize = New-Object System.Drawing.Size($w, 0)
+  $bottom = $listHost.Bottom
+  $listHost.Top = $tl.Bottom + (Px 20)
+  $listHost.Height = $bottom - $listHost.Top
 }
 
 function Fit-Rows {
@@ -511,15 +567,17 @@ try {
 
 $script:result = 'cancel'
 $save.Add_Click({
-  # BV-236 sec. 5: both lists, "Descartar" then "Lo asumo".
-  $dis = @(); $acc = @()
+  # BV-236 sec. 5, BV-314: the lists, "Descartar", "Lo asumo", then "Ya la he cambiado".
+  $dis = @(); $acc = @(); $rot = @()
   foreach ($k in $script:choice.Keys) {
     if ($script:choice[$k] -eq 'dismissed') { $dis += $k }
     elseif ($script:choice[$k] -eq 'accepted') { $acc += $k }
+    elseif ($script:choice[$k] -eq 'rotated') { $rot += $k }
   }
   [Console]::Out.WriteLine('save')
   [Console]::Out.WriteLine([string]::Join(' ', $dis))
   [Console]::Out.WriteLine([string]::Join(' ', $acc))
+  [Console]::Out.WriteLine([string]::Join(' ', $rot))
   [Console]::Out.Flush()
   $script:result = 'save'
   $form.Close()
@@ -633,6 +691,25 @@ function First-InkCol($row, $bg, $y0, $y1) {
   return $col
 }
 
+$form.Add_Shown({ Fit-Intro; Fit-Rows })
+$form.Add_ResizeEnd({ Fit-Intro; Fit-Rows })
+
+# Key-Fit measures, on the window, what BV-314's key row and the paragraph
+# must hold: the paragraph ends on the list's right edge; the key row's title
+# is whole, its date ends before the "i", and its three buttons start at the
+# title's left edge, 8 px under the date, 6 px apart, 12 px above the row's end.
+function Key-Fit {
+  $fit = 'INTRORIGHT=' + ($listHost.Right - $tl.Right) + ' INTROTOP=' + ($listHost.Top - $tl.Bottom)
+  $kr = $null
+  foreach ($r in $script:rows) { if ($r.Tag.card.rotatable) { $kr = $r; break } }
+  if ($kr -ne $null) {
+    $ks = $kr.Tag
+    $need = [System.Windows.Forms.TextRenderer]::MeasureText($ks.card.title, $fRow, (New-Object System.Drawing.Size($ks.title.Width, 0)), $wordBreak).Height
+    $fit += ' KEYTITLEFULL=' + ($need -le $ks.title.Height) + ' KEYDATERIGHT=' + ($ks.subStatus.Right -le $ks.icon.Left) + ' KEYBTNLEFT=' + ($ks.btnR.Left - $ks.title.Left) + ' KEYBTNGAP=' + ($ks.btnR.Top - ($ks.subtop + $subH)) + ',' + ($ks.btnA.Left - $ks.btnR.Right) + ',' + ($ks.btnD.Left - $ks.btnA.Right) + ' KEYBOTTOM=' + ($ks.baseh - $ks.btnR.Bottom) + ' KEYBTNW=' + $ks.btnR.Width + ',' + $ks.btnR.Height
+  }
+  return $fit
+}
+
 if ($shot) {
   $form.Add_Shown({
     try {
@@ -653,9 +730,22 @@ if ($shot) {
       }
       # Hover: paint the target row in the hover colour before opening its
       # detail, so the detail and pill take the hover background (points 1-2, 4c).
+      # BV-314: the first key saved in git, brought into view, and with
+      # "tick" its "Ya la he cambiado" chosen so the tally shows it.
+      if ($shotRotated) {
+        foreach ($r in $script:rows) {
+          if ($r.Tag.card.rotatable) {
+            if ($shotRotated -eq 'tick') { $script:choice[$r.Tag.card.id] = 'rotated'; Set-Choice $r.Tag; Update-Count }
+            $list.ScrollControlIntoView($r)
+            break
+          }
+        }
+      }
       if ($shotHover -and $target -ne $null) { Set-RowBack $target.Tag $cHover }
       if ($shotOpenI -and $target -ne $null) { Open-Detail $target }
       Start-Sleep -Milliseconds 300
+      $fit = Key-Fit
+      [Console]::Out.WriteLine('SHOTFIT=' + $fit); [Console]::Out.Flush()
       Capture-Form $shot
     } catch {
       [Console]::Out.WriteLine('SHOTERR=' + ($_.Exception.Message -replace '\s+', ' ')); [Console]::Out.Flush()
@@ -724,6 +814,7 @@ if ($selftest) {
       }
       [Console]::Out.WriteLine('TALLY=' + ($countl.Text -replace '\s', '_'))
       [Console]::Out.WriteLine('PILLCORNER=' + $pillCorner)
+      [Console]::Out.WriteLine((Key-Fit))
       $hbefore = 0; $hafter = 0; $detailText = $false; $iconFill = $false
       $gapFlush = $false; $gap1 = -1; $gap2 = -1; $detailBgRest = $false; $detailBgHover = $false; $pillCornerHover = $false
       $alignSub = $false; $alignNewT = -1; $alignNewS = -1; $alignRestT = -1; $alignRestS = -1
