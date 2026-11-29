@@ -166,6 +166,13 @@ type OverviewAgent struct {
 	// Memory are the memory folders the agent writes (BV-251, CTO-62 §4):
 	// path, files and size from their metadata.
 	Memory []OverviewMemory `json:"memory,omitempty"`
+
+	// RunsOutsideSandbox reports that the agent starts processes its sandbox
+	// does not wrap: at least one local (stdio) MCP server it loads, or a hook
+	// of type command it runs. The sandbox of Claude Code, Codex, Cursor and
+	// Hermes Agent covers only terminal commands. Set for those four only;
+	// kept in memory for the HTML report, never written to report.v2.json.
+	RunsOutsideSandbox bool `json:"-"`
 }
 
 // OverviewMemory is one agent_memory resource as the report shows it.
@@ -302,6 +309,7 @@ func overview(oi overviewInputs) []OverviewAgent {
 		a.Knowledge = OverviewKnowledge{Date: &date, Stale: stale(date, oi.in.Now)}
 		a.Rows = oi.cells(oi.view(n.ID))
 		a.Services = oi.services[n.ID] // BV-121: catalog MCP servers it uses
+		a.RunsOutsideSandbox = runsOutsideSandbox(oi.in.Graph, n.Platform)
 		a.Kinds = oi.kinds(a, oi.view(n.ID))
 		a.Declared = oi.declaredOf(n.Platform)
 		autoAllowByVersion(a.Rows, oi.view(n.ID)) // CTO-64 §2: after the kinds, no score or class change
@@ -313,6 +321,63 @@ func overview(oi overviewInputs) []OverviewAgent {
 		out = []OverviewAgent{}
 	}
 	return out
+}
+
+// sandboxCoversOnlyCommands are the agents whose sandbox RosmarOps reads and
+// whose documentation says it wraps terminal commands only: their local MCP
+// servers and their hooks run with the person's permissions.
+var sandboxCoversOnlyCommands = map[string]bool{
+	knowledge.ClaudeCodeProduct: true, knowledge.CodexProduct: true,
+	knowledge.CursorProduct: true, knowledge.HermesProduct: true,
+}
+
+// runsOutsideSandbox reports, for those agents, whether any of the product's
+// agent nodes loads a local (stdio) MCP server or runs a hook of type command:
+// Claude Code's command hooks (its settings' /hooks/… pointers, also as
+// Cursor reads them) and Cursor's hooks.json and team hooks. RosmarOps does
+// not read Codex's or Hermes Agent's hooks, so for them only MCP servers count.
+func runsOutsideSandbox(g graph.Graph, product string) bool {
+	if !sandboxCoversOnlyCommands[product] {
+		return false
+	}
+	agents := map[string]bool{}
+	servers := map[string]graph.Node{}
+	for _, n := range g.Nodes {
+		switch {
+		case n.Kind == graph.KindAgent && n.Platform == product && (n.Type == graph.AgentAIClient || n.Type == graph.AgentExtension):
+			agents[n.ID] = true
+		case n.Kind == graph.KindAgent && n.Type == graph.AgentMCPServer:
+			servers[n.ID] = n
+		}
+	}
+	for _, e := range g.Edges {
+		if e.Type != graph.EdgeLoads || !agents[e.From] {
+			continue
+		}
+		if s, ok := servers[e.To]; ok && (s.Transport == "stdio" || s.Command != "") {
+			return true
+		}
+	}
+	for _, n := range g.Nodes {
+		if n.Kind == graph.KindResource && n.Type == graph.ResourceAgentExecutable && agents[n.Configures] && isCommandHook(n.Path, product) {
+			return true
+		}
+	}
+	return false
+}
+
+// isCommandHook reports an agent_executable that is a hook of type command:
+// a Claude Code settings pointer under /hooks/ (only command handlers are
+// listed), or, for Cursor, its hooks.json or a team hook file.
+func isCommandHook(path, product string) bool {
+	if strings.Contains(path, "#/hooks/") {
+		return true
+	}
+	if product != knowledge.CursorProduct {
+		return false
+	}
+	slash := strings.ReplaceAll(path, "\\", "/")
+	return strings.HasSuffix(slash, "/hooks.json") || strings.Contains(slash, "/managed/team_") && strings.Contains(slash, "/hooks/")
 }
 
 // notEvaluatedReasonFor is a detected agent's not-evaluated reason: a
