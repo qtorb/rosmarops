@@ -102,9 +102,9 @@ func RenderAIExport(v V2, cat catalog.Catalog, home string) string {
 	// What this system does not check yet, next to the limits (decision
 	// 2026-10-29, point 3).
 	if len(v.NotChecked) > 0 {
-		fmt.Fprintf(&tail, "\n%s %s\n\n", cat.Text("html.na.title", nil), cat.Text("html.na.intro", nil))
+		fmt.Fprintf(&tail, "\n%s %s\n\n", cat.Text(v.naKey("title"), nil), cat.Text(v.naKey("intro"), nil))
 		for _, code := range v.NotChecked {
-			tail.WriteString("- " + cat.Text("html.na."+code, nil) + "\n")
+			tail.WriteString("- " + cat.Text(v.naKey(code), nil) + "\n")
 		}
 	}
 

@@ -251,10 +251,30 @@ func (v V2) osKey(key string) string {
 	return key
 }
 
+// linuxNotChecked are the codes the Linux report lists: what Linux does not
+// check yet. The weekly review and the display language are checked there.
+var linuxNotChecked = map[string]bool{"scheduledtasks": true, "avexclusions": true, "shellprofile": true, "python_cross": true}
+
+// linuxNAKeys are the parts of the «not checked» list with a Linux text of
+// their own (html.na.linux.<part>); the others keep the macOS key.
+var linuxNAKeys = map[string]bool{"title": true, "intro": true, "scheduledtasks": true, "python_cross": true}
+
+// naKey is the catalog key of a part of the «not checked» list: its title,
+// its intro or a code. On Linux, html.na.linux.<part> where Linux has its
+// own text; elsewhere, and for the codes whose text holds on Linux,
+// html.na.<part>.
+func (v V2) naKey(part string) string {
+	if v.linux() && linuxNAKeys[part] {
+		return "html.na.linux." + part
+	}
+	return "html.na." + part
+}
+
 // notChecked keeps the known codes of in, once each, in NotCheckedCodes'
-// order; only on macOS, whose texts they have (html.na.title names it).
+// order, on macOS and on Linux, whose texts they have; on Linux only the
+// codes of linuxNotChecked.
 func notChecked(os string, in []string) []string {
-	if os != "macos" {
+	if os != "macos" && os != "linux" {
 		return nil
 	}
 	got := map[string]bool{}
@@ -263,7 +283,7 @@ func notChecked(os string, in []string) []string {
 	}
 	var out []string
 	for _, c := range NotCheckedCodes {
-		if got[c] {
+		if got[c] && (os == "macos" || linuxNotChecked[c]) {
 			out = append(out, c)
 		}
 	}

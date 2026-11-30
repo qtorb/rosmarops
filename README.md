@@ -68,6 +68,10 @@ The macOS version is a preview. The report lists what it does not check yet on m
 
 4. The report opens in your browser when it finishes.
 
+The report lists what RosmarOps does not check yet on Linux: scheduled tasks other than the weekly review (cron, systemd timers), antivirus exclusions, shell startup files and Python packages against the threat data. None of that counts as clean.
+
+Where RosmarOps looks for each agent's configuration on macOS and Linux is checked against real installs: see [how to measure clean installs](docs/how-to/measure-clean-installs.md).
+
 ## Check the download
 
 Each release has a `SHA256SUMS.txt` file and a GitHub artifact attestation:

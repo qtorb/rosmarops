@@ -457,9 +457,9 @@ func (c htmlCtx) renderAssumeItems(anchor bool) {
 		if anchor {
 			id = ` id="not-checked"`
 		}
-		c.w(`<li%s><strong>%s</strong> %s<ul>`, id, c.t("html.na.title", nil), c.t("html.na.intro", nil))
+		c.w(`<li%s><strong>%s</strong> %s<ul>`, id, c.t(c.v.naKey("title"), nil), c.t(c.v.naKey("intro"), nil))
 		for _, code := range c.v.NotChecked {
-			c.w(`<li>%s</li>`, c.t("html.na."+code, nil))
+			c.w(`<li>%s</li>`, c.t(c.v.naKey(code), nil))
 		}
 		c.w(`</ul></li>`)
 	}
@@ -502,6 +502,7 @@ func moreKeys() []string {
 		"html.agentfix.title", "html.agentfix.body", "html.card.line",
 		"html.assume.open", "html.assume.title", "html.assume.common", "html.assume.claude-code", "html.assume.cursor", "html.assume.antigravity-cli", "html.assume.gemini-cli", "html.assume.codex", "html.assume.grok-build", "html.assume.grok-bot", "html.assume.github-copilot", "html.assume.cline", "html.assume.hermes", "html.assume.opencode", "html.assume.kilo-code", "html.assume.claude-desktop", "html.assume.claude-desktop.cowork", "html.assume.claude-desktop.extensions", "html.assume.scope", "html.assume.scope.macos",
 		"html.na.title", "html.na.intro",
+		"html.na.linux.title", "html.na.linux.intro", "html.na.linux.scheduledtasks", "html.na.linux.python_cross",
 		"html.integrity.not_checked", "html.integrity.state_lost", "html.unattended.pending", "html.config.rejected",
 		"html.abort.run_failed", // BV-93, B3: the run-could-not-finish page
 	}

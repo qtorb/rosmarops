@@ -826,6 +826,9 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 					// checked here. Elsewhere (macOS) there is no weekly review yet.
 					if runtimeGOOS == "linux" {
 						weekly, weeklyNoSystemd = linuxWeekly(exePath)
+						// The other scheduled tasks (cron, systemd timers) are
+						// not read on Linux yet: the report says so.
+						notChecked = append(notChecked, "scheduledtasks")
 						return
 					}
 					// No task list: no weekly review either (point 4).
