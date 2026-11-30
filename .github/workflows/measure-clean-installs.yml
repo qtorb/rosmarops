@@ -303,17 +303,19 @@ jobs:
           mkdir -p "$out"
           snapshot > "$out/after.txt"
           LC_ALL=C comm -13 "$RUNNER_TEMP/before.txt" "$out/after.txt" > "$out/added.txt"
-          bin=""
+          # No case inside $( ): macOS's bash 3.2 cannot parse it.
+          bin=""; pkg=""
           case "${{ matrix.agent }}" in
-            claude-code) bin=claude ;; codex) bin=codex ;; gemini-cli) bin=gemini ;;
-            opencode) bin=opencode ;; kilo-code) bin=kilo ;;
+            claude-code) bin=claude;   pkg=@anthropic-ai/claude-code ;;
+            codex)       bin=codex;    pkg=@openai/codex ;;
+            gemini-cli)  bin=gemini;   pkg=@google/gemini-cli ;;
+            opencode)    bin=opencode; pkg=opencode-ai ;;
+            kilo-code)   bin=kilo;     pkg=@kilocode/cli ;;
           esac
           found="$(command -v "$bin" || true)"
           version=""
           if [ -n "$found" ]; then
             # The package's own version, from npm: the agent is never launched.
-            pkg=$(case "${{ matrix.agent }}" in claude-code) echo @anthropic-ai/claude-code ;; codex) echo @openai/codex ;;
-              gemini-cli) echo @google/gemini-cli ;; opencode) echo opencode-ai ;; kilo-code) echo @kilocode/cli ;; esac)
             version="$(npm ls -g --depth=0 "$pkg" 2>/dev/null | grep -o "$pkg@[^ ]*" || true)"
           fi
           {
