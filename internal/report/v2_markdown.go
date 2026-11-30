@@ -736,9 +736,9 @@ func RenderV2Markdown(v V2, cat catalog.Catalog, loc *time.Location) string {
 	// What this system does not check yet: shown here, not a gap (decision
 	// 2026-10-29, point 3).
 	if len(v.NotChecked) > 0 {
-		w("**%s** %s\n\n", t("html.na.title", nil), t("html.na.intro", nil))
+		w("**%s** %s\n\n", t(v.naKey("title"), nil), t(v.naKey("intro"), nil))
 		for _, code := range v.NotChecked {
-			w("- %s\n", t("html.na."+code, nil))
+			w("- %s\n", t(v.naKey(code), nil))
 		}
 		w("\n")
 	}
