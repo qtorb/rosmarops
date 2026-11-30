@@ -1,0 +1,11 @@
+/home/runner/.cache
+/home/runner/.cache/kilo
+/home/runner/.cache/kilo/bin
+/home/runner/.config/kilo
+/home/runner/.local
+/home/runner/.local/share
+/home/runner/.local/share/kilo
+/home/runner/.local/share/kilo/log
+/home/runner/.local/share/kilo/repos
+/home/runner/.local/state
+/home/runner/.local/state/kilo

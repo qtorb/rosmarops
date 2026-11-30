@@ -1,0 +1,12 @@
+agent: claude-code
+os: macos-latest (macOS)
+home: /Users/runner
+installer outcome: success
+package: @anthropic-ai/claude-code@2.1.332
+npm prefix: /opt/homebrew
+measured: 2026-11-30T14:46:07Z
+added paths:       14
+expected artifact: claude on PATH
+artifact present: true (/opt/homebrew/bin/claude)
+NOTE: names/paths only, no content was read. No login, no launch:
+what a product writes only on first use does not appear here.

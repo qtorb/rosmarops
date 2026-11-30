@@ -68,6 +68,8 @@ The macOS version is a preview. The report lists what it does not check yet on m
 
 4. The report opens in your browser when it finishes.
 
+Where RosmarOps looks for each agent's configuration on macOS and Linux is checked against real installs: see [how to measure clean installs](docs/how-to/measure-clean-installs.md).
+
 ## Check the download
 
 Each release has a `SHA256SUMS.txt` file and a GitHub artifact attestation:

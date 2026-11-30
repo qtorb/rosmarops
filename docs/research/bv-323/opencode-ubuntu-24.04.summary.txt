@@ -1,0 +1,12 @@
+agent: opencode
+os: ubuntu-24.04 (Linux)
+home: /home/runner
+installer outcome: success
+package: opencode-ai@1.19.6
+npm prefix: /usr/local
+measured: 2026-11-30T14:46:01Z
+added paths: 11
+expected artifact: opencode on PATH
+artifact present: true (/usr/local/bin/opencode)
+NOTE: names/paths only, no content was read. No login, no launch:
+what a product writes only on first use does not appear here.

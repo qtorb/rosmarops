@@ -1,0 +1,11 @@
+/home/runner/.cache
+/home/runner/.cache/opencode
+/home/runner/.cache/opencode/bin
+/home/runner/.config/opencode
+/home/runner/.local
+/home/runner/.local/share
+/home/runner/.local/share/opencode
+/home/runner/.local/share/opencode/log
+/home/runner/.local/share/opencode/repos
+/home/runner/.local/state
+/home/runner/.local/state/opencode
