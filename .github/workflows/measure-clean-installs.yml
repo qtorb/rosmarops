@@ -269,10 +269,11 @@ jobs:
           snapshot() {
             {
               find "$HOME" \( -path "$HOME/work" -o -path "$HOME/actions-runner" -o -name node_modules -o -name .git \
-                -o -name .npm -o -path "$HOME/Library/Caches" -o -path "$HOME/Library/Logs" -o -path "$HOME/.cache/pip" \) -prune -o -print 2>/dev/null
+                -o -name .npm -o -path "$HOME/Library/Caches" -o -path "$HOME/Library/Logs" -o -path "$HOME/.cache/pip" \) -prune -o -print 2>/dev/null || true
+              # A folder find cannot read makes it exit 1; that is not a failure here.
               case "$RUNNER_OS" in
-                macOS) find "/Library/Application Support" -maxdepth 3 -print 2>/dev/null ;;
-                Linux) find /etc -maxdepth 3 -print 2>/dev/null ;;
+                macOS) find "/Library/Application Support" -maxdepth 3 -print 2>/dev/null || true ;;
+                Linux) find /etc -maxdepth 3 -print 2>/dev/null || true ;;
               esac
             } | LC_ALL=C sort
           }
