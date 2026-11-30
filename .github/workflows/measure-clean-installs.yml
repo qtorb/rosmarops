@@ -22,16 +22,32 @@
 # Installing a CLI or an extension needs no account; none of these log in.
 # A step that fails (installer offline, id changed) does not abort the matrix:
 # its artifact records the failure so the gap is visible.
+#
+# The measure-unix job (BV-323) does the same on macos-latest and ubuntu-24.04
+# for the five agents with an npm package for darwin and linux: Claude Code,
+# Codex, Gemini CLI, OpenCode (opencode-ai) and Kilo Code (@kilocode/cli). It
+# lists names under the home folder (the runner's own work folder left out),
+# and, outside it, the system folders RosmarOps reads for managed settings:
+# /etc on Linux, /Library/Application Support on macOS. The lists are compared
+# by hand with the folders internal/agentdirs and the readers resolve on each
+# system (docs/how-to/measure-clean-installs.md).
 
 name: measure-clean-installs
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      systems:
+        description: "Which runners: windows (the nine agents), unix (macOS and Linux, five npm agents) or all"
+        type: choice
+        options: [all, windows, unix]
+        default: all
 
 permissions: {}
 
 jobs:
   measure:
+    if: inputs.systems != 'unix'
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -231,6 +247,100 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: clean-install-${{ matrix.agent }}
+          path: ${{ runner.temp }}/clean-install
+          if-no-files-found: error
+          retention-days: 30
+
+  measure-unix:
+    if: inputs.systems != 'windows'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-24.04]
+        agent: [claude-code, codex, gemini-cli, opencode, kilo-code]
+    steps:
+      - name: Baseline snapshot (names only)
+        shell: bash
+        run: |
+          # Names only: find prints paths and never opens a file. The runner's
+          # work folder, caches of package managers and .git folders are left
+          # out so the diff stays legible.
+          snapshot() {
+            {
+              find "$HOME" \( -path "$HOME/work" -o -path "$HOME/actions-runner" -o -name node_modules -o -name .git \
+                -o -name .npm -o -path "$HOME/Library/Caches" -o -path "$HOME/Library/Logs" -o -path "$HOME/.cache/pip" \) -prune -o -print 2>/dev/null
+              case "$RUNNER_OS" in
+                macOS) find "/Library/Application Support" -maxdepth 3 -print 2>/dev/null ;;
+                Linux) find /etc -maxdepth 3 -print 2>/dev/null ;;
+              esac
+            } | LC_ALL=C sort
+          }
+          declare -f snapshot > "$RUNNER_TEMP/snapshot.sh"
+          snapshot > "$RUNNER_TEMP/before.txt"
+          echo "baseline paths: $(wc -l < "$RUNNER_TEMP/before.txt")"
+
+      - name: Install ${{ matrix.agent }} (no login, no launch)
+        id: install
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "${{ matrix.agent }}" in
+            claude-code) npm install -g @anthropic-ai/claude-code ;;
+            codex)       npm install -g @openai/codex ;;
+            gemini-cli)  npm install -g @google/gemini-cli ;;
+            opencode)    npm install -g opencode-ai ;;
+            kilo-code)   npm install -g @kilocode/cli ;;
+          esac
+
+      - name: After snapshot and diff (names only)
+        if: always()
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/snapshot.sh"
+          out="$RUNNER_TEMP/clean-install"
+          mkdir -p "$out"
+          snapshot > "$out/after.txt"
+          LC_ALL=C comm -13 "$RUNNER_TEMP/before.txt" "$out/after.txt" > "$out/added.txt"
+          bin=""
+          case "${{ matrix.agent }}" in
+            claude-code) bin=claude ;; codex) bin=codex ;; gemini-cli) bin=gemini ;;
+            opencode) bin=opencode ;; kilo-code) bin=kilo ;;
+          esac
+          found="$(command -v "$bin" || true)"
+          version=""
+          if [ -n "$found" ]; then
+            # The package's own version, from npm: the agent is never launched.
+            pkg=$(case "${{ matrix.agent }}" in claude-code) echo @anthropic-ai/claude-code ;; codex) echo @openai/codex ;;
+              gemini-cli) echo @google/gemini-cli ;; opencode) echo opencode-ai ;; kilo-code) echo @kilocode/cli ;; esac)
+            version="$(npm ls -g --depth=0 "$pkg" 2>/dev/null | grep -o "$pkg@[^ ]*" || true)"
+          fi
+          {
+            echo "agent: ${{ matrix.agent }}"
+            echo "os: ${{ matrix.os }} ($RUNNER_OS)"
+            echo "home: $HOME"
+            echo "installer outcome: ${{ steps.install.outcome }}"
+            echo "package: $version"
+            echo "npm prefix: $(npm prefix -g)"
+            echo "measured: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "added paths: $(wc -l < "$out/added.txt")"
+            echo "expected artifact: $bin on PATH"
+            echo "artifact present: $([ -n "$found" ] && echo "true ($found)" || echo false)"
+            echo "NOTE: names/paths only, no content was read. No login, no launch:"
+            echo "what a product writes only on first use does not appear here."
+          } > "$out/summary.txt"
+          cat "$out/summary.txt"
+          if [ -z "$found" ]; then
+            echo "MISSING: the installer left no expected artifact" >> "$out/summary.txt"
+            echo "::error::install of ${{ matrix.agent }} left no $bin on PATH"
+            exit 1
+          fi
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: clean-install-${{ matrix.agent }}-${{ matrix.os }}
           path: ${{ runner.temp }}/clean-install
           if-no-files-found: error
           retention-days: 30
