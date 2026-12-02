@@ -39,12 +39,12 @@ func TestBV317RunsOutsideSandbox(t *testing.T) {
 		{"Claude Code, status line only", knowledge.ClaudeCodeProduct, []graph.Node{agent("a", knowledge.ClaudeCodeProduct), exe("x", "/h/.claude/settings.json#/statusLine/command", "a")}, nil, false},
 		{"Claude Code, a skill's script", knowledge.ClaudeCodeProduct, []graph.Node{agent("a", knowledge.ClaudeCodeProduct), exe("x", "/h/.claude/skills/s/run.py", "a")}, nil, false},
 		{"Claude Code, nothing", knowledge.ClaudeCodeProduct, []graph.Node{agent("a", knowledge.ClaudeCodeProduct)}, nil, false},
-		{"Cursor, hooks.json", knowledge.CursorProduct, []graph.Node{agent("a", knowledge.CursorProduct), exe("x", `C:\Users\u\.cursor\hooks.json`, "a")}, nil, true},
-		{"Cursor, team hook", knowledge.CursorProduct, []graph.Node{agent("a", knowledge.CursorProduct), exe("x", "/h/.cursor/managed/team_1/hooks/pre.sh", "a")}, nil, true},
+		{"Grok Build (ex Cursor), hooks.json", knowledge.CursorProduct, []graph.Node{agent("a", knowledge.CursorProduct), exe("x", `C:\Users\u\.cursor\hooks.json`, "a")}, nil, true},
+		{"Grok Build (ex Cursor), team hook", knowledge.CursorProduct, []graph.Node{agent("a", knowledge.CursorProduct), exe("x", "/h/.cursor/managed/team_1/hooks/pre.sh", "a")}, nil, true},
 		{"Codex, local MCP server", knowledge.CodexProduct, []graph.Node{agent("a", knowledge.CodexProduct), server("s", "stdio")}, []graph.Edge{loads("a", "s")}, true},
 		{"Hermes Agent, local MCP server", knowledge.HermesProduct, []graph.Node{agent("a", knowledge.HermesProduct), server("s", "stdio")}, []graph.Edge{loads("a", "s")}, true},
 		{"another agent's server", knowledge.CodexProduct, []graph.Node{agent("a", knowledge.CodexProduct), agent("b", knowledge.ClaudeCodeProduct), server("s", "stdio")}, []graph.Edge{loads("b", "s")}, false},
-		{"Grok Build, local MCP server", knowledge.GrokBuildProduct, []graph.Node{agent("a", knowledge.GrokBuildProduct), server("s", "stdio")}, []graph.Edge{loads("a", "s")}, false},
+		{"Grok Build CLI, local MCP server", knowledge.GrokBuildProduct, []graph.Node{agent("a", knowledge.GrokBuildProduct), server("s", "stdio")}, []graph.Edge{loads("a", "s")}, false},
 	}
 	for _, c := range cases {
 		g := graph.Graph{Nodes: c.nodes, Edges: c.edges}

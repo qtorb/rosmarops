@@ -53,7 +53,7 @@ Every path the reader looks in must come from the layout (`w.layout`, through `i
 
 Tests: add a reader test next to the reader. Cline: `adapters/windows/cline_internal_test.go`, `adapters/windows/newagents_test.go`, `adapters/darwin/darwin_test.go`. A test that runs a review and then reads its output finds it with `report.DefaultReportDirIn(home)`, never `~/.rosmarops/reports`: on Linux the reports are in `~/RosmarOps`.
 
-A file an administrator puts under `/etc` (Claude Code's `/etc/claude-code/`, Cursor's `/etc/cursor/hooks.json`) is passed to the reader by the Linux platform (`adapters/linux/platform.go`), as macOS does with its own locations.
+A file an administrator puts under `/etc` (Claude Code's `/etc/claude-code/`, Grok Build (ex Cursor)'s `/etc/cursor/hooks.json`) is passed to the reader by the Linux platform (`adapters/linux/platform.go`), as macOS does with its own locations.
 
 ### 5. The shared readers
 
@@ -129,7 +129,7 @@ OpenCode and Kilo Code (ADR 0027) share their configuration model, so one reader
 
 ## An agent that keeps its approvals in the app
 
-Claude Desktop (ADR 0030) keeps its «Always allow» approvals in the app's databases, which RosmarOps never opens. Its knowledge base keeps the factory fact (it asks before each MCP tool) and the least controlled case it is scored on (its tools run without asking), as for Cursor. Its overview rows rest on `ui_mode_choice_unknown`, and its assumptions say what was not read. An administrator's managed file for such a product is read through `company.ReadAdminFile`, which checks who owns the file and its folders before reading it.
+Claude Desktop (ADR 0030) keeps its «Always allow» approvals in the app's databases, which RosmarOps never opens. Its knowledge base keeps the factory fact (it asks before each MCP tool) and the least controlled case it is scored on (its tools run without asking), as for Grok Build (ex Cursor). Its overview rows rest on `ui_mode_choice_unknown`, and its assumptions say what was not read. An administrator's managed file for such a product is read through `company.ReadAdminFile`, which checks who owns the file and its folders before reading it.
 
 An agent that is no longer maintained (Continue) is detected with its MCP servers and gets its own not-evaluated reason. It gets no knowledge base or score.
 

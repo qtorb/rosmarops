@@ -53,7 +53,7 @@ func TestFromMCP_AgentNodesHaveNames(t *testing.T) {
 		// mcp_server: the server's key in mcpServers.
 		"github": graph.AgentMCPServer, "postgres": graph.AgentMCPServer, "filesystem": graph.AgentMCPServer,
 		// ai_client: the product's display name.
-		"Cursor": graph.AgentAIClient, "Cline": graph.AgentAIClient, "Claude Code": graph.AgentAIClient,
+		"Grok Build (ex Cursor)": graph.AgentAIClient, "Cline": graph.AgentAIClient, "Claude Code": graph.AgentAIClient,
 	}
 	got := map[string]string{}
 	for _, n := range buildSample().Nodes {

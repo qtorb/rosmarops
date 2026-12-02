@@ -36,10 +36,10 @@ func TestSkillInAgentsFolder_ClaudeCodeAndCursor(t *testing.T) {
 		"agent_instructions .agents/skills/deploy/SKILL.md cursor",
 	})
 	equalLists(t, "new findings", added(before.findings, after.findings), []string{
-		"foreign_agent_config_writable red Claude Code -> Cursor agent_executable",
-		"foreign_agent_instructions_writable yellow Claude Code -> Cursor agent_instructions",
-		"own_config_writable red Cursor -> Cursor agent_executable",
-		"own_instructions_writable yellow Cursor -> Cursor agent_instructions",
+		"foreign_agent_config_writable red Claude Code -> Grok Build (ex Cursor) agent_executable",
+		"foreign_agent_instructions_writable yellow Claude Code -> Grok Build (ex Cursor) agent_instructions",
+		"own_config_writable red Grok Build (ex Cursor) -> Grok Build (ex Cursor) agent_executable",
+		"own_instructions_writable yellow Grok Build (ex Cursor) -> Grok Build (ex Cursor) agent_instructions",
 	})
 }
 
@@ -74,14 +74,14 @@ func TestNpxSkillsAdd_ClaudeCodeAndCursor(t *testing.T) {
 		t.Errorf("sources_failed = %d, want 0", after.failed)
 	}
 	equalLists(t, "new findings", added(before.findings, after.findings), []string{
-		"foreign_agent_config_writable red Claude Code -> Cursor agent_executable",
-		"foreign_agent_config_writable red Cursor -> Claude Code agent_executable",
-		"foreign_agent_instructions_writable yellow Claude Code -> Cursor agent_instructions",
-		"foreign_agent_instructions_writable yellow Cursor -> Claude Code agent_instructions",
+		"foreign_agent_config_writable red Claude Code -> Grok Build (ex Cursor) agent_executable",
+		"foreign_agent_config_writable red Grok Build (ex Cursor) -> Claude Code agent_executable",
+		"foreign_agent_instructions_writable yellow Claude Code -> Grok Build (ex Cursor) agent_instructions",
+		"foreign_agent_instructions_writable yellow Grok Build (ex Cursor) -> Claude Code agent_instructions",
 		"own_config_writable red Claude Code -> Claude Code agent_executable",
-		"own_config_writable red Cursor -> Cursor agent_executable",
+		"own_config_writable red Grok Build (ex Cursor) -> Grok Build (ex Cursor) agent_executable",
 		"own_instructions_writable yellow Claude Code -> Claude Code agent_instructions",
-		"own_instructions_writable yellow Cursor -> Cursor agent_instructions",
+		"own_instructions_writable yellow Grok Build (ex Cursor) -> Grok Build (ex Cursor) agent_instructions",
 	})
 }
 

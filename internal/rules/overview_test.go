@@ -301,12 +301,12 @@ func TestOverview_CTOCases(t *testing.T) {
 
 	// 4. insecure_none: Cursor runs commands with all the user's rights.
 	_, res = ovEvaluate(t, cases["insecure_none"])
-	if c := ovCell(t, res, "Cursor", rules.RowRunsCommands); c.Scope != rules.ScopeMachine {
+	if c := ovCell(t, res, "Grok Build (ex Cursor)", rules.RowRunsCommands); c.Scope != rules.ScopeMachine {
 		t.Errorf("insecure_none: %s/%s", c.Decider, c.Scope)
 	}
 	_, res = ovEvaluate(t, cases["default"])
-	if c := ovCell(t, res, "Cursor", rules.RowRunsCommands); c.Decider != rules.DeciderModel || c.Scope != rules.ScopeSandbox || !c.Assumed {
-		t.Errorf("Cursor's sandbox: %+v", c)
+	if c := ovCell(t, res, "Grok Build (ex Cursor)", rules.RowRunsCommands); c.Decider != rules.DeciderModel || c.Scope != rules.ScopeSandbox || !c.Assumed {
+		t.Errorf("Grok Build (ex Cursor)'s sandbox: %+v", c)
 	}
 
 	// 5. No roots: acceptEdits is same_project (a synthetic root).
@@ -344,9 +344,9 @@ func TestOverview_ModelProvider(t *testing.T) {
 		!reflect.DeepEqual(c.Data.Assumptions, []string{rules.AssumeSessionEnvNotReadable}) {
 		t.Errorf("default: %+v", c)
 	}
-	if c := ovCell(t, res, "Cursor", rules.RowModelProvider); c.Data.Recipient != rules.RecipientVendorBackend || c.Assumed ||
+	if c := ovCell(t, res, "Grok Build (ex Cursor)", rules.RowModelProvider); c.Data.Recipient != rules.RecipientVendorBackend || c.Assumed ||
 		c.Data.ByoKeyStillRouted == nil || !*c.Data.ByoKeyStillRouted {
-		t.Errorf("Cursor: %+v", c)
+		t.Errorf("Grok Build (ex Cursor): %+v", c)
 	}
 	env := func(k, v string) []platform.EnvVar {
 		return []platform.EnvVar{{Key: k, Value: secrets.NewSecretValue(v)}}

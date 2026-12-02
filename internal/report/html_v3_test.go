@@ -68,9 +68,9 @@ func TestRenderHTML_TwoScores(t *testing.T) {
 	v = cloneV2(v)
 	cc := v.Index.Agents[0]
 	low := *cc.Value - 5
-	cursor := index.AgentIndex{Agent: "Cursor", AgentID: "agent_client_cursor", Score: index.Score{Value: &low, Band: index.BandExposed}}
+	cursor := index.AgentIndex{Agent: "Grok Build (ex Cursor)", AgentID: "agent_client_cursor", Score: index.Score{Value: &low, Band: index.BandExposed}}
 	v.Index.Agents = append(v.Index.Agents, cursor)
-	v.Index.Scope.Evaluated = []string{"Claude Code", "Cursor"}
+	v.Index.Scope.Evaluated = []string{"Claude Code", "Grok Build (ex Cursor)"}
 	v.Index.Scope.NotEvaluated = nil
 	// The machine score is the worst agent's (I5), as index.Compute sets it:
 	// the sheet's big score (BV-236 §1).
@@ -87,8 +87,8 @@ func TestRenderHTML_TwoScores(t *testing.T) {
 		}
 		// BV-236 §1: the agent · band line (.sagent) is gone; the sheet's
 		// score label names the agent that sets it.
-		if !strings.Contains(sheetLabel(page), "Cursor") {
-			t.Errorf("%s: the score's label is not Cursor's: %q", lang, sheetLabel(page))
+		if !strings.Contains(sheetLabel(page), "Grok Build (ex Cursor)") {
+			t.Errorf("%s: the score's label is not Grok Build (ex Cursor)'s: %q", lang, sheetLabel(page))
 		}
 		// What we don't know left the HTML (v3 §17.1): the .ai.md keeps a
 		// paragraph per agent; the HTML has the assumptions' window.
@@ -96,7 +96,7 @@ func TestRenderHTML_TwoScores(t *testing.T) {
 		visible := regexp.MustCompile(`(?s)<template id="ai-export">.*?</template>`).ReplaceAllString(page, "")
 		for _, p := range []string{
 			cat.Text("html.unknown.body", map[string]string{"agent": "Claude Code"}),
-			cat.Text("html.unknown.body.cursor", map[string]string{"agent": "Cursor"}),
+			cat.Text("html.unknown.body.cursor", map[string]string{"agent": "Grok Build (ex Cursor)"}),
 		} {
 			if !strings.Contains(ai, p) || strings.Contains(visible, htmlEscape(p)) {
 				t.Errorf("%s: paragraph %q not in the .ai.md only", lang, p)
@@ -105,7 +105,7 @@ func TestRenderHTML_TwoScores(t *testing.T) {
 		if !strings.Contains(page, `<li>`+htmlEscape(cat.Text("html.assume.claude-code", nil))+`</li>`) {
 			t.Errorf("%s: no assumptions line of Claude Code", lang)
 		}
-		if !strings.Contains(page, `<template id="card-txt">`) || !strings.Contains(page, htmlEscape(" · Cursor · "+strconv.Itoa(low)+"/100")) {
+		if !strings.Contains(page, `<template id="card-txt">`) || !strings.Contains(page, htmlEscape(" · Grok Build (ex Cursor) · "+strconv.Itoa(low)+"/100")) {
 			t.Errorf("%s: the card is not the lowest score's", lang)
 		}
 	}

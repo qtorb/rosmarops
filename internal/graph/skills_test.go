@@ -77,6 +77,6 @@ func TestAddSkills_PerAgentResources(t *testing.T) {
 		failed = append(failed, sf.Path)
 	}
 	if strings.Join(failed, ",") != "/src/app/.cursor/skills/linked" {
-		t.Errorf("sources_failed = %q, want only Cursor's", failed)
+		t.Errorf("sources_failed = %q, want only Grok Build (ex Cursor)'s", failed)
 	}
 }

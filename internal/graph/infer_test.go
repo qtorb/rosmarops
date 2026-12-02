@@ -301,7 +301,7 @@ func TestInfer_AcceptEditsWritesCursorRules(t *testing.T) {
 	}
 	for _, n := range g.Nodes {
 		if n.ID == cursorClient && n.Platform != "cursor" {
-			t.Fatalf("the rule configures %s, not Cursor", n.Platform)
+			t.Fatalf("the rule configures %s, not Grok Build (ex Cursor)", n.Platform)
 		}
 	}
 	for _, e := range edgesTo(es, graph.EdgeWritesConfigOf, cursorRule) {
@@ -310,7 +310,7 @@ func TestInfer_AcceptEditsWritesCursorRules(t *testing.T) {
 		}
 	}
 	if cursorRes == "" {
-		t.Fatal("no Cursor rule resource")
+		t.Fatal("no Grok Build (ex Cursor) rule resource")
 	}
 }
 

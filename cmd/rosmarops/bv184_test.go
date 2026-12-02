@@ -54,7 +54,7 @@ func TestBV184_ConsoleFindingLine(t *testing.T) {
 			t.Errorf("new line %q lacks %q", line, want)
 		}
 	}
-	dis := report.FindingCard{Severity: "yellow", Title: "Writable config", Since: "25 Oct", Agent: "Cursor", Group: report.CardGroupDismissed}
+	dis := report.FindingCard{Severity: "yellow", Title: "Writable config", Since: "25 Oct", Agent: "Grok Build (ex Cursor)", Group: report.CardGroupDismissed}
 	line = consoleFindingLine(2, dis, cat)
 	if !strings.Contains(line, cat.Text("findings.console.dismissed", nil)) {
 		t.Errorf("dismissed line %q lacks the dismissed mark", line)

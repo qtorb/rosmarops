@@ -27,13 +27,13 @@ const (
 var clientDisplayNames = map[string]string{
 	"claude-code":    "Claude Code",
 	"cline":          "Cline",
-	"cursor":         "Cursor",
+	"cursor":         "Grok Build (ex Cursor)",
 	"github-copilot": "GitHub Copilot", // BV-140: scored ai_client in VS Code
 	"grok-bot":       "Grok Bot",       // BV-248: declared by the person
 
 	// Detected and not evaluated (decision 2026-10-27, agentes nuevos, N1).
 	agentdirs.Codex:            "Codex",
-	agentdirs.GrokBuild:        "Grok Build",
+	agentdirs.GrokBuild:        "Grok Build CLI",
 	agentdirs.Antigravity:      "Antigravity",     // App and IDE, detected only (BV-140, decision 2)
 	agentdirs.AntigravityCLI:   "Antigravity CLI", // BV-140: the CLI, scored
 	agentdirs.GeminiCLI:        "Gemini CLI",      // BV-193: scored (CTO-22 decision 2)

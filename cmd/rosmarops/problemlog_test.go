@@ -123,7 +123,7 @@ func TestSummaryConfigUnreadableWithoutAgent(t *testing.T) {
 			t.Errorf("%s: %q", lang, none)
 		}
 		named := summaryOf(cat, problems.Entry{Code: problems.ConfigUnreadable, Agent: "cursor"})
-		if !strings.Contains(named, "Cursor") || strings.Contains(named, "{") {
+		if !strings.Contains(named, "Grok Build (ex Cursor)") || strings.Contains(named, "{") {
 			t.Errorf("%s: %q", lang, named)
 		}
 	}

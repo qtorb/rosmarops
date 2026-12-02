@@ -365,6 +365,6 @@ func TestProductDefaults_OnlyForClaudeCodeClients(t *testing.T) {
 	}
 	f := graph.ProductDefaults([]graph.Node{{ID: "agent_client_x", Kind: graph.KindAgent, Type: graph.AgentAIClient, Platform: "cursor"}}, base)
 	if len(f.Nodes) != 0 {
-		t.Errorf("Cursor got Claude Code defaults: %+v", f.Nodes)
+		t.Errorf("Grok Build (ex Cursor) got Claude Code defaults: %+v", f.Nodes)
 	}
 }

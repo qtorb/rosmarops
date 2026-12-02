@@ -201,12 +201,12 @@ func TestRenderHTML_SinceColumn(t *testing.T) {
 		switch a.Agent {
 		case "Claude Code":
 			ccNow = *a.Value
-		case "Cursor":
+		case "Grok Build (ex Cursor)":
 			cuNow = *a.Value
 		}
 	}
 	if cuNow == 29 {
-		t.Fatal("Cursor's score did not change: test would be vacuous")
+		t.Fatal("Grok Build (ex Cursor)'s score did not change: test would be vacuous")
 	}
 	v = twoAgentsAfter(t, ccNow, 29)
 	for _, c := range []struct {
@@ -236,9 +236,9 @@ func TestRenderHTML_SinceColumn(t *testing.T) {
 			if !strings.Contains(col, `<p>`+line+`</p>`) {
 				t.Errorf("%s %s: no %q in\n%s", c.name, lang, line, col)
 			}
-			cursor := esc("html.since.score", map[string]string{"agent": "Cursor", "prev": "29", "now": strconv.Itoa(cuNow)})
+			cursor := esc("html.since.score", map[string]string{"agent": "Grok Build (ex Cursor)", "prev": "29", "now": strconv.Itoa(cuNow)})
 			if !strings.Contains(col, cursor) {
-				t.Errorf("%s %s: no Cursor score line", c.name, lang)
+				t.Errorf("%s %s: no Grok Build (ex Cursor) score line", c.name, lang)
 			}
 			if strings.Contains(col, ">"+htmlEscape("Claude Code")) || regexp.MustCompile(`\d+ → \d+ → \d+`).MatchString(col) {
 				t.Errorf("%s %s: a line for the unchanged agent, or a series:\n%s", c.name, lang, col)

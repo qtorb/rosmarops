@@ -209,7 +209,7 @@ func TestRenderHTML_CursorTemplateEither(t *testing.T) {
 		cat, _ := catalog.Load(lang)
 		page := renderHTML(t, lang, v)
 		want := `<p class="r3-tpl-fixes">` + htmlEscape(cat.Text("html.r3.tpl.in_use", map[string]string{
-			"template": cat.Text("html.r3.tpl.cursor_either", nil), "agent": "Cursor",
+			"template": cat.Text("html.r3.tpl.cursor_either", nil), "agent": "Grok Build (ex Cursor)",
 		})) + `</p>`
 		if !strings.Contains(page, want) {
 			t.Errorf("%s: block 3 is not %q", lang, want)
@@ -217,7 +217,7 @@ func TestRenderHTML_CursorTemplateEither(t *testing.T) {
 		pill := ` <span class="r3-pill green">` + htmlEscape(cat.Text("html.tpl.in_use_pill", nil)) + `</span></h4>`
 		for _, id := range []string{profiles.P0, profiles.P1} {
 			if !strings.Contains(page, `<h4>`+htmlEscape(cat.Text("cc.name."+id, nil))+pill) {
-				t.Errorf("%s: Cursor's %s card has no «In use» pill", lang, id)
+				t.Errorf("%s: Grok Build (ex Cursor)'s %s card has no «In use» pill", lang, id)
 			}
 		}
 	}

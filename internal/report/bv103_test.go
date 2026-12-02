@@ -65,21 +65,21 @@ func TestBV103_ExecutableTitleDiffersFromConfig(t *testing.T) {
 	// with the id/rule/severity unchanged.
 	var foreignTypes, ownTypes []string
 	for _, f := range v.Findings {
-		if f.Rule == rules.RuleForeignAgentConfigWritable && f.Params.Agent == "Claude Code" && f.Params.TargetAgent == "Cursor" {
+		if f.Rule == rules.RuleForeignAgentConfigWritable && f.Params.Agent == "Claude Code" && f.Params.TargetAgent == "Grok Build (ex Cursor)" {
 			foreignTypes = append(foreignTypes, f.Params.ResourceType)
 			if f.Severity != rules.SeverityRed {
 				t.Errorf("foreign %s severity %s, want red", f.Params.ResourceType, f.Severity)
 			}
 		}
-		if f.Rule == rules.RuleOwnConfigWritable && f.Params.Agent == "Cursor" {
+		if f.Rule == rules.RuleOwnConfigWritable && f.Params.Agent == "Grok Build (ex Cursor)" {
 			ownTypes = append(ownTypes, f.Params.ResourceType)
 		}
 	}
 	if !has(foreignTypes, graph.ResourceAgentConfig) || !has(foreignTypes, graph.ResourceAgentExecutable) {
-		t.Fatalf("want both a config and an executable foreign finding on Cursor, got %v", foreignTypes)
+		t.Fatalf("want both a config and an executable foreign finding on Grok Build (ex Cursor), got %v", foreignTypes)
 	}
 	if !has(ownTypes, graph.ResourceAgentConfig) || !has(ownTypes, graph.ResourceAgentExecutable) {
-		t.Fatalf("want both a config and an executable own finding on Cursor, got %v", ownTypes)
+		t.Fatalf("want both a config and an executable own finding on Grok Build (ex Cursor), got %v", ownTypes)
 	}
 
 	for _, lang := range []string{"en", "es"} {
@@ -87,8 +87,8 @@ func TestBV103_ExecutableTitleDiffersFromConfig(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		foreign := map[string]string{"agent": "Claude Code", "target_agent": "Cursor"}
-		own := map[string]string{"agent": "Cursor"}
+		foreign := map[string]string{"agent": "Claude Code", "target_agent": "Grok Build (ex Cursor)"}
+		own := map[string]string{"agent": "Grok Build (ex Cursor)"}
 
 		md := report.RenderV2Markdown(v, cat, time.UTC)
 		html := renderHTML(t, lang, v)

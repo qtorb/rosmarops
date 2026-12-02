@@ -43,23 +43,23 @@ func TestBuildV2_CursorEvaluated(t *testing.T) {
 	// report.v2 (RenderV2JSON validates before returning).
 	js, err := report.RenderV2JSON(v)
 	if err != nil {
-		t.Fatalf("report with Cursor's action: %v", err)
+		t.Fatalf("report with Grok Build (ex Cursor)'s action: %v", err)
 	}
 	if !strings.Contains(string(js), `"code": "sandbox_read_boundary_workspace"`) && !strings.Contains(string(js), `"code":"sandbox_read_boundary_workspace"`) {
 		t.Error("no sandbox_read_boundary_workspace action — test would be vacuous")
 	}
 	cursorFindings := 0
 	for _, f := range v.Findings {
-		if f.Params.Agent == "Cursor" {
+		if f.Params.Agent == "Grok Build (ex Cursor)" {
 			cursorFindings++
 		}
 	}
 	if cursorFindings == 0 {
-		t.Error("no Cursor finding")
+		t.Error("no Grok Build (ex Cursor) finding")
 	}
-	low, high := "Claude Code", "Cursor" // a tie goes by name: Claude Code first
-	if scores["Cursor"] < scores["Claude Code"] {
-		low, high = "Cursor", "Claude Code"
+	low, high := "Claude Code", "Grok Build (ex Cursor)" // a tie goes by name: Claude Code first
+	if scores["Grok Build (ex Cursor)"] < scores["Claude Code"] {
+		low, high = "Grok Build (ex Cursor)", "Claude Code"
 	}
 	for _, lang := range []string{"en", "es"} {
 		cat, _ := catalog.Load(lang)
@@ -81,8 +81,8 @@ func TestBuildV2_CursorEvaluated(t *testing.T) {
 		if other := htmlEscape(cat.Text("html.step.1.other", map[string]string{"agent": high, "score": strconv.Itoa(scores[high]), "band": cat.Text("band."+band, nil)})); !strings.Contains(page, other) {
 			t.Errorf("%s: no line %q", lang, other)
 		}
-		if !strings.Contains(page, htmlEscape(cat.Text("html.unknown.body.cursor", map[string]string{"agent": "Cursor"}))) {
-			t.Errorf("%s: no Cursor paragraph", lang)
+		if !strings.Contains(page, htmlEscape(cat.Text("html.unknown.body.cursor", map[string]string{"agent": "Grok Build (ex Cursor)"}))) {
+			t.Errorf("%s: no Grok Build (ex Cursor) paragraph", lang)
 		}
 	}
 }

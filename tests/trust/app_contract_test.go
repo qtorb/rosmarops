@@ -79,7 +79,7 @@ func TestAppSpaceViewContract(t *testing.T) {
 		mod  func(*pipeline.Input)
 	}{
 		{"R2-todos at factory", nil},
-		{"R2-todos with Cursor and Grok Bot declared and Hermes's gateway on", alwaysOn},
+		{"R2-todos with Grok Build (ex Cursor) and Grok Bot declared and Hermes's gateway on", alwaysOn},
 	}
 	seen := map[string]bool{}
 	for _, c := range cases {
@@ -143,7 +143,7 @@ func TestAppSpaceViewContract(t *testing.T) {
 		}
 	}
 	if declaredAgents < 2 {
-		t.Errorf("the packages carry declared for %d agents, want Cursor and Grok Bot (2)", declaredAgents)
+		t.Errorf("the packages carry declared for %d agents, want Grok Build (ex Cursor) and Grok Bot (2)", declaredAgents)
 	}
 	for _, k := range []string{"orders", "always_on", "acts_without_you"} {
 		if !seen[k] {

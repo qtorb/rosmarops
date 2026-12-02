@@ -30,7 +30,7 @@ var cursorSources = map[string]bool{
 func TestCursor_LoadsStrictlyWithSources(t *testing.T) {
 	b, err := knowledge.Cursor()
 	if err != nil {
-		t.Fatalf("Cursor: %v", err)
+		t.Fatalf("Grok Build (ex Cursor): %v", err)
 	}
 	if b.Product != knowledge.CursorProduct || b.Version != knowledge.CursorVersion {
 		t.Errorf("product/version %q/%q", b.Product, b.Version)
@@ -78,7 +78,7 @@ func TestCursor_LoadsStrictlyWithSources(t *testing.T) {
 	}
 	cc, _ := knowledge.ClaudeCode()
 	if !reflect.DeepEqual(b.CodeLaunchers, cc.CodeLaunchers) || len(b.CodeLaunchers) == 0 {
-		t.Error("Cursor does not reuse the signed launcher table")
+		t.Error("Grok Build (ex Cursor) does not reuse the signed launcher table")
 	}
 }
 

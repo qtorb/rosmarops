@@ -44,7 +44,7 @@ func TestAskDeclared_Cursor(t *testing.T) {
 	if _, ok := got["c2_allowlist"]; ok {
 		t.Errorf("Enter stored an answer: %v", got)
 	}
-	if strings.Count(out, "En Cursor, Settings > Agents > Approvals & Execution: ¿qué Run mode tienes?") != 2 {
+	if strings.Count(out, "En Grok Build (ex Cursor), Settings > Agents > Approvals & Execution: ¿qué Run mode tienes?") != 2 {
 		t.Errorf("an invalid answer did not ask again:\n%s", out)
 	}
 	if st.Declared[declared.Cursor].KnowledgeVersion != knowledge.CursorVersion || st.Declared[declared.Cursor].AnsweredAt != "2026-11-16T10:00:00Z" {
@@ -97,7 +97,7 @@ func TestBV248_Literals(t *testing.T) {
 	lit := map[string][2]string{
 		"decl.entry":                            {"RosmarOps can't read some of {agent}'s settings: they live inside the app. Answer {n} questions to sharpen its score. What you answer shows in the report as «declared by you». If you press Enter without typing anything, the least controlled case is assumed.", "RosmarOps no puede leer algunos ajustes de {agent}: viven dentro de la aplicación. Contesta {n} preguntas para afinar su nota. Lo que contestes sale en el informe como «declarado por ti». Si pulsas Enter sin escribir nada, se supone el caso que menos controla."},
 		"decl.unknown":                          {"I don't know", "No lo sé"},
-		"decl.c1_run_mode.q":                    {"In Cursor, Settings > Agents > Approvals & Execution: which Run mode do you have?", "En Cursor, Settings > Agents > Approvals & Execution: ¿qué Run mode tienes?"},
+		"decl.c1_run_mode.q":                    {"In Grok Build (ex Cursor), Settings > Agents > Approvals & Execution: which Run mode do you have?", "En Grok Build (ex Cursor), Settings > Agents > Approvals & Execution: ¿qué Run mode tienes?"},
 		"decl.c2_allowlist.q":                   {"Which commands are on your list on that screen? Pick the most open one you have.", "¿Qué órdenes hay en tu lista de esa pantalla? Elige la más abierta que tengas."},
 		"decl.c2_allowlist.empty":               {"The list is empty", "La lista está vacía"},
 		"decl.c2_allowlist.no_reads":            {"Only commands that don't read files or go online (for example, git status or npm test)", "Solo órdenes que no leen ficheros ni salen a internet (por ejemplo, git status o npm test)"},

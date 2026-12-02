@@ -96,7 +96,7 @@ func TestSvMachineFindingUsesLowestScoredAgent(t *testing.T) {
 		mk("Codex", "a_codex", 21, 25, 25),
 		mk("Cline", "a_cline", 24, 28, 28),
 		mk("Claude Code", "a_claude", 8, 9, 9), // the lowest: the report's agent
-		mk("Cursor", "a_cursor", 31, 33, 33),
+		mk("Grok Build (ex Cursor)", "a_cursor", 31, 33, 33),
 		mk("Gemini CLI", "a_gemini", 76, 80, 80),
 	}
 	v := V2{

@@ -40,7 +40,7 @@ func TestBV317SandboxOutside(t *testing.T) {
 			cell := ovc(rules.DeciderYou, c.scope, rules.OriginConfigured)
 			v := ovReport(t, map[string]rules.OverviewCell{rules.RowRunsCommands: cell}, nil, func(v *report.V2) {
 				for i := range v.AgentsOverview {
-					if v.AgentsOverview[i].Agent != "Cursor" && v.AgentsOverview[i].Evaluated {
+					if v.AgentsOverview[i].Agent != "Grok Build (ex Cursor)" && v.AgentsOverview[i].Evaluated {
 						v.AgentsOverview[i].RunsOutsideSandbox = c.outside
 					}
 				}

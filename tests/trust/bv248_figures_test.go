@@ -96,7 +96,7 @@ func TestBV248_CursorFigures(t *testing.T) {
 		// CTO-56 measured «no answer» with a permissions.json present: the
 		// file is a configuration Run Everything writes (own_config_writable).
 		{"no answer, permissions.json", nil, true, 27, "exposed"},
-		{"no answer, no Cursor file", nil, false, 31, "exposed"},
+		{"no answer, no Grok Build (ex Cursor) file", nil, false, 31, "exposed"},
 	}
 	for _, c := range cases {
 		v := r2CursorWith(t, c.answers, c.perm)
@@ -127,7 +127,7 @@ func TestBV248_CursorP0InContext(t *testing.T) {
 	got, band, _ := r2AgentIndexID(t, single, "cursor")
 	a := classOfSingle(t, single, "cursor", func(in *pipeline.Input) { in.Cursor.Declared = p0 })
 	if got != 77 || band != "open_gaps" || a.Class != "C" || a.F == nil || *a.F != 0.5 {
-		t.Errorf("Cursor with P0: %d (%s) class %s F %v, want 77 open_gaps C 0.5", got, band, a.Class, a.F)
+		t.Errorf("Grok Build (ex Cursor) with P0: %d (%s) class %s F %v, want 77 open_gaps C 0.5", got, band, a.Class, a.F)
 	}
 }
 
@@ -157,7 +157,7 @@ func TestBV248_R2AllFigures(t *testing.T) {
 func TestBV248_CursorProfiles(t *testing.T) {
 	v := r2CursorWith(t, declared.Factory(declared.Cursor), false)
 	for _, a := range v.Index.Agents {
-		if a.Agent != "Cursor" {
+		if a.Agent != "Grok Build (ex Cursor)" {
 			continue
 		}
 		if len(a.Profiles) != 2 {
@@ -168,9 +168,9 @@ func TestBV248_CursorProfiles(t *testing.T) {
 			if p.Letter.Class != nil {
 				c = *p.Letter.Class
 			}
-			t.Logf("Cursor %s: %d %s", p.Profile, p.Value, c)
+			t.Logf("Grok Build (ex Cursor) %s: %d %s", p.Profile, p.Value, c)
 			if p.Value != 77 {
-				t.Errorf("Cursor %s: %d %s, want 77", p.Profile, p.Value, c)
+				t.Errorf("Grok Build (ex Cursor) %s: %d %s, want 77", p.Profile, p.Value, c)
 			}
 		}
 	}

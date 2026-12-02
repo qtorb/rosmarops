@@ -470,7 +470,7 @@ func TestNoSecretInGraph(t *testing.T) {
 	if !allowCap {
 		t.Fatal("the terminalAllowlist entry did not become a capability — permissions.json not read")
 	}
-	for name, v := range map[string]string{"Cursor allowlist token": fakeCursorAllowToken, "Cursor envFile token": fakeCursorEnvFileToken} {
+	for name, v := range map[string]string{"Grok Build (ex Cursor) allowlist token": fakeCursorAllowToken, "Grok Build (ex Cursor) envFile token": fakeCursorEnvFileToken} {
 		if strings.Contains(string(out), v) || strings.Contains(string(out), v[4:len(v)-4]) {
 			t.Errorf("graph.v2.json contains the %s", name)
 		}

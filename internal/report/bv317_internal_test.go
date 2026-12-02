@@ -22,7 +22,7 @@ func TestBV317FoldedTitles(t *testing.T) {
 	for _, lang := range []string{"en", "es"} {
 		cat, _ := catalog.Load(lang)
 		var fs []rules.Finding
-		for _, a := range []string{"Cline", "Codex", "Cursor", "Gemini"} {
+		for _, a := range []string{"Cline", "Codex", "Grok Build (ex Cursor)", "Gemini"} {
 			fs = append(fs, ownFinding(rules.RuleOwnInstructionsWritable, a, yellow, graph.ResourceAgentInstructions))
 			fs = append(fs, ownFinding(rules.RuleOwnConfigWritable, a, yellow, graph.ResourceAgentConfig))
 			fs = append(fs, ownFinding(rules.RuleActsWithoutYou, a, yellow, "hook"))

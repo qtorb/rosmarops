@@ -17,17 +17,17 @@ The ids are `P0` to `P3`, as the report names them. Their names are catalog text
 | Claude Code | P0, P1 (block for `~/.claude/settings.json`) | `p0JSON`, `p1JSON` in `internal/profiles/profiles.go` | yes, on every system |
 | Claude Code | P2 (user block only: it has had no project block since BV-254) | `p2JSON` in `internal/profiles/profiles.go` | yes, on macOS and Linux only (`MeasuredOn`) |
 | Claude Code | P3 (launch command) | `p3Command` in `internal/profiles/profiles.go` | no |
-| Grok Build | P0, P1, P3 | `grokP0`, `grokP1`, `grokP3` in `internal/profiles/guided.go` | no (guided) |
-| Grok Build | P2 (P1 with the `strict` sandbox) | `grokP2` in `internal/profiles/guided.go` | yes, on macOS and Linux |
-| Cursor | P0, P1 (`~/.cursor/sandbox.json`) | `cursorBlock` in `internal/profiles/guided.go` | yes, as declared answers: `DeclaredProfiles` in `internal/pipeline/profile.go` |
+| Grok Build CLI | P0, P1, P3 | `grokP0`, `grokP1`, `grokP3` in `internal/profiles/guided.go` | no (guided) |
+| Grok Build CLI | P2 (P1 with the `strict` sandbox) | `grokP2` in `internal/profiles/guided.go` | yes, on macOS and Linux |
+| Grok Build (ex Cursor) | P0, P1 (`~/.cursor/sandbox.json`) | `cursorBlock` in `internal/profiles/guided.go` | yes, as declared answers: `DeclaredProfiles` in `internal/pipeline/profile.go` |
 | Grok Bot | «Only the cloud», «With your computer» | `DeclaredProfiles` in `internal/pipeline/profile.go` | yes, as declared answers |
-| Claude Code, Grok Build | «Try it just this once» session commands | `internal/profiles/session.go` | no |
+| Claude Code, Grok Build CLI | «Try it just this once» session commands | `internal/profiles/session.go` | no |
 
 How a measured template is measured:
 
 - Claude Code: `profiles.Apply` adds the block to the person's Claude Code user settings, the way Claude Code merges a pasted block. `pipeline.Profile` runs the whole graph again with it.
-- Grok Build P2: `profiles.GrokApply` adds the block to the user `config.toml`. Its rules are written twice: in the TOML text and in `grokP1Rules`. They must match.
-- Cursor and Grok Bot: `pipeline.DeclaredProfile` replaces the person's answers with the template's answers ([declared answers](../decisions/0017-declared-answers.md)).
+- Grok Build CLI P2: `profiles.GrokApply` adds the block to the user `config.toml`. Its rules are written twice: in the TOML text and in `grokP1Rules`. They must match.
+- Grok Build (ex Cursor) and Grok Bot: `pipeline.DeclaredProfile` replaces the person's answers with the template's answers ([declared answers](../decisions/0017-declared-answers.md)).
 
 ## Steps
 
@@ -39,13 +39,13 @@ Edit the constant in `internal/profiles/profiles.go` or `internal/profiles/guide
 
 For Claude Code, `Permissions` decodes the block with the `block` and `sandboxBlock` structs in `internal/profiles/profiles.go`, and `Apply` puts it on the settings scan. A key those structs do not decode is copied to the person but **not measured**. If you add such a key and it matters for the score, decode it and apply it.
 
-For Grok Build P2, update `grokP1Rules` or `GrokApply` to match the TOML. `TestGrokP2BlockIsWhatIsMeasured` (`adapters/windows/grok_profile_test.go`) reads the TOML with the real reader and compares it with what `GrokApply` measures.
+For Grok Build CLI P2, update `grokP1Rules` or `GrokApply` to match the TOML. `TestGrokP2BlockIsWhatIsMeasured` (`adapters/windows/grok_profile_test.go`) reads the TOML with the real reader and compares it with what `GrokApply` measures.
 
-For Cursor or Grok Bot, change the answers in `DeclaredProfiles`, and the text in `cursorBlock` if it changes.
+For Grok Build (ex Cursor) or Grok Bot, change the answers in `DeclaredProfiles`, and the text in `cursorBlock` if it changes.
 
 ### 3. Update the hand-written copy in the integration tests
 
-`tests/integration/` keeps its own copy of the Claude Code P0 and P1 permissions (and the Grok Build P0 and P1 rules), and a test checks that the blocks the report copies are the ones it measured. Search for it with `grep -rn 'Bash(npm run lint)' tests/integration/` and make the same change.
+`tests/integration/` keeps its own copy of the Claude Code P0 and P1 permissions (and the Grok Build CLI P0 and P1 rules), and a test checks that the blocks the report copies are the ones it measured. Search for it with `grep -rn 'Bash(npm run lint)' tests/integration/` and make the same change.
 
 ### 4. Recompute the figures
 
@@ -67,7 +67,7 @@ Give the new figures to the owner. When they sign them, update the pins in those
 
 ### 5. Check coherence
 
-`TestCoherenceSister` (`tests/trust/`) measures every measured template on every system, plus Cursor's and Grok Bot's answer grids and Claude Code's modes, and checks that each class is one the band allows (`exposure.AllowedClasses`). There is no tolerance and no exception list. `TestExposureClassCoherentWithFactoryBand` checks the same for the factory scores.
+`TestCoherenceSister` (`tests/trust/`) measures every measured template on every system, plus Grok Build (ex Cursor)'s and Grok Bot's answer grids and Claude Code's modes, and checks that each class is one the band allows (`exposure.AllowedClasses`). There is no tolerance and no exception list. `TestExposureClassCoherentWithFactoryBand` checks the same for the factory scores.
 
 `TestCoherenceSister` is long and skips under `-short`; run it without `-short`. If it fails, the template's score and class disagree. Do not loosen the test; report the case to the owner.
 

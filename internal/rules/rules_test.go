@@ -208,7 +208,7 @@ func TestEvaluate_RealShape(t *testing.T) {
 		// The two Supabase keys of dashboard/.env.local are one finding
 		// (BV-39); its label is one of the two high keys.
 		"",
-		"foreign_agent_config_writable red medium  Cursor",
+		"foreign_agent_config_writable red medium  Grok Build (ex Cursor)",
 		"own_instructions_writable yellow medium  agent_instructions",
 		"cred_read_and_send yellow medium any_project openai",
 	}
@@ -601,17 +601,17 @@ func TestIndex_RealShape(t *testing.T) {
 		without[summary(f)[:strings.Index(summary(f)+" ", " ")]+" "+f.Params.Service+f.Params.TargetAgent+f.Params.ResourceType] = strconv.FormatFloat(w.Weight, 'f', -1, 64) + "→" + strconv.Itoa(w.Without)
 	}
 	want := map[string]string{
-		"cred_read_and_send supabase":                      "30→35",
-		"foreign_agent_config_writable Cursoragent_config": "15→31",
-		"cred_read_and_send openai":                        "12→30",
-		"own_instructions_writable agent_instructions":     "4→28",
+		"cred_read_and_send supabase":                                      "30→35",
+		"foreign_agent_config_writable Grok Build (ex Cursor)agent_config": "15→31",
+		"cred_read_and_send openai":                                        "12→30",
+		"own_instructions_writable agent_instructions":                     "4→28",
 	}
 	if !reflect.DeepEqual(without, want) {
 		t.Errorf("weights %v, want %v", without, want)
 	}
 	// Cursor is present and not evaluated: no machine score.
 	if idx.Machine.Value != nil || idx.Machine.Unavailable != index.ReasonAgentsNotEvaluated ||
-		!reflect.DeepEqual(idx.Scope.NotEvaluated, []string{"Cursor"}) {
+		!reflect.DeepEqual(idx.Scope.NotEvaluated, []string{"Grok Build (ex Cursor)"}) {
 		t.Errorf("machine %+v scope %+v", idx.Machine, idx.Scope)
 	}
 }

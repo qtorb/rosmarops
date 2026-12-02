@@ -80,7 +80,7 @@ func TestRenderHTML_CodexAndGrokEvaluated(t *testing.T) {
 
 	for _, lang := range []string{"en", "es"} {
 		html := renderHTML(t, lang, v)
-		for _, agent := range []string{"Codex", "Grok Build"} {
+		for _, agent := range []string{"Codex", "Grok Build CLI"} {
 			if !strings.Contains(html, agent) {
 				t.Errorf("%s: the report does not mention %s", lang, agent)
 			}

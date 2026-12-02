@@ -118,7 +118,7 @@ func TestNoise_RealCase(t *testing.T) {
 	if v.TestData.Count != 4 || len(v.TestData.Files) != 4 {
 		t.Fatalf("test data %+v", v.TestData)
 	}
-	if !readers["Claude Code"] || !readers["Cursor"] {
+	if !readers["Claude Code"] || !readers["Grok Build (ex Cursor)"] {
 		t.Fatalf("the service_role key is not within both agents' reach: %v", readers)
 	}
 	// report.v2.json carries no test data.
@@ -145,7 +145,7 @@ func TestNoise_RealCase(t *testing.T) {
 		if n := strings.Count(flow, want); n != 1 {
 			t.Errorf("%s: %d rows %q", lang, n, want)
 		}
-		for _, a := range []string{"Claude Code", "Cursor"} {
+		for _, a := range []string{"Claude Code", "Grok Build (ex Cursor)"} {
 			single := htmlEscape(cat.Text("html.f.cred.title", map[string]string{"cred_name": cat.Text("html.cred.supabase.service_role.name", nil), "agent": a}))
 			if strings.Contains(page, `<span class="t">`+single+`</span>`) {
 				t.Errorf("%s: a row of %s alone", lang, a)
@@ -363,7 +363,7 @@ func TestNoise_Wording(t *testing.T) {
 			t.Errorf("%s: header %q", lang, head)
 		}
 		// BV-236 §1: the sheet replaces step 1; the scale line (html.index.scale) is no longer in the HTML.
-		if all := htmlEscape(cat.Text("html.step.1.coverage.all", map[string]string{"evaluated": listNames(cat, []string{"Claude Code", "Cursor"})})); !strings.Contains(page, "<p>"+all+"</p>") {
+		if all := htmlEscape(cat.Text("html.step.1.coverage.all", map[string]string{"evaluated": listNames(cat, []string{"Claude Code", "Grok Build (ex Cursor)"})})); !strings.Contains(page, "<p>"+all+"</p>") {
 			t.Errorf("%s: no coverage line %q", lang, all)
 		}
 		// html.after.rotate closed «What to do first», which left the page;
@@ -372,10 +372,10 @@ func TestNoise_Wording(t *testing.T) {
 			t.Errorf("%s: the export for your AI lacks html.after.rotate", lang)
 		}
 		p1 := renderHTML(t, lang, one)
-		cov := htmlEscape(cat.Text("html.step.1.coverage", map[string]string{"evaluated": "Claude Code", "pending": "Cursor"}))
+		cov := htmlEscape(cat.Text("html.step.1.coverage", map[string]string{"evaluated": "Claude Code", "pending": "Grok Build (ex Cursor)"}))
 		_, foot, _ := strings.Cut(p1, `<p class="foot">`)
 		foot, _, _ = strings.Cut(foot, `</p>`) // the footer only: the window follows it (v3 §16.2)
-		if !strings.Contains(p1, "<p>"+cov+"</p>") || strings.Contains(foot, "Cursor") {
+		if !strings.Contains(p1, "<p>"+cov+"</p>") || strings.Contains(foot, "Grok Build (ex Cursor)") {
 			t.Errorf("%s: coverage %q, footer %q", lang, cov, foot)
 		}
 	}
