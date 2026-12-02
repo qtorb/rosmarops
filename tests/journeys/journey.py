@@ -177,11 +177,13 @@ class Journey:
         return os.path.join(self.args.tools, name + EXE)
 
     # --- running ------------------------------------------------------------
-    def drive(self, steps, lang, argv, home, label, yes=None, windows=()):
+    def drive(self, steps, lang, argv, home, label, yes=None, windows=(), may_open=()):
         """Run argv in a terminal through the steps; the console is kept as
         label.txt. windows names the RosmarOps windows this command opens on
         Windows: their self-test hooks are set, so each real window opens and
-        answers itself (a journey cannot click). Returns (ok, why)."""
+        answers itself (a journey cannot click). may_open names windows that
+        may open but are not required to: their hooks are set too, and
+        window_checks does not ask for them. Returns (ok, why)."""
         if yes is not None:
             with open(os.path.join(STEPS, steps), encoding="utf-8") as f:
                 text = f.read().replace("@YES@", yes)
@@ -198,7 +200,7 @@ class Journey:
                    "--catalog", CATALOG, "--lang", lang, "--text", console, "--"] + argv
         env = self.env(home, lang)
         if SYSTEM == "windows":
-            for w in windows:
+            for w in tuple(windows) + tuple(may_open):
                 env[SELFTEST_HOOK[w]] = "1"
             # The usage statistics window (BV-286) opens only in a published
             # version; whenever it does, it answers itself as «later», so no
@@ -422,10 +424,20 @@ def usage_windows(version):
 # statistics window (and the problem list, if something failed, which a
 # journey's computer does not have): no connect offer and no findings window.
 # R2, after the update: the previous version already reviewed this computer,
-# so no finding is new; the double click asks about usage statistics first
+# so no finding is new unless the new version reads more (see R2_MAY_OPEN);
+# the double click asks about usage statistics first
 # while there is no answer (the window answers itself «later», and TextVersion
 # 2 asks again whoever answered text 1), then offers to connect; `findings`
 # always opens its window.
+# R2 only: a new version that reads more than the previous one (a new agent,
+# a new folder) finds things the previous review did not, so after the update
+# those findings are new and the double click can open the findings window.
+# Its hook is set so it answers itself «Not now» instead of waiting for a
+# click; R2 does not require it, and R1 keeps no hook for it, so a findings
+# window on a first review still stops the journey.
+R2_MAY_OPEN = ("findings",)
+
+
 def r2_windows(version):
     return {"no arguments": usage_windows(version) + ("connect",), "findings": ("findings",)}
 
@@ -524,7 +536,8 @@ def r2(args):
                 code = j.plain([binary] + argv, home, lang, slug)
                 ok, why = code == 0 and not red_report(home), f"exit {code}" + (", a red report" if red_report(home) else "")
             else:
-                ok, why = j.drive("r2-store.steps", lang, [binary] + argv, home, slug, windows=windows)
+                ok, why = j.drive("r2-store.steps", lang, [binary] + argv, home, slug, windows=windows,
+                                  may_open=R2_MAY_OPEN)
                 j.window_checks(home, os.path.join(j.out, slug + ".txt"), label, windows)
             said = open(os.path.join(j.out, slug + ".txt"), encoding="utf-8", errors="replace").read()
             if ok and changed and changed in said:
@@ -538,7 +551,8 @@ def r2(args):
                     f"binary_accepted_via {via!r}")
         elif kind == "ask":
             windows = r2_windows(args.version).get(label, ())
-            ok, why = j.drive("r2-ask.steps", lang, [binary] + argv, home, slug, yes=yes, windows=windows)
+            ok, why = j.drive("r2-ask.steps", lang, [binary] + argv, home, slug, yes=yes, windows=windows,
+                              may_open=R2_MAY_OPEN)
             j.check(f"{label}: asks in the person's language and goes on", ok, why)
             j.window_checks(home, os.path.join(j.out, slug + ".txt"), label, windows)
         elif kind == "abort":
