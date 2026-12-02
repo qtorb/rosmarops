@@ -106,6 +106,7 @@ func TestDiscover_UserAndRepoFolders(t *testing.T) {
 	scan := skills.Discover(context.Background(), home, env, []string{repo})
 
 	equal(t, "instructions", listed(tmp, scan.Instructions), []string{
+		"antigravity-cli home/.agents/skills/shared/SKILL.md",
 		"antigravity-cli home/.gemini/antigravity/skills/ag/SKILL.md",
 		"antigravity-cli repo/.agent/skills/ag2/SKILL.md",
 		"antigravity-cli repo/.agents/skills/deploy/SKILL.md",
@@ -133,6 +134,7 @@ func TestDiscover_UserAndRepoFolders(t *testing.T) {
 		"hermes repo/.hermes/skills/h2/SKILL.md",
 	})
 	equal(t, "executables", listed(tmp, scan.Executables), []string{
+		"antigravity-cli home/.agents/skills/shared/scripts/lib/run.py",
 		"antigravity-cli repo/.agents/skills/deploy/scripts/deploy.sh",
 		"claude-code home/.claude/skills/review/scripts/check.ps1",
 		"cline home/.agents/skills/shared/scripts/lib/run.py",
