@@ -184,7 +184,7 @@ func GroupOf(rule string) string {
 		return GroupAgentConfig
 	// BV-274: an MCP server whose code is not pinned is a package; approving
 	// every project server is Claude Code's configuration.
-	case rules.RuleMCPUnpinnedLaunch:
+	case rules.RuleMCPUnpinnedLaunch, rules.RuleMCPArchivedReferenceServer:
 		return GroupPackage
 	case rules.RuleMCPProjectAutoApprove:
 		return GroupAgentConfig

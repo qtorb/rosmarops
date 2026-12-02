@@ -978,6 +978,8 @@ var MemoryUntracked = map[string]bool{
 	// the settings; they are not in the memory schema's rule enum.
 	rules.RuleMCPUnpinnedLaunch:     true,
 	rules.RuleMCPProjectAutoApprove: true,
+	// mcp_archived_reference_server is re-derived each run from the servers.
+	rules.RuleMCPArchivedReferenceServer: true,
 }
 
 // buildIndex computes the Agent Posture Score of the run (I1–I9).

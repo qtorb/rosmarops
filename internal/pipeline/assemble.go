@@ -259,6 +259,9 @@ func BuildGraph(frag graph.Fragment, o GraphOpts) (graph.Graph, error) {
 	// BV-274: the servers whose launch fetches code without an exact
 	// version, parsed in memory from the same server list.
 	graph.MarkUnpinned(&g, o.IntelServers)
+	// The servers that launch an MCP reference server archived on 29 May
+	// 2025, from the same server list.
+	graph.MarkArchivedReference(&g, o.IntelServers)
 	if o.IntelMatcher != nil || len(o.IntelServers) > 0 || len(o.IntelPkgs) > 0 {
 		graph.CrossIntel(&g, o.IntelServers, o.IntelPkgs, o.IntelMatcher, o.Now)
 	}

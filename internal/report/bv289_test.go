@@ -141,6 +141,7 @@ func meaningFindings(v report.V2) map[string]rules.Finding {
 		"html.meaning.mcp_unpinned_launch":                       mk("unpinned", rules.RuleMCPUnpinnedLaunch, yellow, mcp),
 		"html.meaning.mcp_project_autoapprove":                   user,
 		"html.meaning.mcp_project_autoapprove.project":           project,
+		"html.meaning.mcp_archived_reference_server":             mk("archived", rules.RuleMCPArchivedReferenceServer, yellow, mcp),
 	}
 }
 
@@ -153,6 +154,9 @@ func meaningParams(f rules.Finding) map[string]string {
 	}
 	if strings.HasPrefix(f.Rule, "subagent_") {
 		return map[string]string{"agent": f.Params.Agent}
+	}
+	if f.Rule == rules.RuleMCPArchivedReferenceServer {
+		return map[string]string{"agent": f.Params.Agent, "server": f.Params.Server, "package": f.Params.Package}
 	}
 	return map[string]string{"orchestrator": f.Params.Agent, "agent": f.Params.TargetAgent}
 }
