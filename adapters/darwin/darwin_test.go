@@ -50,7 +50,7 @@ func newMacHome(t *testing.T) macHome {
 	m := macHome{
 		home:       filepath.Join(root, "Users", "albert"),
 		managed:    filepath.Join(root, "Library", "Application Support", "ClaudeCode"),
-		enterprise: filepath.Join(root, "Library", "Application Support", "Cursor", "hooks.json"),
+		enterprise: filepath.Join(root, "Library", "Application Support", "Grok Build (ex Cursor)", "hooks.json"),
 	}
 	t.Setenv("HOME", m.home)
 	t.Setenv("USERPROFILE", m.home)
@@ -161,7 +161,7 @@ func TestDarwin_MacOSPaths(t *testing.T) {
 		enterprise = enterprise || f.Scope == platform.CursorScopeEnterprise && f.Path == m.enterprise && f.Status == platform.MCPSourceRead
 	}
 	if !enterprise {
-		t.Errorf("Cursor's enterprise hooks %s not read: %+v", m.enterprise, cursor.Files)
+		t.Errorf("Grok Build (ex Cursor)'s enterprise hooks %s not read: %+v", m.enterprise, cursor.Files)
 	}
 
 	creds := credfiles.CollectOn(agentdirs.MacOSLayout, m.home, nil, nil)
@@ -306,29 +306,29 @@ func TestDarwin_GraphAndFindings(t *testing.T) {
 		"foreign_agent_config_writable red Claude Code -> Claude Desktop agent_config",
 		"foreign_agent_config_writable red Claude Code -> Cline agent_config",
 		"foreign_agent_config_writable red Claude Code -> Cline agent_executable",
-		"foreign_agent_config_writable red Claude Code -> Cursor agent_config",
-		"foreign_agent_config_writable red Claude Code -> Cursor agent_executable",
+		"foreign_agent_config_writable red Claude Code -> Grok Build (ex Cursor) agent_config",
+		"foreign_agent_config_writable red Claude Code -> Grok Build (ex Cursor) agent_executable",
 		"foreign_agent_config_writable red Claude Code -> Hermes Agent agent_config",
-		"foreign_agent_config_writable red Cursor -> Claude Code agent_config",
-		"foreign_agent_config_writable red Cursor -> Claude Desktop agent_config",
-		"foreign_agent_config_writable red Cursor -> Cline agent_config",
-		"foreign_agent_config_writable red Cursor -> Cline agent_executable",
-		"foreign_agent_config_writable red Cursor -> Hermes Agent agent_config",
+		"foreign_agent_config_writable red Grok Build (ex Cursor) -> Claude Code agent_config",
+		"foreign_agent_config_writable red Grok Build (ex Cursor) -> Claude Desktop agent_config",
+		"foreign_agent_config_writable red Grok Build (ex Cursor) -> Cline agent_config",
+		"foreign_agent_config_writable red Grok Build (ex Cursor) -> Cline agent_executable",
+		"foreign_agent_config_writable red Grok Build (ex Cursor) -> Hermes Agent agent_config",
 		"foreign_agent_config_writable red Hermes Agent -> Claude Code agent_config",
 		"foreign_agent_config_writable red Hermes Agent -> Claude Desktop agent_config",
 		"foreign_agent_config_writable red Hermes Agent -> Cline agent_config",
 		"foreign_agent_config_writable red Hermes Agent -> Cline agent_executable",
-		"foreign_agent_config_writable red Hermes Agent -> Cursor agent_config",
-		"foreign_agent_config_writable red Hermes Agent -> Cursor agent_executable",
+		"foreign_agent_config_writable red Hermes Agent -> Grok Build (ex Cursor) agent_config",
+		"foreign_agent_config_writable red Hermes Agent -> Grok Build (ex Cursor) agent_executable",
 		"foreign_agent_instructions_writable yellow Claude Code -> Cline agent_instructions",
-		"foreign_agent_instructions_writable yellow Claude Code -> Cursor agent_instructions",
-		"foreign_agent_instructions_writable yellow Cursor -> Cline agent_instructions",
+		"foreign_agent_instructions_writable yellow Claude Code -> Grok Build (ex Cursor) agent_instructions",
+		"foreign_agent_instructions_writable yellow Grok Build (ex Cursor) -> Cline agent_instructions",
 		"foreign_agent_instructions_writable yellow Hermes Agent -> Cline agent_instructions",
-		"foreign_agent_instructions_writable yellow Hermes Agent -> Cursor agent_instructions",
+		"foreign_agent_instructions_writable yellow Hermes Agent -> Grok Build (ex Cursor) agent_instructions",
 		"own_config_writable red Claude Code -> Claude Code agent_config",
-		"own_config_writable red Cursor -> Cursor agent_config",
-		"own_config_writable red Cursor -> Cursor agent_executable",
-		"own_instructions_writable yellow Cursor -> Cursor agent_instructions",
+		"own_config_writable red Grok Build (ex Cursor) -> Grok Build (ex Cursor) agent_config",
+		"own_config_writable red Grok Build (ex Cursor) -> Grok Build (ex Cursor) agent_executable",
+		"own_instructions_writable yellow Grok Build (ex Cursor) -> Grok Build (ex Cursor) agent_instructions",
 	}
 	if strings.Join(got, "\n") != strings.Join(wantFindings, "\n") {
 		t.Errorf("findings:\n got  %q\n want %q", got, wantFindings)

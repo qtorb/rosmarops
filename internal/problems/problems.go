@@ -136,10 +136,10 @@ func KnownAgents() []string {
 // always the product id (ValidAgent's closed list), never this name.
 var agentNames = map[string]string{
 	knowledge.ClaudeCodeProduct:     "Claude Code",
-	knowledge.CursorProduct:         "Cursor",
+	knowledge.CursorProduct:         "Grok Build (ex Cursor)",
 	knowledge.HermesProduct:         "Hermes Agent",
 	knowledge.CodexProduct:          "Codex",
-	knowledge.GrokBuildProduct:      "Grok Build",
+	knowledge.GrokBuildProduct:      "Grok Build CLI",
 	knowledge.GitHubCopilotProduct:  "GitHub Copilot",
 	knowledge.AntigravityCLIProduct: "Antigravity CLI",
 	knowledge.GeminiCLIProduct:      "Gemini CLI",

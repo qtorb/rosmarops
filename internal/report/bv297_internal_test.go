@@ -128,7 +128,7 @@ func TestBV297OwnRows(t *testing.T) {
 	for _, lang := range []string{"en", "es"} {
 		cat, _ := catalog.Load(lang)
 		var fs []rules.Finding
-		three := []string{"Cline", "Codex", "Cursor"}
+		three := []string{"Cline", "Codex", "Grok Build (ex Cursor)"}
 		for _, a := range three {
 			fs = append(fs, ownFinding(rules.RuleOwnInstructionsWritable, a, yellow, graph.ResourceAgentInstructions))
 			fs = append(fs, ownFinding(rules.RuleOwnConfigWritable, a, yellow, graph.ResourceAgentConfig))

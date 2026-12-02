@@ -57,7 +57,7 @@ func TestLauncherWrites_SameAsShell(t *testing.T) {
 		}
 	}
 	want := []string{
-		"foreign_agent_config_writable Cursor agent_config high",
+		"foreign_agent_config_writable Grok Build (ex Cursor) agent_config high",
 		"own_config_writable  agent_config high",
 		"own_instructions_writable  agent_instructions high",
 	}

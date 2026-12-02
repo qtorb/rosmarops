@@ -283,7 +283,7 @@ func TestListAgentInstructions_AgentsMDAbsentAgent(t *testing.T) {
 	writeFile(t, filepath.Join(e.home, ".claude.json"), `{"mcpServers": {}}`) // Claude Code only
 	g, _ := instructionsGraph(t, windows.New(), []string{e.repoA})
 	if got := agentsResources(t, g, agents); !reflect.DeepEqual(got, []string{"claude-code"}) {
-		t.Errorf("without Cursor: %v", got)
+		t.Errorf("without Grok Build (ex Cursor): %v", got)
 	}
 
 	if err := os.Remove(filepath.Join(e.home, ".claude.json")); err != nil {

@@ -54,8 +54,8 @@ func TestRenderHTML_OverviewRealCase(t *testing.T) {
 			t.Errorf("%s: the overview is not inside «More information» after the flow", lang)
 		}
 		cols := regexp.MustCompile(`<th scope="col">([^<]*)<small`).FindAllStringSubmatch(sec, -1)
-		if len(cols) != 2 || cols[0][1] != "Cursor" || cols[1][1] != "Claude Code" {
-			t.Errorf("%s: columns %v, want Cursor (lower score) then Claude Code", lang, cols)
+		if len(cols) != 2 || cols[0][1] != "Grok Build (ex Cursor)" || cols[1][1] != "Claude Code" {
+			t.Errorf("%s: columns %v, want Grok Build (ex Cursor) (lower score) then Claude Code", lang, cols)
 		}
 		if n := strings.Count(sec, `<th scope="row">`); n != 6 {
 			t.Errorf("%s: %d rows", lang, n)
@@ -103,7 +103,7 @@ func ovReport(t *testing.T, cc, cu map[string]rules.OverviewCell, mod func(*repo
 	for _, a := range v.AgentsOverview {
 		a.Rows = append([]rules.OverviewCell{}, a.Rows...)
 		set := cc
-		if a.Agent == "Cursor" {
+		if a.Agent == "Grok Build (ex Cursor)" {
 			set = cu
 		}
 		for i := range a.Rows {
@@ -215,7 +215,7 @@ func TestRenderHTML_OverviewCombinations(t *testing.T) {
 			c := ovc(rules.DeciderNotApplicable, rules.ScopeNone, pd)
 			c.Data.Recipient, c.Data.ByoKeyStillRouted = rules.RecipientVendorBackend, bp(true)
 			return c
-		}(), want: []text{{"html.ov.recipient.vendor_backend", map[string]string{"agent": "Cursor"}, "b"}, {"html.ov.data.byo_key_routed", nil, "em"}}},
+		}(), want: []text{{"html.ov.recipient.vendor_backend", map[string]string{"agent": "Grok Build (ex Cursor)"}, "b"}, {"html.ov.data.byo_key_routed", nil, "em"}}},
 		{name: "session_env", row: rules.RowModelProvider, cell: func() rules.OverviewCell {
 			c := ovc(rules.DeciderNotApplicable, rules.ScopeNone, pd)
 			c.Assumed, c.Data.Recipient, c.Data.Assumptions = true, rules.RecipientAnthropicAPI, []string{rules.AssumeSessionEnvNotReadable}
@@ -261,12 +261,12 @@ func TestRenderHTML_OverviewCombinations(t *testing.T) {
 			var v report.V2
 			agent := "Claude Code"
 			if tc.cursor {
-				v, agent = ovReport(t, nil, set, nil), "Cursor"
+				v, agent = ovReport(t, nil, set, nil), "Grok Build (ex Cursor)"
 			} else {
 				v = ovReport(t, set, nil, nil)
 			}
 			sec := ovSection(t, renderHTML(t, lang, v))
-			td := regexp.MustCompile(`(?s)<td data-agent="`+agent+`">(.*?)</td>`).FindAllStringSubmatch(sec, -1)
+			td := regexp.MustCompile(`(?s)<td data-agent="`+regexp.QuoteMeta(htmlEscape(agent))+`">(.*?)</td>`).FindAllStringSubmatch(sec, -1)
 			cell := ""
 			for i, r := range rules.AllOverviewRows {
 				if r == tc.row && i < len(td) {
@@ -400,7 +400,7 @@ func TestRenderV2Markdown_Overview(t *testing.T) {
 	if k > j {
 		sec = md[j:k]
 	}
-	if !strings.Contains(sec, "| | Cursor | Claude Code |\n|---|---|---|\n| Reads your files | ") {
+	if !strings.Contains(sec, "| | Grok Build (ex Cursor) | Claude Code |\n|---|---|---|\n| Reads your files | ") {
 		t.Errorf("no table head:\n%s", sec)
 	}
 	if !strings.Contains(sec, " ("+cat.Text("html.ov.tag.product_default", nil)) {

@@ -35,7 +35,7 @@ func TestBV215TodayNotEmpty(t *testing.T) {
 		os.Unsetenv(v)
 	}
 	lib := filepath.Join(home, "Library", "Application Support")
-	for _, d := range []string{filepath.Join(home, ".cursor"), filepath.Join(lib, "Cursor", "User")} {
+	for _, d := range []string{filepath.Join(home, ".cursor"), filepath.Join(lib, "Grok Build (ex Cursor)", "User")} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -44,7 +44,7 @@ func TestBV215TodayNotEmpty(t *testing.T) {
 	write(t, filepath.Join(home, ".codex", "auth.json"), `{"OPENAI_API_KEY": "sk-proj-AAAAbbbbCCCCddddEEEEffffGGGGhhhhIIIIjjjjKKKK"}`)
 	write(t, filepath.Join(lib, "Claude", "claude_desktop_config.json"), `{"mcpServers": {}}`)
 
-	p := darwin.NewWith(filepath.Join(root, "Library", "Application Support", "ClaudeCode"), filepath.Join(root, "Library", "Application Support", "Cursor", "hooks.json"))
+	p := darwin.NewWith(filepath.Join(root, "Library", "Application Support", "ClaudeCode"), filepath.Join(root, "Library", "Application Support", "Grok Build (ex Cursor)", "hooks.json"))
 	ctx := context.Background()
 	mcpScan, err := p.ListMCPServers(ctx, nil)
 	if err != nil {

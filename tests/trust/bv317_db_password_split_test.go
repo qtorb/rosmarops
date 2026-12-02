@@ -90,8 +90,8 @@ func TestBV317SameDBPasswordSplitByRule(t *testing.T) {
 	if len(creds) != 1 {
 		t.Errorf("%d credentials, want the one password", len(creds))
 	}
-	if got := strings.Join(byRule["cred_read_and_send/red"], ","); got != "Claude Code,Cursor" && got != "Cursor,Claude Code" {
-		t.Errorf("cred_read_and_send agents %q, want Claude Code and Cursor", got)
+	if got := strings.Join(byRule["cred_read_and_send/red"], ","); got != "Claude Code,Grok Build (ex Cursor)" && got != "Grok Build (ex Cursor),Claude Code" {
+		t.Errorf("cred_read_and_send agents %q, want Claude Code and Grok Build (ex Cursor)", got)
 	}
 	if got := strings.Join(byRule["cred_readable/yellow"], ","); got != "Codex" {
 		t.Errorf("cred_readable agents %q, want Codex", got)
@@ -102,7 +102,7 @@ func TestBV317SameDBPasswordSplitByRule(t *testing.T) {
 	}
 	text := html.UnescapeString(string(page))
 	for _, title := range []string{
-		"La contraseña de una base de datos: al alcance de Claude Code y Cursor sin preguntarte",
+		"La contraseña de una base de datos: al alcance de Claude Code y Grok Build (ex Cursor) sin preguntarte",
 		"La contraseña de una base de datos: al alcance de Codex sin preguntarte",
 	} {
 		if !strings.Contains(text, title) {

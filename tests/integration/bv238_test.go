@@ -46,15 +46,15 @@ func TestBV238GuidedCopies(t *testing.T) {
 	for _, id := range []string{profiles.P0, profiles.P1} {
 		b := profiles.GuidedBlock(profiles.GuidedGrok, id)
 		if strings.Contains(b, "requirements.toml") || strings.Contains(b, "disable_bypass") || strings.HasPrefix(b, "#") {
-			t.Errorf("Grok Build %s: still more than config.toml:\n%s", id, b)
+			t.Errorf("Grok Build CLI %s: still more than config.toml:\n%s", id, b)
 		}
 		r, d := strings.Index(b, "rules = ["), strings.Index(b, `deny = ["WebSearch"]`)
 		if r < 0 || d < r || strings.Index(b, "[sandbox]") < d {
-			t.Errorf("Grok Build %s: deny = [\"WebSearch\"] is not in [permission] after rules", id)
+			t.Errorf("Grok Build CLI %s: deny = [\"WebSearch\"] is not in [permission] after rules", id)
 		}
 	}
 	if !strings.Contains(profiles.GuidedBlock(profiles.GuidedGrok, profiles.P1), `profile = "workspace"`) || !strings.Contains(profiles.GuidedBlock(profiles.GuidedGrok, profiles.P0), `profile = "read-only"`) {
-		t.Error("Grok Build's sandbox profiles are not read-only (P0) and workspace (P1)")
+		t.Error("Grok Build CLI's sandbox profiles are not read-only (P0) and workspace (P1)")
 	}
 }
 
@@ -88,7 +88,7 @@ func TestBV238NoClassOrScore(t *testing.T) {
 			if key == "grok-bot" {
 				g3 = "gp.bot.G3"
 			}
-			agent := map[string]string{"cursor": "Cursor", "grok-build": "Grok Build", "grok-bot": "Grok Bot"}[key]
+			agent := map[string]string{"cursor": "Grok Build (ex Cursor)", "grok-build": "Grok Build CLI", "grok-bot": "Grok Bot"}[key]
 			if !strings.Contains(view, esc(cat.Text(g3, nil))) || !strings.Contains(view, esc(cat.Text("gp.G4", map[string]string{"agent": agent, "date": date}))) {
 				t.Errorf("%s: %s's view lacks its G3 or G4 with %s", lang, key, date)
 			}

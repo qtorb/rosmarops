@@ -4,7 +4,9 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 ## The graph
 
-**Agent.** A program that can act on the computer: an AI client such as Claude Code or Cursor (`ai_client`), an MCP server it loads (`mcp_server`), an editor extension (`extension`) or a chat bot (`bot`). A node of kind `agent` in the graph.
+**Agent.** A program that can act on the computer: an AI client such as Claude Code or Grok Build (ex Cursor) (`ai_client`), an MCP server it loads (`mcp_server`), an editor extension (`extension`) or a chat bot (`bot`). A node of kind `agent` in the graph.
+
+**Grok Build (ex Cursor) and Grok Build CLI.** On 30 Nov 2026 Cursor became Grok Build (grok.com/news/cursor-is-now-grok-build). The report shows the app, which still keeps its settings in `~/.cursor`, as «Grok Build (ex Cursor)» (product id `cursor`), and xAI's terminal tool, which keeps them in `~/.grok`, as «Grok Build CLI» (product id `grok-build`). Only the names shown changed: ids, paths, detection and scores did not.
 
 **Orchestrator.** A program that starts other agents and gives them their work, such as Paperclip, Paseo, Claude Squad or Orca. It often skips their approvals and can wake them without anyone in front. In the graph it is an `agent` of type `orchestrator`, with a `launches` edge to each installed agent it supports. When the orchestrator writes in its own files the mode in which it starts each agent, the edge is observed; otherwise it is inferred from its defaults.
 
@@ -20,7 +22,7 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 **Capability.** Something an agent can do: run shell commands, read files, write files, use the network, call an MCP tool, run in a permission mode, or operate an app. Each capability has an approval (`allow`, `ask`, `deny` or `unknown`) and a basis: set in a file (`configured`), the product's default (`product_default`), or answered by the person (`declared`).
 
-**Team hooks.** The hooks Cursor's desktop app copies to `~/.cursor/managed/team_<id>/hooks/` from a team's dashboard. RosmarOps lists their names and treats each as one of Cursor's executables; it never opens them. They do not tell what else the team's policy sets, so `team_policy_unknown` stays.
+**Team hooks.** The hooks Grok Build (ex Cursor)'s desktop app copies to `~/.cursor/managed/team_<id>/hooks/` from a team's dashboard. RosmarOps lists their names and treats each as one of Grok Build (ex Cursor)'s executables; it never opens them. They do not tell what else the team's policy sets, so `team_policy_unknown` stays.
 
 **Credential.** A secret an agent can reach, such as an API key, a token or a private key. The graph keeps only its metadata and a salted fingerprint, never the value. A credential identified by its path is known by where it is, without its content ever being read.
 
@@ -74,9 +76,9 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 The engine measures P0, P1 and P2 by applying them to this computer's settings. See [the decision](decisions/0012-factory-scores-and-sandbox-templates.md).
 
-**Template in use.** A template whose every setting is already in the person's user settings: for Claude Code its allow, ask and deny entries, its single values and its sandbox keys; for Grok Build its `config.toml` keys and values; for Cursor `readBoundary: "workspace"`, which both of its templates leave, so the report says «Read only or Local development». Entries of the person's own do not change it. When several match, the strictest is the one in use. The report says so in block 3, names the next stricter one for the same use on this system (never «Sandboxed development» on Windows), and marks the card «In use».
+**Template in use.** A template whose every setting is already in the person's user settings: for Claude Code its allow, ask and deny entries, its single values and its sandbox keys; for Grok Build CLI its `config.toml` keys and values; for Grok Build (ex Cursor) `readBoundary: "workspace"`, which both of its templates leave, so the report says «Read only or Local development». Entries of the person's own do not change it. When several match, the strictest is the one in use. The report says so in block 3, names the next stricter one for the same use on this system (never «Sandboxed development» on Windows), and marks the card «In use».
 
-**Declared answer.** The person's answer to a question about a setting RosmarOps cannot read on disk, for Cursor and Grok Bot. Until there is an answer, the least controlled case is assumed. See [the decision](decisions/0017-declared-answers.md).
+**Declared answer.** The person's answer to a question about a setting RosmarOps cannot read on disk, for Grok Build (ex Cursor) and Grok Bot. Until there is an answer, the least controlled case is assumed. See [the decision](decisions/0017-declared-answers.md).
 
 **Knowledge file.** One of the `internal/knowledge/*.json` files: the documented behaviour of each supported product, each entry with its source and date. It says what a product does by default, not whether that is dangerous.
 
@@ -106,7 +108,7 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 **Folded problem.** A problem of the report's detail past the first six: one line with its number, family box, title, count and level, opened by a click or by a link to it. See [the decision](decisions/0038-a-detail-you-can-manage.md). A «several agents» problem shows, when folded, its sentence without the list of agents ([ADR 0045](decisions/0045-what-the-sandbox-does-not-cover.md)).
 
-**Sandbox (of an agent).** The isolation an agent runs its terminal commands in, such as Claude Code's, Codex's, Cursor's or Hermes Agent's. It wraps terminal commands only: the agent's local MCP servers and its command hooks run outside it, with your permissions. The agents table says so under «runs any command» when the agent has one ([ADR 0045](decisions/0045-what-the-sandbox-does-not-cover.md)).
+**Sandbox (of an agent).** The isolation an agent runs its terminal commands in, such as Claude Code's, Codex's, Grok Build (ex Cursor)'s or Hermes Agent's. It wraps terminal commands only: the agent's local MCP servers and its command hooks run outside it, with your permissions. The agents table says so under «runs any command» when the agent has one ([ADR 0045](decisions/0045-what-the-sandbox-does-not-cover.md)).
 
 **Problem of their own.** A problem about an agent itself: it can rewrite its own instructions, change its own settings, or act without you. When three agents or more have the same one at the same level, the report shows one row with a folded line per agent. See [the decision](decisions/0039-titles-that-say-whom-they-are-about.md).
 

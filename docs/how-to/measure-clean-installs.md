@@ -41,5 +41,5 @@ The comparison of 30-11-2026 is in `docs/research/bv-323/comparison.md`, with th
 ## Limits
 
 - **First use.** What an agent writes only on first launch or login never appears.
-- **Desktop apps.** Cursor, Claude Desktop and VS Code are not installed on macOS and Linux.
-- **Other installers.** Agents whose only macOS or Linux installer is a script (Grok Build, Antigravity CLI, Hermes Agent) are not in the job.
+- **Desktop apps.** Grok Build (ex Cursor), Claude Desktop and VS Code are not installed on macOS and Linux.
+- **Other installers.** Agents whose only macOS or Linux installer is a script (Grok Build CLI, Antigravity CLI, Hermes Agent) are not in the job.

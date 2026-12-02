@@ -38,8 +38,8 @@ func twoAgentsAfter(t *testing.T, prevCC, prevCU int) report.V2 {
 	entry := func(day string, cc, cu int) index.Entry {
 		return index.Entry{
 			Date: day, IndexVersion: index.Version, RulesVersion: rules.Version, KnowledgeVersion: knowledge.CompositeOf(bases),
-			Agents: []index.EntryAgent{{Agent: "Claude Code", Value: n(cc)}, {Agent: "Cursor", Value: n(cu)}},
-			Scope:  index.EntryScope{Agents: []string{"Claude Code", "Cursor"}, Repos: 2},
+			Agents: []index.EntryAgent{{Agent: "Claude Code", Value: n(cc)}, {Agent: "Grok Build (ex Cursor)", Value: n(cu)}},
+			Scope:  index.EntryScope{Agents: []string{"Claude Code", "Grok Build (ex Cursor)"}, Repos: 2},
 		}
 	}
 	history := []index.Entry{entry("2026-10-20", 41, 33), entry("2026-10-22", prevCC, prevCU)}
@@ -78,7 +78,7 @@ func TestRenderHTML_MultiAgentReading(t *testing.T) {
 	var cursor, claude *index.AgentIndex
 	for i := range v.Index.Agents {
 		switch v.Index.Agents[i].Agent {
-		case "Cursor":
+		case "Grok Build (ex Cursor)":
 			cursor = &v.Index.Agents[i]
 		case "Claude Code":
 			claude = &v.Index.Agents[i]
@@ -98,33 +98,33 @@ func TestRenderHTML_MultiAgentReading(t *testing.T) {
 		// .sagent, is no longer in the HTML).
 		n, band, ok := sheetScore(page)
 		if !ok || n != *cursor.Value {
-			t.Fatalf("%s: the score is not Cursor's", lang)
+			t.Fatalf("%s: the score is not Grok Build (ex Cursor)'s", lang)
 		}
 		if want := map[string]string{index.BandExposed: "r", index.BandOpenGaps: "a", index.BandContained: "g"}[cursor.Band]; band != want {
 			t.Errorf("%s: the score's colour %q, want %q (Cursor's band %s)", lang, band, want, cursor.Band)
 		}
-		if lab := sheetLabel(page); !strings.Contains(lab, "Cursor") {
-			t.Errorf("%s: the score's label is not Cursor's: %q", lang, lab)
+		if lab := sheetLabel(page); !strings.Contains(lab, "Grok Build (ex Cursor)") {
+			t.Errorf("%s: the score's label is not Grok Build (ex Cursor)'s: %q", lang, lab)
 		}
 		// Each problem's steps say how the shown score (the computer's,
 		// Cursor's) would move with the problem fixed.
 		if !regexp.MustCompile(`<p class="proj">[^<]*` + strconv.Itoa(*cursor.Value) + ` → \d+</p>`).MatchString(page) {
-			t.Errorf("%s: no problem's «if you fix this» from Cursor's %d", lang, *cursor.Value)
+			t.Errorf("%s: no problem's «if you fix this» from Grok Build (ex Cursor)'s %d", lang, *cursor.Value)
 		}
 		// v3 §17.2: a line per agent whose score changed, in step 1's order;
 		// no series.
-		ci := strings.Index(page, htmlEscape(cat.Text("html.since.score", map[string]string{"agent": "Cursor", "prev": "29", "now": strconv.Itoa(*cursor.Value)})))
+		ci := strings.Index(page, htmlEscape(cat.Text("html.since.score", map[string]string{"agent": "Grok Build (ex Cursor)", "prev": "29", "now": strconv.Itoa(*cursor.Value)})))
 		cl := strings.Index(page, htmlEscape(cat.Text("html.since.score", map[string]string{"agent": "Claude Code", "prev": "35", "now": strconv.Itoa(*claude.Value)})))
 		if ci < 0 || cl < 0 || ci > cl || strings.Contains(page, "33 → 29") {
-			t.Errorf("%s: score lines Cursor %d, Claude Code %d", lang, ci, cl)
+			t.Errorf("%s: score lines Grok Build (ex Cursor) %d, Claude Code %d", lang, ci, cl)
 		}
 		// In each problem's steps, the rows of the agent with the shown
 		// score come first.
 		_, steps, _ := strings.Cut(page, `<div class="r3-steps">`)
 		for _, sec := range strings.Split(steps, `<section class="r3-p"`)[1:] {
 			rows := regexp.MustCompile(`<span class="t">([^<]*)</span>`).FindAllStringSubmatch(sec, -1)
-			if len(rows) > 1 && strings.Contains(sec, "Cursor") && !strings.Contains(rows[0][1], "Cursor") {
-				t.Errorf("%s: first row of a problem is not Cursor's: %v", lang, rows[0][1])
+			if len(rows) > 1 && strings.Contains(sec, "Grok Build (ex Cursor)") && !strings.Contains(rows[0][1], "Grok Build (ex Cursor)") {
+				t.Errorf("%s: first row of a problem is not Grok Build (ex Cursor)'s: %v", lang, rows[0][1])
 			}
 		}
 	}
@@ -178,6 +178,8 @@ func TestRenderHTML_MultiAgentReading(t *testing.T) {
 // those);
 // at BV-311 with the 12 px CSS after the projects not finished (checked:
 // only that line);
+// at BV-328 with Cursor shown as «Grok Build (ex Cursor)» (checked: only
+// the name);
 // before, at 7b41e35 with the changes of BV-51 and BV-54). A change to it
 // is a change to review.
 func TestRenderHTML_OneAgentUnchanged(t *testing.T) {

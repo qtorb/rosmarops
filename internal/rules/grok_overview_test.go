@@ -69,7 +69,7 @@ func grokEvaluate(t *testing.T, scan platform.GrokScan, claude []platform.Claude
 		}
 	}
 	if client == "" {
-		t.Fatal("no Grok Build ai_client in graph")
+		t.Fatal("no Grok Build CLI ai_client in graph")
 	}
 	return g, res, client
 }

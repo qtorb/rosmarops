@@ -35,7 +35,7 @@ func TestProbe_NamesNotProtectedNorIgnored(t *testing.T) {
 			}
 			name := tg.Path[strings.LastIndexAny(tg.Path, `/\`)+1:]
 			if matchesAny(cprot.Paths, name) || ignoredAnyDepth(cign.Paths, name) {
-				t.Errorf("%s is protected or ignored in Cursor", tg.Path)
+				t.Errorf("%s is protected or ignored in Grok Build (ex Cursor)", tg.Path)
 			}
 		}
 	}

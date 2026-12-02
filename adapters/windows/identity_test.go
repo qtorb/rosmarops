@@ -121,7 +121,7 @@ func TestIdentity_OneClientPerProductWithConfigsAndScopes(t *testing.T) {
 			t.Errorf("%s config_path: got %q, want folder %q", byID[id].Name, byID[id].ConfigPath, dir)
 		}
 	}
-	if cc.Name != "Claude Code" || cursor.Name != "Cursor" || cline.Name != "Cline" {
+	if cc.Name != "Claude Code" || cursor.Name != "Grok Build (ex Cursor)" || cline.Name != "Cline" {
 		t.Errorf("names: %q %q %q", cc.Name, cursor.Name, cline.Name)
 	}
 

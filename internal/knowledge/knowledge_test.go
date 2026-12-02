@@ -42,7 +42,7 @@ func TestSessionFilesPerProduct(t *testing.T) {
 	}
 	// An agent that keeps no on-disk session file lists none.
 	if sf := bases[knowledge.CursorProduct].SessionFiles; len(sf) != 0 {
-		t.Errorf("Cursor should list no session files, got %v", sf)
+		t.Errorf("Grok Build (ex Cursor) should list no session files, got %v", sf)
 	}
 }
 
@@ -107,7 +107,7 @@ func TestGrokBuild_LoadsStrictly(t *testing.T) {
 		t.Errorf("entries: got %d, want 7", len(b.Entries))
 	}
 	if len(b.CodeLaunchers) == 0 {
-		t.Error("Grok Build base lacks the shared code launcher table")
+		t.Error("Grok Build CLI base lacks the shared code launcher table")
 	}
 	types, approvals := capabilityEnums(t)
 	for _, e := range b.Entries {

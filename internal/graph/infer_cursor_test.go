@@ -265,7 +265,7 @@ func TestInferCursor_ClaudeHooksAsCursorExecutables(t *testing.T) {
 		if e.To == cursorRes {
 			writes++
 			if !contains(e.Assumptions, graph.AssumeThirdPartyImportsNotReadable) {
-				t.Errorf("write to Cursor's hook without the imports assumption: %v", e.Assumptions)
+				t.Errorf("write to Grok Build (ex Cursor)'s hook without the imports assumption: %v", e.Assumptions)
 			}
 		}
 		if e.To == claudeRes && contains(e.Assumptions, graph.AssumeThirdPartyImportsNotReadable) {
@@ -273,7 +273,7 @@ func TestInferCursor_ClaudeHooksAsCursorExecutables(t *testing.T) {
 		}
 	}
 	if writes == 0 {
-		t.Error("no agent writes Cursor's imported hook — test would be vacuous")
+		t.Error("no agent writes Grok Build (ex Cursor)'s imported hook — test would be vacuous")
 	}
 }
 

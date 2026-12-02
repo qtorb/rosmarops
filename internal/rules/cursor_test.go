@@ -85,9 +85,9 @@ func TestEvaluateCursor_ReadAndSendWithItsActions(t *testing.T) {
 		}
 	}
 	if sb == nil {
-		t.Fatalf("no Supabase finding for Cursor: %v", fs)
+		t.Fatalf("no Supabase finding for Grok Build (ex Cursor): %v", fs)
 	}
-	if sb.Severity != rules.SeverityRed || sb.Radius != rules.RadiusAnyProject || sb.Confidence != rules.ConfidenceMedium || sb.Params.Agent != "Cursor" {
+	if sb.Severity != rules.SeverityRed || sb.Radius != rules.RadiusAnyProject || sb.Confidence != rules.ConfidenceMedium || sb.Params.Agent != "Grok Build (ex Cursor)" {
 		t.Errorf("finding %s %s %s %s", sb.Severity, sb.Radius, sb.Confidence, sb.Params.Agent)
 	}
 	codes := map[string]rules.Action{}
@@ -105,7 +105,7 @@ func TestEvaluateCursor_ReadAndSendWithItsActions(t *testing.T) {
 	for _, f := range fs {
 		for _, x := range f.Actions {
 			if x.Code == rules.ActionAskReadRule || x.Code == rules.ActionAskEditRule || x.Code == rules.ActionBlockReadsOutside || x.Code == rules.ActionManualDefaultMode {
-				t.Errorf("Claude Code action on a Cursor finding: %+v", x)
+				t.Errorf("Claude Code action on a Grok Build (ex Cursor) finding: %+v", x)
 			}
 		}
 	}

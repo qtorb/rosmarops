@@ -48,7 +48,7 @@ func TestBV249_StartupFileFigures(t *testing.T) {
 		v             report.V2
 		mod           func(*pipeline.Input)
 	}{
-		{"Cursor in Auto-review with Workspace", "cursor", cursor, func(in *pipeline.Input) { in.Cursor.Declared = workspace }},
+		{"Grok Build (ex Cursor) in Auto-review with Workspace", "cursor", cursor, func(in *pipeline.Input) { in.Cursor.Declared = workspace }},
 		{"Claude Code in auto with sandbox and read limit", "claude-code", claude, claudeMod},
 	} {
 		got, band, id := r2AgentIndexID(t, c.v, c.product)

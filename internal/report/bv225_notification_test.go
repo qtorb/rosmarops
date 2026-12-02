@@ -69,7 +69,7 @@ func TestBV225Notification(t *testing.T) {
 			{"one new finding", "notify.done.new.one", func(v *report.V2) { v.Memory.Counts[memory.VerdictNew] = 1 }},
 			{"several new findings", "notify.done.new.other", func(v *report.V2) { v.Memory.Counts[memory.VerdictObservedAgain] = 3 }},
 			{"no longer observed", "notify.done.changed", func(v *report.V2) { v.Memory.Counts[memory.VerdictNoLongerObserved] = 1 }},
-			{"new agent", "notify.done.changed", func(v *report.V2) { v.NewAgents = []string{"Cursor"} }},
+			{"new agent", "notify.done.changed", func(v *report.V2) { v.NewAgents = []string{"Grok Build (ex Cursor)"} }},
 			{"not comparable", "notify.done.not_comparable", func(v *report.V2) { v.Memory.Reason = memory.ReasonRulesChanged }},
 		}
 		for _, c := range cases {

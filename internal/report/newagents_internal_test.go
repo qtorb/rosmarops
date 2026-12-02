@@ -21,14 +21,14 @@ func TestSeenAgents_MCPScope(t *testing.T) {
 	g := func(serverID, appliesIn string) graph.Graph {
 		return graph.Graph{
 			Nodes: []graph.Node{
-				{ID: "agent_client_cu", Kind: graph.KindAgent, Type: graph.AgentAIClient, Name: "Cursor", Platform: "cursor"},
+				{ID: "agent_client_cu", Kind: graph.KindAgent, Type: graph.AgentAIClient, Name: "Grok Build (ex Cursor)", Platform: "cursor"},
 				{ID: serverID, Kind: graph.KindAgent, Type: graph.AgentMCPServer, Name: "browser", Platform: "cursor"},
 			},
 			Edges: []graph.Edge{{ID: "edge_loads_" + serverID, Type: graph.EdgeLoads, From: "agent_client_cu", To: serverID, AppliesIn: appliesIn}},
 		}
 	}
 	run := func(day string, gr graph.Graph) memory.Run {
-		return memory.Run{Date: day, Report: "r", RulesVersion: "1", KnowledgeVersion: "k", Agents: []string{"Cursor"}, Repos: 1, Complete: true, Seen: seenAgents(gr)}
+		return memory.Run{Date: day, Report: "r", RulesVersion: "1", KnowledgeVersion: "k", Agents: []string{"Grok Build (ex Cursor)"}, Repos: 1, Complete: true, Seen: seenAgents(gr)}
 	}
 	m, _, _ := memory.Update(memory.File{}, run("2026-10-01", g("agent_mcp_a", "user")), nil, salt)
 	m, _, root := memory.Update(m, run("2026-10-02", g("agent_mcp_b", "user")), nil, salt)

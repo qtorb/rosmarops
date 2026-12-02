@@ -485,11 +485,11 @@ func TestRenderV2Markdown_SharedAssumptions(t *testing.T) {
 	}
 	assertRenderedTexts(t, md)
 
-	v.Findings = append(v.Findings, mk("f_0000000000000003", "Cursor"))
+	v.Findings = append(v.Findings, mk("f_0000000000000003", "Grok Build (ex Cursor)"))
 	md = report.RenderV2Markdown(v, cat, time.UTC)
 	shared := md[strings.Index(md, "## "+section):strings.Index(md, "## "+cat.Text("section.findings", nil))]
-	if !strings.Contains(shared, "### Claude Code\n") || !strings.Contains(shared, "### Cursor\n") ||
-		!strings.Contains(shared, line(graph.AssumeProcessRunsAsUser, "Cursor")) {
+	if !strings.Contains(shared, "### Claude Code\n") || !strings.Contains(shared, "### Grok Build (ex Cursor)\n") ||
+		!strings.Contains(shared, line(graph.AssumeProcessRunsAsUser, "Grok Build (ex Cursor)")) {
 		t.Errorf("per-agent lists:\n%s", shared)
 	}
 }

@@ -8,7 +8,7 @@ Free and open source (AGPL-3.0). It runs on your computer and only reads. Nothin
 
 *The [sample report](https://rosmarops.com/sample-report/), made with example data.*
 
-RosmarOps reads the configuration of the AI agents on your Windows, Mac or Linux computer, your repositories and your local credentials. It scores twelve agents today: Claude Code, Cursor, Cline, GitHub Copilot, Codex, Grok Build, Antigravity CLI, Gemini CLI, Hermes Agent, OpenCode, Kilo Code and Claude Desktop. It also detects Antigravity (the app), GitHub Copilot for JetBrains, Cline CLI, Continue and n8n, without scoring them.
+RosmarOps reads the configuration of the AI agents on your Windows, Mac or Linux computer, your repositories and your local credentials. It scores twelve agents today: Claude Code, Grok Build (ex Cursor), Cline, GitHub Copilot, Codex, Grok Build CLI, Antigravity CLI, Gemini CLI, Hermes Agent, OpenCode, Kilo Code and Claude Desktop. It also detects Antigravity (the app), GitHub Copilot for JetBrains, Cline CLI, Continue and n8n, without scoring them.
 
 It tells you, with evidence:
 
@@ -114,11 +114,11 @@ To reproduce the released `rosmarops.exe` exactly, check out the release tag in 
 | Agent or source | What RosmarOps reads |
 |---|---|
 | Claude Code | `~/.claude/settings.json`, `~/.claude.json`, each project's `.claude/settings.json`, `.claude/settings.local.json` and `.mcp.json`, the managed settings, `CLAUDE.md`, `CLAUDE.local.md` and `.claude/rules`, and its skills |
-| Cursor | `~/.cursor` and each project's `.cursor`: permissions, sandbox (including its network policy), CLI settings (including its run mode and sandbox mode), hooks, MCP servers, rules and skills; the names of the team hooks in `~/.cursor/managed/team_<id>/hooks/`, never their content |
+| Grok Build (ex Cursor) | `~/.cursor` and each project's `.cursor`: permissions, sandbox (including its network policy), CLI settings (including its run mode and sandbox mode), hooks, MCP servers, rules and skills; the names of the team hooks in `~/.cursor/managed/team_<id>/hooks/`, never their content |
 | Cline | Its global state and MCP settings (in `~/.cline` and in VS Code), each project's `.clinerules` and `.cline` hooks and skills, and the keys in its `secrets.json` |
 | GitHub Copilot | VS Code's user and project `settings.json` and `mcp.json`, Copilot's own `config.json` and `mcp-config.json`, and its skills (`~/.copilot/skills`, `<repo>/.github/skills`) |
 | Codex | `config.toml` in `~/.codex` (or `CODEX_HOME`) and in each project's `.codex`, its profiles, the managed `requirements.toml` on Windows, `AGENTS.md`, and the keys in its `auth.json` |
-| Grok Build | `config.toml`, `managed_config.toml`, `requirements.toml`, `trusted_folders.toml`, `sandbox.toml` and `hooks/*.json` in `~/.grok` (or `GROK_HOME`); on macOS and Linux, `managed_config.toml` and `requirements.toml` in `/etc/grok`; each project's `.grok/config.toml`, `.grok/sandbox.toml` and `.grok/hooks/*.json`; and the keys in its `auth.json` and `mcp_credentials.json` |
+| Grok Build CLI | `config.toml`, `managed_config.toml`, `requirements.toml`, `trusted_folders.toml`, `sandbox.toml` and `hooks/*.json` in `~/.grok` (or `GROK_HOME`); on macOS and Linux, `managed_config.toml` and `requirements.toml` in `/etc/grok`; each project's `.grok/config.toml`, `.grok/sandbox.toml` and `.grok/hooks/*.json`; and the keys in its `auth.json` and `mcp_credentials.json` |
 | Antigravity CLI | Its settings in `~/.gemini/antigravity-cli`, its MCP servers and hooks (`~/.gemini/config` and each project's `.agents`), `GEMINI.md`, `.agents/rules` and its skills |
 | Gemini CLI | `~/.gemini/settings.json`, `system-defaults.json`, `trustedFolders.json`, each project's `.gemini/settings.json`, `GEMINI.md`, its skills and the keys in its `oauth_creds.json` |
 | OpenCode | `opencode.json`/`.jsonc` (and `config.json`) in `~/.config/opencode` (or `XDG_CONFIG_HOME`), each project's `opencode.json(c)` and `.opencode/`, and the managed `opencode.json(c)` (`/etc/opencode`, `/Library/Application Support/opencode`, `%ProgramData%\opencode`): its permissions and MCP servers. Never its database or `auth.json` |
@@ -146,7 +146,7 @@ A company can install RosmarOps with a device manager such as Fleet and read a s
 ## What it does not see
 
 - What an agent does while it runs. RosmarOps reads configuration at rest.
-- Settings that live only inside an app's database or on a vendor's servers (for example, the mode you pick in Cursor's settings), and anything you set only in one terminal session. The report states what it assumes in those cases.
+- Settings that live only inside an app's database or on a vendor's servers (for example, the mode you pick in Grok Build (ex Cursor)'s settings), and anything you set only in one terminal session. The report states what it assumes in those cases.
 - Whether a key in git was actually pushed to a public place.
 - Whether a key you declared rotated was really revoked at the provider. RosmarOps records your statement and says so. After you change a key saved in git, run `rosmarops findings` and mark its finding «I have changed it». If you mark a key by mistake, remove its entry from `allow_list.rotated_credentials` in `~/.rosmarops/config.json`.
 

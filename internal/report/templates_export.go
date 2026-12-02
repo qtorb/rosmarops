@@ -74,7 +74,7 @@ func exportTemplates() []exportTemplate {
 		out = append(out, t)
 	}
 	files := map[string]string{profiles.GuidedCursor: "sandbox.json", profiles.GuidedGrok: "config.toml"}
-	names := map[string]string{profiles.GuidedCursor: "Cursor", profiles.GuidedGrok: "Grok Build"}
+	names := map[string]string{profiles.GuidedCursor: "Grok Build (ex Cursor)", profiles.GuidedGrok: "Grok Build CLI"}
 	for _, g := range guidedAgents {
 		if files[g.key] == "" {
 			continue
