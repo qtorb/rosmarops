@@ -102,6 +102,17 @@ var (
 // (--package, --from, --spec) when there is one, else the first positional
 // argument; spec splits it into name and version.
 func packageLaunch(launcher string, args []string, takesValue, packageFlag map[string]bool, spec func(string) (string, string)) (UnpinnedLaunch, bool) {
+	name, version, ok := launchedSpec(args, takesValue, packageFlag, spec)
+	if !ok || isExactVersion(version) {
+		return UnpinnedLaunch{}, false
+	}
+	return UnpinnedLaunch{Launcher: launcher, Package: name}, true
+}
+
+// launchedSpec is the registry package a launcher's arguments name, split
+// into name and version (version "" when none is given); ok false when the
+// arguments name no package or a local path, URL or git source.
+func launchedSpec(args []string, takesValue, packageFlag map[string]bool, spec func(string) (string, string)) (name, version string, ok bool) {
 	var pkgSpec string
 	for i := 0; i < len(args); i++ {
 		a := strings.TrimSpace(args[i])
@@ -131,13 +142,10 @@ func packageLaunch(launcher string, args []string, takesValue, packageFlag map[s
 		break // the first positional is the package (or, with a package flag, the command)
 	}
 	if pkgSpec == "" || looksLikePath(pkgSpec) {
-		return UnpinnedLaunch{}, false
+		return "", "", false
 	}
-	name, version := spec(pkgSpec)
-	if name == "" || isExactVersion(version) {
-		return UnpinnedLaunch{}, false
-	}
-	return UnpinnedLaunch{Launcher: launcher, Package: name}, true
+	name, version = spec(pkgSpec)
+	return name, version, name != ""
 }
 
 // looksLikePath is a spec that is a local path, a URL or a git source:

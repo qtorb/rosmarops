@@ -34,10 +34,11 @@ func IsSubagentRule(r string) bool {
 	return false
 }
 
-// IsMCPSupplyRule reports the two MCP rules of BV-274: one signed sentence
-// each, and a step of their own.
+// IsMCPSupplyRule reports the MCP supply rules (the unpinned launch, the
+// project auto-approval and the archived reference server): one signed
+// sentence each, and a step of their own.
 func IsMCPSupplyRule(r string) bool {
-	return r == rules.RuleMCPUnpinnedLaunch || r == rules.RuleMCPProjectAutoApprove
+	return r == rules.RuleMCPUnpinnedLaunch || r == rules.RuleMCPProjectAutoApprove || r == rules.RuleMCPArchivedReferenceServer
 }
 
 // IsSentenceRule reports the rules whose one signed sentence is their title
@@ -103,6 +104,7 @@ const subagentUserFolderKey = "html.subagent.user_folder"
 var orchestratorFixKeys = []string{
 	"html.fix." + rules.RuleOrchestratorVulnerableVersion, "html.fix." + rules.RuleOrchestratorNetworkListen, paseoListenFixKey,
 	"html.fix." + rules.RuleMCPUnpinnedLaunch, "html.fix." + rules.RuleMCPProjectAutoApprove,
+	"html.fix." + rules.RuleMCPArchivedReferenceServer,
 }
 
 // paseoListenFixKey is Paseo's step for orchestrator_network_listen: its key

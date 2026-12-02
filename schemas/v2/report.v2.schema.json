@@ -376,7 +376,8 @@
             "subagent_hook_command",
             "subagent_inline_mcp",
             "mcp_unpinned_launch",
-            "mcp_project_autoapprove"
+            "mcp_project_autoapprove",
+            "mcp_archived_reference_server"
           ]
         },
         "rule_version": {

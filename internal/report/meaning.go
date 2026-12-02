@@ -76,4 +76,5 @@ var MeaningKeys = []string{
 	"html.meaning.subagent_all_tools", "html.meaning.subagent_permissive_mode", "html.meaning.subagent_permissive_mode.yellow",
 	"html.meaning.subagent_hook_command", "html.meaning.subagent_inline_mcp",
 	"html.meaning.mcp_unpinned_launch", "html.meaning.mcp_project_autoapprove", "html.meaning.mcp_project_autoapprove.project",
+	"html.meaning.mcp_archived_reference_server",
 }

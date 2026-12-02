@@ -1006,6 +1006,7 @@
   "html.meaning.mcp_unpinned_launch": "If that package is ever replaced by a malicious release, your agent would run it the next time it starts.",
   "html.meaning.mcp_project_autoapprove": "A project you did not write can then bring its own MCP servers, and Claude Code starts them without asking you about each one.",
   "html.meaning.mcp_project_autoapprove.project": "In this project, Claude Code starts every MCP server the project brings without asking you about each one, also the ones added later.",
+  "html.meaning.mcp_archived_reference_server": "The MCP project stopped maintaining {package} on 29 May 2025. It no longer gets fixes, security fixes included. Agents still suggest it because they learned about it before it was archived.",
   "html.r3.how": "How the score is worked out ›",
   "html.r3.assumptions": "Analysis assumptions ›",
   "html.r3.footer": "Generated on your computer. Read only: nothing was changed.",
@@ -1026,5 +1027,7 @@
   "html.headline.mcp_unpinned_launch": "{agent} starts the MCP server «{server}» with {launcher} and no fixed version: its code can change every time it starts.",
   "html.fix.mcp_unpinned_launch": "Pin an exact version, for example {package}@{example}.",
   "html.headline.mcp_project_autoapprove": "Claude Code approves every MCP server a project brings, on its own ({scope}).",
-  "html.fix.mcp_project_autoapprove": "Remove enableAllProjectMcpServers and approve each server when Claude Code asks you."
+  "html.headline.mcp_archived_reference_server": "{agent} runs {server}, an MCP server its makers archived in May 2025",
+  "html.fix.mcp_project_autoapprove": "Remove enableAllProjectMcpServers and approve each server when Claude Code asks you.",
+  "html.fix.mcp_archived_reference_server": "Remove {server} from {agent}'s MCP settings, or replace it with a maintained server that does the same job."
 }

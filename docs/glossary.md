@@ -47,6 +47,8 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 **Unpinned launch.** An MCP server started by a launcher that fetches its code when it starts (`npx`, `bunx`, `pnpm dlx`, `uvx`, `pipx run`, `docker run`) without an exact version: its code can change every time it starts. `pkg@1.2.3`, `pkg==1.2.3` and `image@sha256:…` are pinned. The finding is `mcp_unpinned_launch` (ADR 0026).
 
+**Archived reference server.** One of the 13 MCP servers the MCP project published when it launched MCP and archived on 29 May 2025: eleven npm packages `@modelcontextprotocol/server-…` (aws-kb-retrieval, brave-search, everart, github, gitlab, gdrive, google-maps, postgres, puppeteer, redis, slack) and two PyPI packages (`mcp-server-sentry`, `mcp-server-sqlite`). They no longer get fixes. RosmarOps recognises them when `npx`, `bunx`, `pnpm dlx`, `uvx` or `pipx run` launches the package by name, any version. The finding is `mcp_archived_reference_server`, and it replaces `mcp_unpinned_launch` for that server (ADR 0047).
+
 **Project auto-approval.** Claude Code's `enableAllProjectMcpServers: true`: it approves on its own every MCP server a project brings, without asking. The finding is `mcp_project_autoapprove` (ADR 0026).
 
 **Fixed (resolved).** A finding that was open and is gone from a place this review checked in full: each repository it was in finished its check (no time-out, inside the global limit, its root's project search finished), and its agent is still installed with its settings read. Only these count as «You fixed …» in the report and as fixed in the space. See [the decision](decisions/0025-fixed-only-where-checked.md).

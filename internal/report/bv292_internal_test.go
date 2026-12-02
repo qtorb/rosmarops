@@ -16,6 +16,7 @@ func TestRuleFamilies(t *testing.T) {
 		rules.RuleForeignAgentConfigWritable: familyBetween, rules.RuleForeignAgentInstructionsWritable: familyBetween,
 		rules.RuleOwnInstructionsWritable: familyAgent, rules.RuleOwnConfigWritable: familyAgent, rules.RuleActsWithoutYou: familyAgent,
 		rules.RuleMCPExternalAction: familyMCP, rules.RuleMCPUnpinnedLaunch: familyMCP, rules.RuleMCPProjectAutoApprove: familyMCP, rules.RuleN8NMCPBridge: familyMCP,
+		rules.RuleMCPArchivedReferenceServer: familyMCP,
 		rules.RuleOrchestratorSkipsApprovals: familyOrch, rules.RuleOrchestratorVulnerableVersion: familyOrch,
 		rules.RuleOrchestratorNetworkListen: familyOrch, rules.RuleOrchestratorOpenSignup: familyOrch,
 		rules.RuleSubagentAllTools: familySubagent, rules.RuleSubagentPermissiveMode: familySubagent,

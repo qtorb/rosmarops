@@ -211,6 +211,11 @@ type Node struct {
 	// package or image name. In memory only, like Malicious.
 	Unpinned *UnpinnedLaunch `json:"-"`
 
+	// ArchivedReference marks an mcp_server that launches one of the MCP
+	// reference servers archived on 29 May 2025 (mcparchived.go): only the
+	// registry and the package name. In memory only, like Malicious.
+	ArchivedReference *ArchivedReferenceServer `json:"-"`
+
 	// ScriptPath and ScriptSize, when set on an agent_executable resource
 	// built from a project settings file, say its command runs a script that
 	// lives inside the project (BV-107): the script's project-relative path

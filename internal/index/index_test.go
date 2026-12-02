@@ -267,3 +267,23 @@ func TestMCPSupplyWeights(t *testing.T) {
 		t.Error("groups")
 	}
 }
+
+// An archived reference server weighs as an unpinned launch, with the same
+// radius rule, and the index stays at version 7.
+func TestMCPArchivedWeights(t *testing.T) {
+	if Version != 7 {
+		t.Errorf("index version %d, want 7", Version)
+	}
+	for _, r := range []string{rules.RadiusAnyProject, rules.RadiusSameProject} {
+		archived := rules.Finding{Rule: rules.RuleMCPArchivedReferenceServer, Severity: rules.SeverityYellow, Radius: r}
+		unpinned := rules.Finding{Rule: rules.RuleMCPUnpinnedLaunch, Severity: rules.SeverityYellow, Radius: r}
+		for _, v := range []int{6, 7} {
+			if a, u := weightIn(v, archived), weightIn(v, unpinned); a != u {
+				t.Errorf("%s, version %d: archived weighs %v, unpinned %v", r, v, a, u)
+			}
+		}
+	}
+	if GroupOf(rules.RuleMCPArchivedReferenceServer) != GroupPackage {
+		t.Error("group")
+	}
+}

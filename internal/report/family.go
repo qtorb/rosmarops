@@ -36,6 +36,7 @@ var ruleFamily = map[string]string{
 	rules.RuleMCPExternalAction:                familyMCP,
 	rules.RuleMCPUnpinnedLaunch:                familyMCP,
 	rules.RuleMCPProjectAutoApprove:            familyMCP,
+	rules.RuleMCPArchivedReferenceServer:       familyMCP,
 	rules.RuleN8NMCPBridge:                     familyMCP,
 	rules.RuleOrchestratorSkipsApprovals:       familyOrch,
 	rules.RuleOrchestratorVulnerableVersion:    familyOrch,
