@@ -323,8 +323,11 @@ func weightIn(version int, f rules.Finding) float64 {
 	// launch 6, ×1.5 when the server loads in every project (radius
 	// any_project, as mcp_external_action); the automatic approval of project
 	// servers 8. Weight 0 before it.
+	// mcp_archived_reference_server (BV-332, Albert 02-12) weighs as an
+	// unpinned launch, with the same radius rule: it replaces that finding for
+	// the same server, so the index stays at version 7.
 	switch f.Rule {
-	case rules.RuleMCPUnpinnedLaunch:
+	case rules.RuleMCPUnpinnedLaunch, rules.RuleMCPArchivedReferenceServer:
 		if version < 7 {
 			return 0
 		}

@@ -42,3 +42,36 @@ func TestMCPSupplyTexts(t *testing.T) {
 		}
 	}
 }
+
+// BV-332: the archived reference server's sentence, meaning and step, signed
+// literally, with {server} sanitized.
+func TestMCPArchivedTexts(t *testing.T) {
+	f := rules.Finding{Rule: rules.RuleMCPArchivedReferenceServer, Params: rules.Params{
+		Agent: "Claude Code", Server: "pup\u202eeteer", Package: "@modelcontextprotocol/server-puppeteer", Ecosystem: "npm",
+	}}
+	for lang, want := range map[string][3]string{
+		"en": {
+			"Claude Code runs pup⟨U+202E⟩eteer, an MCP server its makers archived in May 2025",
+			"The MCP project stopped maintaining @modelcontextprotocol/server-puppeteer on 29 May 2025. It no longer gets fixes, security fixes included. Agents still suggest it because they learned about it before it was archived.",
+			"Remove pup⟨U+202E⟩eteer from Claude Code's MCP settings, or replace it with a maintained server that does the same job.",
+		},
+		"es": {
+			"Claude Code lanza pup⟨U+202E⟩eteer, un servidor MCP que sus autores archivaron en mayo de 2025",
+			"El proyecto MCP dejó de mantener @modelcontextprotocol/server-puppeteer el 29 de mayo de 2025. Ya no recibe arreglos, tampoco de seguridad. Los agentes lo siguen proponiendo porque lo aprendieron antes de que se archivara.",
+			"Quita pup⟨U+202E⟩eteer de la configuración MCP de Claude Code, o cámbialo por un servidor mantenido que haga lo mismo.",
+		},
+	} {
+		cat, err := catalog.Load(lang)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := [3]string{
+			OrchestratorTitle(cat, f),
+			cat.Text("html.meaning."+f.Rule, orchestratorParams(f)),
+			cat.Text(orchestratorFixKey(f), orchestratorParams(f)),
+		}
+		if got != want {
+			t.Errorf("%s:\n got %q\nwant %q", lang, got, want)
+		}
+	}
+}

@@ -34,7 +34,7 @@ Fill every field of `Finding`:
 
 The first evidence node decides the score. If it is an evaluated agent, the finding enters that agent's score. If it is something else (the n8n folder), the finding weighs 0 and stays outside every agent's band.
 
-A fact the graph schema has no field for can ride on a node in memory only (a field tagged `json:"-"`), so `graph.v2` does not change. `package_known_malicious` (`Malicious`) and `mcp_unpinned_launch` (`Unpinned`, ADR 0026) work this way: the mark carries only what the text shows, and the encoded graph never holds it. The same goes for a param the texts need but `report.v2` has no field for (`Params.Launcher`).
+A fact the graph schema has no field for can ride on a node in memory only (a field tagged `json:"-"`), so `graph.v2` does not change. `package_known_malicious` (`Malicious`), `mcp_unpinned_launch` (`Unpinned`, ADR 0026) and `mcp_archived_reference_server` (`ArchivedReference`, ADR 0047) work this way: the mark carries only what the text shows, and the encoded graph never holds it. The same goes for a param the texts need but `report.v2` has no field for (`Params.Launcher`).
 
 ### 2. Register and emit it: `internal/rules/rules.go`
 
@@ -60,7 +60,7 @@ A rule that loads an MCP server should read its `loads` edges with `rules.LoadsI
 
 ### 5b. The weight: `internal/index/index.go`
 
-A rule that enters an agent's score gets its weight in `weightIn`, from a new `index_version` on (`Version`), and 0 before it, so reports of two versions can still be compared. Raising `Version` changes the method line of the reference pages in `internal/report/testdata/`. The space computes its own copy of the score: say in the PR which weights and version it must take.
+A rule that enters an agent's score gets its weight in `weightIn`, from a new `index_version` on (`Version`), and 0 before it, so reports of two versions can still be compared. A rule that takes over another rule's findings for the same thing can take that rule's weight instead, so the scores and `Version` do not move: `mcp_archived_reference_server` weighs as `mcp_unpinned_launch`, which it replaces for an archived server (ADR 0047). Raising `Version` changes the method line of the reference pages in `internal/report/testdata/`. The space computes its own copy of the score: say in the PR which weights and version it must take.
 
 ### 6. The texts
 
@@ -69,6 +69,8 @@ A rule with the generic layout needs these keys:
 - `finding.<rule>.title`, `finding.<rule>.what`, `finding.<rule>.why` (Markdown report and console);
 - `html.headline.<rule>` (HTML report);
 - optionally `findings.when.<rule>` (when it is fine to dismiss it; otherwise `findings.when.default` is shown).
+
+A rule whose title is one signed sentence (the orchestrator, subagent and MCP supply rules) uses `html.headline.<rule>`, `html.meaning.<rule>` and, when it has a step of its own, `html.fix.<rule>`. List it in `IsMCPSupplyRule` (or its family's function) in `internal/report/orchestrator.go`, its step in `orchestratorFixKeys` and its meaning in `MeaningKeys` (`internal/report/meaning.go`). `mcp_archived_reference_server` is one.
 
 `n8n_key_with_data` has its own layout: `finding.n8n_key_with_data.title`, `.what` and `.step1`, and `findings.when.n8n_key_with_data`. Add each key to `internal/catalog/messages/en.json` and to the English copy in `docs/copy/`, as [change-a-text.md](change-a-text.md) explains. The HTML finding texts must also be in Spanish; the owner supplies them.
 
