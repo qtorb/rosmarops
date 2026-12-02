@@ -73,6 +73,7 @@ func TestDiscover_LinkToUserSkill(t *testing.T) {
 	symlink(t, canon, filepath.Join(repo, ".cursor", "skills", "u"))
 	scan := skills.Discover(context.Background(), home, envOf(nil), []string{repo})
 	equal(t, "instructions", listed(tmp, scan.Instructions), []string{
+		"antigravity-cli home/.agents/skills/u/SKILL.md",
 		"claude-code home/.agents/skills/u/SKILL.md",
 		"cline home/.agents/skills/u/SKILL.md",
 		"codex home/.agents/skills/u/SKILL.md",

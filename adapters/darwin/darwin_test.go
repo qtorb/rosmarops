@@ -189,6 +189,7 @@ func TestDarwin_Skills(t *testing.T) {
 	}
 	sort.Strings(got)
 	want := []string{
+		"antigravity-cli ~/.agents/skills/demo/scripts/run.sh",
 		"cline ~/.agents/skills/demo/scripts/run.sh",
 		"codex ~/.agents/skills/demo/scripts/run.sh",
 		"cursor ~/.agents/skills/demo/scripts/run.sh",

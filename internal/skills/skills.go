@@ -126,6 +126,8 @@ func resolve(l agentdirs.Layout, home string, env agentdirs.Env) agents {
 //   - Cursor: .cursor\skills and .agents\skills;
 //   - Codex: .agents\skills;
 //   - Antigravity: .gemini\antigravity\skills and .gemini\antigravity-cli\skills;
+//     Antigravity CLI also .agents\skills, since v1.5.16 («discovery of
+//     user-global skills in ~/.agents/skills», changelog of 24-11-2026);
 //   - Hermes Agent: <HERMES_HOME>\skills (hermes_constants.get_skills_dir);
 //   - Cline: .cline\skills;
 //   - Copilot: .copilot\skills and .agents\skills.
@@ -135,7 +137,7 @@ func userFolders(home string, a agents) []folder {
 	return []folder{
 		{path: filepath.Join(a.claude.configDir, "skills"), agents: []agent{a.claude}},
 		{path: filepath.Join(home, ".cursor", "skills"), agents: []agent{a.cursor}},
-		{path: filepath.Join(home, ".agents", "skills"), agents: []agent{a.cursor, a.codex, a.copilot, a.gemini, a.cline}},
+		{path: filepath.Join(home, ".agents", "skills"), agents: []agent{a.cursor, a.codex, a.antigravity, a.copilot, a.gemini, a.cline}},
 		{path: filepath.Join(home, ".gemini", "skills"), agents: []agent{a.gemini}},
 		{path: filepath.Join(home, ".gemini", "antigravity", "skills"), agents: []agent{a.antigravity}},
 		{path: filepath.Join(home, ".gemini", "antigravity-cli", "skills"), agents: []agent{a.antigravity}},

@@ -88,7 +88,7 @@ The entry point is `cmd/rosmarops`. Data flows from the readers to the engine to
 - `internal/scan/shellprofile`: changes to the PowerShell profile (v1).
 - `internal/scan/vscode`: new VS Code extensions (v1).
 - `internal/scan/workflows`: empty (a `.gitkeep` only).
-- `internal/skills`: the agent skills on disk (`SKILL.md` and scripts).
+- `internal/skills`: the agent skills on disk (`SKILL.md` and scripts). A folder several agents load is one entry with each agent: the user's `~/.agents/skills` belongs to Cursor, Codex, Antigravity CLI (since its v1.5.16), GitHub Copilot, Gemini CLI and Cline, and a project's `.agents/skills` to those and Hermes Agent when it trusts the project (`userFolders` and `repoFolders` in `skills.go`).
 - `internal/firstrun`: finds the projects of a first use, or asks for the folder.
 - `internal/company`: a managed computer's company configuration and administrator fingerprint list: their machine folder, the ownership check, and reading both files (see [docs/company.md](docs/company.md)). `ReadAdminFile` gives the same ownership check to another product's managed file (Claude Desktop's, ADR 0030); on macOS it checks the file but there is no company mode.
 - `internal/hostenv`: tells whether the review runs in a container, WSL, a virtual machine or Windows Sandbox.
