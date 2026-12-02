@@ -268,8 +268,8 @@ func TestMCPSupplyWeights(t *testing.T) {
 	}
 }
 
-// BV-332 (Albert 02-12): an archived reference server weighs as an unpinned
-// launch, with the same radius rule, and the index stays at version 7.
+// An archived reference server weighs as an unpinned launch, with the same
+// radius rule, and the index stays at version 7.
 func TestMCPArchivedWeights(t *testing.T) {
 	if Version != 7 {
 		t.Errorf("index version %d, want 7", Version)

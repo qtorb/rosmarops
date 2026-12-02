@@ -34,9 +34,9 @@ func IsSubagentRule(r string) bool {
 	return false
 }
 
-// IsMCPSupplyRule reports the MCP supply rules (the two of BV-274 and the
-// archived reference server): one signed sentence each, and a step of their
-// own.
+// IsMCPSupplyRule reports the MCP supply rules (the unpinned launch, the
+// project auto-approval and the archived reference server): one signed
+// sentence each, and a step of their own.
 func IsMCPSupplyRule(r string) bool {
 	return r == rules.RuleMCPUnpinnedLaunch || r == rules.RuleMCPProjectAutoApprove || r == rules.RuleMCPArchivedReferenceServer
 }

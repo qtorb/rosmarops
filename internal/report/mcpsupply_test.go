@@ -43,7 +43,7 @@ func TestMCPSupplyTexts(t *testing.T) {
 	}
 }
 
-// BV-332: the archived reference server's sentence, meaning and step, signed
+// The archived reference server's sentence, meaning and step, signed
 // literally, with {server} sanitized.
 func TestMCPArchivedTexts(t *testing.T) {
 	f := rules.Finding{Rule: rules.RuleMCPArchivedReferenceServer, Params: rules.Params{
