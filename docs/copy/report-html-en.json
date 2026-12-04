@@ -1029,5 +1029,14 @@
   "html.headline.mcp_project_autoapprove": "Claude Code approves every MCP server a project brings, on its own ({scope}).",
   "html.headline.mcp_archived_reference_server": "{agent} runs {server}, an MCP server its makers archived in May 2025",
   "html.fix.mcp_project_autoapprove": "Remove enableAllProjectMcpServers and approve each server when Claude Code asks you.",
-  "html.fix.mcp_archived_reference_server": "Remove {server} from {agent}'s MCP settings, or replace it with a maintained server that does the same job."
+  "html.fix.mcp_archived_reference_server": "Remove {server} from {agent}'s MCP settings, or replace it with a maintained server that does the same job.",
+  "html.headline.openbot_usage_data_on": "OpenBot Desktop sends usage data to CopilotKit.",
+  "html.meaning.openbot_usage_data_on": "Errors, hangs, updates and available memory, linked to your account once you sign in. It never sends what you do.",
+  "html.fix.openbot_usage_data_on": "In OpenBot, Settings → General → Privacy → Share usage data, or launch it with DO_NOT_TRACK=1.",
+  "html.headline.openbot_browser_link": "OpenBot's browser extension can talk to OpenBot Desktop from {browser}.",
+  "html.meaning.openbot_browser_link": "With it, OpenBot can record what you do in that browser to teach a Bot.",
+  "html.fix.openbot_browser_link": "If you don't use it, remove the OpenBot extension from {browser}.",
+  "html.headline.openbot_host_commands_allowed": "You have let OpenBot run {count} commands on this computer without asking again.",
+  "html.meaning.openbot_host_commands_allowed": "A Bot can run them again in the folders you picked, and you won't see a question.",
+  "html.fix.openbot_host_commands_allowed": "In OpenBot, Settings → Approvals, set Commands on your computer to Ask."
 }

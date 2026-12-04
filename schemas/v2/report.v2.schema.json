@@ -377,7 +377,10 @@
             "subagent_inline_mcp",
             "mcp_unpinned_launch",
             "mcp_project_autoapprove",
-            "mcp_archived_reference_server"
+            "mcp_archived_reference_server",
+            "openbot_usage_data_on",
+            "openbot_browser_link",
+            "openbot_host_commands_allowed"
           ]
         },
         "rule_version": {

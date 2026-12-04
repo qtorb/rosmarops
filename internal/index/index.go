@@ -188,6 +188,10 @@ func GroupOf(rule string) string {
 		return GroupPackage
 	case rules.RuleMCPProjectAutoApprove:
 		return GroupAgentConfig
+	// OpenBot Desktop's settings: what it shares, what its browser
+	// extension can reach and where its Bots run commands without asking.
+	case rules.RuleOpenBotUsageDataOn, rules.RuleOpenBotBrowserLink, rules.RuleOpenBotHostCommandsAllowed:
+		return GroupAgentConfig
 	}
 	return ""
 }

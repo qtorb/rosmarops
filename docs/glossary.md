@@ -10,6 +10,8 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 **Orchestrator.** A program that starts other agents and gives them their work, such as Paperclip, Paseo, Claude Squad or Orca. It often skips their approvals and can wake them without anyone in front. In the graph it is an `agent` of type `orchestrator`, with a `launches` edge to each installed agent it supports. When the orchestrator writes in its own files the mode in which it starts each agent, the edge is observed; otherwise it is inferred from its defaults.
 
+**OpenBot Desktop.** CopilotKit's desktop app that runs «Bots» with the Claude Agent SDK inside its own containers. It does not start the agents installed on the computer, so in the graph it is an `orchestrator` node with no `launches` edge, and it is not in «Your orchestrators»; it is named only in its three findings: it shares usage data, its browser extension can record what you do in a browser, and you let it run commands in some folders without asking again (ADR 0048).
+
 **«Your orchestrators».** The report's card that lists, per orchestrator, the agents it can start, whether it removes their questions, how RosmarOps knows it and each agent's own score. It explains and asks for no action, so it carries the «To understand» treatment.
 
 **Subagent.** A helper agent of Claude Code, defined in a Markdown file in `~/.claude/agents/` or a project's `.claude/agents/`. RosmarOps reads only its header: which tools it may use, its permission mode, its hooks and the MCP servers it defines. One in the user's folder runs in every project without the folder-trust question.

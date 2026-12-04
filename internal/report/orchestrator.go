@@ -1,6 +1,8 @@
 package report
 
 import (
+	"strconv"
+
 	"github.com/qtorb/rosmarops/internal/catalog"
 	"github.com/qtorb/rosmarops/internal/knowledge"
 	"github.com/qtorb/rosmarops/internal/rules"
@@ -41,10 +43,16 @@ func IsMCPSupplyRule(r string) bool {
 	return r == rules.RuleMCPUnpinnedLaunch || r == rules.RuleMCPProjectAutoApprove || r == rules.RuleMCPArchivedReferenceServer
 }
 
+// IsOpenBotRule reports OpenBot Desktop's three rules: one signed sentence
+// each, a «What it means» line and a step of their own.
+func IsOpenBotRule(r string) bool {
+	return r == rules.RuleOpenBotUsageDataOn || r == rules.RuleOpenBotBrowserLink || r == rules.RuleOpenBotHostCommandsAllowed
+}
+
 // IsSentenceRule reports the rules whose one signed sentence is their title
-// everywhere: the orchestrator, the subagent and the two MCP rules.
+// everywhere: the orchestrator, the subagent, the MCP and OpenBot's rules.
 func IsSentenceRule(r string) bool {
-	return IsOrchestratorRule(r) || IsSubagentRule(r) || IsMCPSupplyRule(r)
+	return IsOrchestratorRule(r) || IsSubagentRule(r) || IsMCPSupplyRule(r) || IsOpenBotRule(r)
 }
 
 // unpinnedExample is the {example} of mcp_unpinned_launch's step: a literal
@@ -72,6 +80,10 @@ func orchestratorParams(f rules.Finding) map[string]string {
 			"agent": f.Params.Agent, "server": untrusted.PlainText(f.Params.Server), "launcher": f.Params.Launcher,
 			"package": untrusted.PlainText(f.Params.Package), "example": unpinnedExample, "scope": untrusted.PlainText(f.Params.Scope),
 		}
+	}
+	if IsOpenBotRule(f.Rule) {
+		// {browser} is one of three fixed names, carried in target_agent.
+		return map[string]string{"agent": f.Params.Agent, "browser": f.Params.TargetAgent, "count": strconv.Itoa(f.Params.Count)}
 	}
 	if IsSubagentRule(f.Rule) {
 		// BV-268 (option a): the subagent's name is target_agent, its mode scope.
@@ -105,6 +117,7 @@ var orchestratorFixKeys = []string{
 	"html.fix." + rules.RuleOrchestratorVulnerableVersion, "html.fix." + rules.RuleOrchestratorNetworkListen, paseoListenFixKey,
 	"html.fix." + rules.RuleMCPUnpinnedLaunch, "html.fix." + rules.RuleMCPProjectAutoApprove,
 	"html.fix." + rules.RuleMCPArchivedReferenceServer,
+	"html.fix." + rules.RuleOpenBotUsageDataOn, "html.fix." + rules.RuleOpenBotBrowserLink, "html.fix." + rules.RuleOpenBotHostCommandsAllowed,
 }
 
 // paseoListenFixKey is Paseo's step for orchestrator_network_listen: its key

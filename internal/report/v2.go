@@ -980,6 +980,10 @@ var MemoryUntracked = map[string]bool{
 	rules.RuleMCPProjectAutoApprove: true,
 	// mcp_archived_reference_server is re-derived each run from the servers.
 	rules.RuleMCPArchivedReferenceServer: true,
+	// OpenBot Desktop's rules are re-derived each run from its files.
+	rules.RuleOpenBotUsageDataOn:         true,
+	rules.RuleOpenBotBrowserLink:         true,
+	rules.RuleOpenBotHostCommandsAllowed: true,
 }
 
 // buildIndex computes the Agent Posture Score of the run (I1–I9).

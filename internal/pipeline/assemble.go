@@ -66,7 +66,7 @@ type Input struct {
 	AlwaysOn platform.AlwaysOnScan
 	// Paperclip is the Paperclip orchestrator at rest (BV-264, CTO-75).
 	Paperclip platform.PaperclipScan
-	// Orchestrators are Paseo, Claude Squad, Orca and Claude Code's
+	// Orchestrators are Paseo, Claude Squad, Orca, OpenBot Desktop and Claude Code's
 	// subagents at rest (BV-268, CTO-76).
 	Orchestrators platform.OrchestratorScan
 
@@ -200,7 +200,7 @@ func fragment(in Input) (graph.Fragment, graph.PermissionStats, error) {
 		frag = graph.AddPaperclip(frag, in.Paperclip, kb, in.Home, in.Salt, in.Now)
 	}
 	// BV-268: the other orchestrators, last for the same reason.
-	if o := in.Orchestrators; o.Paseo != nil || o.ClaudeSquad != nil || o.Orca != nil {
+	if o := in.Orchestrators; o.Paseo != nil || o.ClaudeSquad != nil || o.Orca != nil || o.OpenBot != nil {
 		kb, err := knowledge.LoadOrchestrators()
 		if err != nil {
 			return graph.Fragment{}, graph.PermissionStats{}, err

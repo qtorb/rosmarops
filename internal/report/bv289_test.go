@@ -2,6 +2,7 @@ package report_test
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -142,6 +143,9 @@ func meaningFindings(v report.V2) map[string]rules.Finding {
 		"html.meaning.mcp_project_autoapprove":                   user,
 		"html.meaning.mcp_project_autoapprove.project":           project,
 		"html.meaning.mcp_archived_reference_server":             mk("archived", rules.RuleMCPArchivedReferenceServer, yellow, mcp),
+		"html.meaning.openbot_usage_data_on":                     mk("ob_usage", rules.RuleOpenBotUsageDataOn, yellow, rules.Params{Agent: "OpenBot Desktop", Count: 1}),
+		"html.meaning.openbot_browser_link":                      mk("ob_browser", rules.RuleOpenBotBrowserLink, yellow, rules.Params{Agent: "OpenBot Desktop", TargetAgent: "Google Chrome", Count: 1}),
+		"html.meaning.openbot_host_commands_allowed":             mk("ob_commands", rules.RuleOpenBotHostCommandsAllowed, yellow, rules.Params{Agent: "OpenBot Desktop", Count: 2}),
 	}
 }
 
@@ -154,6 +158,9 @@ func meaningParams(f rules.Finding) map[string]string {
 	}
 	if strings.HasPrefix(f.Rule, "subagent_") {
 		return map[string]string{"agent": f.Params.Agent}
+	}
+	if report.IsOpenBotRule(f.Rule) {
+		return map[string]string{"agent": f.Params.Agent, "browser": f.Params.TargetAgent, "count": strconv.Itoa(f.Params.Count)}
 	}
 	if f.Rule == rules.RuleMCPArchivedReferenceServer {
 		return map[string]string{"agent": f.Params.Agent, "server": f.Params.Server, "package": f.Params.Package}

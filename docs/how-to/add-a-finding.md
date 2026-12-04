@@ -70,7 +70,7 @@ A rule with the generic layout needs these keys:
 - `html.headline.<rule>` (HTML report);
 - optionally `findings.when.<rule>` (when it is fine to dismiss it; otherwise `findings.when.default` is shown).
 
-A rule whose title is one signed sentence (the orchestrator, subagent and MCP supply rules) uses `html.headline.<rule>`, `html.meaning.<rule>` and, when it has a step of its own, `html.fix.<rule>`. List it in `IsMCPSupplyRule` (or its family's function) in `internal/report/orchestrator.go`, its step in `orchestratorFixKeys` and its meaning in `MeaningKeys` (`internal/report/meaning.go`). `mcp_archived_reference_server` is one.
+A rule whose title is one signed sentence (the orchestrator, subagent and MCP supply rules) uses `html.headline.<rule>`, `html.meaning.<rule>` and, when it has a step of its own, `html.fix.<rule>`. List it in `IsMCPSupplyRule` (or its family's function) in `internal/report/orchestrator.go`, its step in `orchestratorFixKeys` and its meaning in `MeaningKeys` (`internal/report/meaning.go`). `mcp_archived_reference_server` is one; the three OpenBot Desktop rules (`IsOpenBotRule`) are another family.
 
 `n8n_key_with_data` has its own layout: `finding.n8n_key_with_data.title`, `.what` and `.step1`, and `findings.when.n8n_key_with_data`. Add each key to `internal/catalog/messages/en.json` and to the English copy in `docs/copy/`, as [change-a-text.md](change-a-text.md) explains. The HTML finding texts must also be in Spanish; the owner supplies them.
 
