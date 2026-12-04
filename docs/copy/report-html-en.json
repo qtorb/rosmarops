@@ -1036,7 +1036,7 @@
   "html.headline.openbot_browser_link": "OpenBot's browser extension can talk to OpenBot Desktop from {browser}.",
   "html.meaning.openbot_browser_link": "With it, OpenBot can record what you do in that browser to teach a Bot.",
   "html.fix.openbot_browser_link": "If you don't use it, remove the OpenBot extension from {browser}.",
-  "html.headline.openbot_host_commands_allowed": "You have let OpenBot run {count} commands on this computer without asking again.",
+  "html.headline.openbot_host_commands_allowed": "You have given {count} permissions for OpenBot's Bots to run read-only commands on this computer without asking again.",
   "html.meaning.openbot_host_commands_allowed": "A Bot can run them again in the folders you picked, and you won't see a question.",
   "html.fix.openbot_host_commands_allowed": "In OpenBot, Settings → Approvals, set Commands on your computer to Ask."
 }

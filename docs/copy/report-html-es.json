@@ -1245,7 +1245,7 @@
   "html.headline.openbot_browser_link": "La extensión de OpenBot puede hablar con OpenBot Desktop desde {browser}.",
   "html.meaning.openbot_browser_link": "Con ella, OpenBot puede grabar lo que haces en ese navegador para enseñar a un Bot.",
   "html.fix.openbot_browser_link": "Si no la usas, quita la extensión de OpenBot de {browser}.",
-  "html.headline.openbot_host_commands_allowed": "Has dejado que OpenBot ejecute {count} órdenes en este ordenador sin volver a preguntar.",
+  "html.headline.openbot_host_commands_allowed": "Has dado {count} permisos para que los Bots de OpenBot ejecuten órdenes de solo lectura en este ordenador sin volver a preguntar.",
   "html.meaning.openbot_host_commands_allowed": "Un Bot puede volver a ejecutarlas en las carpetas que elegiste, y no verás ninguna pregunta.",
   "html.fix.openbot_host_commands_allowed": "En OpenBot, Ajustes → Aprobaciones, pon Comandos en tu ordenador en Preguntar.",
   "findings.when.subagent_all_tools": "Si este subagente lo escribiste tú o confías en quien lo hizo.",

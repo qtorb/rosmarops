@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"html"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -115,11 +116,11 @@ func TestOpenBotFindingsAndNothingSecret(t *testing.T) {
 		outputs["ai "+lang] = report.RenderAIExport(v, cat, home)
 	}
 	for lang, want := range map[string][]string{
-		"en": {"OpenBot Desktop sends usage data to CopilotKit.", "You have let OpenBot run 2 commands on this computer without asking again."},
-		"es": {"OpenBot Desktop envía datos de uso a CopilotKit.", "Has dejado que OpenBot ejecute 2 órdenes en este ordenador sin volver a preguntar."},
+		"en": {"OpenBot Desktop sends usage data to CopilotKit.", "You have given 2 permissions for OpenBot's Bots to run read-only commands on this computer without asking again."},
+		"es": {"OpenBot Desktop envía datos de uso a CopilotKit.", "Has dado 2 permisos para que los Bots de OpenBot ejecuten órdenes de solo lectura en este ordenador sin volver a preguntar."},
 	} {
 		for _, w := range want {
-			if !strings.Contains(outputs["html "+lang], w) {
+			if !strings.Contains(html.UnescapeString(outputs["html "+lang]), w) {
 				t.Errorf("html %s lacks %q", lang, w)
 			}
 		}

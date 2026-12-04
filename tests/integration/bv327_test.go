@@ -41,7 +41,7 @@ func TestOpenBotFindings(t *testing.T) {
 		}, map[string]int{rules.RuleOpenBotUsageDataOn: 1, rules.RuleOpenBotBrowserLink: 1, rules.RuleOpenBotHostCommandsAllowed: 1}, []string{
 			"OpenBot Desktop envía datos de uso a CopilotKit.",
 			"La extensión de OpenBot puede hablar con OpenBot Desktop desde Microsoft Edge.",
-			"Has dejado que OpenBot ejecute 3 órdenes en este ordenador sin volver a preguntar.",
+			"Has dado 3 permisos para que los Bots de OpenBot ejecuten órdenes de solo lectura en este ordenador sin volver a preguntar.",
 			"Si no la usas, quita la extensión de OpenBot de Microsoft Edge.",
 		}},
 		{"macos", agentdirs.MacOSLayout, fstest.MapFS{
