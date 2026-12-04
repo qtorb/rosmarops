@@ -98,7 +98,7 @@ The entry point is `cmd/rosmarops`. Data flows from the readers to the engine to
 
 - `internal/pipeline`: assembles the v2 graph, the one way `rosmarops run` and the tests build it.
 - `internal/graph`: the graph types, the per-agent graph builders, inference, crosses, and validation against the schema.
-- `internal/rules`: turns the graph into v2 findings with their actions, and picks the one thing to do today. A few rules also read a scan the graph does not carry: the orchestrator rules (Paperclip's files, Paseo's `daemon.listen`) and the four subagent rules (the headers of Claude Code's subagents, ADR 0023).
+- `internal/rules`: turns the graph into v2 findings with their actions, and picks the one thing to do today. A few rules also read a scan the graph does not carry: the orchestrator rules (Paperclip's files, Paseo's `daemon.listen`, OpenBot Desktop's usage-data, approvals and browser link files) and the four subagent rules (the headers of Claude Code's subagents, ADR 0023).
 - `internal/index`: the posture score, its bands and the score history.
 - `internal/exposure`: the six exposure axes and the class A-D.
 - `internal/knowledge`: documented product behaviour, dated and sourced, plus the MCP server catalog.
@@ -141,7 +141,7 @@ The contract is [schemas/v2/graph.v2.schema.json](schemas/v2/graph.v2.schema.jso
 
 Node kinds:
 
-- `agent`: `ai_client`, `mcp_server`, `extension`, `bot`, `orchestrator` (a program that starts other agents, such as Paperclip, Paseo, Claude Squad or Orca).
+- `agent`: `ai_client`, `mcp_server`, `extension`, `bot`, `orchestrator` (a program that starts other agents, such as Paperclip, Paseo, Claude Squad or Orca; OpenBot Desktop is one too, though it runs its Bots in its own containers and so has no `launches` edge).
 - `capability`: `execute_shell`, `read_files`, `write_files`, `network`, `invoke_mcp_tool`, `permission_mode`, `operate_app`. A configured capability carries its rule; a product-default one carries none, except when its source is the knowledge base (`kb:`), as OpenCode's factory terminal read (ADR 0028).
 - `credential`: `api_key`, `db_credential`, `oauth_token`, `webhook_secret`, `ssh_key`, `private_key`, `generic_secret`. A credential node has no field for the secret value. Most are identified by their value's salted fingerprint. A credential with `identified_by: path` is known by where it is, and its content is never read: it has a fingerprint of its normalized path (`path_fingerprint`, which does not change when the content changes) and its file's owner and permissions. Paperclip's `secrets/master.key`, `.env`, `llm.apiKey` and `database.connectionString` are of this kind. In an MCP server's `env` and `headers`, a value with no known prefix is also a credential when its variable's name says so (`TOKEN`, `KEY`, `SECRET`, `PASSWORD`, `PASSWD`; ADR 0026).
 - `resource`: `file`, `database`, `external_service`, `agent_config`, `agent_instructions`, `agent_executable`, `git_repository`, `inbound_channel`, `agent_schedule`, `agent_memory`.
@@ -150,7 +150,7 @@ Edge types: `has`, `reaches`, `writes_config_of`, `reads_config_of`, `loads`, `r
 
 `pipeline.Assemble` builds the graph in this order:
 
-1. `fragment`: the agent readers and merges. First the scans of Claude Code, Cursor, the credential files, the repositories, Hermes Agent, Codex and Grok Build. Then GitHub Copilot, Antigravity CLI, Gemini CLI and Cline. Then the shared instruction and skills files, the VS Code extensions, Grok Bot, and what can wake an agent without the person. Last, Paperclip (`graph.AddPaperclip`) and the other orchestrators (`graph.AddOrchestrators`: Paseo, Claude Squad, Orca): their `launches` and `writes_config_of` edges point at the agents, skills and configuration files already merged.
+1. `fragment`: the agent readers and merges. First the scans of Claude Code, Cursor, the credential files, the repositories, Hermes Agent, Codex and Grok Build. Then GitHub Copilot, Antigravity CLI, Gemini CLI and Cline. Then the shared instruction and skills files, the VS Code extensions, Grok Bot, and what can wake an agent without the person. Last, Paperclip (`graph.AddPaperclip`) and the other orchestrators (`graph.AddOrchestrators`: Paseo, Claude Squad, Orca, OpenBot Desktop): their `launches` and `writes_config_of` edges point at the agents, skills and configuration files already merged.
 2. `BuildGraph`: build, mark the untrusted folders of Codex and Gemini CLI and the Claude Code mode under the VS Code extension, infer the `reaches` and `writes_config_of` edges (with Hermes Agent in an isolated backend, only those of its memory and skill tools, which still write on the computer, `graph.HermesWritesOnHost`; Claude Code in Manual mode also writes its own auto memory unless `autoMemoryEnabled` is false, [ADR 0042](docs/decisions/0042-memory-and-skills-written-on-the-computer.md)), mark the MCP servers launched without an exact version (`graph.MarkUnpinned`) and those that launch one of the 13 MCP reference servers archived on 29 May 2025 (`graph.MarkArchivedReference`, [ADR 0047](docs/decisions/0047-archived-mcp-reference-servers.md)), both in memory only, and cross with the threat data.
 3. The MCP catalog cross and the n8n cross.
 4. `graph.Encode`: validation against the schema and referential integrity. A graph that fails is never returned.

@@ -49,6 +49,7 @@ var clientDisplayNames = map[string]string{
 	"paseo":                    "Paseo",        // BV-268: orchestrator
 	"claude-squad":             "Claude Squad", // BV-268: orchestrator
 	"orca":                     "Orca",         // BV-268: orchestrator
+	agentdirs.OpenBot:          "OpenBot Desktop",
 }
 
 // clientDisplayName returns the display name for a client product, never

@@ -51,6 +51,18 @@ func ReadOrchestrators(l agentdirs.Layout, home, claudeDir string, env agentdirs
 		scan.Sources = append(scan.Sources, platform.MCPSource{Platform: "claude-squad", ConfigPath: c.ConfigPath, ConfigDir: c.Dir, Status: c.ConfigStatus, Reason: c.Reason})
 	}
 	scan.Orca = ReadOrca(l, home, claudeDir, env)
+	if o := ReadOpenBot(l, home, env); o != nil {
+		scan.OpenBot = o
+		for _, f := range []struct {
+			path string
+			st   platform.MCPSourceStatus
+		}{{o.UsageDataPath, o.UsageDataStatus}, {o.HostCommandsPath, o.HostCommandsStatus}} {
+			// A missing file is OpenBot's default, not a source read.
+			if f.path != "" && f.st != platform.MCPSourceMissing {
+				scan.Sources = append(scan.Sources, platform.MCPSource{Platform: agentdirs.OpenBot, ConfigPath: f.path, ConfigDir: o.ConfigDir, Status: f.st})
+			}
+		}
+	}
 	return scan
 }
 

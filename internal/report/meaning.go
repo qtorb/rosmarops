@@ -77,4 +77,5 @@ var MeaningKeys = []string{
 	"html.meaning.subagent_hook_command", "html.meaning.subagent_inline_mcp",
 	"html.meaning.mcp_unpinned_launch", "html.meaning.mcp_project_autoapprove", "html.meaning.mcp_project_autoapprove.project",
 	"html.meaning.mcp_archived_reference_server",
+	"html.meaning.openbot_usage_data_on", "html.meaning.openbot_browser_link", "html.meaning.openbot_host_commands_allowed",
 }

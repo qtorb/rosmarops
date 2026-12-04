@@ -11,6 +11,7 @@ type OrchestratorScan struct {
 	Paseo       *PaseoScan
 	ClaudeSquad *ClaudeSquadScan
 	Orca        *OrcaScan
+	OpenBot     *OpenBotScan
 	Sources     []MCPSource
 }
 
@@ -86,6 +87,46 @@ type OrcaScan struct {
 	UserData, Home string
 	Hooks          []OrcaHook
 }
+
+// OpenBotScan is OpenBot Desktop at rest: its configuration folder (the
+// Tauri app_config_dir, ai.copilotkit.openbot.desktop) and the manifest of
+// its browser extension's native host. Only three things are kept: whether
+// usage data is shared, how many folders a Bot may run commands in without
+// asking again, and the browsers its native host is registered for. Its
+// vault (<root>/.secrets), its .env, its token files and its engine's disk
+// are never opened; the commands themselves are not kept.
+type OpenBotScan struct {
+	ConfigDir string
+	// UsageDataPath is usage-data.json. UsageDataShared is what OpenBot
+	// does with it: shared unless the file says {"share": false}; a missing
+	// or unreadable file shares (usage_data.rs:13-35 at 5e5bf0b).
+	UsageDataPath   string
+	UsageDataShared bool
+	UsageDataStatus MCPSourceStatus
+	// HostCommandsPath is host-command-approvals.json; HostCommandFolders the
+	// number of its entries, each a Bot and a folder where read-only
+	// commands run without asking again (host_access.rs:349-414). A file
+	// that cannot be read counts as empty, as OpenBot does.
+	HostCommandsPath   string
+	HostCommandFolders int
+	HostCommandsStatus MCPSourceStatus
+	// Browsers are the browsers its native host
+	// ai.copilotkit.openbot.recorder is registered for, sorted.
+	Browsers []OpenBotBrowser
+}
+
+// OpenBotBrowser is one browser OpenBot's native host is registered for,
+// with the manifest that shows it.
+type OpenBotBrowser struct {
+	Browser, ManifestPath string
+}
+
+// Browsers OpenBot registers its native host for (recorder_install.rs:217).
+const (
+	BrowserChrome   = "Google Chrome"
+	BrowserEdge     = "Microsoft Edge"
+	BrowserChromium = "Chromium"
+)
 
 // OrcaHook is an agent configuration file that holds a hook command of
 // Orca's (its ~/.orca/agent-hooks/ scripts).

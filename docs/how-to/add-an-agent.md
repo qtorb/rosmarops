@@ -145,6 +145,8 @@ A program that starts other agents (Paperclip, ADR 0022) is not an `ai_client`. 
    - its port as an `inbound_channel`.
 4. **The rules** in `internal/rules/orchestrator.go` read the `launches` edges and its scan.
 
+An orchestrator that starts none of the installed agents (OpenBot Desktop, ADR 0048) still gets its node, with no edge, through `graph.AddOrchestrators`; add its scan to the condition in `pipeline.Assemble` that calls it. Its findings point at the node and have rules of their own (`internal/rules/openbot.go`). Without `launches` edges it is not in «Your orchestrators».
+
 ## Tests that must pass
 
 Run what CI runs (`.github/workflows/ci.yml`):

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/qtorb/rosmarops/internal/agentdirs"
 	"github.com/qtorb/rosmarops/internal/knowledge"
 	"github.com/qtorb/rosmarops/internal/platform"
 )
@@ -47,7 +48,7 @@ func clientsByProduct(f Fragment) map[string][]Node {
 // AddOrchestrators adds scan's Paseo, Claude Squad and Orca to f. Agents
 // and their configuration resources must already be in f.
 func AddOrchestrators(f Fragment, scan platform.OrchestratorScan, kb knowledge.OrchestratorsBase, salt []byte, now time.Time) Fragment {
-	if scan.Paseo == nil && scan.ClaudeSquad == nil && scan.Orca == nil {
+	if scan.Paseo == nil && scan.ClaudeSquad == nil && scan.Orca == nil && scan.OpenBot == nil {
 		return f
 	}
 	seen := now.UTC().Format(time.RFC3339)
@@ -205,5 +206,26 @@ func AddOrchestrators(f Fragment, scan platform.OrchestratorScan, kb knowledge.O
 			})
 		}
 	}
+	// OpenBot Desktop runs its Bots in its own containers, with the Claude
+	// Agent SDK inside the image: it does not start the agents installed on
+	// this computer, so its node has no launches edge. Its findings point at
+	// it.
+	if o := scan.OpenBot; o != nil {
+		orchestrator(agentdirs.OpenBot, openBotDir(*o))
+	}
 	return Merge(f, b.fragment())
+}
+
+// OpenBotAgentID is OpenBot Desktop's orchestrator node for scan o.
+func OpenBotAgentID(o platform.OpenBotScan) string {
+	return OrchestratorAgentID(agentdirs.OpenBot, openBotDir(o))
+}
+
+// openBotDir is the path of OpenBot's node: its configuration folder, else
+// the first native host manifest.
+func openBotDir(o platform.OpenBotScan) string {
+	if o.ConfigDir == "" && len(o.Browsers) > 0 {
+		return o.Browsers[0].ManifestPath
+	}
+	return o.ConfigDir
 }

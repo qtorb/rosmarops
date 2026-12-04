@@ -22,6 +22,7 @@ func TestRuleFamilies(t *testing.T) {
 		rules.RuleSubagentAllTools: familySubagent, rules.RuleSubagentPermissiveMode: familySubagent,
 		rules.RuleSubagentHookCommand: familySubagent, rules.RuleSubagentInlineMCP: familySubagent,
 		rules.RuleProjectHookRunsRepoScript: familyProject, rules.RuleComputerUseAppAllowed: familyDesktop,
+		rules.RuleOpenBotUsageDataOn: familyOrch, rules.RuleOpenBotBrowserLink: familyOrch, rules.RuleOpenBotHostCommandsAllowed: familyOrch,
 		rules.RulePackageKnownMalicious: "",
 	}
 	for _, r := range rules.AllRules {

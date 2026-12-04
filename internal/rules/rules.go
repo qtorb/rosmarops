@@ -56,6 +56,7 @@ var AllRules = []string{
 	RuleOrchestratorSkipsApprovals, RuleOrchestratorVulnerableVersion, RuleOrchestratorNetworkListen, RuleOrchestratorOpenSignup,
 	RuleSubagentAllTools, RuleSubagentPermissiveMode, RuleSubagentHookCommand, RuleSubagentInlineMCP,
 	RuleMCPUnpinnedLaunch, RuleMCPProjectAutoApprove, RuleMCPArchivedReferenceServer,
+	RuleOpenBotUsageDataOn, RuleOpenBotBrowserLink, RuleOpenBotHostCommandsAllowed,
 }
 
 // AssumeCodeLauncherRule marks a way that rests on the code launcher table
@@ -575,6 +576,7 @@ func Evaluate(in Input) Result {
 	// applied to them too: a dismissed one leaves the scored set and an
 	// accepted one carries its date (BV-278).
 	late := append(orchestratorFindings(in), subagentFindings(in)...) // BV-268
+	late = append(late, openBotFindings(in)...)
 	late, dismissed := applyPersonLists(in, late)
 	res.Findings = append(res.Findings, late...)
 	res.Dismissed = append(res.Dismissed, dismissed...)
