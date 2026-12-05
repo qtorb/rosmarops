@@ -129,6 +129,8 @@ var reservedKeys = []string{
 	"html.today.tag", "html.today.time", "html.today.chip",
 	// gone from the footer: the agents not evaluated are in step 1 (v3 §13.1)
 	"html.index.not_evaluated",
+	// gone from the detail, now folded whole: the heading over the folded problems
+	"html.r3.rest.title", "html.r3.rest.title.one", "html.r3.rest.sub",
 }
 
 // allEmitted is every code the Markdown, the console and the HTML can emit,

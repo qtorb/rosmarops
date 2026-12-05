@@ -33,6 +33,15 @@ The HTML report opens with three blocks: the result, the findings grouped by pro
 - **The frontier** (`renderDetail`, `.r3-detail`) goes between the first screen and `main`, only when there is a problem. It is as wide as `main`, and hidden in the alternate views.
 - **The person's lists apply to every finding.** «No me afecta» and «Lo asumo» apply to the orchestrator and subagent findings too (`applyPersonLists` in `internal/rules/rules.go`), so a dismissed or accepted warning is never linked from the card.
 
+## What is open in the detail
+
+The detail («The detail, problem by problem», `renderR3Steps` in `internal/report/html_r3.go`) draws every problem as a folded line (`renderFoldedHead` in `detail.go`).
+
+- **One problem is open:** the one the «Start here» card leads to. `startPick` in `html_r3_start.go` chooses it, and both the card and the detail call it, so a change to the card's choice changes the open problem too. When the card proposes a template, it leads to no problem and none is open.
+- **One «How to fix it» per problem is open:** the first. `renderFixBox` draws each box as a `<details class="fix">` whose summary is the box's title, and counts the boxes of the current problem through `htmlCtx.fixes` (set per problem in `renderR3Steps`; nil outside a problem, where a box is always open). A problem whose only row has its title still draws that row open (`soleRowOf`); only its first box is open.
+- **Links still land.** «See the steps ›» and every other `#p-N` link open the folded problem with `foldJS`. Folding never removes text: without the script, every problem's text is still in the HTML.
+- **Tests:** `bv335_internal_test.go` and `bv335_test.go` check the open problem, the template case, the first box, the links and the text without the script.
+
 ## Rules to keep
 
 - **No new field.** The groups are drawn, never written: `report.v2`, `graph.v2`, usage statistics and the company summary count findings, not problems. A field for the groups is a schema change for the owner to decide.

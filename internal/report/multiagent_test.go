@@ -180,6 +180,11 @@ func TestRenderHTML_MultiAgentReading(t *testing.T) {
 // only that line);
 // at BV-328 with Cursor shown as «Grok Build (ex Cursor)» (checked: only
 // the name);
+// at BV-335 with every problem folded but the one «Start here» leads to,
+// each «How to fix it» a folded box open only when it is its problem's
+// first, the «other problems» title gone, no gap between the folded lines
+// and their CSS (checked: only those;
+// the four problems keep their text, each folded line as before);
 // before, at 7b41e35 with the changes of BV-51 and BV-54). A change to it
 // is a change to review.
 func TestRenderHTML_OneAgentUnchanged(t *testing.T) {

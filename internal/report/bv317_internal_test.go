@@ -65,9 +65,9 @@ func TestBV317FoldedTitles(t *testing.T) {
 		if !many {
 			t.Fatalf("%s: no «change other agents' settings» single row", lang)
 		}
-		// Every problem folded, as in «The other N problems».
+		// Every problem folded, as the detail draws them.
 		for i, is := range iss {
-			c.renderFoldedHead(i+1, is)
+			c.renderFoldedHead(i+1, is, false)
 		}
 		bigFs, svc := bigReport()
 		b, bsb := detailCtx(cat, bigFs, svc)

@@ -248,7 +248,9 @@ func TestKeyTagAndFrontier(t *testing.T) {
 		if !regexp.MustCompile(`<td class="c-p"><div class="r3-pc">` + box + regexp.QuoteMeta(keyIcon) + `</svg></span><div class="r3-pt"><span class="r3-m">[^<]*<span class="r3-pill [a-z]+">[^<]*</span></span><span class="r3-fl">` + key + `</span><b>`).MatchString(page) {
 			t.Errorf("%s: no key box and family name before a credential problem's title in the table", lang)
 		}
-		if !regexp.MustCompile(`<h2 id="p-\d+-h"><span class="r3-n"[^>]*>\d+</span>` + box + regexp.QuoteMeta(keyIcon) + `</svg></span><span class="r3-pt"><span class="r3-fl">` + key + `</span><span>`).MatchString(page) {
+		// In the detail, the problem's folded line: its number, then the
+		// small key box, whose text is the family's name.
+		if !regexp.MustCompile(`<details class="r3-fold"( open)?><summary><span class="r3-n">\d+</span><span class="r3-ico sm (red|amber)" role="img" aria-label="` + key + `"><svg[^>]*>` + regexp.QuoteMeta(keyIcon) + `</svg></span>`).MatchString(page) {
 			t.Errorf("%s: no key box after the number in the detail", lang)
 		}
 		// Every problem row has its family's box: the credential one the key.

@@ -13,17 +13,13 @@ import (
 // A detail a person can manage (0.20): the report shows causes, not
 // combinations. Problems with the same title, the same rule and the same
 // level are one; inside the single «between agents» problem each agent is a
-// folded line with its findings joined by type; only the first problems are
-// open. All of it only while the page is drawn: no finding, its number, the
+// folded line with its findings joined by type; every problem is folded but
+// the one «Start here» leads to. All of it only while the page is drawn: no finding, its number, the
 // score or any JSON output changes.
 
 // issueSame: problems with the same title, rule and level, joined. Its
 // parts are the problems it joins, in their order.
 const issueSame = "same"
-
-// detailOpen is how many problems the detail shows open: the same ones the
-// table shows.
-const detailOpen = r3Shown
 
 // mergeSameTitle joins the problems of their own (one finding's problem)
 // whose title, rule and level are the same. Each joined finding stays its
@@ -252,13 +248,17 @@ func (c htmlCtx) renderTypedRows(part issue) {
 	}
 }
 
-// renderFoldedHead is the folded line of a problem past the first ones: its
-// number, its family's small box (the family's name as its text), its
-// title on one line, its count, its level and the arrow.
-func (c htmlCtx) renderFoldedHead(n int, is issue) {
+// renderFoldedHead is a problem's folded line: its number, its family's
+// small box (the family's name as its text), its title on one line, its
+// count, its level and the arrow; open when open is true.
+func (c htmlCtx) renderFoldedHead(n int, is issue, open bool) {
 	fam := issueFamily(is)
-	c.w(`<details class="r3-fold"><summary><span class="r3-n">%d</span>%s<span class="r3-fold-t">%s</span><span class="r3-fold-r">%s<span class="r3-fold-c">%s</span>%s<span class="chev" aria-hidden="true">›</span></span></summary>`,
-		n, c.familyIconSmall(fam, is.red()), c.foldedTitle(is), c.soleVerdict(is), c.r3Count("html.r3.cfg.agent.count", len(c.issueRows(is))), c.pill(is))
+	attr := ""
+	if open {
+		attr = " open"
+	}
+	c.w(`<details class="r3-fold"%s><summary><span class="r3-n">%d</span>%s<span class="r3-fold-t">%s</span><span class="r3-fold-r">%s<span class="r3-fold-c">%s</span>%s<span class="chev" aria-hidden="true">›</span></span></summary>`,
+		attr, n, c.familyIconSmall(fam, is.red()), c.foldedTitle(is), c.soleVerdict(is), c.r3Count("html.r3.cfg.agent.count", len(c.issueRows(is))), c.pill(is))
 }
 
 // foldedTitle is a folded line's title. A single row of several agents (with
@@ -301,7 +301,6 @@ func detailKeys() []string {
 		"html.r3.cfg.agent.count", "html.r3.cfg.agent.count.one", "html.r3.cfg.agent.targets",
 		"html.r3.cfg.many.config", "html.r3.cfg.many.instructions", "html.r3.cfg.many.program",
 		"html.r3.group.secret.many", "html.r3.group.same",
-		"html.r3.rest.title", "html.r3.rest.title.one", "html.r3.rest.sub",
 	}...)
 }
 
@@ -330,8 +329,6 @@ details.r3-ag>summary::-webkit-details-marker{display:none}
 .r3-ag-b{padding-left:22px}
 .r3-ag-t{margin:0 0 6px;font-size:15px;color:var(--ds-ink-2)}
 .r3-many{padding-left:22px}
-.r3-rest-h{margin:12px 0 8px;font-size:18px;line-height:1.3;font-weight:700}
-.r3-rest-s{margin:0 0 12px;font-size:15px;color:var(--ds-muted)}
 details.r3-fold{border-top:1px solid var(--ds-line)}
 details.r3-fold:last-of-type{border-bottom:1px solid var(--ds-line)}
 details.r3-fold>summary{display:flex;align-items:center;gap:12px;min-height:52px;list-style:none;cursor:pointer}

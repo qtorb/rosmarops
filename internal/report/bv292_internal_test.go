@@ -140,8 +140,9 @@ func TestFamilyBoxInTableAndDetail(t *testing.T) {
 		}
 	}
 	for _, w := range []string{
-		`<span class="r3-n" aria-hidden="true">1</span>` + familyIcon(familyBetween, true) + `<span class="r3-pt"><span class="r3-fl">`,
-		familyIcon(familyMCP, false),
+		// Each problem's folded line: its number, then its family's small box.
+		`<span class="r3-n">1</span>` + c.familyIconSmall(familyBetween, true) + `<span class="r3-fold-t">`,
+		c.familyIconSmall(familyMCP, false),
 		// BV-294 §2.1: each agent is a folded line with its name.
 		`<span class="r3-ag-n">` + escapeHTML(c.agentName("agent_cline")) + `</span>`,
 	} {
@@ -149,7 +150,7 @@ func TestFamilyBoxInTableAndDetail(t *testing.T) {
 			t.Errorf("detail lacks %q", w)
 		}
 	}
-	if got := strings.Count(detail, `class="r3-ico `); got != len(iss) {
+	if got := strings.Count(detail, `class="r3-ico sm `); got != len(iss) {
 		t.Errorf("%d icon boxes in the detail, want one per problem (%d)", got, len(iss))
 	}
 	if strings.Contains(table+detail, "r3-tag") {

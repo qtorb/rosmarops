@@ -183,14 +183,14 @@ func soleFinding(id, rule, agent, sev string, mem *rules.FindingMemory) rules.Fi
 }
 
 // R3: a problem whose only row has the problem's title draws the row's body
-// open under its header, with no title of its own; its «open since» moves
-// to the header, open or folded. Other problems keep their rows.
+// open under its folded line, with no title of its own; its «open since»
+// moves to that line. Other problems keep their rows.
 func TestBV307SoleRow(t *testing.T) {
 	for _, lang := range []string{"en", "es"} {
 		cat, _ := catalog.Load(lang)
 		mem := &rules.FindingMemory{Verdict: memory.VerdictStillObserved, OpenSince: "2026-11-20"}
 		var fs []rules.Finding
-		// Eight problems of their own, one row each: six open, two folded.
+		// Eight problems of their own, one row each, all folded but the first.
 		// Two agents per rule and level, so none is a single row of three
 		// agents or more (BV-297).
 		i := 0
@@ -214,11 +214,8 @@ func TestBV307SoleRow(t *testing.T) {
 			t.Errorf("%s: %d sole rows drawn open, want 8", lang, got)
 		}
 		since := `<span class="x r3-pv">` + escapeHTML(cat.Text("html.verdict.still", map[string]string{"date": c.openSince(iss[0])})) + `</span>`
-		if got := strings.Count(page, since+`</h2>`); got != detailOpen {
-			t.Errorf("%s: %d open headers with the row's «open since», want %d", lang, got, detailOpen)
-		}
-		if got := strings.Count(page, `<span class="r3-fold-r">`+since); got != 2 {
-			t.Errorf("%s: %d folded lines with the row's «open since», want 2", lang, got)
+		if got := strings.Count(page, `<span class="r3-fold-r">`+since); got != 8 {
+			t.Errorf("%s: %d folded lines with the row's «open since», want 8", lang, got)
 		}
 		for _, f := range fs {
 			if strings.Count(page, `<div class="rb rb-sole" id="`+f.ID+`">`) != 1 {
