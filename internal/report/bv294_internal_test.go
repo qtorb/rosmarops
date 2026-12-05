@@ -139,18 +139,18 @@ func TestDetailNoJoinWithoutPlace(t *testing.T) {
 }
 
 // §2.1, §2.4 and §6: inside the single «between agents» problem, one folded
-// line per agent, the first open, three or more of a kind in one row; the
-// first six problems open with their 36 px box and family name, the rest
-// folded under their heading with a 28 px box whose text is the family's
-// name, their count and level; no «open since» without a saved date.
+// line per agent, the first open, three or more of a kind in one row; every
+// problem folded with a 28 px box whose text is the family's name, its count
+// and level, under no heading of their own, and only the problem «Start
+// here» leads to open; no «open since» without a saved date.
 func TestDetailAgentLinesAndFolds(t *testing.T) {
 	for _, lang := range []string{"en", "es"} {
 		cat, _ := catalog.Load(lang)
 		fs, svc := bigReport()
 		c, sb := detailCtx(cat, fs, svc)
 		iss := c.issues()
-		if len(iss) <= detailOpen {
-			t.Fatalf("%s: %d problems, want more than %d", lang, len(iss), detailOpen)
+		if len(iss) <= r3Shown {
+			t.Fatalf("%s: %d problems, want more than %d", lang, len(iss), r3Shown)
 		}
 		c.renderR3Steps(iss)
 		page := sb.String()
@@ -173,24 +173,21 @@ func TestDetailAgentLinesAndFolds(t *testing.T) {
 		if strings.Contains(page, "r3-ag-s") {
 			t.Errorf("%s: «open since» without a saved date", lang)
 		}
-		rest := len(iss) - detailOpen
-		head := `<h3 class="r3-rest-h">` + escapeHTML(cat.Text(cat.One("html.r3.rest.title", rest), map[string]string{"n": strconv.Itoa(rest)})) + `</h3><p class="r3-rest-s">` + escapeHTML(cat.Text("html.r3.rest.sub", nil)) + `</p>`
-		if !strings.Contains(page, head) {
-			t.Errorf("%s: no heading %q", lang, head)
+		if strings.Contains(page, `r3-rest`) {
+			t.Errorf("%s: the heading over the folded problems is still there", lang)
 		}
-		if got := strings.Count(page, `<details class="r3-fold">`); got != rest {
-			t.Errorf("%s: %d folded problems, want %d", lang, got, rest)
+		if got := strings.Count(page, `<details class="r3-fold"`); got != len(iss) {
+			t.Errorf("%s: %d folded problems, want every one (%d)", lang, got, len(iss))
 		}
-		withFamily := 0
-		for _, is := range iss[:detailOpen] {
-			if issueFamily(is) != "" {
-				withFamily++
-			}
+		open := c.startPick(iss).problem
+		if open == 0 || strings.Count(page, `<details class="r3-fold" open>`) != 1 ||
+			!strings.Contains(page, `<details class="r3-fold" open><summary><span class="r3-n">`+strconv.Itoa(open)+`</span>`) {
+			t.Errorf("%s: the open problems are not just «Start here»'s, %d", lang, open)
 		}
-		if got := strings.Count(page, `class="r3-ico red"`) + strings.Count(page, `class="r3-ico amber"`); got != withFamily || withFamily == 0 {
-			t.Errorf("%s: %d 36 px boxes, want %d (the open problems with a family)", lang, got, withFamily)
+		if got := strings.Count(page, `class="r3-ico red"`) + strings.Count(page, `class="r3-ico amber"`); got != 0 {
+			t.Errorf("%s: %d 36 px boxes in the folded detail", lang, got)
 		}
-		for i := detailOpen; i < len(iss); i++ {
+		for i := range iss {
 			if !strings.Contains(page, `<section class="r3-p" id="p-`+strconv.Itoa(i+1)+`">`) {
 				t.Errorf("%s: folded problem %d has no #p- anchor inside", lang, i+1)
 			}

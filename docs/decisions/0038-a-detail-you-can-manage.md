@@ -1,6 +1,7 @@
 # 0038. A detail you can manage, and the icons that were missing
 
 Date: 2026-11-24
+Amended: 2026-12-05 (every problem folded but the one «Start here» leads to)
 
 ## Context
 
@@ -27,6 +28,7 @@ Signed by Albert on 24-11 at 09:22, with the advisor's answers to the reading (2
   - `package_known_malicious` is never joined: a malicious MCP server package has no location, so two of them could not be told apart.
   - `cred_read_and_send` and `cred_readable` are never joined, because their level differs.
 - **Only the first six problems are open**: the same six the table shows. The others are folded lines under «The other {n} problems». Each line has its number, a 28×28 px family box whose text alternative is the family's name, its title on one line, its count and its level.
+  - **Amended on 2026-12-05** (signed by Albert on 5-12 at 08:28): every problem is a folded line, with no title above them. Only the problem the «Start here» card leads to is open; when the card proposes a template, none is. The card and the detail take that problem from one function (`startPick` in `html_r3_start.go`), so they cannot disagree. Inside a problem, each «How to fix it» box is a `<details>` with its title as the summary, and only the problem's first box is open. The table still shows six rows. Folded content stays in the page: without the script, every text is still there.
   - A link to a folded problem opens it. A `<details>` opens on its own in the browsers that support it, and a local script does it on a click on a `#p-N` link, on `hashchange` and on load. The script uses no network and no storage.
 - **Icons:**
   - The open problem's header: the 36×36 px box of ADR 0037.

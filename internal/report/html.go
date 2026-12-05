@@ -149,6 +149,9 @@ details[open]>summary .chev{transform:rotate(90deg)}
 .fix{background:var(--bg);border-radius:12px;padding:14px 16px;margin-top:12px}
 .rb .fix{background:var(--card)}
 .fix-t{font-weight:700;margin-bottom:6px}
+details.fix>summary{list-style:none;cursor:pointer}
+details.fix>summary::-webkit-details-marker{display:none}
+details.fix:not([open])>summary{margin-bottom:0}
 pre{background:var(--code);padding:10px 12px;font-size:13px;white-space:pre-wrap;word-break:break-all;border-radius:8px}
 .after{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink);margin-top:12px}
 .none{font-size:17px;margin:0}
@@ -215,15 +218,18 @@ type htmlCtx struct {
 	// soleRow draws a row with no header of its own: its body, open, under
 	// its problem's header, which already says its title (soleRowOf).
 	soleRow bool
-	v       V2
-	cat     catalog.Catalog
-	home    string
-	sb      *strings.Builder
-	score   map[string]*index.AgentIndex // agent id → its score
-	gloss   *int                         // the last help id, g1, g2…
-	exists  func(name string) bool       // a file of the reports directory exists
-	rows    map[string]*credRow          // finding id → its row (v3 §12.2)
-	local   time.Time                    // the run's time in the report's timezone (BV-148)
+	// fixes counts the «How to fix it» boxes drawn in the current problem
+	// of the detail: only the first is open. nil outside a problem.
+	fixes  *int
+	v      V2
+	cat    catalog.Catalog
+	home   string
+	sb     *strings.Builder
+	score  map[string]*index.AgentIndex // agent id → its score
+	gloss  *int                         // the last help id, g1, g2…
+	exists func(name string) bool       // a file of the reports directory exists
+	rows   map[string]*credRow          // finding id → its row (v3 §12.2)
+	local  time.Time                    // the run's time in the report's timezone (BV-148)
 }
 
 // help is the «i» of term (§4): the button and, right after it, its hidden
@@ -978,12 +984,22 @@ func (c htmlCtx) renderFix(f rules.Finding, a rules.Action, titleKey string) {
 
 // renderFixBox is renderFix with its title, and a gain line after it (the
 // boxes of a merged row, v3 §14.1), already escaped.
+//
+// The box folds under its title: in a problem of the detail only the first is
+// open, so a problem with a box per agent shows one step to take, not all.
 func (c htmlCtx) renderFixBox(f rules.Finding, a rules.Action, title, gain string) {
 	p := c.params(f)
-	c.w(`<div class="fix"><div class="fix-t">%s</div>%s`, title, gain)
+	open := " open"
+	if c.fixes != nil {
+		if *c.fixes > 0 {
+			open = ""
+		}
+		*c.fixes++
+	}
+	c.w(`<details class="fix"%s><summary class="fix-t"><span class="chev" aria-hidden="true">›</span>%s</summary>%s`, open, title, gain)
 	if a.Code == rules.ActionRotateCredential {
 		c.renderRotate(f, a, false)
-		c.w(`<div class="after">%s<span>%s</span></div></div>`, icon("green", "var(--grnfill)", 22), c.t("html.after.rotate", p)) // v3 §13.2
+		c.w(`<div class="after">%s<span>%s</span></div></details>`, icon("green", "var(--grnfill)", 22), c.t("html.after.rotate", p)) // v3 §13.2
 		return
 	}
 	if a.Code == rules.ActionRemoveFromDisk {
@@ -992,7 +1008,7 @@ func (c htmlCtx) renderFixBox(f rules.Finding, a rules.Action, title, gain strin
 			c.w(`<li><code>%s</code></li>`, html.EscapeString(untrusted.PlainText(l)))
 		}
 		c.w(`</ul>`)
-		c.w(`<div class="after">%s<span>%s</span></div></div>`, icon("green", "var(--grnfill)", 22), c.t("html.after.full", p))
+		c.w(`<div class="after">%s<span>%s</span></div></details>`, icon("green", "var(--grnfill)", 22), c.t("html.after.full", p))
 		return
 	}
 	after := map[string]string{
@@ -1004,7 +1020,7 @@ func (c htmlCtx) renderFixBox(f rules.Finding, a rules.Action, title, gain strin
 		mp := copyParams(p)
 		mp["file"] = userPath(a.File, c.home, c.v.homePrefix())
 		c.w(`<p class="how">%s</p>`, c.t(howKey(c.cat, a.Code), mp))
-		c.w(`<div class="after">%s<span>%s</span></div></div>`, icon("green", "var(--grnfill)", 22), c.t(after, p))
+		c.w(`<div class="after">%s<span>%s</span></div></details>`, icon("green", "var(--grnfill)", 22), c.t(after, p))
 		return
 	}
 	prompt := "html.agent.prompt.merge"
@@ -1025,7 +1041,7 @@ func (c htmlCtx) renderFixBox(f rules.Finding, a rules.Action, title, gain strin
 	}
 	c.w(`<details class="manual"><summary><span class="chev" aria-hidden="true">›</span>%s</summary><ol><li>%s</li><li>%s<pre>%s</pre></li><li>%s</li></ol></details>`,
 		c.t("html.fix.manual", p), c.manualOpen(mp), c.t(add, p), html.EscapeString(untrusted.VisiblePaste(a.Value)), c.t("html.fix.manual.save", p))
-	c.w(`<div class="after">%s<span>%s</span></div></div>`, icon("green", "var(--grnfill)", 22), c.t(after, p))
+	c.w(`<div class="after">%s<span>%s</span></div></details>`, icon("green", "var(--grnfill)", 22), c.t(after, p))
 }
 
 // howOnlyActions are the actions with nothing to paste (BV-229 §2): their

@@ -406,14 +406,18 @@ func TestNoise_MergedRow(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no merged row %q", lang, title)
 		}
-		body, _, _ = strings.Cut(body, `</div></details>`)
-		boxes := strings.Split(body, `<div class="fix">`)[1:]
+		body, _, _ = strings.Cut(body, `</ul></details></div></details>`)
+		boxes := strings.Split(body, `<details class="fix"`)[1:]
 		if len(boxes) != 2 {
 			t.Fatalf("%s: %d fix boxes", lang, len(boxes))
 		}
 		for i, a := range agents {
 			b := boxes[i]
-			if !strings.HasPrefix(b, `<div class="fix-t">`+htmlEscape(cat.Text("html.fix.title.agent", map[string]string{"agent": a}))+`</div><p class="gain">`) ||
+			// Only a problem's first «How to fix it» is open: the second box
+			// of the row never is; the first is when no other row of its
+			// problem came before.
+			b = strings.TrimPrefix(b, map[bool]string{true: " open", false: ""}[i == 0])
+			if !strings.HasPrefix(b, `><summary class="fix-t"><span class="chev" aria-hidden="true">›</span>`+htmlEscape(cat.Text("html.fix.title.agent", map[string]string{"agent": a}))+`</summary><p class="gain">`) ||
 				!strings.Contains(b, htmlEscape(cat.Text("html.fix.copy", map[string]string{"agent": a}))+`</button>`) {
 				t.Errorf("%s: box %d is not %s's: %.300s", lang, i, a, b)
 			}

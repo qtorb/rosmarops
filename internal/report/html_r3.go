@@ -505,37 +505,25 @@ func (c htmlCtx) renderR3Folds() {
 // renderR3Steps are the steps of each problem, behind the table's links: the
 // problem's title, how the computer's score would move with all of it fixed
 // (one problem at a time: gains do not add up), and each finding with its
-// steps, as the findings list showed them.
+// steps, as the findings list showed them. Every problem is a folded line, so
+// the sections below the detail stay within reach; only the problem «Start
+// here» leads to is open, and none when the card proposes a template. A
+// folded problem is still in the page, whole: it only waits to be opened.
 func (c htmlCtx) renderR3Steps(iss []issue) {
 	if len(iss) == 0 {
 		return
 	}
+	open := c.startPick(iss).problem
 	c.w(`<div class="r3-steps">`)
 	for i, is := range iss {
 		n := i + 1
-		if i == detailOpen {
-			// Past the first problems, each is a folded line under a heading.
-			rest := len(iss) - detailOpen
-			c.w(`<div class="r3-rest"><h3 class="r3-rest-h">%s</h3><p class="r3-rest-s">%s</p>`,
-				c.t(c.cat.One("html.r3.rest.title", rest), map[string]string{"n": strconv.Itoa(rest)}), c.t("html.r3.rest.sub", nil))
-		}
-		if i >= detailOpen {
-			c.renderFoldedHead(n, is)
-			c.w(`<section class="r3-p" id="p-%d">`, n)
-			c.renderIssueContent(is)
-			c.w(`</section></details>`)
-			if n == len(iss) {
-				c.w(`</div>`)
-			}
-			continue
-		}
-		// After the number, the family's icon box; the family's name above
-		// the title.
-		fam := issueFamily(is)
-		c.w(`<section class="r3-p" id="p-%d" aria-labelledby="p-%d-h"><h2 id="p-%d-h"><span class="r3-n" aria-hidden="true">%d</span>%s<span class="r3-pt">%s<span>%s</span></span>%s</h2>`,
-			n, n, n, n, familyIcon(fam, is.red()), c.familyName(fam), c.issueTitle(is), c.soleVerdict(is))
-		c.renderIssueContent(is)
-		c.w(`</section>`)
+		c.renderFoldedHead(n, is, n == open)
+		c.w(`<section class="r3-p" id="p-%d">`, n)
+		// Inside the problem only its first «How to fix it» is open.
+		d := c
+		d.fixes = new(int)
+		d.renderIssueContent(is)
+		c.w(`</section></details>`)
 	}
 	c.w(`</div>`)
 }
