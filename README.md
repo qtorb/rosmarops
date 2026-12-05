@@ -4,6 +4,8 @@
 
 Free and open source (AGPL-3.0). It runs on your computer and only reads. Nothing leaves your computer unless you approve it first. Each agent it evaluates gets an Agent Posture Score out of 100.
 
+RosmarOps also measures, in public, how much control products that put AI agents to work give you: seven yes-or-no criteria, each answer with its source, and each vendor notified 14 days before publishing. See the [Control Baseline](https://rosmarops.com/observatory/control-baseline/).
+
 [![The RosmarOps report: a score per agent, the first thing to change and how much the score improves if you do](https://rosmarops.com/assets/sample/sample-desktop.en.png)](https://rosmarops.com/sample-report/)
 
 *The [sample report](https://rosmarops.com/sample-report/), made with example data.*
