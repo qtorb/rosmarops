@@ -188,6 +188,7 @@ func TestBV343WalletsEndToEnd(t *testing.T) {
 	}
 	for _, want := range []string{
 		"puede leer la carpeta de tu cartera de Solana CLI sin preguntarte.",
+		"Grok Build CLI pueden leer la carpeta de tu cartera de Solana CLI sin preguntarte.",
 		"Nunca abre una cartera.",
 		"o bloquea a Codex el acceso a esa carpeta en sus ajustes.",
 	} {

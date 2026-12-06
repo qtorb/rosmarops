@@ -63,6 +63,10 @@ func IsSentenceRule(r string) bool {
 // its finding.* title, what and why.
 func IsWalletRule(r string) bool { return r == rules.RuleWalletReachable }
 
+// walletMultiKey is wallet_reachable's sentence for a row of two agents or
+// more: Spanish needs the verb in the plural.
+const walletMultiKey = "html.headline." + rules.RuleWalletReachable + ".multi"
+
 // walletNames are the display names of the wallets, product names.
 var walletNames = map[string]string{
 	agentdirs.WalletBitcoinCore: "Bitcoin Core", agentdirs.WalletGeth: "Geth", agentdirs.WalletElectrum: "Electrum",

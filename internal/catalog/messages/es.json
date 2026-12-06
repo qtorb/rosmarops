@@ -1256,6 +1256,7 @@
   "html.meaning.openbot_host_commands_allowed": "Un Bot puede volver a ejecutarlas en las carpetas que elegiste, y no verás ninguna pregunta.",
   "html.fix.openbot_host_commands_allowed": "En OpenBot, Ajustes → Aprobaciones, pon Comandos en tu ordenador en Preguntar.",
   "html.headline.wallet_reachable": "{agent} puede leer la carpeta de tu cartera de {wallet} sin preguntarte.",
+  "html.headline.wallet_reachable.multi": "{agent} pueden leer la carpeta de tu cartera de {wallet} sin preguntarte.",
   "html.meaning.wallet_reachable": "RosmarOps solo ha comprobado que la carpeta está ahí y a su alcance. Nunca abre una cartera.",
   "html.fix.wallet_reachable": "Saca la cartera de las carpetas que pueden leer tus agentes, o bloquea a {agent} el acceso a esa carpeta en sus ajustes.",
   "findings.when.subagent_all_tools": "Si este subagente lo escribiste tú o confías en quien lo hizo.",

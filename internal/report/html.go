@@ -1321,10 +1321,10 @@ func (c htmlCtx) rowTitle(f rules.Finding) string {
 	if r == nil || len(r.agents) < 2 {
 		return c.title(f)
 	}
-	if IsWalletRule(f.Rule) { // Its sentence, the agents joined
+	if IsWalletRule(f.Rule) { // Its sentence in the plural, the agents joined
 		p := orchestratorParams(f)
 		p["agent"] = listNames(c.cat, r.agents)
-		return html.EscapeString(c.cat.Text(orchestratorKey(f), p))
+		return html.EscapeString(c.cat.Text(walletMultiKey, p))
 	}
 	p := c.params(f)
 	p["agent"] = listNames(c.cat, r.agents)
@@ -1566,6 +1566,7 @@ func HTMLKeys() []string {
 	keys = append(keys, "html.headline.orchestrator_vulnerable_version.npm_cache")
 	keys = append(keys, orchestratorFixKeys...)
 	keys = append(keys, subagentUserFolderKey) // BV-268
+	keys = append(keys, walletMultiKey)
 	// BV-111: the isolated-backend action also has a «how» line in the HTML.
 	keys = append(keys, "html.action.hermes_isolated_backend.how")
 	for _, g := range glossTerms {
