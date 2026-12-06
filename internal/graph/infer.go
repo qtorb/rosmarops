@@ -786,7 +786,14 @@ func resourceFile(p string) (string, bool) {
 // credentialFiles are the distinct files of a credential's locations:
 // "<file>#<pointer>" or, from the credential files collector,
 // "<file>:<line>".
+//
+// A wallet's folder stands for what is inside it: its one file is a
+// child of the folder, so a rule on the folder, on "folder/" or on
+// "folder/**" covers it.
 func credentialFiles(cred Node) []string {
+	if cred.Wallet != "" && len(cred.Locations) == 1 {
+		return []string{WalletChild(cred.Locations[0])}
+	}
 	seen := map[string]bool{}
 	var out []string
 	for _, loc := range cred.Locations {

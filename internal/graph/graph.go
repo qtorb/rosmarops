@@ -201,6 +201,13 @@ type Node struct {
 	// package_known_malicious from it.
 	Malicious *intel.Match `json:"-"`
 
+	// Wallet marks a credential that is a desktop wallet's folder:
+	// the wallet's code (agentdirs.WalletBitcoinCore, …). The node is
+	// identified by its path, which is the folder; nothing in it is read.
+	// The rules layer emits wallet_reachable for it instead of the
+	// credential findings. In memory only, like Malicious.
+	Wallet string `json:"-"`
+
 	// SecretByName marks a credential taken as a secret by its variable's
 	// name, from an MCP server's env or headers (BV-274): its class is
 	// medium. In memory only, like Malicious.

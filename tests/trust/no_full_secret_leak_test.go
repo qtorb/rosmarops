@@ -65,16 +65,70 @@ var fakeRailwayTokens = map[string]string{
 	"refreshToken": "rwrf" + strings.Repeat("R", 28) + "LEAK",
 }
 
-// fakeSecrets lists each fake with the pattern that must detect it.
+// BV-343 fakes: Stripe (a live secret key and a webhook secret), PayPal
+// (known by its variable's name), a Bitcoin WIF key whose checksum holds and
+// a BIP-39 recovery phrase whose checksum holds. All made up: the WIF key
+// encodes the SHA-256 of a sentence, and the phrase is rare words of the list
+// with a last word that completes the checksum (not the specification's
+// example phrase).
+var (
+	fakeStripeLive    = "sk_live_" + strings.Repeat("S", 24) + "LEAK"
+	fakeStripeWebhook = "whsec_" + strings.Repeat("W", 28) + "LEAK"
+	fakePayPal        = "PpLEAK" + strings.Repeat("P", 30) + "LEAK"
+	fakeWIF           = "L48ghPy8jDXkDZJwW2GyKbckCcfHkf2DsUEDLAT3A9TupWSVnX2v"
+	fakeSeed          = "walnut zebra oyster giraffe kangaroo lizard mushroom volcano trumpet cactus dolphin accuse"
+)
+
+// fakeSecrets lists each fake with the pattern that must detect it, and the
+// variable it is written under when the pattern needs a name (PayPal's,
+// MNEMONIC for the phrase); "" is LEAKCHECK_<NAME>.
 var fakeSecrets = []struct {
-	name, value, patternID string
+	name, value, patternID, varName string
 }{
-	{"anthropic_key", fakeAnthropicKey, "anthropic_api_key"},
-	{"github_pat", fakeGitHubPAT, "github_pat_fine_grained"},
-	{"github_oauth", fakeGitHubOAuth, "github_oauth_token"},
-	{"github_u2s", fakeGitHubU2S, "github_user_to_server_token"},
-	{"npm_token", fakeNpmToken, "npm_access_token"},
-	{"google_key", fakeGoogleKey, "google_api_key"},
+	{"anthropic_key", fakeAnthropicKey, "anthropic_api_key", ""},
+	{"github_pat", fakeGitHubPAT, "github_pat_fine_grained", ""},
+	{"github_oauth", fakeGitHubOAuth, "github_oauth_token", ""},
+	{"github_u2s", fakeGitHubU2S, "github_user_to_server_token", ""},
+	{"npm_token", fakeNpmToken, "npm_access_token", ""},
+	{"google_key", fakeGoogleKey, "google_api_key", ""},
+	{"stripe_live", fakeStripeLive, "stripe_secret_key", ""},
+	{"stripe_webhook", fakeStripeWebhook, "stripe_webhook_secret", ""},
+	{"paypal", fakePayPal, "paypal_key_by_name", "PAYPAL_CLIENT_SECRET"},
+	{"wallet_wif", fakeWIF, "wallet_wif_key", ""},
+	{"wallet_seed", fakeSeed, "wallet_recovery_phrase", "MNEMONIC"},
+}
+
+// fakeVar is the variable a fake is written under.
+func fakeVar(name, varName string) string {
+	if varName != "" {
+		return varName
+	}
+	return "LEAKCHECK_" + strings.ToUpper(name)
+}
+
+// seedWord matches a word, to look for the phrase's words one by one.
+var seedWord = regexp.MustCompile(`[a-z]+`)
+
+// leaks reports whether out holds val or its middle; for the recovery phrase
+// (BV-343), any one of its words, as a whole word in any case: the preview
+// of a phrase has no letter of it.
+func leaks(out, val string) bool {
+	if strings.Contains(out, val) || strings.Contains(out, val[4:len(val)-4]) {
+		return true
+	}
+	if val != fakeSeed {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, w := range seedWord.FindAllString(strings.ToLower(out), -1) {
+		seen[w] = true
+	}
+	for _, w := range strings.Fields(fakeSeed) {
+		if seen[w] {
+			return true
+		}
+	}
+	return false
 }
 
 // TestFakeSecretsMatchRealPatterns guards against the fakes drifting away
@@ -82,10 +136,15 @@ var fakeSecrets = []struct {
 // testing anything.
 func TestFakeSecretsMatchRealPatterns(t *testing.T) {
 	for _, tc := range fakeSecrets {
-		matches := secrets.Match([]byte("x = "+tc.value+"\n"), secrets.BuiltinPatterns())
+		line := fakeVar(tc.name, tc.varName) + "=" + tc.value
+		matches := secrets.Match([]byte(line+"\n"), secrets.BuiltinPatterns())
+		want := secrets.Redact(tc.value)
+		if tc.varName != "" { // the match holds the name, as Railway's does
+			want = secrets.Redact(line)
+		}
 		found := false
 		for _, m := range matches {
-			if m.PatternID == tc.patternID && m.RedactedPreview == secrets.Redact(tc.value) {
+			if m.PatternID == tc.patternID && m.RedactedPreview == want {
 				found = true
 			}
 		}
@@ -211,7 +270,7 @@ func TestNoFullSecretInRunLog(t *testing.T) {
 	repo := t.TempDir()
 	content := ""
 	for _, tc := range fakeSecrets {
-		content += tc.name + " = " + tc.value + "\n"
+		content += fakeVar(tc.name, tc.varName) + " = " + tc.value + "\n"
 	}
 	if err := os.WriteFile(filepath.Join(repo, "config.py"), []byte(content), 0o600); err != nil {
 		t.Fatal(err)
@@ -252,7 +311,7 @@ func TestNoFullSecretInRunLog(t *testing.T) {
 		t.Fatal("no per-check timing lines in the log")
 	}
 	for _, tc := range fakeSecrets {
-		if strings.Contains(log, tc.value) || strings.Contains(log, tc.value[4:len(tc.value)-4]) {
+		if leaks(log, tc.value) {
 			t.Errorf("[%s] run log contains the secret", tc.name)
 		}
 	}
@@ -301,7 +360,7 @@ func TestNoFullSecretInCredentialCollectorLog(t *testing.T) {
 		t.Error("collector log contains a variable name")
 	}
 	for _, tc := range fakeSecrets {
-		if strings.Contains(log, tc.value) || strings.Contains(log, tc.value[4:len(tc.value)-4]) {
+		if leaks(log, tc.value) {
 			t.Errorf("[%s] collector log contains the secret", tc.name)
 		}
 	}
@@ -341,7 +400,7 @@ func TestNoFullSecretInReportV2(t *testing.T) {
 	home, repo := t.TempDir(), t.TempDir()
 	var env strings.Builder
 	for _, tc := range fakeSecrets {
-		env.WriteString("LEAKCHECK_" + strings.ToUpper(tc.name) + "=" + tc.value + "\n")
+		env.WriteString(fakeVar(tc.name, tc.varName) + "=" + tc.value + "\n")
 	}
 	if err := os.WriteFile(filepath.Join(repo, ".env"), []byte(env.String()), 0o600); err != nil {
 		t.Fatal(err)
@@ -519,7 +578,7 @@ func TestNoFullSecretInReportV2(t *testing.T) {
 	outputs["findings-memory.json"] = string(mem)
 	for name, out := range outputs {
 		for secret, val := range values {
-			if strings.Contains(out, val) || strings.Contains(out, val[4:len(val)-4]) {
+			if leaks(out, val) {
 				t.Errorf("%s contains the %s secret", name, secret)
 			}
 		}
@@ -542,7 +601,7 @@ func TestNoFullSecretInAIExport(t *testing.T) {
 	}
 	var env strings.Builder
 	for _, tc := range fakeSecrets {
-		env.WriteString("LEAKCHECK_" + strings.ToUpper(tc.name) + "=" + tc.value + "\n")
+		env.WriteString(fakeVar(tc.name, tc.varName) + "=" + tc.value + "\n")
 	}
 	if err := os.WriteFile(filepath.Join(repo, ".env"), []byte(env.String()), 0o600); err != nil {
 		t.Fatal(err)
@@ -612,7 +671,7 @@ func TestNoFullSecretInAIExport(t *testing.T) {
 			t.Fatalf("%s: no location in the export — test would be vacuous", lang)
 		}
 		for _, tc := range fakeSecrets {
-			if strings.Contains(out, tc.value) || strings.Contains(out, tc.value[4:len(tc.value)-4]) || strings.Contains(out, secrets.Redact(tc.value)) {
+			if leaks(out, tc.value) || strings.Contains(out, secrets.Redact(tc.value)) {
 				t.Errorf("%s: export carries the %s secret or its preview", lang, tc.name)
 			}
 		}
@@ -663,6 +722,9 @@ func TestNoCommittedSecretInRunOutputs(t *testing.T) {
 		}
 		if v := fakeCommittedToken; strings.Contains(string(raw), v) || strings.Contains(string(raw), v[4:len(v)-4]) {
 			t.Errorf("%s holds the committed key", path)
+		}
+		if leaks(string(raw), fakeSeed) { // BV-343: no word of the phrase
+			t.Errorf("%s holds a word of the committed recovery phrase", path)
 		}
 		return nil
 	})

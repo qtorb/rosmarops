@@ -43,7 +43,7 @@ These cannot be violated by any code you write. They are the product.
    No other `os.Create`, `os.WriteFile`, `os.OpenFile`, or `os.MkdirAll` calls outside these paths.
    RosmarOps never writes, creates or changes the permissions of the company configuration, the administrator fingerprint list, or their folders.
 
-3. **No secrets in logs or reports.** Secret matchers return `{type, file, line, redacted_preview}`. The preview must be: first 4 chars + ` ... ` + last 4 chars of the matched value. Never the full value. Never the middle. Tested.
+3. **No secrets in logs or reports.** Secret matchers return `{type, file, line, redacted_preview}`. The preview must be: first 4 chars + ` ... ` + last 4 chars of the matched value; for a wallet recovery phrase, no characters at all, only the number of words. Never the full value. Never the middle. Tested.
 
 4. **Fail-secure.** Any non-recoverable error → overall report status is at least `yellow`. Status `green` requires zero errors and zero new findings. This is enforced in the status reducer, not left to caller discipline.
 

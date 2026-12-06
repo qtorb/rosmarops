@@ -1038,5 +1038,8 @@
   "html.fix.openbot_browser_link": "If you don't use it, remove the OpenBot extension from {browser}.",
   "html.headline.openbot_host_commands_allowed": "You have given {count} permissions for OpenBot's Bots to run read-only commands on this computer without asking again.",
   "html.meaning.openbot_host_commands_allowed": "A Bot can run them again in the folders you picked, and you won't see a question.",
-  "html.fix.openbot_host_commands_allowed": "In OpenBot, Settings → Approvals, set Commands on your computer to Ask."
+  "html.fix.openbot_host_commands_allowed": "In OpenBot, Settings → Approvals, set Commands on your computer to Ask.",
+  "html.headline.wallet_reachable": "{agent} can read your {wallet} wallet folder without asking you.",
+  "html.meaning.wallet_reachable": "RosmarOps only checked that the folder is there and within reach. It never opens a wallet.",
+  "html.fix.wallet_reachable": "Keep the wallet outside the folders your agents can read, or block {agent} from that folder in its settings."
 }

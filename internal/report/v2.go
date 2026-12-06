@@ -955,6 +955,9 @@ var MemoryUntracked = map[string]bool{
 	// them to it would be a memory-schema change.
 	rules.RuleN8NMCPBridge:   true,
 	rules.RuleN8NKeyWithData: true,
+	// wallet_reachable is re-derived each run from the wallet folders
+	// that exist; it is not in the memory schema's rule enum.
+	rules.RuleWalletReachable: true,
 	// BV-193: computer_use_app_allowed is re-derived each run from Codex's
 	// computer-use config; it is not in the memory schema's rule enum, so
 	// adding it there would be a memory-schema change (owner sign-off).

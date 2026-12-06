@@ -75,6 +75,8 @@ type Input struct {
 	PkgObs     []graph.PackageObservation
 	N8NFolder  string
 	N8NKeyData bool
+	// Wallets are the desktop wallet folders that exist.
+	Wallets []platform.WalletFolder
 }
 
 // Result is the assembled graph and its validated encoding.
@@ -207,6 +209,9 @@ func fragment(in Input) (graph.Fragment, graph.PermissionStats, error) {
 		}
 		frag = graph.AddOrchestrators(frag, o, kb, in.Salt, in.Now)
 	}
+	// Wallet folders, credentials by path, before Infer draws the
+	// agents' reaches.
+	frag = graph.AddWallets(frag, in.Wallets, in.Salt, in.Now)
 	return frag, stats, nil
 }
 

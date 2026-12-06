@@ -104,6 +104,10 @@ func newSandboxWith(t *testing.T, o sandboxOpts) *sandbox {
 		mustMkdir(t, dir)
 	}
 	mustMkdir(t, s.work)
+	// BV-343: a wallet folder with a key file in it. The run only checks
+	// that the folder exists; no-writes and no-leak cover what it does.
+	mustMkdir(t, filepath.Join(s.home, ".config", "solana"))
+	mustWrite(t, filepath.Join(s.home, ".config", "solana", "id.json"), "[1,2,3]\n")
 	s.env = sandboxEnv(redirect)
 
 	for _, tool := range externalTools {
@@ -200,9 +204,12 @@ func (s *sandbox) initRepo(t *testing.T) {
 	// A committed fake key (CTO-7 §2.2): the run scans the repository's
 	// values, and its outputs never hold them.
 	mustWrite(t, filepath.Join(s.repo, "deploy.sh"), "export TOKEN="+fakeCommittedToken+"\n")
+	// BV-343: a made-up recovery phrase committed under MNEMONIC; no word of
+	// it may reach any output.
+	mustWrite(t, filepath.Join(s.repo, "wallet.env"), "MNEMONIC=\""+fakeSeed+"\"\n")
 	for _, args := range [][]string{
 		{"init", "-q"},
-		{"add", "README.md", "deploy.sh"},
+		{"add", "README.md", "deploy.sh", "wallet.env"},
 		// No automatic maintenance: a newer git detaches `git maintenance
 		// run --auto` after a commit, and its maintenance.lock would vanish
 		// while the run is photographed (BV-79).

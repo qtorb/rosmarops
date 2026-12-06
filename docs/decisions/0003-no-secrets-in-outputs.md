@@ -10,6 +10,7 @@ RosmarOps looks for keys and tokens in agent configuration, repositories and env
 
 - A secret match is recorded as type, file, line and a redacted preview.
 - The preview is the first 4 characters, then ` ... `, then the last 4 characters. Never the full value, never the middle. A value shorter than 8 characters is shown as `****`. The code is `Redact` in `internal/scan/secrets`.
+- A wallet recovery phrase shows no characters at all, only its number of words (`recovery phrase · 12 words`): four letters are enough to know a word of the BIP-39 list. Added by [0049](0049-payment-and-wallet-keys.md).
 - Text that may embed a secret, such as a permission rule, is kept only after every match is replaced by its preview.
 - The capability graph stores a salted fingerprint of each key, never the value.
 - Errors from the configuration readers carry file, line, column and a code, never the text read.

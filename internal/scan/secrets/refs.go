@@ -44,8 +44,11 @@ var keywordValue = regexp.MustCompile(`^[^=:]*[=:]\s*["']?`)
 func contentSpan(patternID string, content []byte, start, end int) string {
 	raw := string(content[start:end])
 	switch patternID {
-	case "railway_api_token", "database_url_with_credentials":
+	case "railway_api_token", "database_url_with_credentials", "paypal_key_by_name", "adyen_key_by_name",
+		"square_key_by_name", "braintree_key_by_name", "wallet_recovery_phrase":
 		raw = keywordValue.ReplaceAllString(raw, "")
+	case "wallet_hex_key_by_name":
+		raw = hexKeyValue(keywordValue.ReplaceAllString(raw, ""))
 	case "authorization_bearer_hardcoded":
 		raw = strings.TrimSpace(raw)
 		if i := strings.Index(strings.ToLower(raw), "bearer"); i >= 0 {

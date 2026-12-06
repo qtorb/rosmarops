@@ -57,6 +57,7 @@ var AllRules = []string{
 	RuleSubagentAllTools, RuleSubagentPermissiveMode, RuleSubagentHookCommand, RuleSubagentInlineMCP,
 	RuleMCPUnpinnedLaunch, RuleMCPProjectAutoApprove, RuleMCPArchivedReferenceServer,
 	RuleOpenBotUsageDataOn, RuleOpenBotBrowserLink, RuleOpenBotHostCommandsAllowed,
+	RuleWalletReachable,
 }
 
 // AssumeCodeLauncherRule marks a way that rests on the code launcher table
@@ -222,6 +223,10 @@ func classOf(cred graph.Node, scope string) string {
 	// Payment keys classified by variable name (AP-10 Anexo 1, point 3):
 	// medium, not high, because the name does not tell production from test.
 	case cred.Type == graph.CredentialAPIKey && (cred.Service == "paypal" || cred.Service == "adyen" || cred.Service == "square" || cred.Service == "braintree"):
+		return ClassMedium
+	// Stripe's webhook signing secret: medium, it signs the events
+	// Stripe sends but does not move money.
+	case cred.Type == graph.CredentialWebhookSecret && cred.Service == "stripe":
 		return ClassMedium
 	// A secret of an MCP server known by its variable's name (BV-274):
 	// medium, the name says it is a secret but not of what.
@@ -701,7 +706,7 @@ func evaluate(in Input, env map[[2]string]bool) Result {
 	// silenced key gives no finding at all, in git or read by an agent; it
 	// is counted and shown instead.
 	git, silenced, testData, silencedCreds := gitFindings(in, nodes, scopes, observed, addPosture)
-	var perCred []Finding
+	var perCred, wallets []Finding
 	for p, edges := range reaches {
 		if silencedCreds[p.cred] {
 			continue
@@ -712,6 +717,12 @@ func evaluate(in Input, env map[[2]string]bool) Result {
 			// or auth.json, under its configuration folder) is not a finding
 			// against that agent; it still is against every other agent that
 			// reaches it, so only this (agent, credential) pair is skipped.
+			continue
+		}
+		if cred.Wallet != "" {
+			// A wallet's folder: its own finding, red or yellow
+			// like a credential of class high.
+			wallets = append(wallets, walletFinding(in, nodes, a, cred, edges))
 			continue
 		}
 		class := classOf(cred, scopes[cred.ID])
@@ -745,6 +756,7 @@ func evaluate(in Input, env map[[2]string]bool) Result {
 		perCred = append(perCred, f)
 	}
 	res.Findings = append(res.Findings, mergeSameFiles(in, perCred)...)
+	res.Findings = append(res.Findings, wallets...)
 	for key, edges := range writes {
 		res.Findings = append(res.Findings, writeFinding(in, view(edges[0].From), nodes, writeRule[key], edges))
 	}

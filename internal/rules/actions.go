@@ -93,6 +93,12 @@ type Remains struct {
 // actionsFor builds every action of the knowledge base that applies to f,
 // from smallest to largest magnitude.
 func actionsFor(in Input, a *agentView, f Finding, nodes map[string]graph.Node) []Action {
+	if f.Rule == RuleWalletReachable {
+		// A wallet's folder: its step is its own sentence (keep the
+		// wallet out of the agents' reach, or block the folder), not a
+		// settings change computed here.
+		return []Action{}
+	}
 	cred := f.Rule == RuleCredReadAndSend || f.Rule == RuleCredReadable
 	settings := userSettings(a.node.ConfigPath)
 	exists := configExists(in.Graph, settings)

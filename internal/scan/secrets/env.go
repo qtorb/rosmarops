@@ -58,7 +58,7 @@ func ClassifyEnv(key string, value SecretValue, patterns []Pattern) (patternID, 
 			if end <= start {
 				continue // the match lies entirely in the key or separator
 			}
-			if s := secretSpan(p.ID, v, start, end); s != "" {
+			if s := secretSpan(p.ID, v, start, end); s != "" && p.accepts(s) {
 				return p.ID, s, true
 			}
 		}
@@ -79,7 +79,19 @@ func secretSpan(patternID, v string, start, end int) string {
 	case "authorization_bearer_hardcoded":
 		s := strings.TrimSpace(v[start:end])
 		return strings.TrimSpace(bearerPrefix.ReplaceAllString(s, ""))
+	case "wallet_hex_key_by_name":
+		return hexKeyValue(v[start:end])
 	default:
 		return strings.TrimSpace(v[start:end])
 	}
+}
+
+// hexKeyValue is a hex wallet key without its 0x, so the same key written
+// with or without it has one fingerprint.
+func hexKeyValue(s string) string {
+	s = strings.TrimSpace(s)
+	if len(s) > 2 && (s[:2] == "0x" || s[:2] == "0X") {
+		return s[2:]
+	}
+	return s
 }

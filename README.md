@@ -162,7 +162,7 @@ RosmarOps reads broad parts of your computer, which is the same shape malware ha
 
 - network only with your permission, and only to app.rosmarops.com: your encrypted results, if you connect your space, the problem list, if you press «Send», and usage statistics, if you turn them on;
 - writes only inside `~/.rosmarops/` and its reports folder;
-- secrets never shown in full;
+- secrets never shown in full. The preview must be: first 4 chars + ` ... ` + last 4 chars of the matched value; for a wallet recovery phrase, no characters at all, only the number of words. Never the full value. Never the middle. Tested;
 - it never sends anything you haven't approved, and there is no option that sends by default.
 
 Each claim, and how to check it: [`docs/trust-model.md`](docs/trust-model.md).

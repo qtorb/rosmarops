@@ -785,6 +785,9 @@ func svCredKey(cat catalog.Catalog, n graph.Node, scope string) string {
 		return "private_key"
 	}
 	svc := n.Service
+	if n.Type == graph.CredentialWebhookSecret && svc == "stripe" {
+		return "generic" // as credKey
+	}
 	if scope != "" && cat.Has("html.cred."+svc+"."+scope+".name") {
 		return svc + "." + scope
 	}

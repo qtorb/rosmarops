@@ -26,6 +26,16 @@ type Pattern struct {
 	// (discord_bot_token's ".") skip almost every file;
 	// TestShapesAreNecessary proves each one.
 	shape func(content []byte) bool
+	// valid, when set, is a check every match's secret (its span, as
+	// ClassifyEnv and MatchRefs take it) must pass to count: the
+	// checksum of a WIF key or of a recovery phrase. A match that fails it
+	// is not a secret.
+	valid func(secret string) bool
+}
+
+// accepts reports whether secret, the span of a match of p, counts.
+func (p Pattern) accepts(secret string) bool {
+	return p.valid == nil || p.valid(secret)
 }
 
 // admits reports whether content may match p: it has p's literal and shape.
@@ -174,6 +184,13 @@ var builtinPrefilters = map[string]prefilter{
 	"database_url_with_credentials":  {"databa", true}, // not "database": (?i)s also matches U+017F
 	"authorization_bearer_hardcoded": {"Authorization", true},
 	"private_key_pem":                {"-----BEGIN", false},
+	"stripe_webhook_secret":          {"whsec_", false},
+	// The payment names: a part of each name with no s or k, the
+	// letters (?i) also matches outside ASCII (U+017F, U+212A).
+	"paypal_key_by_name":    {"PAYPAL_", true},
+	"adyen_key_by_name":     {"ADYEN_API_", true},
+	"square_key_by_name":    {"QUARE_ACCE", true},
+	"braintree_key_by_name": {"BRAINTREE_", true},
 }
 
 // NewPattern constructs a Pattern from a pre-compiled regexp.
@@ -321,6 +338,41 @@ var builtinSpecs = []struct {
 		`\brk_live_[A-Za-z0-9]{24,}\b`,
 	},
 
+	{
+		// Stripe's webhook signing secret, whsec_ and its body
+		// (docs.stripe.com/webhooks, «Verify webhook signatures»). Class
+		// medium: it signs the events Stripe sends, it does not move money.
+		"stripe_webhook_secret",
+		"Stripe webhook secret",
+		`\bwhsec_[A-Za-z0-9]{24,}\b`,
+	},
+	// Payment keys known by the variable's exact name (AP-10 Anexo 1, point
+	// 3): these gateways publish no prefix. Until 0.24 the name was only
+	// checked where a value sits under its variable (agent configuration,
+	// .env files); as a pattern it is also found in files tracked by git and
+	// in their history. The value is the secret, as graph.PaymentKeyByName
+	// takes it; ${…} and other references do not match.
+	{
+		"paypal_key_by_name",
+		"PayPal secret",
+		`(?i)\b(?:PAYPAL_CLIENT_SECRET|PAYPAL_SECRET)\s*[=:]\s*["']?[A-Za-z0-9_+/=.-]{8,}`,
+	},
+	{
+		"adyen_key_by_name",
+		"Adyen API key",
+		`(?i)\bADYEN_API_KEY\s*[=:]\s*["']?[A-Za-z0-9_+/=.-]{8,}`,
+	},
+	{
+		"square_key_by_name",
+		"Square access token",
+		`(?i)\bSQUARE_ACCESS_TOKEN\s*[=:]\s*["']?[A-Za-z0-9_+/=.-]{8,}`,
+	},
+	{
+		"braintree_key_by_name",
+		"Braintree key",
+		`(?i)\b(?:BRAINTREE_PRIVATE_KEY|BRAINTREE_ACCESS_TOKEN)\s*[=:]\s*["']?[A-Za-z0-9_+/=.$-]{8,}`,
+	},
+
 	// ---- Messaging / webhooks -----------------------------------------------
 	{
 		"slack_bot_token",
@@ -404,6 +456,39 @@ var builtinSpecs = []struct {
 		"PEM-encoded private key",
 		`-----BEGIN\s+(?:RSA\s+|EC\s+|DSA\s+|OPENSSH\s+|ENCRYPTED\s+)?PRIVATE\s+KEY-----`,
 	},
+
+	// ---- Wallet keys -----------------------------------------------
+	{
+		// A Bitcoin private key in WIF: 51 characters from 5, or 52 from K or
+		// L (bitcoin/bitcoin src/key_io.cpp). Counted only when its
+		// base58check checksum holds (validWIF).
+		"wallet_wif_key",
+		"wallet private key",
+		`\b[5KL][1-9A-HJ-NP-Za-km-z]{50,51}\b`,
+	},
+	{
+		// 64 hex characters (with or without 0x) only under a variable named
+		// PRIVATE_KEY, *_PRIVATE_KEY, WALLET_KEY, MNEMONIC, SEED_PHRASE or
+		// SEED: without the name, that shape is any SHA-256.
+		"wallet_hex_key_by_name",
+		"wallet private key",
+		`(?i)\b(?:[A-Za-z0-9_]*_PRIVATE_KEY|PRIVATE_KEY|WALLET_KEY|MNEMONIC|SEED_PHRASE|SEED)\s*[=:]\s*["']?(?:0x)?[0-9A-Fa-f]{64}\b`,
+	},
+	{
+		// A BIP-39 recovery phrase only under a variable named MNEMONIC,
+		// SEED_PHRASE or SEED: 12 to 24 words, counted only when they are
+		// all in the English list and the checksum holds (validMnemonic).
+		"wallet_recovery_phrase",
+		"wallet recovery phrase",
+		`(?i)\b(?:MNEMONIC|SEED_PHRASE|SEED)\s*[=:]\s*["']?[a-z]{3,8}(?:[ \t]+[a-z]{3,8}){11,23}`,
+	},
+}
+
+// builtinValidators are the checks some built-in patterns' matches must pass
+// (Pattern.valid).
+var builtinValidators = map[string]func(string) bool{
+	"wallet_wif_key":         validWIF,
+	"wallet_recovery_phrase": validMnemonic,
 }
 
 // cachedBuiltin is lazily compiled once on first call to BuiltinPatterns.
@@ -429,6 +514,7 @@ func compileSpecs(specs []struct{ id, typ, expr string }) []Pattern {
 			re:    regexp.MustCompile(s.expr),
 			pre:   builtinPrefilters[s.id],
 			shape: builtinShapes[s.id],
+			valid: builtinValidators[s.id],
 		})
 	}
 	return out
@@ -445,7 +531,36 @@ var builtinShapes = map[string]func([]byte) bool{
 	"database_url_with_credentials": func(c []byte) bool {
 		return bytes.Contains(c, []byte("://")) && containsFoldASCII(c, "_url")
 	},
+	// The wallet keys have no literal every match contains; their
+	// shapes are what every match has: 51 base58 characters in a row, 64 hex
+	// characters in a row, or the name MNEMONIC or SEED ("eed": the s of
+	// "seed" also matches U+017F).
+	"wallet_wif_key":         func(c []byte) bool { return runOf(c, 51, isBase58) },
+	"wallet_hex_key_by_name": func(c []byte) bool { return runOf(c, 64, isHex) },
+	"wallet_recovery_phrase": func(c []byte) bool {
+		return containsFoldASCII(c, "mnemonic") || containsFoldASCII(c, "eed")
+	},
 }
+
+// runOf reports whether content has n or more consecutive bytes for which in
+// is true.
+func runOf(content []byte, n int, in func(byte) bool) bool {
+	run := 0
+	for _, c := range content {
+		if !in(c) {
+			run = 0
+			continue
+		}
+		if run++; run >= n {
+			return true
+		}
+	}
+	return false
+}
+
+func isBase58(c byte) bool { return c < 128 && strings.IndexByte(base58Alphabet, c) >= 0 }
+
+func isHex(c byte) bool { return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F' }
 
 // isB64URL reports a byte of [A-Za-z0-9_-], the alphabet of the parts of a
 // Discord bot token.
@@ -539,6 +654,10 @@ func matchAll(content []byte, patterns []Pattern, perPattern map[string]time.Dur
 			perPattern[p.ID] += time.Since(start)
 		}
 		for _, loc := range found {
+			secret := contentSpan(p.ID, content, loc[0], loc[1])
+			if !p.accepts(secret) {
+				continue // a WIF key or a phrase whose checksum fails
+			}
 			m := SecretMatch{
 				PatternID:       p.ID,
 				Type:            p.Type,
@@ -547,7 +666,7 @@ func matchAll(content []byte, patterns []Pattern, perPattern map[string]time.Dur
 			if identify != nil {
 				m.Offset = loc[0]
 				m.Line = 1 + bytes.Count(content[:loc[0]], []byte("\n"))
-				if secret := contentSpan(p.ID, content, loc[0], loc[1]); secret != "" {
+				if secret != "" {
 					host := ""
 					if p.ID == "database_url_with_credentials" {
 						host = DBHostAfter(string(content), loc[1])
@@ -570,8 +689,10 @@ func matchAll(content []byte, patterns []Pattern, perPattern map[string]time.Dur
 // logged or persisted. Use it only to compute a fingerprint.
 func Classify(value string, patterns []Pattern) (patternID, matched string, ok bool) {
 	for _, p := range patterns {
-		if m := p.re.FindString(value); m != "" {
-			return p.ID, m, true
+		for _, loc := range p.re.FindAllStringIndex(value, -1) {
+			if m := value[loc[0]:loc[1]]; p.accepts(contentSpan(p.ID, []byte(value), loc[0], loc[1])) {
+				return p.ID, m, true
+			}
 		}
 	}
 	return "", "", false
@@ -583,17 +704,29 @@ func Classify(value string, patterns []Pattern) (patternID, matched string, ok b
 // survives.
 func RedactMatches(s string, patterns []Pattern) string {
 	for _, p := range patterns {
-		s = p.re.ReplaceAllStringFunc(s, Redact)
+		s = p.re.ReplaceAllStringFunc(s, func(m string) string {
+			if !p.accepts(contentSpan(p.ID, []byte(m), 0, len(m))) {
+				return m
+			}
+			return Redact(m)
+		})
 	}
 	return s
 }
 
 // Redact returns a privacy-safe preview: first 4 chars + " ... " + last 4 chars.
 // If the value is shorter than 8 characters it is fully masked as "****".
+// A wallet recovery phrase (twelve or more words of the BIP-39 English list,
+// after a variable's name if there is one) shows no character at all, only
+// its number of words (SeedPreview): four letters are enough to know a word
+// of that list.
 //
 // This implements invariant §3: the full secret value must never appear in
 // any report, log, or state file. Tested in patterns_test.go.
 func Redact(value string) string {
+	if n, ok := seedWords(value); ok {
+		return SeedPreview(n)
+	}
 	if len(value) < 8 {
 		return "****"
 	}

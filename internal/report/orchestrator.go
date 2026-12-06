@@ -3,6 +3,8 @@ package report
 import (
 	"strconv"
 
+	"github.com/qtorb/rosmarops/internal/agentdirs"
+
 	"github.com/qtorb/rosmarops/internal/catalog"
 	"github.com/qtorb/rosmarops/internal/knowledge"
 	"github.com/qtorb/rosmarops/internal/rules"
@@ -55,6 +57,26 @@ func IsSentenceRule(r string) bool {
 	return IsOrchestratorRule(r) || IsSubagentRule(r) || IsMCPSupplyRule(r) || IsOpenBotRule(r)
 }
 
+// IsWalletRule reports wallet_reachable. In the HTML report, the
+// space view and the findings window it renders as the sentence rules do:
+// html.headline as its title, html.meaning and html.fix; the Markdown keeps
+// its finding.* title, what and why.
+func IsWalletRule(r string) bool { return r == rules.RuleWalletReachable }
+
+// walletNames are the display names of the wallets, product names.
+var walletNames = map[string]string{
+	agentdirs.WalletBitcoinCore: "Bitcoin Core", agentdirs.WalletGeth: "Geth", agentdirs.WalletElectrum: "Electrum",
+	agentdirs.WalletSolanaCLI: "Solana CLI", agentdirs.WalletFoundry: "Foundry", agentdirs.WalletHardhat: "Hardhat",
+}
+
+// walletName is a wallet's display name, its code when it has none.
+func walletName(code string) string {
+	if n, ok := walletNames[code]; ok {
+		return n
+	}
+	return code
+}
+
 // unpinnedExample is the {example} of mcp_unpinned_launch's step: a literal
 // version, signed with the text (BV-274).
 const unpinnedExample = "1.2.3"
@@ -73,6 +95,10 @@ func orchestratorKey(f rules.Finding) string {
 // and {fixed}: the orchestrator is the finding's agent, the launched agent its
 // target, and the fixed version comes from Paperclip's knowledge base.
 func orchestratorParams(f rules.Finding) map[string]string {
+	if IsWalletRule(f.Rule) {
+		// {wallet} is one of six fixed names.
+		return map[string]string{"agent": f.Params.Agent, "wallet": walletName(f.Params.Service)}
+	}
 	if IsMCPSupplyRule(f.Rule) {
 		// BV-274: {server}, {package} and {scope} are read from disk:
 		// sanitized. {launcher} is one of six fixed words.
@@ -118,6 +144,7 @@ var orchestratorFixKeys = []string{
 	"html.fix." + rules.RuleMCPUnpinnedLaunch, "html.fix." + rules.RuleMCPProjectAutoApprove,
 	"html.fix." + rules.RuleMCPArchivedReferenceServer,
 	"html.fix." + rules.RuleOpenBotUsageDataOn, "html.fix." + rules.RuleOpenBotBrowserLink, "html.fix." + rules.RuleOpenBotHostCommandsAllowed,
+	"html.fix." + rules.RuleWalletReachable,
 }
 
 // paseoListenFixKey is Paseo's step for orchestrator_network_listen: its key

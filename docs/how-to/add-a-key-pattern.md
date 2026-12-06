@@ -13,6 +13,8 @@ RosmarOps recognises a key by its value: a built-in pattern finds it, and the pa
 1. **The pattern.** In `internal/scan/secrets/patterns.go`, add an entry to `builtinSpecs` with an id, a type label and an RE2 regex.
    - Make the match the key alone: the preview (first four, « ... », last four) and the fingerprint are taken from it.
    - Add the literal every match contains to `builtinPrefilters`. A file without it is not run through the regex.
+   - When no literal is in every match, give it a shape in `builtinShapes` instead: a cheap check every match passes, such as a run of 51 base58 characters. `TestBuiltinPrefiltersAreNecessary` fails if a pattern has neither.
+   - When the shape alone finds too much, add a check its match must pass in `builtinValidators`, such as a checksum. A match that fails it is not a key anywhere: in files, in `.env` values or in agents' configuration. The wallet keys are the worked example ([ADR 0049](../decisions/0049-payment-and-wallet-keys.md)).
 2. **The service.** In `internal/graph/credentials.go`, map the id to a credential type and a service in `credentialKinds`. `TestCredentialKind_EveryBuiltinPatternMapped` fails until you do.
 3. **The name.** In `internal/report/v2_markdown.go`, add the service's display name to `serviceNames`. The Markdown, the space and the first screen's links use it.
 4. **The HTML texts.** The HTML's finding cards use the catalog keys `html.cred.<service>.name` and `html.cred.<service>.impact`. Without them the key shows as «A secret». These are visible texts: the owner supplies them ([change-a-text.md](change-a-text.md)).
