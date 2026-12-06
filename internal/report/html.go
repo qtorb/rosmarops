@@ -1191,6 +1191,10 @@ func (c htmlCtx) credKey(f rules.Finding) string {
 		return "db"
 	case f.CredType() == graph.CredentialPrivateKey:
 		return "private_key"
+	// A Stripe webhook secret (BV-343) signs events, it does not move money:
+	// the Stripe key's texts would say it does, so it reads as a secret.
+	case f.CredType() == graph.CredentialWebhookSecret && svc == "stripe":
+		return "generic"
 	case scope != "" && c.cat.Has("html.cred."+svc+"."+scope+".name"):
 		return svc + "." + scope
 	case c.cat.Has("html.cred." + svc + ".name"):

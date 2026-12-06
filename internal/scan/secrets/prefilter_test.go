@@ -19,7 +19,12 @@ func TestBuiltinPrefiltersAreNecessary(t *testing.T) {
 	for _, s := range builtinSpecs {
 		pre, ok := builtinPrefilters[s.id]
 		if !ok {
-			t.Logf("%s: no prefilter (always run)", s.id)
+			// BV-343: a pattern with no literal every match contains (the
+			// wallet keys) has a shape instead, which
+			// TestPrefilterDoesNotChangeMatches checks.
+			if builtinShapes[s.id] == nil {
+				t.Errorf("%s: neither a prefilter nor a shape", s.id)
+			}
 			continue
 		}
 		re, err := syntax.Parse(s.expr, syntax.Perl)
@@ -58,8 +63,14 @@ func TestBuiltinPrefiltersAreNecessary(t *testing.T) {
 			}
 		}
 	}
-	if len(builtinPrefilters) != len(builtinSpecs) {
-		t.Errorf("%d prefilters for %d patterns", len(builtinPrefilters), len(builtinSpecs))
+	for id := range builtinPrefilters {
+		found := false
+		for _, s := range builtinSpecs {
+			found = found || s.id == id
+		}
+		if !found {
+			t.Errorf("prefilter for unknown pattern %s", id)
+		}
 	}
 }
 

@@ -24,6 +24,9 @@ var bv311Pieces = []string{
 	"M23456789012345678901234.abcdef.", ".abcdef.", "x.ABCDEF.y", "this.config.get", "a.b.c",
 	"Authorization: Bearer ", "authorization=bearer ", "AUTHORIZATION: BEARER ", "Bearer", "bearer",
 	"DATABASE_URL=postgres://u:p@h", "database_url: mysql://root:pw@", "_URL", "://", "Database_Url=redis://a:b@",
+	// BV-343: wallet keys, made up, and near misses.
+	testWIF, testWIFUncompressed, testWIF[:50], "PRIVATE_KEY=0x" + testHexKey, "seed: " + testHexKey, testHexKey[:63],
+	"MNEMONIC=" + testSeed, "seed_phrase: \"" + testSeed + "\"", "SEED=" + testSeed[:40], "Mnemonic=", "eed ",
 }
 
 func randomText(rng *rand.Rand, pieces []string) []byte {

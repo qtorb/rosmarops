@@ -993,6 +993,13 @@ func credLabel(f rules.Finding) string {
 	switch {
 	case f.CredType() == graph.CredentialDBCredential:
 		return "database credential"
+	// BV-343: the labels of a Stripe webhook secret and of wallet keys.
+	case f.CredType() == graph.CredentialWebhookSecret && f.Params.Service == "stripe":
+		return "Stripe webhook secret"
+	case f.Params.Service == graph.ServiceWallet:
+		return "wallet private key"
+	case f.Params.Service == graph.ServiceWalletRecoveryPhrase:
+		return "wallet recovery phrase"
 	case f.Params.Service == graph.ServiceUnknown:
 		return "secret"
 	case f.Params.Scope != "":

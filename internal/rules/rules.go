@@ -223,6 +223,10 @@ func classOf(cred graph.Node, scope string) string {
 	// medium, not high, because the name does not tell production from test.
 	case cred.Type == graph.CredentialAPIKey && (cred.Service == "paypal" || cred.Service == "adyen" || cred.Service == "square" || cred.Service == "braintree"):
 		return ClassMedium
+	// Stripe's webhook signing secret (BV-343): medium, it signs the events
+	// Stripe sends but does not move money.
+	case cred.Type == graph.CredentialWebhookSecret && cred.Service == "stripe":
+		return ClassMedium
 	// A secret of an MCP server known by its variable's name (BV-274):
 	// medium, the name says it is a secret but not of what.
 	case cred.SecretByName:

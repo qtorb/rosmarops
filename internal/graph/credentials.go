@@ -103,7 +103,21 @@ var credentialKinds = map[string]credentialKind{
 	"adyen_key_by_name":     {CredentialAPIKey, "adyen"},
 	"square_key_by_name":    {CredentialAPIKey, "square"},
 	"braintree_key_by_name": {CredentialAPIKey, "braintree"},
+
+	// BV-343: Stripe's webhook signing secret (class medium), and wallet keys
+	// (class high, private keys): a WIF or hex key, and a recovery phrase,
+	// which gets its own service so the report can name it.
+	"stripe_webhook_secret":  {CredentialWebhookSecret, "stripe"},
+	"wallet_wif_key":         {CredentialPrivateKey, ServiceWallet},
+	"wallet_hex_key_by_name": {CredentialPrivateKey, ServiceWallet},
+	"wallet_recovery_phrase": {CredentialPrivateKey, ServiceWalletRecoveryPhrase},
 }
+
+// The services of wallet keys found by value (BV-343).
+const (
+	ServiceWallet               = "wallet"
+	ServiceWalletRecoveryPhrase = "wallet_recovery_phrase"
+)
 
 // paymentKeyByName maps the exact, unambiguous name of a payment credential
 // variable to its kind (AP-10 Anexo 1, point 3, «classified by variable
