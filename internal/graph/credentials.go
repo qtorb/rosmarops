@@ -104,7 +104,7 @@ var credentialKinds = map[string]credentialKind{
 	"square_key_by_name":    {CredentialAPIKey, "square"},
 	"braintree_key_by_name": {CredentialAPIKey, "braintree"},
 
-	// BV-343: Stripe's webhook signing secret (class medium), and wallet keys
+	// Stripe's webhook signing secret (class medium), and wallet keys
 	// (class high, private keys): a WIF or hex key, and a recovery phrase,
 	// which gets its own service so the report can name it.
 	"stripe_webhook_secret":  {CredentialWebhookSecret, "stripe"},
@@ -113,7 +113,7 @@ var credentialKinds = map[string]credentialKind{
 	"wallet_recovery_phrase": {CredentialPrivateKey, ServiceWalletRecoveryPhrase},
 }
 
-// The services of wallet keys found by value (BV-343).
+// The services of wallet keys found by value.
 const (
 	ServiceWallet               = "wallet"
 	ServiceWalletRecoveryPhrase = "wallet_recovery_phrase"

@@ -87,7 +87,7 @@ func secretSpan(patternID, v string, start, end int) string {
 }
 
 // hexKeyValue is a hex wallet key without its 0x, so the same key written
-// with or without it has one fingerprint (BV-343).
+// with or without it has one fingerprint.
 func hexKeyValue(s string) string {
 	s = strings.TrimSpace(s)
 	if len(s) > 2 && (s[:2] == "0x" || s[:2] == "0X") {

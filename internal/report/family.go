@@ -28,6 +28,7 @@ var ruleFamily = map[string]string{
 	rules.RuleCredReadable:                     familyKey,
 	rules.RuleCredInGit:                        familyKey,
 	rules.RuleN8NKeyWithData:                   familyKey,
+	rules.RuleWalletReachable:                  familyKey,
 	rules.RuleForeignAgentConfigWritable:       familyBetween,
 	rules.RuleForeignAgentInstructionsWritable: familyBetween,
 	rules.RuleOwnInstructionsWritable:          familyAgent,

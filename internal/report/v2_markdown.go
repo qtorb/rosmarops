@@ -114,6 +114,7 @@ var staticKeys = []string{
 	"findings.when.foreign_agent_config_writable", "findings.when.foreign_agent_instructions_writable",
 	"findings.when.own_config_writable", "findings.when.own_instructions_writable",
 	"findings.when.n8n_mcp_bridge", "findings.when.n8n_key_with_data",
+	"findings.when.wallet_reachable",
 	"findings.when.project_hook_runs_repo_script", "findings.when.package_known_malicious",
 	"findings.when.own_task_changed", "findings.when.config_key_case_conflict",
 	"findings.when.default",
@@ -246,7 +247,9 @@ func CatalogKeys() []string {
 	}
 	// The merged rows' texts (v3 §14.2).
 	keys = append(keys, "finding.cred_read_and_send.title.multi", "finding.cred_read_and_send.what.multi",
-		"finding.cred_read_and_send.why.multi", "finding.cred_readable.title.multi", "finding.cred_readable.what.multi")
+		"finding.cred_read_and_send.why.multi", "finding.cred_readable.title.multi", "finding.cred_readable.what.multi",
+		// A wallet folder several agents reach.
+		"finding.wallet_reachable.title.multi", "finding.wallet_reachable.what.multi", "finding.wallet_reachable.why.multi")
 	// BV-103: a config-writable finding whose resource is an executable paints
 	// its own title (both rules) and, for the foreign rule, its own "what".
 	keys = append(keys, "finding.foreign_agent_config_writable.title.executable",
@@ -883,6 +886,9 @@ func findingParams(f rules.Finding) map[string]string {
 	}
 	p["service_name"], p["cred_label"] = serviceName(f.Params.Service), credLabel(f)
 	p["cred_id"] = f.Params.CredID
+	if f.Rule == rules.RuleWalletReachable {
+		p["wallet"] = walletName(f.Params.Service)
+	}
 	p["date"] = declaredDay(nil, f.Params.DeclaredOn) // BV-248
 	// BV-111: {backend} is Hermes Agent's unrecognized terminal.backend value,
 	// read from disk, sanitized and cut to 40 characters.
@@ -993,7 +999,7 @@ func credLabel(f rules.Finding) string {
 	switch {
 	case f.CredType() == graph.CredentialDBCredential:
 		return "database credential"
-	// BV-343: the labels of a Stripe webhook secret and of wallet keys.
+	// The labels of a Stripe webhook secret and of wallet keys.
 	case f.CredType() == graph.CredentialWebhookSecret && f.Params.Service == "stripe":
 		return "Stripe webhook secret"
 	case f.Params.Service == graph.ServiceWallet:

@@ -24,7 +24,7 @@ const computerUseAllApps = "*"
 // a subagent mode that still asks for some things (yellow), and a project's
 // own setting rather than the user's or the managed one.
 func meaningKey(f rules.Finding) string {
-	if f.Rule != rules.RuleComputerUseAppAllowed && !IsSentenceRule(f.Rule) {
+	if f.Rule != rules.RuleComputerUseAppAllowed && !IsSentenceRule(f.Rule) && !IsWalletRule(f.Rule) {
 		return ""
 	}
 	key := "html.meaning." + f.Rule
@@ -79,3 +79,8 @@ var MeaningKeys = []string{
 	"html.meaning.mcp_archived_reference_server",
 	"html.meaning.openbot_usage_data_on", "html.meaning.openbot_browser_link", "html.meaning.openbot_host_commands_allowed",
 }
+
+// walletMeaningKey is wallet_reachable's «What it means». It is not
+// in MeaningKeys, whose sentences are all translated: its Spanish copy is
+// not there yet, so it falls back to English (LegacyHTMLKeys).
+const walletMeaningKey = "html.meaning." + rules.RuleWalletReachable

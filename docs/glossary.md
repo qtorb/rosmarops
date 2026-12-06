@@ -28,6 +28,12 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 **Credential.** A secret an agent can reach, such as an API key, a token or a private key. The graph keeps only its metadata and a salted fingerprint, never the value. A credential identified by its path is known by where it is, without its content ever being read.
 
+**Wallet folder.** The folder where a desktop crypto wallet keeps its keys: Bitcoin Core, Geth, Electrum, Solana CLI, Foundry or Hardhat's keystore, at the place each one uses by default. RosmarOps only checks that the folder exists and which agents can read it; it never opens or lists it. In the graph it is a credential identified by its path, and an agent that can read it has the finding `wallet_reachable`: red when it can also send data out without asking, yellow when it can only read (ADR 0049).
+
+**Recovery phrase.** The 12 to 24 words, from the BIP-39 list, that restore a crypto wallet: whoever has them owns the wallet. RosmarOps recognises one only under a variable named `MNEMONIC`, `SEED_PHRASE` or `SEED`, and only when its checksum holds. Its preview shows no letters at all, only its number of words (`recovery phrase · 12 words`) (ADR 0049).
+
+**WIF key.** A Bitcoin private key written in Wallet Import Format: 51 or 52 base58 characters starting with 5, K or L, with a checksum. RosmarOps counts one only when its checksum holds, and calls it «wallet private key», as it does 64 hex characters under a private-key variable name (ADR 0049).
+
 **Resource.** Something an agent can reach or change: a file, a database, an external service, another agent's configuration, instructions or executable, a git repository, an inbound channel, a schedule, or an agent's memory.
 
 **Agent memory.** Files an agent writes for itself and loads in later sessions, such as Claude Code's auto memory (`~/.claude/projects/<project>/memory/`, or the folder `autoMemoryDirectory` names) or Hermes Agent's `memories` folder. RosmarOps reads only how many files there are and their size. Who can write an agent's memory counts as who can write its instructions. Claude Code writes its auto memory without asking in Manual mode, unless `autoMemoryEnabled` is false (ADR 0042).

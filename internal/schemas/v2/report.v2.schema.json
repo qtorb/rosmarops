@@ -380,7 +380,8 @@
             "mcp_archived_reference_server",
             "openbot_usage_data_on",
             "openbot_browser_link",
-            "openbot_host_commands_allowed"
+            "openbot_host_commands_allowed",
+            "wallet_reachable"
           ]
         },
         "rule_version": {

@@ -48,6 +48,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/scan/secrets"
 	"github.com/qtorb/rosmarops/internal/scan/shellprofile"
 	"github.com/qtorb/rosmarops/internal/scan/vscode"
+	walletscan "github.com/qtorb/rosmarops/internal/scan/wallets"
 	"github.com/qtorb/rosmarops/internal/spacenet"
 	"github.com/qtorb/rosmarops/internal/state"
 )
@@ -757,6 +758,12 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 					for _, e := range n8nErrs {
 						scanErrors = append(scanErrors, finding.ScanError{Scope: "n8n", Message: e.Error()})
 					}
+					// Desktop wallet folders: only whether each folder
+					// exists, never anything inside it.
+					walletFolders, walletErrs := walletscan.Scan(agentdirs.Current().WalletDirs(homeDir, nil))
+					for _, e := range walletErrs {
+						scanErrors = append(scanErrors, finding.ScanError{Scope: "wallets", Message: e.Error()})
+					}
 					pkgObs := packageObservations(pyResult, globalObs)
 					for _, p := range n8nResult.Packages {
 						pkgObs = append(pkgObs, graph.PackageObservation{
@@ -767,7 +774,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 					// gives at the end of the review (a pass in memory; the
 					// graph file is rewritten in the reports directory).
 					regraph = func(s state.State) bool {
-						g, graphSHA, _, factoryGraph, graphErr := writeGraph(mcpScan, listErr, settingsScan, cursorScan, hermesScan, codexScan, grokScan, copilotScan, antigravityScan, geminiScan, clineScan, instructions, skillScan, credFiles, vscodeExts, repoGraph, repoList, homeDir, s, report.DataDir(reportDir), start, intelMatcher, pkgObs, n8nResult.Folder, n8nResult.KeyAndData(), grokBotScan, alwaysOnScan, paperclipScan, orchScan, openCodeScans, desktopScan)
+						g, graphSHA, _, factoryGraph, graphErr := writeGraph(mcpScan, listErr, settingsScan, cursorScan, hermesScan, codexScan, grokScan, copilotScan, antigravityScan, geminiScan, clineScan, instructions, skillScan, credFiles, vscodeExts, repoGraph, repoList, homeDir, s, report.DataDir(reportDir), start, intelMatcher, pkgObs, n8nResult.Folder, n8nResult.KeyAndData(), walletFolders, grokBotScan, alwaysOnScan, paperclipScan, orchScan, openCodeScans, desktopScan)
 						if graphErr != nil {
 							slog.Warn("graph: rebuild with the answers failed", "err", graphErr)
 							return false
@@ -775,7 +782,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 						built, builtSHA, builtFactory, builtProfiles = g, graphSHA, factoryGraph.factory, factoryGraph.profiles
 						return true
 					}
-					g, graphSHA, graphPath, factoryGraph, graphErr := writeGraph(mcpScan, listErr, settingsScan, cursorScan, hermesScan, codexScan, grokScan, copilotScan, antigravityScan, geminiScan, clineScan, instructions, skillScan, credFiles, vscodeExts, repoGraph, repoList, homeDir, st, report.DataDir(reportDir), start, intelMatcher, pkgObs, n8nResult.Folder, n8nResult.KeyAndData(), grokBotScan, alwaysOnScan, paperclipScan, orchScan, openCodeScans, desktopScan)
+					g, graphSHA, graphPath, factoryGraph, graphErr := writeGraph(mcpScan, listErr, settingsScan, cursorScan, hermesScan, codexScan, grokScan, copilotScan, antigravityScan, geminiScan, clineScan, instructions, skillScan, credFiles, vscodeExts, repoGraph, repoList, homeDir, st, report.DataDir(reportDir), start, intelMatcher, pkgObs, n8nResult.Folder, n8nResult.KeyAndData(), walletFolders, grokBotScan, alwaysOnScan, paperclipScan, orchScan, openCodeScans, desktopScan)
 					if graphErr == nil {
 						built, builtSHA, builtSettings, builtFactory, builtProfiles = g, graphSHA, &settingsScan, factoryGraph.factory, factoryGraph.profiles
 					}
@@ -1359,6 +1366,7 @@ func writeGraph(
 	pkgObs []graph.PackageObservation,
 	n8nFolder string,
 	n8nKeyData bool,
+	wallets []platform.WalletFolder,
 	grokBot platform.GrokBotScan,
 	alwaysOn platform.AlwaysOnScan,
 	paperclip platform.PaperclipScan,
@@ -1416,6 +1424,7 @@ func writeGraph(
 		PkgObs:     pkgObs,
 		N8NFolder:  n8nFolder,
 		N8NKeyData: n8nKeyData,
+		Wallets:    wallets,
 		// BV-248: the person's answers, and Grok Bot as read.
 		Declared: declaredAnswers(st),
 		GrokBot:  grokBot,

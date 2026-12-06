@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// Wallet keys (BV-343). Three shapes, each checked on its own value only,
+// Wallet keys. Three shapes, each checked on its own value only,
 // with no file of a wallet opened and nothing sent anywhere:
 //   - a Bitcoin private key in WIF: base58check, version 0x80, 32 bytes of
 //     key (and 0x01 when compressed), its 4-byte checksum verified;
@@ -93,7 +93,7 @@ func seedWords(value string) (int, bool) {
 }
 
 // SeedPreview is the preview of a wallet recovery phrase: no character of it,
-// only how many words it has (invariant 3, BV-343).
+// only how many words it has (invariant 3).
 func SeedPreview(words int) string {
 	return "recovery phrase · " + strconv.Itoa(words) + " words"
 }

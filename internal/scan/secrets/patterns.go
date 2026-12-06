@@ -27,7 +27,7 @@ type Pattern struct {
 	// TestShapesAreNecessary proves each one.
 	shape func(content []byte) bool
 	// valid, when set, is a check every match's secret (its span, as
-	// ClassifyEnv and MatchRefs take it) must pass to count (BV-343): the
+	// ClassifyEnv and MatchRefs take it) must pass to count: the
 	// checksum of a WIF key or of a recovery phrase. A match that fails it
 	// is not a secret.
 	valid func(secret string) bool
@@ -185,7 +185,7 @@ var builtinPrefilters = map[string]prefilter{
 	"authorization_bearer_hardcoded": {"Authorization", true},
 	"private_key_pem":                {"-----BEGIN", false},
 	"stripe_webhook_secret":          {"whsec_", false},
-	// The payment names (BV-343): a part of each name with no s or k, the
+	// The payment names: a part of each name with no s or k, the
 	// letters (?i) also matches outside ASCII (U+017F, U+212A).
 	"paypal_key_by_name":    {"PAYPAL_", true},
 	"adyen_key_by_name":     {"ADYEN_API_", true},
@@ -339,7 +339,7 @@ var builtinSpecs = []struct {
 	},
 
 	{
-		// BV-343: Stripe's webhook signing secret, whsec_ and its body
+		// Stripe's webhook signing secret, whsec_ and its body
 		// (docs.stripe.com/webhooks, «Verify webhook signatures»). Class
 		// medium: it signs the events Stripe sends, it does not move money.
 		"stripe_webhook_secret",
@@ -347,7 +347,7 @@ var builtinSpecs = []struct {
 		`\bwhsec_[A-Za-z0-9]{24,}\b`,
 	},
 	// Payment keys known by the variable's exact name (AP-10 Anexo 1, point
-	// 3): these gateways publish no prefix. Until BV-343 the name was only
+	// 3): these gateways publish no prefix. Until 0.24 the name was only
 	// checked where a value sits under its variable (agent configuration,
 	// .env files); as a pattern it is also found in files tracked by git and
 	// in their history. The value is the secret, as graph.PaymentKeyByName
@@ -457,7 +457,7 @@ var builtinSpecs = []struct {
 		`-----BEGIN\s+(?:RSA\s+|EC\s+|DSA\s+|OPENSSH\s+|ENCRYPTED\s+)?PRIVATE\s+KEY-----`,
 	},
 
-	// ---- Wallet keys (BV-343) -----------------------------------------------
+	// ---- Wallet keys -----------------------------------------------
 	{
 		// A Bitcoin private key in WIF: 51 characters from 5, or 52 from K or
 		// L (bitcoin/bitcoin src/key_io.cpp). Counted only when its
@@ -531,7 +531,7 @@ var builtinShapes = map[string]func([]byte) bool{
 	"database_url_with_credentials": func(c []byte) bool {
 		return bytes.Contains(c, []byte("://")) && containsFoldASCII(c, "_url")
 	},
-	// The wallet keys have no literal every match contains (BV-343); their
+	// The wallet keys have no literal every match contains; their
 	// shapes are what every match has: 51 base58 characters in a row, 64 hex
 	// characters in a row, or the name MNEMONIC or SEED ("eed": the s of
 	// "seed" also matches U+017F).
@@ -656,7 +656,7 @@ func matchAll(content []byte, patterns []Pattern, perPattern map[string]time.Dur
 		for _, loc := range found {
 			secret := contentSpan(p.ID, content, loc[0], loc[1])
 			if !p.accepts(secret) {
-				continue // a WIF key or a phrase whose checksum fails (BV-343)
+				continue // a WIF key or a phrase whose checksum fails
 			}
 			m := SecretMatch{
 				PatternID:       p.ID,
@@ -719,7 +719,7 @@ func RedactMatches(s string, patterns []Pattern) string {
 // A wallet recovery phrase (twelve or more words of the BIP-39 English list,
 // after a variable's name if there is one) shows no character at all, only
 // its number of words (SeedPreview): four letters are enough to know a word
-// of that list (BV-343).
+// of that list.
 //
 // This implements invariant §3: the full secret value must never appear in
 // any report, log, or state file. Tested in patterns_test.go.

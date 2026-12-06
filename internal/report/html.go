@@ -875,6 +875,10 @@ func (c htmlCtx) renderMultiRow(f rules.Finding) {
 	for _, m := range ms {
 		if a, ok := rules.BestAction(m, c.v.Findings); ok {
 			c.renderFixBox(m, a, c.t("html.fix.title.agent", map[string]string{"agent": m.Params.Agent}), c.gain(m, true))
+		} else if IsWalletRule(m.Rule) {
+			// Its one step, for each agent (it names the agent
+			// whose settings block the folder).
+			c.w(`<p>%s</p>`, html.EscapeString(c.cat.Text(orchestratorFixKey(m), orchestratorParams(m))))
 		}
 	}
 	var locs []string
@@ -1191,7 +1195,7 @@ func (c htmlCtx) credKey(f rules.Finding) string {
 		return "db"
 	case f.CredType() == graph.CredentialPrivateKey:
 		return "private_key"
-	// A Stripe webhook secret (BV-343) signs events, it does not move money:
+	// A Stripe webhook secret signs events, it does not move money:
 	// the Stripe key's texts would say it does, so it reads as a secret.
 	case f.CredType() == graph.CredentialWebhookSecret && svc == "stripe":
 		return "generic"
@@ -1294,7 +1298,7 @@ func (c htmlCtx) titleText(f rules.Finding) string {
 	if f.Rule == rules.RuleActsWithoutYou { // BV-251
 		return c.cat.Text("finding.acts_without_you.title", map[string]string{"agent": f.Params.Agent})
 	}
-	if IsSentenceRule(f.Rule) { // BV-264, BV-268: one signed sentence
+	if IsSentenceRule(f.Rule) || IsWalletRule(f.Rule) { // BV-264, BV-268: one signed sentence
 		return OrchestratorTitle(c.cat, f)
 	}
 	p := c.params(f)
@@ -1316,6 +1320,11 @@ func (c htmlCtx) rowTitle(f rules.Finding) string {
 	r := c.rows[f.ID]
 	if r == nil || len(r.agents) < 2 {
 		return c.title(f)
+	}
+	if IsWalletRule(f.Rule) { // Its sentence, the agents joined
+		p := orchestratorParams(f)
+		p["agent"] = listNames(c.cat, r.agents)
+		return html.EscapeString(c.cat.Text(orchestratorKey(f), p))
 	}
 	p := c.params(f)
 	p["agent"] = listNames(c.cat, r.agents)
@@ -1381,7 +1390,7 @@ func (c htmlCtx) impactText(f rules.Finding) string {
 	if f.Rule == rules.RuleN8NMCPBridge || f.Rule == rules.RuleN8NKeyWithData { // BV-175
 		return c.cat.Text("finding."+f.Rule+".what", c.params(f))
 	}
-	if f.Rule == rules.RuleComputerUseAppAllowed || IsSentenceRule(f.Rule) { // BV-193, BV-264: the one signed sentence is the title; no separate impact
+	if f.Rule == rules.RuleComputerUseAppAllowed || IsSentenceRule(f.Rule) || IsWalletRule(f.Rule) { // BV-193, BV-264: the one signed sentence is the title; no separate impact
 		return ""
 	}
 	if f.Rule == rules.RuleActsWithoutYou { // BV-251: the detail line(s)
@@ -1479,6 +1488,7 @@ func HTMLKeys() []string {
 	}
 	keys = append(keys, r3Keys()...)
 	keys = append(keys, MeaningKeys...)
+	keys = append(keys, walletMeaningKey)
 	keys = append(keys, fleetKeys()...)
 	// v3
 	keys = append(keys, "html.step.1", "html.step.1.counts",
@@ -1619,6 +1629,11 @@ var LegacyHTMLKeys = map[string]bool{
 	// are translated into Spanish since 0.11.0 (release note v0.11.0, part B),
 	// so they are no longer allowed to fall back.
 	"report.intel_stamp": true,
+	// wallet_reachable's HTML texts fall back to English until the
+	// owner supplies the Spanish copy.
+	"html.headline.wallet_reachable": true,
+	"html.meaning.wallet_reachable":  true,
+	"html.fix.wallet_reachable":      true,
 	// BV-102: the macOS preview's texts; ES/CA fall back to English until
 	// the owner supplies translations (decision 2026-10-29, point 5).
 	"html.assume.scope.macos":    true,

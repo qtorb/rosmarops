@@ -269,10 +269,11 @@ func TestMCPSupplyWeights(t *testing.T) {
 }
 
 // An archived reference server weighs as an unpinned launch, with the same
-// radius rule, and the index stays at version 7.
+// radius rule, and the index stayed at version 7 for it (version 8 is
+// wallet_reachable, BV-343).
 func TestMCPArchivedWeights(t *testing.T) {
-	if Version != 7 {
-		t.Errorf("index version %d, want 7", Version)
+	if Version != 8 {
+		t.Errorf("index version %d, want 8", Version)
 	}
 	for _, r := range []string{rules.RadiusAnyProject, rules.RadiusSameProject} {
 		archived := rules.Finding{Rule: rules.RuleMCPArchivedReferenceServer, Severity: rules.SeverityYellow, Radius: r}
@@ -284,6 +285,31 @@ func TestMCPArchivedWeights(t *testing.T) {
 		}
 	}
 	if GroupOf(rules.RuleMCPArchivedReferenceServer) != GroupPackage {
+		t.Error("group")
+	}
+}
+
+// BV-343: wallet_reachable weighs as a credential of class high, 20 red and
+// 8 yellow, whatever its radius; 0 before index version 8. It is in the keys
+// group.
+func TestWalletReachableWeights(t *testing.T) {
+	for _, c := range []struct {
+		sev, radius string
+		want        float64
+	}{
+		{rules.SeverityRed, rules.RadiusAnyProject, 20},
+		{rules.SeverityRed, rules.RadiusSameProject, 20},
+		{rules.SeverityYellow, rules.RadiusAnyProject, 8},
+	} {
+		f := rules.Finding{Rule: rules.RuleWalletReachable, Severity: c.sev, Radius: c.radius}
+		if got := weightIn(8, f); got != c.want {
+			t.Errorf("%s %s: %v, want %v", c.sev, c.radius, got, c.want)
+		}
+		if got := weightIn(7, f); got != 0 {
+			t.Errorf("version 7: %v", got)
+		}
+	}
+	if GroupOf(rules.RuleWalletReachable) != GroupKeys {
 		t.Error("group")
 	}
 }

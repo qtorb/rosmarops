@@ -24,7 +24,7 @@ import (
 // (BV-268, Albert 20-11), weight 0 before it. Version 7 adds
 // mcp_unpinned_launch and mcp_project_autoapprove (BV-274, Albert 21-11),
 // weight 0 before it.
-const Version = 7
+const Version = 8
 
 // K is the constant of the formula (I3).
 const K = 80.0
@@ -151,7 +151,7 @@ var GroupOrder = []string{GroupKeys, GroupAgentConfig, GroupAgentInstructions, G
 // GroupOf is the group of a rule; "" for a rule in none.
 func GroupOf(rule string) string {
 	switch rule {
-	case rules.RuleCredReadAndSend, rules.RuleCredReadable:
+	case rules.RuleCredReadAndSend, rules.RuleCredReadable, rules.RuleWalletReachable:
 		return GroupKeys
 	case rules.RuleForeignAgentConfigWritable, rules.RuleOwnConfigWritable:
 		return GroupAgentConfig
@@ -331,6 +331,17 @@ func weightIn(version int, f rules.Finding) float64 {
 	// same radius rule: it replaces that finding for the same server, so the
 	// index stays at version 7.
 	switch f.Rule {
+	// Version 8 adds wallet_reachable (Albert, 6 Dec 2026): as a credential
+	// of class high, 20 when the agent can also send data out without a
+	// person (red), 8 when it can only read (yellow). Weight 0 before it.
+	case rules.RuleWalletReachable:
+		if version < 8 {
+			return 0
+		}
+		if f.Severity == rules.SeverityRed {
+			return 20
+		}
+		return 8
 	case rules.RuleMCPUnpinnedLaunch, rules.RuleMCPArchivedReferenceServer:
 		if version < 7 {
 			return 0
