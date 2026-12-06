@@ -40,7 +40,7 @@ Decided by Albert (BV-343).
 - **The rule.** `wallet_reachable` replaces `cred_read_and_send` and `cred_readable` for a wallet folder: red when the agent can also send data out without a person approving, yellow when it can only read. Group credential; family Key. It proposes no action.
 - **The score.** The index goes to version 8: `wallet_reachable` weighs 20 when red and 8 when yellow, with no ×1.5 for radius, and 0 before version 8.
 - **Invariant 3.** A wallet recovery phrase's preview shows no characters at all, only its number of words (`recovery phrase · 12 words`): four letters are enough to know a word of the BIP-39 list. The invariant's text in CLAUDE.md, `docs/trust-model.md` and the README changes to: «The preview must be: first 4 chars + ` ... ` + last 4 chars of the matched value; for a wallet recovery phrase, no characters at all, only the number of words. Never the full value. Never the middle. Tested.» The trust tests fail if any word of a made-up phrase appears in any output.
-- **Texts.** The English texts of `wallet_reachable` and the three labels, as signed. Until there are Spanish ones, Spanish shows the English.
+- **Texts.** The English and Spanish texts of `wallet_reachable`, as signed. The three labels («Stripe webhook secret», «wallet private key», «wallet recovery phrase») are in the code, like the other credential labels, and are not translated.
 - **Schemas.** `wallet_reachable` enters `report.v2`'s rule enum, the only schema change ([changelog](../../schemas/v2/CHANGELOG.md)).
 
 ## Consequences
