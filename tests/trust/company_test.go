@@ -275,36 +275,26 @@ func reportRules(t *testing.T) map[string]bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var walk func(any) []any
-	walk = func(n any) []any {
-		switch v := n.(type) {
-		case map[string]any:
-			if r, ok := v["rule"].(map[string]any); ok {
-				if e, ok := r["enum"].([]any); ok && len(e) > 3 {
-					return e
-				}
-			}
-			for _, c := range v {
-				if e := walk(c); e != nil {
-					return e
-				}
-			}
-		case []any:
-			for _, c := range v {
-				if e := walk(c); e != nil {
-					return e
-				}
-			}
-		}
-		return nil
+	// The findings' rule enum, by its path: the memory's lists have shorter
+	// rule enums of their own (only the rules the memory tracks), and a walk
+	// over the schema's maps would pick one or the other at random.
+	var schema struct {
+		Definitions struct {
+			Finding struct {
+				Properties struct {
+					Rule struct {
+						Enum []string `json:"enum"`
+					} `json:"rule"`
+				} `json:"properties"`
+			} `json:"finding"`
+		} `json:"definitions"`
 	}
-	var schema any
 	if err := json.Unmarshal(raw, &schema); err != nil {
 		t.Fatal(err)
 	}
 	out := map[string]bool{}
-	for _, r := range walk(schema) {
-		out[r.(string)] = true
+	for _, r := range schema.Definitions.Finding.Properties.Rule.Enum {
+		out[r] = true
 	}
 	if len(out) == 0 {
 		t.Fatal("no rule enum in report.v2")
