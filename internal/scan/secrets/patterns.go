@@ -347,7 +347,7 @@ var builtinSpecs = []struct {
 		`\bwhsec_[A-Za-z0-9]{24,}\b`,
 	},
 	// Payment keys known by the variable's exact name (AP-10 Anexo 1, point
-	// 3): these gateways publish no prefix. Until 0.24 the name was only
+	// 3): these gateways publish no prefix. Until 0.23 the name was only
 	// checked where a value sits under its variable (agent configuration,
 	// .env files); as a pattern it is also found in files tracked by git and
 	// in their history. The value is the secret, as graph.PaymentKeyByName

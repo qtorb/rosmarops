@@ -4,7 +4,7 @@ Date: 2026-12-06
 
 ## Context
 
-An agent that can read a payment key or a crypto wallet's key can move money, and a wallet's key cannot be changed the way an API key can: whoever has it owns what the wallet holds. Until 0.24 RosmarOps:
+An agent that can read a payment key or a crypto wallet's key can move money, and a wallet's key cannot be changed the way an API key can: whoever has it owns what the wallet holds. Until 0.23 RosmarOps:
 
 - recognised six payment variable names (`PAYPAL_CLIENT_SECRET`, `PAYPAL_SECRET`, `ADYEN_API_KEY`, `SQUARE_ACCESS_TOKEN`, `BRAINTREE_PRIVATE_KEY`, `BRAINTREE_ACCESS_TOKEN`) only where a value sits under its variable (agent configuration, `.env` files), not in files tracked by git;
 - did not recognise Stripe's webhook signing secret (`whsec_…`);
