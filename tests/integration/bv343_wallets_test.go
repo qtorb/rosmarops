@@ -181,6 +181,39 @@ func TestBV343WalletsEndToEnd(t *testing.T) {
 			t.Errorf("html %s (%s): no wallet sentence", lang, p)
 		}
 	}
+	// The Spanish page and Markdown carry the Spanish texts.
+	es, err := os.ReadFile(filepath.Join(dir, "es", "report.es.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"puede leer la carpeta de tu cartera de Solana CLI sin preguntarte.",
+		"Grok Build CLI pueden leer la carpeta de tu cartera de Solana CLI sin preguntarte.",
+		"Nunca abre una cartera.",
+		"o bloquea a Codex el acceso a esa carpeta en sus ajustes.",
+	} {
+		if !strings.Contains(string(es), want) {
+			t.Errorf("Spanish html lacks %q", want)
+		}
+	}
+	catES, _ := catalog.Load("es")
+	mdES := report.RenderV2Markdown(v2, catES, time.UTC)
+	assertNoSeed(t, "markdown es", mdES)
+	for _, want := range []string{
+		"pueden leer la carpeta de tu cartera de Bitcoin Core sin preguntarte",
+		"Codex puede leer la carpeta de tu cartera de Solana CLI sin preguntarte",
+		"RosmarOps no la ha abierto: solo ha comprobado que la carpeta existe y que pueden leerla.",
+		"Algunas carteras guardan ahí su clave sin contraseña, como el id.json de Solana CLI",
+	} {
+		if !strings.Contains(mdES, want) {
+			t.Errorf("Spanish markdown lacks %q", want)
+		}
+	}
+	if d := os.Getenv("ROSMAROPS_BV343_SAMPLE_DIR"); d != "" {
+		if err := os.WriteFile(filepath.Join(d, "report.v2.es.md"), []byte(mdES), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // committedSeedFindings scans a made-up repository whose tracked .env holds

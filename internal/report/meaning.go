@@ -78,9 +78,5 @@ var MeaningKeys = []string{
 	"html.meaning.mcp_unpinned_launch", "html.meaning.mcp_project_autoapprove", "html.meaning.mcp_project_autoapprove.project",
 	"html.meaning.mcp_archived_reference_server",
 	"html.meaning.openbot_usage_data_on", "html.meaning.openbot_browser_link", "html.meaning.openbot_host_commands_allowed",
+	"html.meaning.wallet_reachable",
 }
-
-// walletMeaningKey is wallet_reachable's «What it means». It is not
-// in MeaningKeys, whose sentences are all translated: its Spanish copy is
-// not there yet, so it falls back to English (LegacyHTMLKeys).
-const walletMeaningKey = "html.meaning." + rules.RuleWalletReachable

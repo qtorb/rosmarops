@@ -1321,10 +1321,10 @@ func (c htmlCtx) rowTitle(f rules.Finding) string {
 	if r == nil || len(r.agents) < 2 {
 		return c.title(f)
 	}
-	if IsWalletRule(f.Rule) { // Its sentence, the agents joined
+	if IsWalletRule(f.Rule) { // Its sentence in the plural, the agents joined
 		p := orchestratorParams(f)
 		p["agent"] = listNames(c.cat, r.agents)
-		return html.EscapeString(c.cat.Text(orchestratorKey(f), p))
+		return html.EscapeString(c.cat.Text(walletMultiKey, p))
 	}
 	p := c.params(f)
 	p["agent"] = listNames(c.cat, r.agents)
@@ -1488,7 +1488,6 @@ func HTMLKeys() []string {
 	}
 	keys = append(keys, r3Keys()...)
 	keys = append(keys, MeaningKeys...)
-	keys = append(keys, walletMeaningKey)
 	keys = append(keys, fleetKeys()...)
 	// v3
 	keys = append(keys, "html.step.1", "html.step.1.counts",
@@ -1567,6 +1566,7 @@ func HTMLKeys() []string {
 	keys = append(keys, "html.headline.orchestrator_vulnerable_version.npm_cache")
 	keys = append(keys, orchestratorFixKeys...)
 	keys = append(keys, subagentUserFolderKey) // BV-268
+	keys = append(keys, walletMultiKey)
 	// BV-111: the isolated-backend action also has a «how» line in the HTML.
 	keys = append(keys, "html.action.hermes_isolated_backend.how")
 	for _, g := range glossTerms {
@@ -1629,11 +1629,6 @@ var LegacyHTMLKeys = map[string]bool{
 	// are translated into Spanish since 0.11.0 (release note v0.11.0, part B),
 	// so they are no longer allowed to fall back.
 	"report.intel_stamp": true,
-	// wallet_reachable's HTML texts fall back to English until the
-	// owner supplies the Spanish copy.
-	"html.headline.wallet_reachable": true,
-	"html.meaning.wallet_reachable":  true,
-	"html.fix.wallet_reachable":      true,
 	// BV-102: the macOS preview's texts; ES/CA fall back to English until
 	// the owner supplies translations (decision 2026-10-29, point 5).
 	"html.assume.scope.macos":    true,
