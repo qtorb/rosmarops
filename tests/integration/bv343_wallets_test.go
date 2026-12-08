@@ -55,7 +55,7 @@ func TestBV343WalletsEndToEnd(t *testing.T) {
 
 	// The technical findings: the phrase committed in a repository.
 	v1Findings := committedSeedFindings(t)
-	v1 := report.Build("0.24.0-test", v1Findings, nil, len(in.RepoRoots), 0, 0, 0, nil)
+	v1 := report.Build("0.23.0-test", v1Findings, nil, len(in.RepoRoots), 0, 0, 0, nil)
 	md1 := report.RenderMarkdown(v1)
 	if !strings.Contains(md1, "Preview: `recovery phrase · 12 words`") {
 		t.Errorf("technical report: no preview without letters:\n%s", md1)
@@ -124,7 +124,7 @@ func TestBV343WalletsEndToEnd(t *testing.T) {
 		t.Error("no credential finding for the recovery phrase in the .env")
 	}
 
-	sv, err := report.BuildSpaceView(v2, &g, fmHome, "0.24.0-test")
+	sv, err := report.BuildSpaceView(v2, &g, fmHome, "0.23.0-test")
 	if err != nil {
 		t.Fatal(err)
 	}
