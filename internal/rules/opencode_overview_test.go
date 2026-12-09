@@ -101,6 +101,11 @@ func TestOpenCodeOverview(t *testing.T) {
 	oc.Layers = []platform.OpenCodeLayer{{
 		Kind: platform.OpenCodeLayerUser, Path: home + "/.config/opencode/opencode.json", Status: platform.MCPSourceRead,
 		Permission: map[string]platform.OpenCodeRule{"bash": {Action: "deny"}, "webfetch": {Action: "ask"}, "websearch": {Action: "ask"}},
+		Rules: []platform.OpenCodePermRule{ // what the 2.x reader makes of that permission
+			{Action: "shell", Resource: "*", Effect: "deny", Origin: "permission.bash", Pointer: "/permission/bash"},
+			{Action: "webfetch", Resource: "*", Effect: "ask", Origin: "permission.webfetch", Pointer: "/permission/webfetch"},
+			{Action: "websearch", Resource: "*", Effect: "ask", Origin: "permission.websearch", Pointer: "/permission/websearch"},
+		},
 	}}
 	res, client = openCodeEvaluate(t, oc)
 	if d := ocDeciders(t, res, client); d[rules.RowRunsCommands] != rules.DeciderBlocked || d[rules.RowSendsOut] != rules.DeciderYou {

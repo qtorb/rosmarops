@@ -70,8 +70,8 @@ func TestReadOpenCode(t *testing.T) {
 	for _, s := range scan.Servers {
 		byName[s.Name] = s
 	}
-	if _, ok := byName["old"]; ok || len(scan.Servers) != 3 {
-		t.Errorf("servers %+v (old is turned off by the project)", byName)
+	if _, ok := byName["old"]; !ok || len(scan.Servers) != 4 {
+		t.Errorf("servers %+v (OpenCode 2.x drops an entry that only says enabled: old stays on)", byName)
 	}
 	gh := byName["gh"]
 	if gh.Command != "npx" || strings.Join(gh.Args, " ") != "-y @modelcontextprotocol/server-github" || gh.Transport != "stdio" ||
