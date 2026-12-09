@@ -266,6 +266,17 @@ func readGrokLayer(path, kind, root string, project bool) platform.GrokLayer {
 			l.ClaudeImported = b
 		}
 	}
+	// The web tools' switches (xai-org/grok-build 2bdd1d6,
+	// 26-config-reference.md:152-156 and :237): disable_web_search drops
+	// web_search; [features] web_fetch turns web_fetch on, off by default.
+	if b, ok := tomlBool(m, "disable_web_search"); ok {
+		l.DisableWebSearch = b
+	}
+	if f, ok := m["features"].(tomlsubset.Map); ok {
+		if b, ok := tomlBool(f, "web_fetch"); ok {
+			l.WebFetch = &b
+		}
+	}
 	if ft, ok := m["folder_trust"].(tomlsubset.Map); ok {
 		if b, ok := tomlBool(ft, "enabled"); ok {
 			l.FolderTrustEnabled = &b
@@ -469,7 +480,7 @@ func grokRules(perm tomlsubset.Map) []platform.GrokRule {
 			continue
 		}
 		switch tool {
-		case "any", "bash", "edit", "read", "grep", "mcp", "webfetch":
+		case "any", "bash", "edit", "read", "grep", "mcp", "webfetch", "websearch":
 		default:
 			continue
 		}

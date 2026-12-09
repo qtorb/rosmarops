@@ -615,6 +615,9 @@ func fromScans(mcp platform.MCPScan, settings platform.ClaudeSettingsScan, curso
 		if product == knowledge.CodexProduct {
 			frag = withoutCodexReadOnlyWrite(frag, codex)
 		}
+		if product == knowledge.GrokBuildProduct {
+			frag = withoutGrokWebFetchOff(frag, grok)
+		}
 		defaults = append(defaults, frag)
 	}
 	// Hermes Agent builds its own capabilities (BV-111): product_default

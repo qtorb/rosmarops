@@ -1,6 +1,7 @@
 package windows
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -152,6 +153,7 @@ func readCopilotSettings(path, kind, root string) platform.CopilotLayer {
 	if all, ok := copilotTerminalCatchAll(keys["chat.tools.terminal.autoApprove"]); ok {
 		l.TerminalAutoApproveAll = &all
 	}
+	l.URLAutoApprove = copilotURLAutoApprove(keys["chat.tools.urls.autoApprove"])
 	if protect, ok := copilotEditsProtect(keys["chat.tools.edits.autoApprove"]); ok {
 		l.EditsProtect = &protect
 	}
@@ -168,6 +170,47 @@ func readCopilotSettings(path, kind, root string) platform.CopilotLayer {
 		}
 	}
 	return l
+}
+
+// copilotURLAutoApprove reads chat.tools.urls.autoApprove: a map from URL
+// pattern to true (request and response approved), false, or
+// { approveRequest, approveResponse } (microsoft/vscode fcd69c2,
+// src/vs/platform/url/common/urlApprovalPatterns.ts:18-23). It returns the
+// patterns whose request is approved, in file order: those fetch without
+// asking. Anything else in the value is ignored.
+func copilotURLAutoApprove(raw json.RawMessage) []string {
+	if len(raw) == 0 {
+		return nil
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
+		return nil
+	}
+	var out []string
+	for dec.More() {
+		t, err := dec.Token()
+		if err != nil {
+			return out
+		}
+		pattern, _ := t.(string)
+		var v json.RawMessage
+		if dec.Decode(&v) != nil {
+			return out
+		}
+		var b bool
+		var o struct {
+			ApproveRequest *bool `json:"approveRequest"`
+		}
+		switch {
+		case json.Unmarshal(v, &b) == nil:
+		case json.Unmarshal(v, &o) == nil && o.ApproveRequest != nil:
+			b = *o.ApproveRequest
+		}
+		if b && pattern != "" {
+			out = append(out, pattern)
+		}
+	}
+	return out
 }
 
 // copilotBoolKey returns a pointer to the bool value of key, or nil if absent

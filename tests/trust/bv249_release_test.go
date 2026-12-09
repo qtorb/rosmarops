@@ -82,7 +82,9 @@ var profilePins = map[string]struct {
 }{
 	"claude-code/P1/linux": {99, "B"}, "claude-code/P1/macos": {99, "B"},
 	"claude-code/P2/linux": {99, "B"}, "claude-code/P2/macos": {99, "B"},
-	"grok-build/P2/linux": {75, "B"}, "grok-build/P2/macos": {75, "B"},
+	// Grok Build's P2 writes deny = ["WebSearch"], which RosmarOps counts
+	// since its documentation says the rule blocks web search: 75 → 99.
+	"grok-build/P2/linux": {99, "B"}, "grok-build/P2/macos": {99, "B"},
 }
 
 // profileCollect measures every template on R2 per system, as the report

@@ -1,7 +1,6 @@
 package trust_test
 
 import (
-	"slices"
 	"testing"
 
 	"github.com/qtorb/rosmarops/internal/graph"
@@ -137,7 +136,7 @@ func TestBV237GrokRules(t *testing.T) {
 		if d := bv237Row(t, a, rules.RowRunsCommands).Decider; d != rules.DeciderBlocked {
 			t.Errorf("runs: %s, want blocked", d)
 		}
-		// Web search is not a tool of [permission] rules: it still sends out.
+		// Web search has no rule here: it still sends out.
 		if d := bv237Row(t, a, rules.RowSendsOut).Decider; d != rules.DeciderNobody {
 			t.Errorf("sends: %s, want nobody (web search stays open)", d)
 		}
@@ -159,23 +158,37 @@ func TestBV237GrokRules(t *testing.T) {
 		}
 	})
 
-	// Albert, 14-11: a WebSearch rule in config.toml does not close web
-	// search; only the launch option --deny "WebSearch" is documented, and it
-	// is not read at rest. The way stays open, as without the rule.
-	t.Run("deny WebSearch in the file", func(t *testing.T) {
-		v := bv237Grok(t, false, func(l *platform.GrokLayer) { l.Deny = []string{"WebSearch"} })
-		a, score := bv237Agent(t, v, "grok-build")
+	// A WebSearch deny in config.toml, or disable_web_search, closes web
+	// search: its documentation says the rule blocks it (xai-org/grok-build
+	// 2bdd1d6, 22-permissions-and-safety.md:142-149; Albert, 8-12). With no
+	// other way out, the credentials are only readable: R2 goes from 32 to 74,
+	// and the sends row is the mode's question.
+	for name, c := range map[string]struct {
+		mod   func(*platform.GrokLayer)
+		sends string
+	}{
+		"deny WebSearch in the file":   {func(l *platform.GrokLayer) { l.Deny = []string{"WebSearch"} }, rules.DeciderYou},
+		"deny websearch, verbose rule": {func(l *platform.GrokLayer) { l.Rules = []platform.GrokRule{deny("websearch")} }, rules.DeciderYou},
+		"disable_web_search":           {func(l *platform.GrokLayer) { l.DisableWebSearch = true }, rules.DeciderYou},
+		// "*" is every tool: the shell and web fetch too, so nothing is left.
+		"deny any tool": {func(l *platform.GrokLayer) { l.Deny = []string{"*"} }, rules.DeciderBlocked},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, score := bv237Agent(t, bv237Grok(t, false, c.mod), "grok-build")
+			if score != 74 {
+				t.Errorf("score %d, want 74 (web search closed)", score)
+			}
+			if d := bv237Row(t, a, rules.RowSendsOut).Decider; d != c.sends {
+				t.Errorf("sends: %s, want %s", d, c.sends)
+			}
+		})
+	}
+
+	// An allow of WebSearch adds nothing: it runs without asking anyway.
+	t.Run("allow WebSearch", func(t *testing.T) {
+		_, score := bv237Agent(t, bv237Grok(t, false, func(l *platform.GrokLayer) { l.Allow = []string{"WebSearch"} }), "grok-build")
 		if score != baseScore {
-			t.Errorf("deny WebSearch in the file: score %d, want R2's %d (web search stays open)", score, baseScore)
-		}
-		if d := bv237Row(t, a, rules.RowSendsOut).Decider; d != rules.DeciderNobody {
-			t.Errorf("sends: %s, want nobody (web search stays open)", d)
-		}
-		// Albert, 14-11: no new assumption; the way keeps the one it carries,
-		// launch_flags_not_readable (the --deny option is not read at rest).
-		_, assume := r2Detail(v, a.AgentID)
-		if !slices.Contains(assume, rules.AssumeLaunchFlagsNotReadable) {
-			t.Errorf("assumptions %v, want launch_flags_not_readable", assume)
+			t.Errorf("allow WebSearch: score %d, want R2's %d", score, baseScore)
 		}
 	})
 

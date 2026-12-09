@@ -1771,11 +1771,13 @@ func (oi overviewInputs) hermesRunsCell(v *agentView, isolated bool) OverviewCel
 
 func (oi overviewInputs) hermesSendsCell(v *agentView) OverviewCell {
 	cell := OverviewCell{Row: RowSendsOut, Decider: DeciderNobody, Scope: ScopeAnyDestination, Origin: OriginProductDefault}
-	var capID string
+	// The web way when Hermes has one; with its web toolsets disabled, the
+	// findings of its other ways out (the terminal, MCP).
+	code, capID := "", ""
 	if c := v.hermesCap(graph.CapNetwork); c != nil {
-		capID = c.ID
+		code, capID = "egress_network", c.ID
 	}
-	cell.Data.FindingIDs = oi.findingsOf(v.node.ID, []string{RuleCredReadAndSend}, "egress_network", capID)
+	cell.Data.FindingIDs = oi.findingsOf(v.node.ID, []string{RuleCredReadAndSend}, code, capID)
 	if len(oi.reaches[v.node.ID]) == 0 {
 		r := NoFindingNoTargets
 		cell.NoFindingReason = &r

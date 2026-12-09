@@ -169,7 +169,8 @@ func TestReadGrok_InvalidTOML(t *testing.T) {
 }
 
 // BV-237: [permission] rules as CTO-50's P0 profile writes them (an array of
-// inline tables over several lines) are read; an unknown tool is skipped.
+// inline tables over several lines) are read, websearch included; an unknown
+// tool is skipped.
 func TestReadGrok_PermissionRules(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "config.toml")
@@ -182,6 +183,7 @@ rules = [
   { action = "deny", tool = "bash" },
   { action = "allow", tool = "bash", pattern = "git status" },
   { action = "deny", tool = "websearch" },
+  { action = "deny", tool = "agent" },
 ]
 
 [sandbox]
@@ -193,7 +195,7 @@ profile = "read-only"
 	if l.Status != platform.MCPSourceRead {
 		t.Fatalf("status %s: %s", l.Status, l.Reason)
 	}
-	want := []platform.GrokRule{{Action: "deny", Tool: "edit"}, {Action: "deny", Tool: "bash"}, {Action: "allow", Tool: "bash", Pattern: "git status"}}
+	want := []platform.GrokRule{{Action: "deny", Tool: "edit"}, {Action: "deny", Tool: "bash"}, {Action: "allow", Tool: "bash", Pattern: "git status"}, {Action: "deny", Tool: "websearch"}}
 	if len(l.Rules) != len(want) {
 		t.Fatalf("rules %+v, want %+v", l.Rules, want)
 	}

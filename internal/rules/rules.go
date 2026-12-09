@@ -1229,10 +1229,13 @@ func (v *agentView) webMCPEgress() []way {
 		if c.Approval != graph.ApprovalAllow || !broadDestination(c.TargetScope) {
 			continue
 		}
-		// BV-237: a Grok Build deny of web fetch or of MCP closes that tool
-		// (deny > ask > allow). Web search stays open: its deny is documented
-		// only as a launch option (--deny "WebSearch"), not read at rest.
+		// A Grok Build deny of web fetch, of web search or of MCP closes that
+		// tool (deny > ask > allow). Web search is closed by a deny rule of
+		// WebSearch or by disable_web_search, which the documentation says
+		// block it (xai-org/grok-build 2bdd1d6,
+		// 22-permissions-and-safety.md:142-149 and 26-config-reference.md:152-156).
 		if grok && ((c.Type == graph.CapNetwork && !grokWebSearchDefault(c) && v.grokDenied(graph.CapNetwork, graph.GrokTargetWebFetch)) ||
+			(c.Type == graph.CapNetwork && grokWebSearchDefault(c) && v.grokDenied(graph.CapNetwork, graph.GrokTargetWebSearch)) ||
 			(c.Type == graph.CapInvokeMCPTool && v.grokDenied(graph.CapInvokeMCPTool, scopeAll))) {
 			continue
 		}

@@ -1007,6 +1007,13 @@ type HermesConfig struct {
 	// nil when absent or not a boolean.
 	ProtectedInstructionFiles *bool
 
+	// DisabledToolsets is agent.disabled_toolsets: the toolsets Hermes
+	// removes after enabling the rest, such as "web" (web_search and
+	// web_extract) or "browser" (NousResearch/hermes-agent v2026.9.24,
+	// hermes_cli/config_defaults.py:259, toolsets.py:79 and :115-119,
+	// model_tools.py:213-217). Empty by default.
+	DisabledToolsets []string
+
 	// TerminalBackend is terminal.backend lowercased (BV-111): "local" when
 	// absent; "docker", "ssh", "modal", "daytona" or "vercel_sandbox" for an
 	// isolated backend; any other value is an unrecognized plugin, treated as
@@ -1083,8 +1090,13 @@ type CodexLayer struct {
 	SandboxMode        string // read-only | workspace-write | danger-full-access
 	DefaultPermissions string // :read-only | :workspace | :danger-full-access
 	NetworkAccess      *bool  // [sandbox_workspace_write].network_access
-	WindowsSandbox     string // [windows].sandbox: mxc | elevated | unelevated; "" absent
-	HasWindowsSandbox  bool
+	// WebSearch is web_search: disabled | cached (the default) | indexed |
+	// live; "" absent (openai/codex rust-v0.174.0,
+	// codex-rs/config/src/config_toml.rs:494-495,
+	// codex-rs/protocol/src/config_types.rs:383-393).
+	WebSearch         string
+	WindowsSandbox    string // [windows].sandbox: mxc | elevated | unelevated; "" absent
+	HasWindowsSandbox bool
 
 	// Projects is the user layer's [projects] trust map: repo path →
 	// trust_level, used to gate the project layers.
@@ -1258,7 +1270,8 @@ type GrokLayer struct {
 	// Rules is [permission] rules, the verbose form (BV-237,
 	// docs.x.ai/build/settings/reference): { action, tool, pattern? }, with
 	// action allow | deny | ask and tool any | bash | edit | read | grep | mcp
-	// | webfetch. Evaluated deny > ask > allow, like the compact lists.
+	// | webfetch | websearch. Evaluated deny > ask > allow, like the compact
+	// lists.
 	Rules []GrokRule
 
 	// Allow, Deny, Ask are the [permission] rules of this layer (merged across
@@ -1276,6 +1289,14 @@ type GrokLayer struct {
 	// DisableBypass is [ui] disable_bypass_permissions_mode = true (requirements
 	// layer), which blocks always-approve (mode_not_allowed_in_scope).
 	DisableBypass bool
+
+	// DisableWebSearch is the top-level disable_web_search = true, which drops
+	// the web_search tool. WebFetch is [features] web_fetch; nil when absent
+	// (the tool is off by default). Both only from the user, managed and
+	// requirements layers (xai-org/grok-build 2bdd1d6,
+	// 26-config-reference.md:152-156 and :237).
+	DisableWebSearch bool
+	WebFetch         *bool
 
 	// FolderTrustEnabled is [folder_trust] enabled; nil when absent. false turns
 	// the folder-trust control off (a §2 exception).
@@ -1299,7 +1320,7 @@ type GrokLayer struct {
 // GrokRule is one [permission] rules entry of Grok Build (BV-237).
 type GrokRule struct {
 	Action  string // allow | deny | ask
-	Tool    string // any | bash | edit | read | grep | mcp | webfetch
+	Tool    string // any | bash | edit | read | grep | mcp | webfetch | websearch
 	Pattern string // "" when the rule has none
 }
 
@@ -1370,6 +1391,12 @@ type CopilotLayer struct {
 	TerminalEnableAutoApprove *bool
 	TerminalIgnoreDefaults    *bool
 	TerminalAutoApproveAll    *bool
+
+	// URLAutoApprove are the URL patterns of chat.tools.urls.autoApprove whose
+	// request is approved without asking (true, or approveRequest true), in
+	// file order. A pattern fetches the matching URLs without a prompt
+	// (microsoft/vscode-docs 106008e, docs/agents/run/approvals.md:280-290).
+	URLAutoApprove []string
 
 	// EditsProtect reports chat.tools.edits.autoApprove set to a non-empty map:
 	// some workspace files then require approval before edits (CTO-16 Copilot
@@ -1513,6 +1540,14 @@ type GeminiLayer struct {
 	// "run_shell_command(git)"); DisableYoloMode is security.disableYoloMode.
 	ToolsAllowed    []string
 	DisableYoloMode bool
+	// ToolsExclude is tools.exclude, the built-in tools removed (merged across
+	// layers); ToolsCore is tools.core, the allowlist of built-in tools, with
+	// HasToolsCore true when the layer sets it (an empty list keeps none).
+	// google-gemini/gemini-cli 47337ee, settingsSchema.ts:1687-1697 and
+	// :1727-1736.
+	ToolsExclude []string
+	ToolsCore    []string
+	HasToolsCore bool
 	// FolderTrust is security.folderTrust.enabled when this layer sets it; nil
 	// when absent. The scan's FolderTrustEnabled is resolved from the layers.
 	FolderTrust *bool

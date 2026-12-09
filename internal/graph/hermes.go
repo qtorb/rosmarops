@@ -1,6 +1,7 @@
 package graph
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/qtorb/rosmarops/internal/knowledge"
@@ -75,6 +76,12 @@ func HermesDefaults(nodes []Node, base knowledge.Base, scan platform.HermesScan)
 			if e.ID == "write_protected_instructions" && !protectInstr {
 				continue
 			}
+			// With the web and browser toolsets both disabled, Hermes has no
+			// web tool left: its network capability is skipped. The terminal
+			// and MCP keep their own ways out.
+			if e.Type == CapNetwork && HermesWebOff(cfg) {
+				continue
+			}
 			basis, scope, rule := BasisProductDefault, e.TargetScope, ""
 			if isolated && (e.Type == CapReadFiles || e.Type == CapWriteFiles || e.Type == CapExecuteShell) {
 				// The tool runs in the sandbox: a configured scope that does not
@@ -103,6 +110,14 @@ func HermesDefaults(nodes []Node, base knowledge.Base, scan platform.HermesScan)
 		b.edge(Edge{ID: edgeID(EdgeHas, n.ID, id), Type: EdgeHas, From: n.ID, To: id, Source: src})
 	}
 	return b.fragment()
+}
+
+// HermesWebOff reports whether agent.disabled_toolsets removes both of
+// Hermes's web toolsets: "web" (web_search, web_extract) and "browser"
+// (NousResearch/hermes-agent v2026.9.24, toolsets.py:79 and :115-119;
+// disabled toolsets are subtracted after enabling, model_tools.py:213-217).
+func HermesWebOff(cfg platform.HermesConfig) bool {
+	return slices.Contains(cfg.DisabledToolsets, "web") && slices.Contains(cfg.DisabledToolsets, "browser")
 }
 
 func hermesCapID(client, basis, typ, entry string) string {

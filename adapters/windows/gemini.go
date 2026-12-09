@@ -140,7 +140,9 @@ func readGeminiLayer(path, kind, root string) platform.GeminiLayer {
 			DefaultApprovalMode string `json:"defaultApprovalMode"`
 		} `json:"general"`
 		Tools struct {
-			Allowed []string `json:"allowed"`
+			Allowed []string  `json:"allowed"`
+			Exclude []string  `json:"exclude"`
+			Core    *[]string `json:"core"`
 		} `json:"tools"`
 		Security struct {
 			DisableYoloMode bool `json:"disableYoloMode"`
@@ -159,6 +161,10 @@ func readGeminiLayer(path, kind, root string) platform.GeminiLayer {
 	}
 	l.DefaultApprovalMode = doc.General.DefaultApprovalMode
 	l.ToolsAllowed = doc.Tools.Allowed
+	l.ToolsExclude = doc.Tools.Exclude
+	if doc.Tools.Core != nil {
+		l.ToolsCore, l.HasToolsCore = *doc.Tools.Core, true
+	}
 	l.DisableYoloMode = doc.Security.DisableYoloMode
 	l.ContextFileNames = geminiContextNames(doc.Context.FileName)
 	l.MCP = geminiServers(doc.MCPServers)

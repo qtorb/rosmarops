@@ -93,6 +93,7 @@ func FromGrok(scan platform.GrokScan, settings platform.ClaudeSettingsScan, curs
 	// BV-237: the per-tool rules of every layer ([permission] rules and the
 	// compact allow/deny/ask lists), evaluated deny > ask > allow.
 	b.grokToolRules(client, scan)
+	b.grokWebSwitches(client, scan)
 
 	// BV-232 §1: [sandbox] profile. The layers come lowest precedence first
 	// (docs.x.ai/build/enterprise), so the last one that sets it wins: the
@@ -508,9 +509,13 @@ func GrokMCPServers(scan platform.GrokScan) []platform.MCPServer {
 	return out
 }
 
-// GrokTargetWebFetch is the target of a Grok Build web fetch rule (BV-237):
-// the network tools are told apart by their target scope.
-const GrokTargetWebFetch = "web_fetch"
+// GrokTargetWebFetch and GrokTargetWebSearch are the targets of a Grok Build
+// web fetch or web search rule: the network tools are told apart by their
+// target scope.
+const (
+	GrokTargetWebFetch  = "web_fetch"
+	GrokTargetWebSearch = "web_search"
+)
 
 // grokRule is one per-tool rule of one layer, compact or verbose.
 type grokRule struct {
@@ -559,15 +564,16 @@ func grokCompactRule(r string) (tool, pattern string, ok bool) {
 // grokToolTypes are the capability types (and their target) a rule's tool
 // covers.
 func grokToolTypes(tool string) [][2]string {
-	// Web search has no type here: the documentation confirms its deny only
-	// as a launch option (--deny "WebSearch"), not read at rest, so no rule
-	// of the file closes it (BV-237, signed by Albert 14-11).
+	// Web search is a tool of its own: a deny rule in the file blocks it,
+	// although it runs without asking by default (xai-org/grok-build
+	// 2bdd1d6, 22-permissions-and-safety.md:142-149, :250 and :377).
 	all := [][2]string{
 		{CapWriteFiles, scopeAll},
 		{CapExecuteShell, scopeAll},
 		{CapReadFiles, scopeAll},
 		{CapNetwork, GrokTargetWebFetch},
 		{CapInvokeMCPTool, scopeAll},
+		{CapNetwork, GrokTargetWebSearch},
 	}
 	switch tool {
 	case "any":
@@ -582,6 +588,8 @@ func grokToolTypes(tool string) [][2]string {
 		return all[3:4]
 	case "mcp":
 		return all[4:5]
+	case "websearch":
+		return all[5:6]
 	}
 	return nil
 }
@@ -590,12 +598,12 @@ func grokToolTypes(tool string) [][2]string {
 // docs.x.ai/build/settings/reference, [permission], «Evaluation order: deny >
 // ask > allow»):
 //   - a deny of a whole tool (no pattern, or "*") is a deny capability of the
-//     tool's type, target "*" (web_fetch for web fetch): the rules layer
-//     closes that way. A WebSearch rule in the file closes nothing: its deny
-//     is documented only as a launch option;
+//     tool's type, target "*" (web_fetch or web_search for the web tools):
+//     the rules layer closes that way;
 //   - an allow of a whole tool, when no layer asks for or denies that tool, is
 //     an allow capability, as a wildcard is today (the "*" allow keeps its own
-//     path above);
+//     path above). An allow of web search adds nothing: it already runs
+//     without asking;
 //   - a bash allow with a pattern is an execute_shell allow scoped to the
 //     pattern: a closed list of commands.
 //
@@ -651,7 +659,7 @@ func (b *fragmentBuilder) grokToolRules(client string, scan platform.GrokScan) {
 			}
 		case r.action == "allow" && wide(r):
 			for _, t := range grokToolTypes(r.tool) {
-				if held[t] {
+				if held[t] || t[1] == GrokTargetWebSearch {
 					continue
 				}
 				target := t[1]
@@ -664,6 +672,87 @@ func (b *fragmentBuilder) grokToolRules(client string, scan platform.GrokScan) {
 			emit(CapExecuteShell, r.pattern, ApprovalAllow)
 		}
 	}
+}
+
+// grokWebSwitches turns the web tools' switches of the user, managed and
+// requirements layers into capabilities (xai-org/grok-build 2bdd1d6,
+// 26-config-reference.md:152-156 and :237):
+//   - disable_web_search = true drops web_search: a deny of the network,
+//     target web_search, like a deny rule of WebSearch;
+//   - [features] web_fetch = true turns web_fetch on (it is off by default,
+//     the product default): an ask of the network, as the tool asks before
+//     fetching. The last layer that sets it wins, as for [sandbox] profile.
+func (b *fragmentBuilder) grokWebSwitches(client string, scan platform.GrokScan) {
+	emit := func(l platform.GrokLayer, typ, target, approval, rule string) {
+		id := grokCapID(client, l.Kind, l.Path, typ, approval+":"+target+":"+rule)
+		src := "grok:" + l.Kind + ":" + rule
+		b.node(Node{
+			ID: id, Kind: KindCapability, Type: typ, Basis: BasisConfigured, InForce: true,
+			Approval: approval, TargetScope: target, AppliesIn: platform.MCPScopeUser, Rule: rule, Source: src,
+		})
+		b.edge(Edge{ID: edgeID(EdgeHas, client, id), Type: EdgeHas, From: client, To: id, Source: src})
+	}
+	var fetch *platform.GrokLayer
+	for i, l := range scan.Layers {
+		if l.Status != platform.MCPSourceRead || l.Kind == platform.GrokLayerProject {
+			continue
+		}
+		if l.DisableWebSearch {
+			emit(l, CapNetwork, GrokTargetWebSearch, ApprovalDeny, "disable_web_search = true")
+		}
+		if l.WebFetch != nil {
+			fetch = &scan.Layers[i]
+		}
+	}
+	if fetch != nil && *fetch.WebFetch {
+		emit(*fetch, CapNetwork, scopeAll, ApprovalAsk, "features.web_fetch = true")
+	}
+}
+
+// GrokWebFetchOn reports whether a user, managed or requirements layer turns
+// Grok Build's web_fetch on, the last one that sets it winning.
+func GrokWebFetchOn(scan platform.GrokScan) bool {
+	on := false
+	for _, l := range scan.Layers {
+		if l.Status == platform.MCPSourceRead && l.Kind != platform.GrokLayerProject && l.WebFetch != nil {
+			on = *l.WebFetch
+		}
+	}
+	return on
+}
+
+// kbGrokWebDefault is Grok Build's knowledge-base entry for web_fetch, off by
+// default.
+const kbGrokWebDefault = "web_default"
+
+// withoutGrokWebFetchOff drops Grok Build's factory "web_fetch is off" from
+// its product defaults when the configuration turns the tool on: the
+// configured ask stands in its place (grokWebSwitches).
+func withoutGrokWebFetchOff(f Fragment, scan platform.GrokScan) Fragment {
+	if !scan.Exists || !GrokWebFetchOn(scan) {
+		return f
+	}
+	prefix := "kb:" + knowledge.GrokBuildProduct + "/" + kbGrokWebDefault + "@"
+	drop := map[string]bool{}
+	for _, n := range f.Nodes {
+		if n.Kind == KindCapability && n.Basis == BasisProductDefault && strings.HasPrefix(n.Source, prefix) {
+			drop[n.ID] = true
+		}
+	}
+	nodes := f.Nodes[:0:0]
+	for _, n := range f.Nodes {
+		if !drop[n.ID] {
+			nodes = append(nodes, n)
+		}
+	}
+	edges := f.Edges[:0:0]
+	for _, e := range f.Edges {
+		if !drop[e.To] {
+			edges = append(edges, e)
+		}
+	}
+	f.Nodes, f.Edges = nodes, edges
+	return f
 }
 
 // grokBuiltinProfiles are the sandbox profiles Grok Build defines itself;

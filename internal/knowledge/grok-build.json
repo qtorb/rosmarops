@@ -1,6 +1,6 @@
 {
   "product": "grok-build",
-  "version": "2026-11-22",
+  "version": "2026-12-09",
   "session_files": ["auth.json", "mcp_credentials.json"],
   "entries": [
     {
@@ -38,10 +38,10 @@
     {
       "id": "web_default",
       "type": "network",
-      "approval": "ask",
+      "approval": "deny",
       "target_scope": "*",
-      "source_url": "https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-pager/docs/user-guide/22-permissions-and-safety.md",
-      "verified": "CTO-16 Grok §4, 2026-11-01: web_fetch asks the user in the default mode (not in the read-only list)"
+      "source_url": "https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-pager/docs/user-guide/26-config-reference.md",
+      "verified": "2026-12-09: features.web_fetch, «Enable or disable web_fetch. Default false.» (26-config-reference.md:237): web_fetch is off by default. Turned on, it asks the user in the default mode (not in the read-only list, 22-permissions-and-safety.md:142-149)."
     },
     {
       "id": "web_search_default",

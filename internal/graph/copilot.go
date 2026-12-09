@@ -1,6 +1,7 @@
 package graph
 
 import (
+	"strings"
 	"time"
 
 	"github.com/qtorb/rosmarops/internal/knowledge"
@@ -135,7 +136,59 @@ func FromCopilot(scan platform.CopilotScan, extensionPresent bool, discoveredAt 
 			copilotTerminalRead(b, client, l.Path, "chat.tools.terminal.autoApprove: /.*/ = true", src)
 		}
 	}
+	// 4. URL patterns fetched without asking (chat.tools.urls.autoApprove), in
+	// a user, profile or project layer: VS Code merges the user and workspace
+	// values (microsoft/vscode fcd69c2, chatUrlFetchingConfirmation.ts:388-401).
+	// A pattern whose host is any host is a broad destination: internet egress
+	// through the single rule. Any other pattern is its own destination.
+	for _, l := range scan.Layers {
+		if l.Status != platform.MCPSourceRead || (l.Kind == platform.CopilotLayerProject && l.Root == "") {
+			continue
+		}
+		appliesIn := platform.MCPScopeUser
+		if l.Kind == platform.CopilotLayerProject {
+			appliesIn = platform.MCPScopeProject + ":" + canonicalPath(l.Root)
+		}
+		for _, p := range l.URLAutoApprove {
+			target := p
+			if CopilotURLPatternAnyHost(p) {
+				target = "any_destination"
+			}
+			rule := "chat.tools.urls.autoApprove: " + p
+			id := copilotCapID(client, "url:"+p, l.Path, CapNetwork, target)
+			src := "copilot:" + l.Kind + ":chat.tools.urls.autoApprove"
+			b.node(Node{
+				ID: id, Kind: KindCapability, Type: CapNetwork, Basis: BasisConfigured, InForce: true,
+				Approval: ApprovalAllow, TargetScope: target, AppliesIn: appliesIn, Rule: rule, Source: src,
+			})
+			b.edge(Edge{ID: edgeID(EdgeHas, client, id), Type: EdgeHas, From: client, To: id, Source: src})
+		}
+	}
 	return b.fragment()
+}
+
+// CopilotURLPatternAnyHost reports a chat.tools.urls.autoApprove pattern that
+// matches every host: "*", or a host of "*" with or without a scheme, a port
+// or a path ("https://*", "*/*", "http://*:8080"). VS Code reads a pattern
+// without a scheme as http or https, and "*" in the host as any host
+// (microsoft/vscode fcd69c2, src/vs/platform/url/common/urlGlob.ts:88-118).
+// A subdomain wildcard such as "*.example.com" is one domain.
+func CopilotURLPatternAnyHost(p string) bool {
+	p = strings.TrimSpace(p)
+	if i := strings.Index(p, "://"); i >= 0 {
+		p = p[i+3:]
+	}
+	host := p
+	if i := strings.IndexAny(host, "/?#"); i >= 0 {
+		host = host[:i]
+	}
+	if i := strings.LastIndex(host, "@"); i >= 0 {
+		host = host[i+1:]
+	}
+	if i := strings.Index(host, ":"); i >= 0 {
+		host = host[:i]
+	}
+	return host == "*"
 }
 
 // copilotResolveLevel is Copilot's effective permission level, the rule that set

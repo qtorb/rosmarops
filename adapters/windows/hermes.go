@@ -125,6 +125,20 @@ func readHermesConfig(path, dir string) (platform.HermesConfig, []platform.MCPSe
 			cfg.TerminalBackend = v
 		}
 	}
+	// agent.disabled_toolsets is read on its own: the agent section holds many
+	// keys RosmarOps does not use, so a construct outside the YAML subset there
+	// must not fail the whole file. When it cannot be read, the web toolsets
+	// count as on, the riskier reading.
+	agentDoc, err := yamlsubset.ParseKeys(raw, "agent")
+	if err != nil {
+		slog.Warn("hermes: agent section not read: outside the YAML subset; web tools count as on", "path", path, "err", err)
+	}
+	agentRoot, _ := agentDoc.(yamlsubset.Map)
+	for _, t := range stringList(mapOf(agentRoot, "agent")["disabled_toolsets"]) {
+		if t = strings.ToLower(strings.TrimSpace(t)); t != "" {
+			cfg.DisabledToolsets = append(cfg.DisabledToolsets, t)
+		}
+	}
 	hermesApprovers(&cfg, mapOf(root, "approvals")["approvers"])
 	hermesGateway(&cfg, raw, path)
 	return cfg, hermesServers(mapOf(root, "mcp_servers"), path, dir)

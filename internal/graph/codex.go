@@ -20,6 +20,10 @@ const (
 	CodexScopeOutsideWorkdir = "outside_working_directory"
 )
 
+// CodexWebSearchLive is web_search = "live", the only web search mode counted
+// as a way out.
+const CodexWebSearchLive = "live"
+
 // FromCodex builds OpenAI Codex's fragment (BV-140, CTO-16 §4–§5): its
 // ai_client when CODEX_HOME exists; one agent_config resource per config layer
 // read; and the configured capabilities of each in-force layer (the user config
@@ -78,6 +82,21 @@ func FromCodex(scan platform.CodexScan, discoveredAt time.Time) Fragment {
 				ID: id, Kind: KindCapability, Type: c.typ, Basis: BasisConfigured,
 				InForce: inForce, NotInForceReason: notInForce,
 				Approval: c.approval, TargetScope: c.scope, AppliesIn: appliesIn, Rule: c.rule, Source: src,
+			})
+			b.edge(Edge{ID: edgeID(EdgeHas, client, id), Type: EdgeHas, From: client, To: id, Source: src})
+		}
+		// web_search = "live" searches the internet live, without asking: a
+		// network capability with any destination, apart from the sandbox's
+		// network. "cached" (the default) searches OpenAI's index, the model's
+		// own provider, and "disabled" has no search: neither is a way out.
+		if l.WebSearch == CodexWebSearchLive {
+			rule := "web_search: live"
+			id := codexCapID(client, l.Kind, l.Path, CapNetwork, "web_search:"+CodexWebSearchLive)
+			src := "codex:" + l.Kind + ":" + rule
+			b.node(Node{
+				ID: id, Kind: KindCapability, Type: CapNetwork, Basis: BasisConfigured,
+				InForce: inForce, NotInForceReason: notInForce,
+				Approval: ApprovalAllow, TargetScope: CodexScopeNetwork, AppliesIn: appliesIn, Rule: rule, Source: src,
 			})
 			b.edge(Edge{ID: edgeID(EdgeHas, client, id), Type: EdgeHas, From: client, To: id, Source: src})
 		}
