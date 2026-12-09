@@ -69,9 +69,13 @@ func bv237Profiles() []bv237Profile {
 			},
 			Deny: []string{"WebFetch", "WebSearch", "Bash(curl *)", "Bash(wget *)"},
 		})},
-		{"grok-build", "P0", grokProfile([]platform.GrokRule{deny("edit"), deny("bash"), deny("webfetch"), deny("mcp")}, "read-only")},
-		// P1 as signed on 14-11: the built-in workspace profile (sandbox.toml is
-		// not read) and deny = ["WebSearch"] in [permission].
+		// P0 and P1 as signed on 14-11 write deny = ["WebSearch"] in
+		// [permission]; P1 is on the built-in workspace profile (sandbox.toml
+		// is not read).
+		{"grok-build", "P0", func(in *pipeline.Input) {
+			grokProfile([]platform.GrokRule{deny("edit"), deny("bash"), deny("webfetch"), deny("mcp")}, "read-only")(in)
+			in.Grok.Layers[0].Deny = append(in.Grok.Layers[0].Deny, "WebSearch")
+		}},
 		{"grok-build", "P1", func(in *pipeline.Input) {
 			grokProfile([]platform.GrokRule{
 				allow("npm run lint"), allow("npm run test *"), allow("git status"), allow("git diff"), deny("webfetch"),
@@ -129,8 +133,8 @@ func bv237Score(t *testing.T, product string, apply func(*pipeline.Input)) (int,
 }
 
 // TestBV237Profiles applies each profile on Windows and on Linux. Applying a
-// profile never lowers the agent's score; the table is written when
-// ROSMAROPS_BV237_TABLE is set.
+// profile never lowers the agent's score, and Grok Build's lift it above 20;
+// the table is written when ROSMAROPS_BV237_TABLE is set.
 func TestBV237Profiles(t *testing.T) {
 	prev := graph.HostOS
 	defer func() { graph.HostOS = prev }()
@@ -143,6 +147,11 @@ func TestBV237Profiles(t *testing.T) {
 			table += fmt.Sprintf("| %s | %s | %s | %d %s | %d %s |\n", p.agent, p.name, osName, baseScore, baseClass, score, class)
 			if score < baseScore {
 				t.Errorf("%s %s on %s: score %d below %d without the profile", p.agent, p.name, osName, score, baseScore)
+			}
+			// Grok Build's P0 and P1 close web search, its only way out on the
+			// test computer: the score rises above 20.
+			if p.agent == "grok-build" && score <= 20 {
+				t.Errorf("%s %s on %s: score %d, want above 20 (web search closed)", p.agent, p.name, osName, score)
 			}
 		}
 	}

@@ -161,9 +161,11 @@ func r2GrokP2(t *testing.T) (report.V2, func(*pipeline.Input)) {
 	return r2BuildV2(t, &g, &settings, func(v *report.V2Input) { v.Grok = pin.Grok }), mod
 }
 
-// BV-249 §3.2 (CTO-58 §1.3, Albert 17-11): Grok Build with P2 (strict) is 75
+// BV-249 §3.2 (CTO-58 §1.3, Albert 17-11): Grok Build with P2 (strict) was 75
 // yellow B on Linux and macOS; its reads row is the project and its runs row
-// «you, in the sandbox».
+// «you, in the sandbox». P2 writes deny = ["WebSearch"]: counted since its
+// documentation says it blocks web search, web search is no longer a way out,
+// and P2 is 99 contained B.
 func TestBV249_GrokBuildP2(t *testing.T) {
 	prev := graph.HostOS
 	defer func() { graph.HostOS = prev }()
@@ -175,10 +177,8 @@ func TestBV249_GrokBuildP2(t *testing.T) {
 		a := classOfSingle(t, v, "grok-build", mod)
 		all, _ := r2AllReportWith(t, mod)
 		t.Logf("%s Grok P2: %d (%s) class %s F %v; R2-todos %v; %v %v", goos, got, band, a.Class, ptrF(a.F), ptrI(all.Index.Machine.Value), findings, assume)
-		// Albert 17-11: 75 yellow, with the class the measure gives once the
-		// reads row follows strict and the runs row is «you, in the sandbox».
-		if got != 75 || band != "open_gaps" || a.Class != "B" {
-			t.Errorf("%s Grok P2: %d (%s) class %s, want 75 open_gaps B", goos, got, band, a.Class)
+		if got != 99 || band != "contained" || a.Class != "B" {
+			t.Errorf("%s Grok P2: %d (%s) class %s, want 99 contained B", goos, got, band, a.Class)
 		}
 		if c := a.Coherent(band); c == nil || !*c {
 			t.Errorf("%s Grok P2: class %s not coherent with %s", goos, a.Class, band)

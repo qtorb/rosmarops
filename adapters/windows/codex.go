@@ -167,6 +167,9 @@ func readCodexLayer(path, kind, root, rulesDir string) platform.CodexLayer {
 	l.ApprovalsReviewer, _ = tomlString(m, "approvals_reviewer")
 	l.SandboxMode, _ = tomlString(m, "sandbox_mode")
 	l.DefaultPermissions, _ = tomlString(m, "default_permissions")
+	if s, ok := tomlString(m, "web_search"); ok {
+		l.WebSearch = strings.ToLower(strings.TrimSpace(s))
+	}
 	if sw, ok := m["sandbox_workspace_write"].(tomlsubset.Map); ok {
 		if b, ok := tomlBool(sw, "network_access"); ok {
 			l.NetworkAccess = &b

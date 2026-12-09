@@ -125,6 +125,7 @@ func FactoryHermes(s platform.HermesScan) platform.HermesScan {
 	out.Configs = make([]platform.HermesConfig, len(s.Configs))
 	for i, c := range s.Configs {
 		c.ApprovalMode, c.ProtectedInstructionFiles, c.TerminalBackend = "", nil, ""
+		c.DisabledToolsets = nil
 		// BV-251: the gateway platforms and approvers are settings.
 		c.GatewayPlatforms, c.GatewayUnread = nil, false
 		c.ApproversSet, c.ApproversAnyone, c.ApproversCount = false, false, 0
@@ -148,6 +149,7 @@ func FactoryCodex(s platform.CodexScan) platform.CodexScan {
 		}
 		l.ApprovalPolicy, l.HasApprovalPolicy, l.ApprovalsReviewer = "", false, ""
 		l.SandboxMode, l.DefaultPermissions, l.NetworkAccess = "", "", nil
+		l.WebSearch = ""
 		l.WindowsSandbox, l.HasWindowsSandbox = "", false
 		l.IgnoreDefaultExcludes, l.HasRulesFiles = nil, false
 		l.ComputerUse, l.CUFeatureDisabled, l.CUPersistentApprovalDisabled = nil, false, false
@@ -173,6 +175,7 @@ func FactoryGrok(s platform.GrokScan) platform.GrokScan {
 		l.Compat, l.ClaudeImported, l.DisableBypass = nil, false, false
 		l.FolderTrustEnabled = nil
 		l.Rules = nil
+		l.DisableWebSearch, l.WebFetch = false, nil
 		out.Layers = append(out.Layers, l)
 	}
 	return out

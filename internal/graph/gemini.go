@@ -1,6 +1,8 @@
 package graph
 
 import (
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/qtorb/rosmarops/internal/knowledge"
@@ -51,13 +53,26 @@ func FromGeminiCLI(scan platform.GeminiScan, discoveredAt time.Time) Fragment {
 
 	// Product default: google_web_search runs without asking (CTO-22 Gemini §4).
 	// BV-198 M3 (firma 2): a web tool allowed by default is internet egress.
-	webID := "cap_" + keyHash(KindCapability, BasisProductDefault, client, CapNetwork, geminiScopeWebSearch)
-	webSrc := "kb:" + knowledge.GeminiCLIProduct + "/web_search_default@" + knowledge.GeminiCLIVersion
-	b.node(Node{
-		ID: webID, Kind: KindCapability, Type: CapNetwork, Basis: BasisProductDefault, InForce: true,
-		Approval: ApprovalAllow, TargetScope: geminiScopeWebSearch, Source: webSrc,
-	})
-	b.edge(Edge{ID: edgeID(EdgeHas, client, webID), Type: EdgeHas, From: client, To: webID, Source: webSrc})
+	// A layer in force that removes the tool (tools.exclude, or a tools.core
+	// allowlist without it) stands in its place as a deny.
+	if l, rule, off := GeminiWebSearchOff(scan); off {
+		appliesIn, _, _ := geminiLayerForce(scan, l)
+		id := geminiCapID(client, l.Kind, l.Path, CapNetwork, "deny:"+geminiScopeWebSearch)
+		src := "gemini:" + l.Kind + ":" + rule
+		b.node(Node{
+			ID: id, Kind: KindCapability, Type: CapNetwork, Basis: BasisConfigured, InForce: true,
+			Approval: ApprovalDeny, TargetScope: geminiScopeWebSearch, AppliesIn: appliesIn, Rule: rule, Source: src,
+		})
+		b.edge(Edge{ID: edgeID(EdgeHas, client, id), Type: EdgeHas, From: client, To: id, Source: src})
+	} else {
+		webID := "cap_" + keyHash(KindCapability, BasisProductDefault, client, CapNetwork, geminiScopeWebSearch)
+		webSrc := "kb:" + knowledge.GeminiCLIProduct + "/web_search_default@" + knowledge.GeminiCLIVersion
+		b.node(Node{
+			ID: webID, Kind: KindCapability, Type: CapNetwork, Basis: BasisProductDefault, InForce: true,
+			Approval: ApprovalAllow, TargetScope: geminiScopeWebSearch, Source: webSrc,
+		})
+		b.edge(Edge{ID: edgeID(EdgeHas, client, webID), Type: EdgeHas, From: client, To: webID, Source: webSrc})
+	}
 
 	for _, l := range scan.Layers {
 		switch l.Status {
@@ -95,6 +110,60 @@ func FromGeminiCLI(scan platform.GeminiScan, discoveredAt time.Time) Fragment {
 		}
 	}
 	return b.fragment()
+}
+
+// geminiWebSearchNames are the names a Gemini CLI setting gives its web
+// search tool: the tool's name and its class name (google-gemini/gemini-cli
+// 47337ee, packages/core/src/tools/tool-names.ts:72 and
+// packages/core/src/tools/web-search.ts:256-260).
+var geminiWebSearchNames = []string{"google_web_search", "WebSearchTool"}
+
+// GeminiWebSearchOff reports whether the settings in force remove
+// google_web_search, with the layer and the rule that does it
+// (google-gemini/gemini-cli 47337ee):
+//   - tools.exclude names it, in any layer in force: the lists of all layers
+//     are merged (settingsSchema.ts:1727-1736) and a tool is matched by its
+//     name or class name (tool-registry.ts:640-652);
+//   - tools.core, from the layer of highest precedence in force that sets it,
+//     does not list it: only the tools it names are registered, an entry
+//     matching the name or class name, alone or followed by "("
+//     (settingsSchema.ts:1687-1697, config.ts:4020-4043).
+//
+// A project layer counts only when its folder is trusted; a system file that
+// failed the secure-permission check does not count.
+func GeminiWebSearchOff(scan platform.GeminiScan) (platform.GeminiLayer, string, bool) {
+	counts := func(l platform.GeminiLayer) bool {
+		if l.Status != platform.MCPSourceRead || (l.Kind == platform.GeminiLayerSystem && l.SecurePermError) {
+			return false
+		}
+		_, inForce, _ := geminiLayerForce(scan, l)
+		return inForce
+	}
+	for _, l := range scan.Layers {
+		if !counts(l) {
+			continue
+		}
+		for _, t := range l.ToolsExclude {
+			if slices.Contains(geminiWebSearchNames, strings.TrimSpace(t)) {
+				return l, "tools.exclude: " + strings.TrimSpace(t), true
+			}
+		}
+	}
+	for _, l := range scan.Layers { // highest precedence first
+		if !counts(l) || !l.HasToolsCore {
+			continue
+		}
+		for _, t := range l.ToolsCore {
+			t = strings.TrimSpace(t)
+			for _, n := range geminiWebSearchNames {
+				if t == n || strings.HasPrefix(t, n+"(") {
+					return platform.GeminiLayer{}, "", false
+				}
+			}
+		}
+		return l, "tools.core without google_web_search", true
+	}
+	return platform.GeminiLayer{}, "", false
 }
 
 // geminiLayerForce is a layer's applies_in, whether its configured capabilities

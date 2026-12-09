@@ -86,6 +86,11 @@ A mitigation (`Mitigation`): `id`, `setting` (the settings key, `permissions.ask
 
 To add a whole new product, follow [add-an-agent.md](add-an-agent.md).
 
+### A setting that turns a default off
+
+When an agent's own setting removes one of its product defaults (Codex's read-only sandbox, Grok Build CLI's web fetch), do not change the knowledge entry: drop the default in `internal/graph/permissions.go` with a `withoutX` function, as `withoutCodexReadOnlyWrite` and `withoutGrokWebFetchOff` do, and clear the setting in the factory pass (`internal/pipeline/factory.go`) so the factory scores do not move. A setting that turns a web tool off or on changes the agent's way out; see [ADR 0051](../decisions/0051-web-tool-switches.md).
+
+
 ## Steps to change the MCP catalog
 
 1. Edit `internal/knowledge/mcp_catalog.json`. Each entry needs `id`, `service`, `category`, `verified`, and at least one way to recognise it: `remote_urls`, `packages`, `images` or `url_suffix`.
