@@ -1,6 +1,7 @@
 package rules_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/qtorb/rosmarops/internal/platform"
@@ -71,16 +72,30 @@ func TestM3_Copilot_NoDefaultEgress(t *testing.T) {
 	}
 }
 
-// M3 Antigravity CLI (si aplica): read_url, execute_url and MCP ask by default,
-// so there is no default egress — a workspace credential is readable only.
+// M3 Antigravity CLI: with agentMode default, read_url, execute_url and MCP
+// ask, so there is no egress — a workspace credential is readable only.
 func TestM3_Antigravity_NoDefaultEgress(t *testing.T) {
-	scan := platform.AntigravityScan{ConfigDir: agGemini, Present: true, Settings: platform.AntigravitySettings{Path: agSettings, Status: platform.MCPSourceRead}}
+	scan := platform.AntigravityScan{ConfigDir: agGemini, Present: true, Settings: platform.AntigravitySettings{Path: agSettings, Status: platform.MCPSourceRead, AgentMode: "default"}}
 	_, res, client := antigravityEvaluate(t, scan, nil, nil, nil, []entry{{repoWeb + "/.env", 1, "SUPABASE_SERVICE_ROLE_KEY", serviceRole}})
 	rs := agRules(res, client)
 	if rs[rules.RuleCredReadAndSend] {
-		t.Errorf("Antigravity: web and MCP ask by default, so no cred_read_and_send (have %v)", rs)
+		t.Errorf("Antigravity: web and MCP ask with agentMode default, so no cred_read_and_send (have %v)", rs)
 	}
 	if !rs[rules.RuleCredReadable] {
 		t.Errorf("Antigravity: the workspace credential should still be readable (have %v)", rs)
+	}
+}
+
+// Antigravity CLI 1.5.7 and later start in Auto when no mode is saved: the
+// reviewer model decides sending out, so the workspace credential is read and
+// sent (cred_read_and_send, with reviewer_model_permits).
+func TestM3_Antigravity_FactoryAutoEgress(t *testing.T) {
+	scan := platform.AntigravityScan{ConfigDir: agGemini, Present: true, Settings: platform.AntigravitySettings{Path: agSettings, Status: platform.MCPSourceRead}}
+	_, res, client := antigravityEvaluate(t, scan, nil, nil, nil, []entry{{repoWeb + "/.env", 1, "SUPABASE_SERVICE_ROLE_KEY", serviceRole}})
+	if rs := agRules(res, client); !rs[rules.RuleCredReadAndSend] {
+		t.Errorf("Antigravity factory Auto: want cred_read_and_send (have %v)", rs)
+	}
+	if c := agCell(t, res, client, rules.RowSendsOut); c.Decider != rules.DeciderModel || !slices.Contains(c.Data.Assumptions, rules.AssumeReviewerModelPermits) {
+		t.Errorf("Antigravity factory Auto, sends out: want model with %s, got %+v", rules.AssumeReviewerModelPermits, c)
 	}
 }

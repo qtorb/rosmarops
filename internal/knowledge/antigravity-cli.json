@@ -1,6 +1,6 @@
 {
   "product": "antigravity-cli",
-  "version": "2026-11-01",
+  "version": "2026-12-09",
   "entries": [
     {
       "id": "read_workspace",
@@ -51,12 +51,12 @@
       "verified": "CTO-16 Antigravity §4, read 2026-11-01: MCP tool calls ask by default."
     },
     {
-      "id": "mode_request_review",
+      "id": "mode_auto",
       "type": "permission_mode",
       "approval": "allow",
-      "target_scope": "request-review",
-      "source_url": "https://www.antigravity.google/docs/permissions",
-      "verified": "CTO-16 Antigravity §4, read 2026-11-01: toolPermission default request-review; agentMode default; artifactReviewPolicy asks-for-review."
+      "target_scope": "auto",
+      "source_url": "https://antigravity.google/docs/changelog",
+      "verified": "Antigravity CLI changelog, 1.5.7 (2026-11-12), text kept by the observatory on 2026-11-13, read 2026-12-09: \"Changed the default Agent Mode from Default to Auto: sessions with no saved mode, including headless -p runs, now start in Auto wherever Auto mode is available and in Default elsewhere\". Before 1.5.7 the default asked (CTO-16 Antigravity §4, read 2026-11-01)"
     }
   ],
   "mitigations": [],

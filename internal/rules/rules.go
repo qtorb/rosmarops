@@ -108,10 +108,11 @@ const (
 	// judgement at rest (BV-193, CTO-22 Cline §4, signed point 5). A premise.
 	AssumeAgentModelJudgesCommandSafety = "agent_model_judges_command_safety"
 	// AssumeDefaultModeDependsOnVersion: Antigravity CLI changed its default
-	// agentMode to auto in 1.5.7, its documentation still says it asks, and
-	// RosmarOps cannot read the installed version; with agentMode not written,
-	// the rows whose decider depends on that default carry it (BV-244, CTO-54).
-	// Not a premise and not hidden-at-rest: it changes no score and no class.
+	// agentMode to auto in 1.5.7 and RosmarOps cannot read the installed
+	// version. With agentMode not written, RosmarOps takes that factory Auto,
+	// and the rows whose decider depends on it carry this caveat: an older
+	// version asks instead. Not a premise and not hidden-at-rest: it changes
+	// no score and no class by itself; the factory Auto does.
 	AssumeDefaultModeDependsOnVersion = "default_mode_depends_on_version"
 	// AssumeWSLWindowsDriveReadable (BV-252, CTO-63 §4.3): the review runs in
 	// WSL (hostenv) and the agent does not keep its reads out of /mnt, where
@@ -1479,7 +1480,11 @@ func (v *agentView) sendsRowEgress() []way {
 		return nil
 	}
 	for i := range v.inForce {
-		if v.inForce[i].Type == graph.CapPermissionMode && v.inForce[i].Basis == graph.BasisConfigured {
+		c := v.inForce[i]
+		// Antigravity CLI's factory Auto (1.5.7 and later) is a product_default
+		// mode capability; every other mode way is configured.
+		factoryAuto := v.node.Platform == knowledge.AntigravityCLIProduct && c.Basis == graph.BasisProductDefault
+		if c.Type == graph.CapPermissionMode && (c.Basis == graph.BasisConfigured || factoryAuto) {
 			modeCap = &v.inForce[i]
 			break
 		}

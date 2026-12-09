@@ -61,17 +61,17 @@ const (
 // Version is the version of the embedded Claude Code base. It must equal the
 // "version" field of claude-code.json (checked by tests) and is recorded as
 // provenance.knowledge_version in the graph.
-const Version = "2026-10-24"
+const Version = "2026-12-09"
 
 // CursorVersion is the version of the embedded Cursor base (cursor.json).
 const CursorVersion = "2026-11-22"
 
 // HermesVersion is the version of the embedded Hermes base (hermes.json,
 // BV-111).
-const HermesVersion = "2026-10-29"
+const HermesVersion = "2026-12-09"
 
 // CodexVersion is the version of the embedded Codex base (codex.json, BV-140).
-const CodexVersion = "2026-11-01"
+const CodexVersion = "2026-12-09"
 
 // GrokBuildVersion is the version of the embedded Grok Build base
 // (grok-build.json, BV-140).
@@ -79,15 +79,15 @@ const GrokBuildVersion = "2026-12-09"
 
 // GitHubCopilotVersion is the version of the embedded GitHub Copilot base
 // (github-copilot.json, BV-140).
-const GitHubCopilotVersion = "2026-11-01"
+const GitHubCopilotVersion = "2026-12-09"
 
 // AntigravityCLIVersion is the version of the embedded Antigravity CLI base
 // (antigravity-cli.json, BV-140).
-const AntigravityCLIVersion = "2026-11-01"
+const AntigravityCLIVersion = "2026-12-09"
 
 // GeminiCLIVersion is the version of the embedded Gemini CLI base
 // (gemini-cli.json, BV-193). Not after ReviewedOn.
-const GeminiCLIVersion = "2026-11-08"
+const GeminiCLIVersion = "2026-12-09"
 
 // ClineVersion is the version of the embedded Cline base (cline.json, BV-193).
 // Not after ReviewedOn.
@@ -96,13 +96,13 @@ const ClineVersion = "2026-11-03"
 // OpenCodeVersion and KiloCodeVersion are the versions of opencode.json and
 // kilo-code.json (BV-276), read at OpenCode v1.19.6 and Kilo Code v7.8.32.
 const (
-	OpenCodeVersion = "2026-11-22"
-	KiloCodeVersion = "2026-11-22"
+	OpenCodeVersion = "2026-12-09"
+	KiloCodeVersion = "2026-12-09"
 )
 
 // ClaudeDesktopVersion is the version of claude-desktop.json (BV-277), read
 // at Claude Desktop v6.28899.6.
-const ClaudeDesktopVersion = "2026-11-23"
+const ClaudeDesktopVersion = "2026-12-09"
 
 // GrokBotVersion is the version of the embedded Grok Bot base (grok-bot.json,
 // BV-248): the day its documentation was read (CTO-46 §1.4).

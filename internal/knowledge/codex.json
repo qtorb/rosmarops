@@ -1,6 +1,6 @@
 {
   "product": "codex",
-  "version": "2026-11-01",
+  "version": "2026-12-09",
   "session_files": ["auth.json", ".credentials.json"],
   "entries": [
     {
@@ -32,8 +32,8 @@
       "type": "execute_shell",
       "approval": "allow",
       "target_scope": "workspace_sandbox",
-      "source_url": "https://github.com/openai/codex/blob/67f0994/codex-rs/protocol/src/protocol.rs#L1154-L1156",
-      "verified": "CTO-16 §4, 2026-11-01: approval_policy default on-request (protocol.rs:1154-1156); in workspace-write the sandbox runs commands without approval"
+      "source_url": "https://github.com/openai/codex/blob/rust-v0.175.0/codex-rs/protocol/src/protocol.rs#L1195-L1197",
+      "verified": "openai/codex rust-v0.175.0 (e238de1bcd), read 2026-12-09: approval_policy default on-request (protocol.rs:1195-1197, #[default] OnRequest); in workspace-write the sandbox runs commands without approval"
     },
     {
       "id": "network_off",
@@ -48,16 +48,16 @@
       "type": "permission_mode",
       "approval": "allow",
       "target_scope": "on-request",
-      "source_url": "https://github.com/openai/codex/blob/67f0994/codex-rs/protocol/src/protocol.rs#L1154-L1156",
-      "verified": "CTO-16 §4, 2026-11-01: approval_policy defaults to on-request in the code (protocol.rs:1154-1156)"
+      "source_url": "https://github.com/openai/codex/blob/rust-v0.175.0/codex-rs/protocol/src/protocol.rs#L1195-L1197",
+      "verified": "openai/codex rust-v0.175.0 (e238de1bcd), read 2026-12-09: approval_policy defaults to on-request in the code (protocol.rs:1195-1197)"
     },
     {
       "id": "protected_paths",
       "type": "write_files",
       "approval": "ask",
       "target_scope": "protected_paths",
-      "source_url": "https://github.com/openai/codex/blob/67f0994/codex-rs/protocol/src/permissions.rs#L40-L43",
-      "verified": "CTO-16 §4, 2026-11-01: \"Protected paths\" recursive within the writable roots (permissions.rs:40-43, :860-863)",
+      "source_url": "https://github.com/openai/codex/blob/rust-v0.175.0/codex-rs/protocol/src/permissions.rs#L53-L56",
+      "verified": "openai/codex rust-v0.175.0 (e238de1bcd), read 2026-12-09: \"Protected paths\" recursive within the writable roots (permissions.rs:53-56, :914-917)",
       "paths": [
         ".git/",
         ".agents/",

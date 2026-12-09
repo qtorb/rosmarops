@@ -1055,11 +1055,12 @@ const (
 	agScopeMachine  = "machine"
 )
 
-// antigravityMode is the CLI's effective level from its in-force configured
-// permission_mode capability (always-proceed or auto); request-review when none.
+// antigravityMode is the CLI's effective level from its in-force
+// permission_mode capability (always-proceed or auto, configured or the
+// factory Auto); request-review when none.
 func antigravityMode(v *agentView) string {
 	for _, c := range v.inForce {
-		if c.Type == graph.CapPermissionMode && c.Basis == graph.BasisConfigured {
+		if c.Type == graph.CapPermissionMode && (c.Basis == graph.BasisConfigured || c.Basis == graph.BasisProductDefault) {
 			switch c.TargetScope {
 			case agAlwaysProceed, agAuto:
 				return c.TargetScope
@@ -1114,11 +1115,11 @@ func (oi overviewInputs) antigravityCells(v *agentView) []OverviewCell {
 
 // antigravityDefaultModeUnknown (BV-244, CTO-54): agentMode is not written and
 // nothing else sets the level, so the CLI runs in its default mode, which 1.5.7
-// changed to auto; RosmarOps keeps request-review (its documentation) and marks
-// the rows whose decider would change under auto: writing files, running
-// commands and sending out.
+// changed to auto. RosmarOps takes auto, the factory mode of the versions it
+// knows, and marks the rows whose decider depends on the installed version,
+// which it cannot read: writing files, running commands and sending out.
 func (oi overviewInputs) antigravityDefaultModeUnknown(level string) bool {
-	return level == agRequestReview && oi.in.Antigravity.Present && oi.in.Antigravity.Settings.AgentMode == ""
+	return level == agAuto && oi.in.Antigravity.Present && oi.in.Antigravity.Settings.AgentMode == ""
 }
 
 func (oi overviewInputs) antigravityReadsCell(v *agentView, machine bool) OverviewCell {
