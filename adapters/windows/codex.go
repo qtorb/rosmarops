@@ -170,6 +170,7 @@ func readCodexLayer(path, kind, root, rulesDir string) platform.CodexLayer {
 	if s, ok := tomlString(m, "web_search"); ok {
 		l.WebSearch = strings.ToLower(strings.TrimSpace(s))
 	}
+	codexProvider(m, &l)
 	if sw, ok := m["sandbox_workspace_write"].(tomlsubset.Map); ok {
 		if b, ok := tomlBool(sw, "network_access"); ok {
 			l.NetworkAccess = &b
@@ -349,6 +350,41 @@ func codexBearerTokens(m tomlsubset.Map) []platform.EnvVar {
 		}
 	}
 	return out
+}
+
+// codexOpenAIAPI is the address the built-in openai provider uses when
+// openai_base_url is not set; setting it to this same address changes nothing.
+const codexOpenAIAPI = "https://api.openai.com/v1"
+
+// codexProvider reads which model provider a layer chooses: model_provider,
+// whether openai_base_url points elsewhere than OpenAI's API, and which
+// model_providers entries set a base_url. The addresses are compared here and
+// dropped: the report says where the model is, never its address.
+func codexProvider(m tomlsubset.Map, l *platform.CodexLayer) {
+	if s, ok := tomlString(m, "model_provider"); ok {
+		l.ModelProvider = strings.ToLower(strings.TrimSpace(s))
+	}
+	if s, ok := tomlString(m, "openai_base_url"); ok {
+		u := strings.TrimRight(strings.ToLower(strings.TrimSpace(s)), "/")
+		l.OpenAIBaseURLSet = true
+		l.OpenAIBaseURLCustom = u != "" && u != codexOpenAIAPI
+	}
+	providers, ok := m["model_providers"].(tomlsubset.Map)
+	if !ok {
+		return
+	}
+	for id, v := range providers {
+		pm, ok := v.(tomlsubset.Map)
+		if !ok {
+			continue
+		}
+		if s, ok := tomlString(pm, "base_url"); ok && strings.TrimSpace(s) != "" {
+			if l.ProviderBaseURL == nil {
+				l.ProviderBaseURL = map[string]bool{}
+			}
+			l.ProviderBaseURL[strings.ToLower(strings.TrimSpace(id))] = true
+		}
+	}
 }
 
 // tomlString returns a string value of a TOML table.

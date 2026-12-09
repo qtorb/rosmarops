@@ -23,8 +23,9 @@ import (
 // computer_use_app_allowed (BV-193). Version 6 adds the four subagent rules
 // (BV-268, Albert 20-11), weight 0 before it. Version 7 adds
 // mcp_unpinned_launch and mcp_project_autoapprove (BV-274, Albert 21-11),
-// weight 0 before it.
-const Version = 8
+// weight 0 before it. Version 8 adds wallet_reachable. Version 9 adds
+// mcp_shared_memory (Albert, 8 Dec 2026), weight 0 before it.
+const Version = 9
 
 // K is the constant of the formula (I3).
 const K = 80.0
@@ -155,7 +156,7 @@ func GroupOf(rule string) string {
 		return GroupKeys
 	case rules.RuleForeignAgentConfigWritable, rules.RuleOwnConfigWritable:
 		return GroupAgentConfig
-	case rules.RuleForeignAgentInstructionsWritable, rules.RuleOwnInstructionsWritable:
+	case rules.RuleForeignAgentInstructionsWritable, rules.RuleOwnInstructionsWritable, rules.RuleMCPSharedMemory:
 		return GroupAgentInstructions
 	case rules.RuleMCPExternalAction:
 		return GroupExternalService
@@ -338,6 +339,14 @@ func weightIn(version int, f rules.Finding) float64 {
 	// Version 8 adds wallet_reachable (Albert, 6 Dec 2026): as a credential
 	// of class high, 20 when the agent can also send data out without a
 	// person (red), 8 when it can only read (yellow). Weight 0 before it.
+	// Version 9 adds mcp_shared_memory (Albert, 8 Dec 2026): yellow, 6, as
+	// foreign_agent_instructions_writable, since what one agent saves there
+	// the others read as context. Weight 0 before it.
+	case rules.RuleMCPSharedMemory:
+		if version < 9 {
+			return 0
+		}
+		return 6
 	case rules.RuleWalletReachable:
 		if version < 8 {
 			return 0
@@ -462,13 +471,17 @@ type item struct {
 }
 
 // score is the formula (I3): the band of the worst finding, and inside it
-// ⌊span × K / (K + P)⌋ above the band's floor.
+// ⌊span × K / (K + P)⌋ above the band's floor. A yellow finding of weight 0
+// is not counted for the band.
 func score(items []item, posture float64) (int, string) {
 	p, red, yellow := posture, false, false
 	for _, it := range items {
 		p += it.weight
 		red = red || it.severity == rules.SeverityRed
-		yellow = yellow || it.severity == rules.SeverityYellow
+		// A yellow finding of weight 0 is shown, not counted: it does not
+		// mark the band either, so an agent with nothing else stays
+		// contained. A red one always marks it.
+		yellow = yellow || (it.severity == rules.SeverityYellow && it.weight > 0)
 	}
 	f := K / (K + p)
 	switch {
@@ -650,7 +663,10 @@ func groupFindings(fs []rules.Finding) (map[string][]rules.Finding, []rules.Find
 		case rules.IsMachineFinding(f):
 			machine = append(machine, f)
 		case len(f.Evidence.Nodes) > 0:
-			byAgent[f.Evidence.Nodes[0]] = append(byAgent[f.Evidence.Nodes[0]], f)
+			// A shared memory weighs on every agent that shares it.
+			for _, a := range rules.FindingAgentIDs(f) {
+				byAgent[a] = append(byAgent[a], f)
+			}
 		}
 	}
 	return byAgent, machine

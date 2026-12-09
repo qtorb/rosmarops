@@ -110,6 +110,8 @@ const (
 	RecipientAnthropicAWS     = "anthropic_aws"
 	RecipientVendorBackend    = "vendor_backend"
 	RecipientNotReadable      = "not_readable"
+	RecipientOpenAIAPI        = "openai_api"
+	RecipientLocalServer      = "local_server"
 )
 
 // The closed sets the overview can emit into report.v2 (BV-202, CTO-28):
@@ -125,7 +127,7 @@ var (
 	AllNotEvaluatedReasons = []string{NotEvaluatedNoInference, NotEvaluatedAntigravityApp, NotEvaluatedCopilotJetBrains, NotEvaluatedClineCLI, NotEvaluatedContinue, NotEvaluatedCoverage, NotEvaluatedGraphMissing}
 	AllPendingReasons      = []string{PendingModelProviderResearch}
 	AllExcluded            = []string{ExcludedProtectedPaths, ExcludedSandboxProtectedPaths, ExcludedDefaultIgnoreFileTools, ExcludedDocumentedNetworkExceptions}
-	AllRecipients          = []string{RecipientAnthropicAPI, RecipientCustomGateway, RecipientAWSBedrock, RecipientGoogleVertex, RecipientMicrosoftFoundry, RecipientAnthropicAWS, RecipientVendorBackend, RecipientNotReadable}
+	AllRecipients          = []string{RecipientAnthropicAPI, RecipientCustomGateway, RecipientAWSBedrock, RecipientGoogleVertex, RecipientMicrosoftFoundry, RecipientAnthropicAWS, RecipientVendorBackend, RecipientNotReadable, RecipientOpenAIAPI, RecipientLocalServer}
 )
 
 // AssumeSessionEnvNotReadable: a variable set only in a terminal session
@@ -1053,11 +1055,12 @@ const (
 	agScopeMachine  = "machine"
 )
 
-// antigravityMode is the CLI's effective level from its in-force configured
-// permission_mode capability (always-proceed or auto); request-review when none.
+// antigravityMode is the CLI's effective level from its in-force
+// permission_mode capability (always-proceed or auto, configured or the
+// factory Auto); request-review when none.
 func antigravityMode(v *agentView) string {
 	for _, c := range v.inForce {
-		if c.Type == graph.CapPermissionMode && c.Basis == graph.BasisConfigured {
+		if c.Type == graph.CapPermissionMode && (c.Basis == graph.BasisConfigured || c.Basis == graph.BasisProductDefault) {
 			switch c.TargetScope {
 			case agAlwaysProceed, agAuto:
 				return c.TargetScope
@@ -1112,11 +1115,11 @@ func (oi overviewInputs) antigravityCells(v *agentView) []OverviewCell {
 
 // antigravityDefaultModeUnknown (BV-244, CTO-54): agentMode is not written and
 // nothing else sets the level, so the CLI runs in its default mode, which 1.5.7
-// changed to auto; RosmarOps keeps request-review (its documentation) and marks
-// the rows whose decider would change under auto: writing files, running
-// commands and sending out.
+// changed to auto. RosmarOps takes auto, the factory mode of the versions it
+// knows, and marks the rows whose decider depends on the installed version,
+// which it cannot read: writing files, running commands and sending out.
 func (oi overviewInputs) antigravityDefaultModeUnknown(level string) bool {
-	return level == agRequestReview && oi.in.Antigravity.Present && oi.in.Antigravity.Settings.AgentMode == ""
+	return level == agAuto && oi.in.Antigravity.Present && oi.in.Antigravity.Settings.AgentMode == ""
 }
 
 func (oi overviewInputs) antigravityReadsCell(v *agentView, machine bool) OverviewCell {
@@ -2224,10 +2227,82 @@ func (oi overviewInputs) providerCell(v *agentView) OverviewCell {
 			cell.Origin, cell.Data.Recipient, cell.Assumed = OriginProductDefault, RecipientAnthropicAPI, true
 			cell.Data.Assumptions = []string{AssumeSessionEnvNotReadable}
 		}
+	case knowledge.CodexProduct:
+		if r, ok := codexRecipient(oi.in.Codex); ok {
+			cell.Origin, cell.Data.Recipient = OriginConfigured, r
+		} else {
+			cell.Origin, cell.Data.Recipient, cell.Assumed = OriginProductDefault, RecipientOpenAIAPI, true
+			cell.Data.Assumptions = []string{AssumeLaunchFlagsNotReadable}
+		}
 	default:
 		cell.Origin, cell.Data.Recipient = OriginNone, RecipientNotReadable
 	}
 	return cell
+}
+
+// codexBuiltInRecipients are Codex's built-in providers whose recipient is
+// not OpenAI's API: the two local servers and the two clouds (openai/codex
+// 4e8df8d, codex-rs/model-provider-info/src/lib.rs: OLLAMA_OSS_PROVIDER_ID,
+// LMSTUDIO_OSS_PROVIDER_ID, AMAZON_BEDROCK_PROVIDER_ID,
+// AMAZON_BEDROCK_RUNTIME_PROVIDER_ID, GCP_PROVIDER_ID).
+var codexBuiltInRecipients = map[string]string{
+	"ollama":                 RecipientLocalServer,
+	"lmstudio":               RecipientLocalServer,
+	"amazon-bedrock":         RecipientAWSBedrock,
+	"amazon-bedrock-runtime": RecipientAWSBedrock,
+	"gcp":                    RecipientGoogleVertex,
+}
+
+// codexRecipient is where Codex sends what it reads, from model_provider,
+// openai_base_url and model_providers.<id>.base_url. Each key is taken from
+// the highest layer that sets it: the system requirements.toml first, then
+// the profiles, then the user config.toml. A project's .codex/config.toml does
+// not count: a repository someone else wrote must not be able to make the
+// report say the model is somewhere safer. ok is false when no layer sets
+// any of these keys.
+func codexRecipient(scan platform.CodexScan) (string, bool) {
+	var layers []platform.CodexLayer
+	for _, kind := range []string{platform.CodexLayerRequirements, platform.CodexLayerProfile, platform.CodexLayerUser} {
+		for _, l := range scan.Layers {
+			if l.Kind == kind && l.Status == platform.MCPSourceRead {
+				layers = append(layers, l)
+			}
+		}
+	}
+	provider, providerSet := "openai", false
+	for _, l := range layers {
+		if l.ModelProvider != "" {
+			provider, providerSet = l.ModelProvider, true
+			break
+		}
+	}
+	if provider == "openai" {
+		for _, l := range layers {
+			if l.OpenAIBaseURLSet {
+				if l.OpenAIBaseURLCustom {
+					return RecipientCustomGateway, true
+				}
+				return RecipientOpenAIAPI, true
+			}
+		}
+		if !providerSet {
+			return "", false
+		}
+		return RecipientOpenAIAPI, true
+	}
+	// A base_url given to the chosen provider, built-in or of the person's
+	// own, sends it to a gateway they configured.
+	for _, l := range layers {
+		if l.ProviderBaseURL[provider] {
+			return RecipientCustomGateway, true
+		}
+	}
+	if r, ok := codexBuiltInRecipients[provider]; ok {
+		return r, true
+	}
+	// A provider of the person's own with no base_url read: still not OpenAI's
+	// API, and Codex needs an address for it, so a gateway they configured.
+	return RecipientCustomGateway, true
 }
 
 // providerVars are Claude Code's provider variables by recipient, in the

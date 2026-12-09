@@ -8,10 +8,10 @@ import (
 	"github.com/qtorb/rosmarops/internal/rules"
 )
 
-// BV-244 (CTO-54): Antigravity CLI changed its default agentMode to auto in
-// 1.5.7 and RosmarOps cannot read the installed version. With agentMode not
-// written, the mode stays request-review and the rows whose decider depends on
-// that default (writing files, running commands, sending out) carry
+// Antigravity CLI changed its default agentMode to auto in 1.5.7 and
+// RosmarOps cannot read the installed version. With agentMode not written,
+// the mode is the factory Auto, and the rows whose decider depends on that
+// default (writing files, running commands, sending out) carry
 // default_mode_depends_on_version, with the asterisk. With agentMode written
 // (default or auto), or a level set by toolPermission, they do not.
 func TestBV244_AntigravityDefaultModeDependsOnVersion(t *testing.T) {
@@ -27,7 +27,7 @@ func TestBV244_AntigravityDefaultModeDependsOnVersion(t *testing.T) {
 	}
 
 	// agentMode not written: the assumption and the asterisk on the three rows;
-	// the deciders stay those of request-review.
+	// the deciders are those of auto: the reviewer model.
 	_, res, client := antigravityEvaluate(t, settings("", ""), nil, nil, nil, nil)
 	for _, row := range marked {
 		c := agCell(t, res, client, row)
@@ -40,10 +40,10 @@ func TestBV244_AntigravityDefaultModeDependsOnVersion(t *testing.T) {
 			t.Errorf("agentMode not written, %s: must not carry %s, got %+v", row, rules.AssumeDefaultModeDependsOnVersion, c)
 		}
 	}
-	want := map[string]string{rules.RowWritesFiles: rules.DeciderNobody, rules.RowRunsCommands: rules.DeciderYou, rules.RowSendsOut: rules.DeciderYou}
+	want := map[string]string{rules.RowWritesFiles: rules.DeciderModel, rules.RowRunsCommands: rules.DeciderModel, rules.RowSendsOut: rules.DeciderModel}
 	for row, dec := range want {
 		if c := agCell(t, res, client, row); c.Decider != dec {
-			t.Errorf("agentMode not written, %s: decider %q, want %q (request-review unchanged)", row, c.Decider, dec)
+			t.Errorf("agentMode not written, %s: decider %q, want %q (factory Auto)", row, c.Decider, dec)
 		}
 	}
 

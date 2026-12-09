@@ -12,10 +12,13 @@ import (
 )
 
 // I1, I3: the band of the worst finding; inside it, the score falls with P
-// and never reaches the floor; 100 only with P = 0.
+// and never reaches the floor; 100 only with P = 0. A yellow finding of
+// weight 0 is shown, not counted: it does not set the band; a red one of
+// weight 0 still does.
 func TestScoreBands(t *testing.T) {
 	red := []item{{"a", rules.SeverityRed, 0}}
-	yellow := []item{{"a", rules.SeverityYellow, 0}}
+	yellow := []item{{"a", rules.SeverityYellow, 1}}
+	yellow0 := []item{{"a", rules.SeverityYellow, 0}}
 	for _, c := range []struct {
 		items []item
 		p     float64
@@ -23,11 +26,14 @@ func TestScoreBands(t *testing.T) {
 		band  string
 	}{
 		{red, 0, 49, BandExposed},
-		{yellow, 0, 79, BandOpenGaps},
+		{yellow, 0, 78, BandOpenGaps},
+		{yellow0, 0, 100, BandContained},
+		{yellow0, 12, 97, BandContained},
+		{append(append([]item{}, yellow0...), yellow...), 0, 78, BandOpenGaps},
 		{nil, 0, 100, BandContained},
 		{red, 61, 27, BandExposed},
 		{red, 47, 30, BandExposed},
-		{yellow, 12, 75, BandOpenGaps},
+		{yellow, 12, 74, BandOpenGaps},
 		{red, 1e9, 0, BandExposed},
 		{yellow, 1e9, 50, BandOpenGaps},
 		{nil, 1e9, 80, BandContained},
@@ -270,10 +276,10 @@ func TestMCPSupplyWeights(t *testing.T) {
 
 // An archived reference server weighs as an unpinned launch, with the same
 // radius rule, and the index stayed at version 7 for it (version 8 is
-// wallet_reachable, BV-343).
+// wallet_reachable, version 9 mcp_shared_memory).
 func TestMCPArchivedWeights(t *testing.T) {
-	if Version != 8 {
-		t.Errorf("index version %d, want 8", Version)
+	if Version != 9 {
+		t.Errorf("index version %d, want 9", Version)
 	}
 	for _, r := range []string{rules.RadiusAnyProject, rules.RadiusSameProject} {
 		archived := rules.Finding{Rule: rules.RuleMCPArchivedReferenceServer, Severity: rules.SeverityYellow, Radius: r}
@@ -311,5 +317,28 @@ func TestWalletReachableWeights(t *testing.T) {
 	}
 	if GroupOf(rules.RuleWalletReachable) != GroupKeys {
 		t.Error("group")
+	}
+}
+
+// mcp_shared_memory weighs 6, as foreign_agent_instructions_writable, from
+// index version 9, and on every agent that shares the memory.
+func TestSharedMemoryWeights(t *testing.T) {
+	f := rules.Finding{
+		ID: "f_m", Rule: rules.RuleMCPSharedMemory, Severity: rules.SeverityYellow,
+		Params:   rules.Params{Agent: "A", TargetAgent: "B", Count: 2},
+		Evidence: rules.Evidence{Nodes: []string{"agent_a", "agent_b", "agent_mcp_x"}},
+	}
+	if got := weightIn(9, f); got != 6 {
+		t.Errorf("version 9: %v, want 6", got)
+	}
+	if got := weightIn(8, f); got != 0 {
+		t.Errorf("version 8: %v, want 0", got)
+	}
+	if GroupOf(rules.RuleMCPSharedMemory) != GroupAgentInstructions {
+		t.Error("group")
+	}
+	byAgent, _ := groupFindings([]rules.Finding{f})
+	if len(byAgent["agent_a"]) != 1 || len(byAgent["agent_b"]) != 1 || len(byAgent["agent_mcp_x"]) != 0 {
+		t.Errorf("by agent %v", byAgent)
 	}
 }

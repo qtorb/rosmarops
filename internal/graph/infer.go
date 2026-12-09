@@ -465,8 +465,10 @@ func union(ids, add []string) []string {
 //   - Bash read-only commands: not B, and f inside a working root or
 //     blockReadsOutsideWorkingDirectories not in force;
 //   - bypassPermissions: f inside a working root or blockReads not in force;
-//   - auto: f inside a working root (the first read outside them prompts:
-//     permission-modes, "How auto mode evaluates actions", step 2).
+//   - auto: f inside a working root or blockReads not in force. Since
+//     2.1.339 auto no longer asks before its first read outside the working
+//     directories, and blockReadsOutsideWorkingDirectories still blocks such
+//     reads (changelog, 2026-12-07).
 //
 // On the Bash and mode ways, read_deny_partial is added when R(f) holds for
 // some f the way uses, and those rules join derived_from.
@@ -573,7 +575,7 @@ func (in inference) readWays(files []string) []inferredWay {
 				switch {
 				case s.mode == permissionModeBypass && (inside || !blockReads):
 					use(via{*s.modeCap, append(baseAssumptions(), modeAssumptions(s)...)}, cov != nil, cov)
-				case s.mode == permissionModeAuto && inside:
+				case s.mode == permissionModeAuto && (inside || !blockReads):
 					use(via{*s.modeCap, append(baseAssumptions(AssumeAutoClassifierPermits), modeAssumptions(s)...)}, cov != nil, cov)
 				}
 			}

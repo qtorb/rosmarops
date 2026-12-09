@@ -382,6 +382,7 @@
             "openbot_browser_link",
             "openbot_host_commands_allowed",
             "wallet_reachable",
+            "mcp_shared_memory",
             "opencode_browser_available"
           ]
         },
@@ -2448,7 +2449,9 @@
             "microsoft_foundry",
             "anthropic_aws",
             "vendor_backend",
-            "not_readable"
+            "not_readable",
+            "openai_api",
+            "local_server"
           ],
           "description": "Only the code: never a URL or a host (T12)."
         },

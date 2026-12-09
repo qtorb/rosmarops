@@ -26,6 +26,7 @@ func TestRuleFamilies(t *testing.T) {
 		rules.RuleOpenBotUsageDataOn: familyOrch, rules.RuleOpenBotBrowserLink: familyOrch, rules.RuleOpenBotHostCommandsAllowed: familyOrch,
 		rules.RuleOpenCodeBrowserAvailable: familyAgent,
 		rules.RulePackageKnownMalicious:    "",
+		rules.RuleMCPSharedMemory:          familyBetween,
 	}
 	for _, r := range rules.AllRules {
 		w, ok := want[r]

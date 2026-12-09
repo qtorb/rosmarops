@@ -620,15 +620,23 @@ func TestInfer_BlockReadsInBypass(t *testing.T) {
 	}
 }
 
-// auto reaches only inside the working roots.
-func TestInfer_AutoReachesOnlyInsideRoots(t *testing.T) {
+// Since Claude Code 2.1.339 auto no longer asks before its first read outside
+// the working directories: it reaches a credential outside the roots too,
+// unless blockReadsOutsideWorkingDirectories is in force.
+func TestInfer_AutoReachesOutsideRoots(t *testing.T) {
 	g := inferGraph(t, settingsOf(userFile(platform.ClaudePermissions{DefaultMode: "auto"})))
-	if _, ok := edgeWith(t, g, graph.EdgeReaches, claudeJSON, "defaultMode=auto"); ok {
-		t.Error("auto reaches a credential outside the roots")
+	for _, cred := range []string{claudeJSON, repoMCPJSON} {
+		e, ok := edgeWith(t, g, graph.EdgeReaches, cred, "defaultMode=auto")
+		if !ok || !contains(e.Assumptions, assumeAuto) {
+			t.Errorf("auto reaches %s: %+v", cred, e)
+		}
 	}
-	e, ok := edgeWith(t, g, graph.EdgeReaches, repoMCPJSON, "defaultMode=auto")
-	if !ok || !contains(e.Assumptions, assumeAuto) {
-		t.Errorf("auto inside the roots: %+v", e)
+	g = inferGraph(t, settingsOf(userFile(platform.ClaudePermissions{DefaultMode: "auto", BlockReadsOutsideWorkingDirectories: true})))
+	if _, ok := edgeWith(t, g, graph.EdgeReaches, claudeJSON, "defaultMode=auto"); ok {
+		t.Error("auto reaches a credential outside the roots under blockReads")
+	}
+	if _, ok := edgeWith(t, g, graph.EdgeReaches, repoMCPJSON, "defaultMode=auto"); !ok {
+		t.Error("auto does not reach the credential inside the roots under blockReads")
 	}
 }
 
@@ -664,8 +672,9 @@ func TestInfer_BuiltinAutoMode(t *testing.T) {
 	if !contains(vias(reach), "builtin_default_mode") {
 		t.Errorf("reaches inside the roots: %v", vias(reach))
 	}
-	if got := vias(edgesTo(es, graph.EdgeReaches, claudeJSON)); contains(got, "builtin_default_mode") {
-		t.Errorf("built-in auto reaches outside the roots: %v", got)
+	// Since 2.1.339 auto reads outside the working directories without asking.
+	if got := vias(edgesTo(es, graph.EdgeReaches, claudeJSON)); !contains(got, "builtin_default_mode") {
+		t.Errorf("built-in auto does not reach outside the roots: %v", got)
 	}
 	for _, e := range es {
 		if e.via != "builtin_default_mode" {

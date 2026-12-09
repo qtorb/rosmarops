@@ -125,6 +125,11 @@ func meaningFindings(v report.V2) map[string]rules.Finding {
 	mcp := rules.Params{Agent: "Claude Code", Server: "files", Launcher: "npx", Package: "files-mcp", Scope: "/h/.claude/settings.json", Count: 1}
 	user, project := mk("autoapprove_user", rules.RuleMCPProjectAutoApprove, yellow, mcp), mk("autoapprove_project", rules.RuleMCPProjectAutoApprove, yellow, mcp)
 	user.Radius, project.Radius = rules.RadiusAnyProject, rules.RadiusSameProject
+	shared := func(id, server string) rules.Finding {
+		f := mk(id, rules.RuleMCPSharedMemory, yellow, rules.Params{Agent: "Claude Code", TargetAgent: "Codex", Service: server, Count: 2})
+		f.Evidence.Nodes = []string{agent, "agent_codex_bv289", "agent_mcp_bv289"}
+		return f
+	}
 	return map[string]rules.Finding{
 		"html.meaning.computer_use_app_allowed":                  mk("cu", rules.RuleComputerUseAppAllowed, yellow, rules.Params{Agent: "Codex", Count: 1}, "msedge.exe"),
 		"html.meaning.computer_use_app_allowed.all":              mk("cu_all", rules.RuleComputerUseAppAllowed, red, rules.Params{Agent: "Codex", Count: 1}, "*"),
@@ -148,12 +153,17 @@ func meaningFindings(v report.V2) map[string]rules.Finding {
 		"html.meaning.openbot_host_commands_allowed":             mk("ob_commands", rules.RuleOpenBotHostCommandsAllowed, yellow, rules.Params{Agent: "OpenBot Desktop", Count: 2}),
 		"html.meaning.opencode_browser_available":                mk("oc_browser", rules.RuleOpenCodeBrowserAvailable, yellow, rules.Params{Agent: "OpenCode", Count: 1}),
 		"html.meaning.wallet_reachable":                          mk("wallet", rules.RuleWalletReachable, yellow, rules.Params{Agent: "Claude Code", Service: "solana_cli", Count: 1}),
+		"html.meaning.mcp_shared_memory":                         shared("shared_memory", "mcp_memory"),
+		"html.meaning.mcp_shared_memory.remote":                  shared("shared_memory_remote", "supermemory"),
 	}
 }
 
 // meaningParams are the variables of a finding's sentence, as the report
 // fills them.
-func meaningParams(f rules.Finding) map[string]string {
+func meaningParams(cat catalog.Catalog, f rules.Finding) map[string]string {
+	if f.Rule == rules.RuleMCPSharedMemory {
+		return map[string]string{"agents": f.Params.Agent + cat.Text("html.list.and", nil) + f.Params.TargetAgent, "server": "Supermemory"}
+	}
 	if f.Rule == rules.RuleComputerUseAppAllowed {
 		apps := strings.Join(f.Evidence.Locations, ", ")
 		return map[string]string{"agent": f.Params.Agent, "app": apps, "apps": apps}
@@ -193,7 +203,7 @@ func TestMeaningInTheHTMLReportOnly(t *testing.T) {
 		cards, _ := json.Marshal(report.FindingCards(v, cat, "/h"))
 		md := report.RenderV2Markdown(v, cat, time.UTC)
 		for key, f := range cases {
-			text := cat.Text(key, meaningParams(f))
+			text := cat.Text(key, meaningParams(cat, f))
 			if strings.Contains(text, "{") {
 				t.Errorf("%s %s: a variable left: %q", lang, key, text)
 			}
@@ -222,7 +232,7 @@ func TestMeaningInTheHTMLReportOnly(t *testing.T) {
 		for _, lang := range []string{"en", "es"} {
 			cat, _ := catalog.Load(lang)
 			for key, f := range cases {
-				if text := cat.Text(key, meaningParams(f)); strings.Contains(string(raw), text) {
+				if text := cat.Text(key, meaningParams(cat, f)); strings.Contains(string(raw), text) {
 					t.Errorf("%s %s: the space view says it", lang, key)
 				}
 			}

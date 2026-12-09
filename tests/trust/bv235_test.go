@@ -104,8 +104,9 @@ func TestBV235FactoryCutsPersonalSettings(t *testing.T) {
 func TestBV235R2ClassesUnchanged(t *testing.T) {
 	want := map[string]string{
 		"claude-code": "D", "cursor": "D", "codex": "C", "github-copilot": "B", "gemini-cli": "B",
-		"cline": "D", "grok-build": "C", "hermes": "D", "antigravity-cli": "B",
-		"opencode": "C", "kilo-code": "B", // signed by Albert, 22-11
+		"cline": "D", "grok-build": "C", "hermes": "D",
+		"antigravity-cli": "D",                   // signed by Albert, 9-12: Auto by default since 1.5.7
+		"opencode":        "C", "kilo-code": "B", // signed by Albert, 22-11
 		"claude-desktop": "A", // signed by Albert, 23-11 08:49
 	}
 	got := r2ExposureAgents(t)

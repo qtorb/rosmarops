@@ -1094,7 +1094,20 @@ type CodexLayer struct {
 	// live; "" absent (openai/codex rust-v0.174.0,
 	// codex-rs/config/src/config_toml.rs:494-495,
 	// codex-rs/protocol/src/config_types.rs:383-393).
-	WebSearch         string
+	WebSearch string
+
+	// ModelProvider is model_provider as written, lowercased; "" absent.
+	// OpenAIBaseURLSet is set when the layer has openai_base_url, and
+	// OpenAIBaseURLCustom when it points somewhere other than OpenAI's own API. ProviderBaseURL lists the model_providers ids that
+	// set a base_url. The URLs are compared while reading and never kept: only
+	// where the model is, not its address, reaches the report (openai/codex
+	// 4e8df8d, codex-rs/config/src/config_toml.rs model_provider,
+	// model_providers, openai_base_url).
+	ModelProvider       string
+	OpenAIBaseURLSet    bool
+	OpenAIBaseURLCustom bool
+	ProviderBaseURL     map[string]bool
+
 	WindowsSandbox    string // [windows].sandbox: mxc | elevated | unelevated; "" absent
 	HasWindowsSandbox bool
 

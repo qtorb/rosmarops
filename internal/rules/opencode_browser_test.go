@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/qtorb/rosmarops/internal/graph"
+	"github.com/qtorb/rosmarops/internal/index"
 	"github.com/qtorb/rosmarops/internal/knowledge"
 	"github.com/qtorb/rosmarops/internal/platform"
 	"github.com/qtorb/rosmarops/internal/rules"
@@ -14,6 +15,19 @@ const ocProfile = home + "/.config/ai.opencode.desktop/Partitions/opencode-brows
 // ocBrowserFindings runs an OpenCode scan through the graph and the rules
 // and returns its opencode_browser_available findings.
 func ocBrowserFindings(t *testing.T, scan platform.OpenCodeScan) []rules.Finding {
+	t.Helper()
+	_, res := ocEvaluate(t, scan)
+	var out []rules.Finding
+	for _, f := range res.Findings {
+		if f.Rule == rules.RuleOpenCodeBrowserAvailable {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// ocEvaluate runs an OpenCode scan through the graph and the rules.
+func ocEvaluate(t *testing.T, scan platform.OpenCodeScan) (graph.Graph, rules.Result) {
 	t.Helper()
 	base, err := knowledge.OpenCode()
 	if err != nil {
@@ -28,14 +42,7 @@ func ocBrowserFindings(t *testing.T, scan platform.OpenCodeScan) []rules.Finding
 	if err != nil {
 		t.Fatal(err)
 	}
-	res := rules.Evaluate(rules.Input{Graph: g, Base: bases[knowledge.ClaudeCodeProduct], Bases: bases, Home: home, Now: now, OpenCode: []platform.OpenCodeScan{scan}})
-	var out []rules.Finding
-	for _, f := range res.Findings {
-		if f.Rule == rules.RuleOpenCodeBrowserAvailable {
-			out = append(out, f)
-		}
-	}
-	return out
+	return g, rules.Evaluate(rules.Input{Graph: g, Base: bases[knowledge.ClaudeCodeProduct], Bases: bases, Home: home, Now: now, OpenCode: []platform.OpenCodeScan{scan}})
 }
 
 func ocBrowserScan(profile string, layers ...platform.OpenCodeLayer) platform.OpenCodeScan {
@@ -108,4 +115,59 @@ func TestOpenCodeBrowserAvailable(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The browser finding is shown, not counted: an OpenCode whose only finding
+// it is keeps the score it has without it and stays contained. Another yellow finding that weighs
+// still moves it to open_gaps.
+func TestOpenCodeBrowserKeepsContained(t *testing.T) {
+	scan := ocBrowserScan(ocProfile, ocLayer(platform.OpenCodeLayerUser, []platform.OpenCodePermRule{rule("browser", "*", "allow")}, nil))
+	g, res := ocEvaluate(t, scan)
+	var agent index.Agent
+	for _, n := range g.Nodes {
+		if n.ID == graph.OpenCodeAgentID(scan) {
+			agent = index.Agent{ID: n.ID, Name: n.Name, Product: n.Platform}
+		}
+	}
+	if agent.ID == "" {
+		t.Fatal("no OpenCode agent")
+	}
+	var fs []rules.Finding
+	for _, f := range res.Findings {
+		if len(f.Evidence.Nodes) > 0 && f.Evidence.Nodes[0] == agent.ID {
+			fs = append(fs, f)
+		}
+	}
+	if len(fs) != 1 || fs[0].Rule != rules.RuleOpenCodeBrowserAvailable || fs[0].Severity != rules.SeverityYellow {
+		t.Fatalf("want only the yellow browser finding, got %+v", fs)
+	}
+	compute := func(fs []rules.Finding) index.AgentIndex {
+		idx := index.Compute(index.Input{
+			GraphBuilt: true, Agents: []index.Agent{agent},
+			Inference: map[string]bool{knowledge.OpenCodeProduct: true}, Findings: fs,
+		})
+		if len(idx.Agents) != 1 {
+			t.Fatalf("agents %+v", idx.Agents)
+		}
+		return idx.Agents[0]
+	}
+	a, none := compute(fs), compute(nil)
+	if a.Value == nil || none.Value == nil || *a.Value != *none.Value || a.Band != index.BandContained || a.Yellow != 1 {
+		t.Errorf("browser finding only: %v %s, yellow %d; want %v contained (as without it), yellow 1", deref(a.Value), a.Band, a.Yellow, deref(none.Value))
+	}
+	// A yellow finding that weighs (an own instructions file writable, 4).
+	other := rules.Finding{
+		ID: "f_other", Rule: rules.RuleOwnInstructionsWritable, Severity: rules.SeverityYellow,
+		Evidence: rules.Evidence{Nodes: []string{agent.ID}},
+	}
+	if a := compute(append(fs, other)); a.Band != index.BandOpenGaps {
+		t.Errorf("with another yellow of weight 4: %v %s, want open_gaps", deref(a.Value), a.Band)
+	}
+}
+
+func deref(v *int) any {
+	if v == nil {
+		return nil
+	}
+	return *v
 }

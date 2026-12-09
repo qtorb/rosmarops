@@ -138,8 +138,8 @@ func FactoryHermes(s platform.HermesScan) platform.HermesScan {
 }
 
 // FactoryCodex is the Codex scan without the requirements (managed) layer and
-// without the approval, sandbox, rule and computer-use settings of the other
-// layers; project trust, MCP servers and bearer tokens stay.
+// without the approval, sandbox, rule, computer-use and model provider
+// settings of the other layers; project trust, MCP servers and bearer tokens stay.
 func FactoryCodex(s platform.CodexScan) platform.CodexScan {
 	out := s
 	out.Layers = nil
@@ -150,6 +150,7 @@ func FactoryCodex(s platform.CodexScan) platform.CodexScan {
 		l.ApprovalPolicy, l.HasApprovalPolicy, l.ApprovalsReviewer = "", false, ""
 		l.SandboxMode, l.DefaultPermissions, l.NetworkAccess = "", "", nil
 		l.WebSearch = ""
+		l.ModelProvider, l.OpenAIBaseURLSet, l.OpenAIBaseURLCustom, l.ProviderBaseURL = "", false, false, nil
 		l.WindowsSandbox, l.HasWindowsSandbox = "", false
 		l.IgnoreDefaultExcludes, l.HasRulesFiles = nil, false
 		l.ComputerUse, l.CUFeatureDisabled, l.CUPersistentApprovalDisabled = nil, false, false

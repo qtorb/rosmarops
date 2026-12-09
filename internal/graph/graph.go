@@ -208,6 +208,13 @@ type Node struct {
 	// credential findings. In memory only, like Malicious.
 	Wallet string `json:"-"`
 
+	// MemoryServer and MemoryStore, on an mcp_server of the closed list of
+	// memory servers (sharedmemory.go), are its code and its store, keyed
+	// with the machine's salt: two servers with the same store share what
+	// agents save in it. In memory only, like Malicious.
+	MemoryServer string `json:"-"`
+	MemoryStore  string `json:"-"`
+
 	// SecretByName marks a credential taken as a secret by its variable's
 	// name, from an MCP server's env or headers (BV-274): its class is
 	// medium. In memory only, like Malicious.

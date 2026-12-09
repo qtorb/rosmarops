@@ -66,7 +66,7 @@ An entry (`Entry`):
 How entries reach the graph depends on the product:
 
 - Claude Code, Grok Build (ex Cursor), Codex and Grok Build CLI: each capability entry becomes a `product_default` capability on every agent of that product (`ProductDefaults` in `internal/graph/permissions.go`, called from `FromScansWithGrok`). Hermes Agent does the same in `internal/graph/hermes.go`. Changing `approval` or `type` changes the graph and can change scores. With an isolated terminal backend, Hermes's read, write and shell capabilities are scoped `isolated_backend`: they reach nothing on the computer, except the writes of its memory and skill tools (`HermesWritesOnHost` in `hermes.go`). If a new Hermes version changes where those tools write, change that function and its test (`tests/trust/bv310_memory_skills_test.go`), and run the lab test «Hermes H1» again (ADR 0042).
-- The other products (for example Cline, Gemini CLI, GitHub Copilot, Antigravity CLI): their graph builder in `internal/graph/` writes the factory defaults in Go (Cline: `clineEffectiveActions` in `internal/graph/cline.go`). Their entries are the sourced record of those defaults, but editing an entry alone does not change the graph. Change the builder in the same pull request, and keep the two in agreement.
+- The other products (for example Cline, Gemini CLI, GitHub Copilot, Antigravity CLI): their graph builder in `internal/graph/` writes the factory defaults in Go (Cline: `clineEffectiveActions` in `internal/graph/cline.go`). Their entries are the sourced record of those defaults, but editing an entry alone does not change the graph. Change the builder in the same pull request, and keep the two in agreement. Some builders also name an entry in a capability's `source`: Antigravity CLI's factory Auto (`antigravityResolveLevel` and `FromAntigravityCLI` in `internal/graph/antigravity.go`) cites `kb:antigravity-cli/mode_auto@<version>`, so renaming that entry means changing the builder too.
 
 For every product, the rules layer reads the base's `mitigations`, `code_launchers`, command lists and `session_files` (`baseFor` in `internal/rules/rules.go`).
 
@@ -79,7 +79,7 @@ A mitigation (`Mitigation`): `id`, `setting` (the settings key, `permissions.ask
 3. Set `version` in the file to today's date.
 4. Set the product's version constant in `internal/knowledge/knowledge.go` to the same date (Cline: `ClineVersion`).
 5. Update `Composite` in the same file if a constant it names changed. It is built from the constants, so usually nothing to do; `TestComposite` checks it.
-6. Set `ReviewedOn` in `knowledge.go` to a date not before any base's `version`. The report shows this date («Agent knowledge reviewed on …») and warns when the program is more than 14 days older than it.
+6. Set `ReviewedOn` in `knowledge.go` to a date not before any base's `version`. The report shows this date («Agent knowledge reviewed on …») and warns when the program is more than 14 days older than it. A release stops if this date is more than 7 days before the release's day (see [release.md](release.md)).
 7. A new `ReviewedOn` changes the date on the golden report pages in `internal/report/testdata/`. Update them as «Golden pages» in [change-a-text.md](change-a-text.md) explains.
 8. If a default changed, scores may change. Run the score tests (below) and give the new figures to the owner before you change any pin.
 9. Say what changed in the next release note ([release.md](release.md)).

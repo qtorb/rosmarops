@@ -37,15 +37,15 @@ func TestFromOpenCode(t *testing.T) {
 		}
 	}
 
-	// Factory: OpenCode allows everything but reading outside the project;
-	// Kilo Code asks before commands. Commands that run without asking give
+	// Factory: OpenCode allows everything, reading outside the project too
+	// since v2.0.25; Kilo Code asks before commands. Commands that run without asking give
 	// the terminal read, from the factory default too (BV-276).
 	fresh := platform.OpenCodeScan{Product: "opencode", Present: true, ConfigDir: "/h/.config/opencode"}
 	f := FromOpenCode(fresh, oc, now)
 	encode(f)
 	c := capsOf(f)
 	for key, want := range map[string]string{
-		"read_files|workspace|user": ApprovalAllow, "read_files|*|user": ApprovalAsk, "write_files|workspace|user": ApprovalAllow,
+		"read_files|workspace|user": ApprovalAllow, "read_files|*|user": ApprovalAllow, "write_files|workspace|user": ApprovalAllow,
 		"execute_shell|*|user": ApprovalAllow, "network|any_destination|user": ApprovalAllow, "invoke_mcp_tool|*|user": ApprovalAllow,
 		"read_files|machine|user": ApprovalAllow,
 	} {

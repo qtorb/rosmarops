@@ -1,6 +1,6 @@
 {
   "product": "gemini-cli",
-  "version": "2026-11-08",
+  "version": "2026-12-09",
   "session_files": ["oauth_creds.json"],
   "entries": [
     {
@@ -57,7 +57,7 @@
       "approval": "allow",
       "target_scope": "default",
       "source_url": "https://geminicli.com/docs/reference/configuration",
-      "verified": "CTO-22 Gemini §4, read 2026-11-07: general.defaultApprovalMode defaults to the asking mode; yolo in the file is ignored (config.ts:710-715), auto_edit stops asking for edits."
+      "verified": "google-gemini/gemini-cli v0.73.0 (749d4f2285), read 2026-12-09: general.defaultApprovalMode defaults to the asking mode; yolo in the file is ignored (packages/cli/src/config/config.ts:779-784), auto_edit stops asking for edits"
     }
   ],
   "mitigations": [],

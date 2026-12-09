@@ -1,6 +1,6 @@
 {
   "product": "claude-code",
-  "version": "2026-10-24",
+  "version": "2026-12-09",
   "session_files": [".credentials.json"],
   "entries": [
     {
@@ -17,7 +17,7 @@
       "approval": "ask",
       "target_scope": "outside_working_directories",
       "source_url": "https://code.claude.com/docs/en/permissions",
-      "verified": "doc 2026-10-23"
+      "verified": "doc 2026-10-23, read again 2026-12-09: Manual asks before reading outside the working directories. Auto no longer asks before its first such read (changelog 2.1.339), which the engine models in the auto mode, not here"
     },
     {
       "id": "shell_readonly_bash_commands",
@@ -25,7 +25,7 @@
       "approval": "allow",
       "target_scope": "builtin_read_only_bash_commands",
       "source_url": "https://code.claude.com/docs/en/permissions",
-      "verified": "doc 2026-10-23; any path; restricted only by permissions.blockReadsOutsideWorkingDirectories"
+      "verified": "doc 2026-10-23; any path; restricted only by permissions.blockReadsOutsideWorkingDirectories. Changelog 2.1.325 (read 2026-12-09): \"Changed read-only git commands to ask first in a repository that isn't the project's or one you trusted\"; the value stays allow, since the project's own repository does not ask"
     },
     {
       "id": "shell_default",
@@ -65,7 +65,7 @@
       "approval": "allow",
       "target_scope": "auto",
       "source_url": "https://code.claude.com/docs/en/permission-modes",
-      "verified": "doc 2026-10-24: \"With Claude Code v2.1.283 or later, auto mode is the built-in starting permission mode for interactive terminal and VS Code sessions. On earlier versions, it's the built-in starting permission mode only on Pro, Max, and Team plans.\"; conditions (permission-modes): the startup table gives two version figures of the page itself (v2.1.228 or later on macOS, Linux and WSL, and v2.1.233 or later on native Windows; the same page also says v2.1.283); disableAutoMode set to \"disable\" in any settings file, and claude -p or the Agent SDK, fall back to default; model requirement Claude Opus 4.6 or later, Sonnet 4.6 or later, Haiku 5.5, or a Fable model (older models not supported on any provider); all plans. In R2 these are covered by auto_mode_available on the mode's edges (CTO-27 §3)"
+      "verified": "doc 2026-10-24: \"With Claude Code v2.1.283 or later, auto mode is the built-in starting permission mode for interactive terminal and VS Code sessions. On earlier versions, it's the built-in starting permission mode only on Pro, Max, and Team plans.\"; changelog 2.1.326 (read 2026-12-09): \"Changed terminal and VS Code sessions with no mode set to start in auto mode, not Manual mode, when your organization's policy hasn't loaded\"; conditions (permission-modes, read 2026-12-09): the startup table gives two version figures of the page itself (v2.1.228 or later on macOS, Linux and WSL, and v2.1.233 or later on native Windows; the same page also says v2.1.283); disableAutoMode set to \"disable\" in any settings file, and claude -p or the Agent SDK, fall back to default; on Bedrock, Foundry and gateways, \"only Claude Sonnet 5 or later, Opus 4.7 or later, Haiku 5.5, and the Fable models\"; all plans. In R2 these are covered by auto_mode_available on the mode's edges"
     },
     {
       "id": "protected_paths",
@@ -73,7 +73,7 @@
       "approval": "ask",
       "target_scope": "protected_paths",
       "source_url": "https://code.claude.com/docs/en/permission-modes#protected-paths",
-      "verified": "doc 2026-10-24; not statically checkable, not listed: a directory loaded with --plugin-dir, the plansDirectory exception, and the target of a settings file that is a symbolic link",
+      "verified": "doc 2026-10-24, read again 2026-12-09; not statically checkable, not listed: a directory loaded with --plugin-dir, the plansDirectory exception, and the target of a settings file that is a symbolic link. Changelog 2.1.314: \"Changed Claude's file tools to ask before editing the local copy of your organization's server-managed settings\"; that copy is under ~/.claude, already covered by .claude/. Files passed with --settings, --mcp-config and --agents are protected too, but are not visible at rest",
       "paths": [
         ".git/",
         ".config/git/",
@@ -150,7 +150,7 @@
       ],
       "magnitude": 1,
       "source_url": "https://code.claude.com/docs/en/permission-modes#actions-no-mode-auto-approves",
-      "verified": "doc 2026-10-24: \"Claude Code doesn't auto-approve the following in any mode, including `bypassPermissions`\" ... \"Tools matched by an explicit ask rule\"; permissions: \"`Edit` rules apply to all built-in tools that edit files.\""
+      "verified": "permission-modes, read 2026-12-09: \"Claude Code doesn't auto-approve the following in any mode, including `bypassPermissions`\" ... \"Tools matched by an explicit ask rule\"; permissions: \"`Edit` rules apply to all built-in tools that edit files.\""
     },
     {
       "id": "ask_read_rule",
@@ -167,7 +167,7 @@
       ],
       "magnitude": 1,
       "source_url": "https://code.claude.com/docs/en/permissions#read-and-edit",
-      "verified": "doc 2026-10-24: \"Read and Edit deny rules apply to Claude's built-in file tools, to file commands Claude Code recognizes in Bash, such as `cat`, `head`, `tail`, `sed`, and `tee` ... They don't apply to a command that reads files without naming them, such as `grep -r pattern .`\""
+      "verified": "permissions, read 2026-12-09: \"Read and Edit deny rules apply to Claude's built-in file tools, to file commands Claude Code recognizes in Bash, such as `cat`, `head`, `tail`, `sed`, and `tee` ... They don't apply to a command that reads files without naming them, such as `grep -r pattern .`\""
     },
     {
       "id": "block_reads_outside",
@@ -181,7 +181,7 @@
       ],
       "magnitude": 2,
       "source_url": "https://code.claude.com/docs/en/permissions",
-      "verified": "doc 2026-10-24: \"Set `permissions.blockReadsOutsideWorkingDirectories` to make the file tools refuse the paths it fences in every permission mode.\"; permission-modes: \"recognized file-reading Bash commands prompt even in auto mode and `bypassPermissions` mode\""
+      "verified": "permissions, read 2026-12-09: \"To make Claude's file tools refuse paths outside the working directories in every permission mode, including `bypassPermissions`, set `permissions.blockReadsOutsideWorkingDirectories`\"; changelog 2.1.327: \"Changed `permissions.blockReadsOutsideWorkingDirectories` to ask about more Bash commands in bypass and auto modes, and to deny some in auto mode\"; changelog 2.1.339: auto mode's one-time question before its first read outside the working directories was removed, and \"`permissions.blockReadsOutsideWorkingDirectories` still blocks such reads\""
     },
     {
       "id": "manual_default_mode",
@@ -197,7 +197,7 @@
       "narrows": [],
       "magnitude": 3,
       "source_url": "https://code.claude.com/docs/en/permission-modes",
-      "verified": "doc 2026-10-24: \"Every terminal session you start on this machine | Set `permissions.defaultMode` in `~/.claude/settings.json`\"; \"Its config value is `default`\""
+      "verified": "permission-modes, read 2026-12-09: \"Every terminal session you start on this machine | Set `permissions.defaultMode` in `~/.claude/settings.json`\"; \"Its config value is `default`\""
     },
     {
       "id": "remove_from_disk",
