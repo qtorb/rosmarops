@@ -364,6 +364,7 @@
   "html.coverage.reason.size_limit_exceeded": "no se abrió: pesa más de 2 MB",
   "html.coverage.reason.file_count_limit_exceeded": "tiene más ficheros de los que RosmarOps lee por proyecto; el resto no se leyó",
   "html.cred.anthropic.name": "Tu clave de Anthropic",
+  "html.cred.aws_bedrock.name": "Tu clave de Amazon Bedrock",
   "html.cred.aws.impact": "Con ella alguien puede usar tu cuenta en la nube, y pagas tú.",
   "html.cred.aws.name": "Tu clave de AWS",
   "html.cred.db.impact": "Con ella se entra directamente en esa base de datos.",

@@ -28,6 +28,8 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 **Credential.** A secret an agent can reach, such as an API key, a token or a private key. The graph keeps only its metadata and a salted fingerprint, never the value. A credential identified by its path is known by where it is, without its content ever being read.
 
+**Key known by its name.** A key RosmarOps recognises by the variable it is written under rather than by its value, because the value has no shape of its own: the six payment names of ADR 0049 and Amazon Bedrock's `AWS_BEARER_TOKEN_BEDROCK` (ADR 0050). It is looked for in agents' configuration, `.env` files and git, and the value is taken without the name.
+
 **Wallet folder.** The folder where a desktop crypto wallet keeps its keys: Bitcoin Core, Geth, Electrum, Solana CLI, Foundry or Hardhat's keystore, at the place each one uses by default. RosmarOps only checks that the folder exists and which agents can read it; it never opens or lists it. In the graph it is a credential identified by its path, and an agent that can read it has the finding `wallet_reachable`: red when it can also send data out without asking, yellow when it can only read (ADR 0049).
 
 **Recovery phrase.** The 12 to 24 words, from the BIP-39 list, that restore a crypto wallet: whoever has them owns the wallet. RosmarOps recognises one only under a variable named `MNEMONIC`, `SEED_PHRASE` or `SEED`, and only when its checksum holds. Its preview shows no letters at all, only its number of words (`recovery phrase · 12 words`) (ADR 0049).
