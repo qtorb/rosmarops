@@ -594,10 +594,7 @@ func overviewKeys() []string {
 	for _, k := range originTag {
 		keys = append(keys, k)
 	}
-	for _, r := range []string{
-		rules.RecipientAnthropicAPI, rules.RecipientCustomGateway, rules.RecipientAWSBedrock, rules.RecipientGoogleVertex,
-		rules.RecipientMicrosoftFoundry, rules.RecipientAnthropicAWS, rules.RecipientVendorBackend, rules.RecipientNotReadable,
-	} {
+	for _, r := range rules.AllRecipients {
 		keys = append(keys, "html.ov.recipient."+r)
 	}
 	sort.Strings(keys)
