@@ -68,3 +68,43 @@ func TestBV244_AntigravityDefaultModeDependsOnVersion(t *testing.T) {
 		}
 	}
 }
+
+// The rows whose decider comes from the CLI's level say where that level
+// comes from: product_default with no agentMode written (the factory Auto),
+// configured when the person wrote it, and mixed for writing files when the
+// factory level meets allowNonWorkspaceAccess, which the person writes.
+func TestAntigravityModeOrigin(t *testing.T) {
+	scan := func(s platform.AntigravitySettings) platform.AntigravityScan {
+		s.Path, s.Status = agSettings, platform.MCPSourceRead
+		return platform.AntigravityScan{ConfigDir: agGemini, Present: true, Settings: s}
+	}
+	rows := []string{rules.RowWritesFiles, rules.RowRunsCommands, rules.RowSendsOut}
+	for _, c := range []struct {
+		name string
+		s    platform.AntigravitySettings
+		want map[string]string
+	}{
+		{"agentMode not written", platform.AntigravitySettings{}, map[string]string{
+			rules.RowWritesFiles: rules.OriginProductDefault, rules.RowRunsCommands: rules.OriginProductDefault, rules.RowSendsOut: rules.OriginProductDefault,
+		}},
+		{"agentMode auto", platform.AntigravitySettings{AgentMode: "auto"}, map[string]string{
+			rules.RowWritesFiles: rules.OriginConfigured, rules.RowRunsCommands: rules.OriginConfigured, rules.RowSendsOut: rules.OriginConfigured,
+		}},
+		{"agentMode default", platform.AntigravitySettings{AgentMode: "default"}, map[string]string{
+			rules.RowWritesFiles: rules.OriginConfigured, rules.RowRunsCommands: rules.OriginConfigured, rules.RowSendsOut: rules.OriginConfigured,
+		}},
+		{"toolPermission always-proceed", platform.AntigravitySettings{ToolPermission: "always-proceed"}, map[string]string{
+			rules.RowWritesFiles: rules.OriginConfigured, rules.RowRunsCommands: rules.OriginConfigured, rules.RowSendsOut: rules.OriginConfigured,
+		}},
+		{"factory Auto and allowNonWorkspaceAccess", platform.AntigravitySettings{AllowNonWorkspaceAccess: true}, map[string]string{
+			rules.RowWritesFiles: rules.OriginMixed, rules.RowRunsCommands: rules.OriginProductDefault, rules.RowSendsOut: rules.OriginProductDefault,
+		}},
+	} {
+		_, res, client := antigravityEvaluate(t, scan(c.s), nil, nil, nil, nil)
+		for _, row := range rows {
+			if got := agCell(t, res, client, row).Origin; got != c.want[row] {
+				t.Errorf("%s, %s: origin %q, want %q", c.name, row, got, c.want[row])
+			}
+		}
+	}
+}
