@@ -75,10 +75,15 @@ func allAgents(configured bool) allAgentScans {
 			{
 				Kind: platform.OpenCodeLayerUser, Path: fcHome + "/.config/opencode/opencode.jsonc", Status: st,
 				Permission: map[string]platform.OpenCodeRule{"bash": {Action: "allow"}, "edit": {Action: "ask"}},
+				Rules: []platform.OpenCodePermRule{
+					{Action: "shell", Resource: "*", Effect: "allow", Origin: "permission.bash", Pointer: "/permission/bash"},
+					{Action: "edit", Resource: "*", Effect: "ask", Origin: "permission.edit", Pointer: "/permission/edit"},
+				},
 			},
 			{
-				Kind: platform.OpenCodeLayerProject, Path: fcRepo + "/opencode.json", Root: fcRepo, Status: st,
+				Kind: platform.OpenCodeLayerProject, Path: fcRepo + "/opencode.json", Root: fcRepo, Roots: []string{fcRepo}, Status: st,
 				Permission: map[string]platform.OpenCodeRule{"*": {Action: "deny"}},
+				Rules:      []platform.OpenCodePermRule{{Action: "*", Resource: "*", Effect: "deny", Origin: "permission.*", Pointer: "/permission/*"}},
 			},
 		}
 		// Claude Desktop with a managed policy that stops persistent «Always

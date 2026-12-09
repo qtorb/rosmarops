@@ -2,6 +2,7 @@ package graph
 
 import (
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/qtorb/rosmarops/internal/knowledge"
@@ -25,6 +26,7 @@ import (
 type openCodeCategory struct {
 	key, capType, scope, entry string
 	keys                       []string // the permission keys that set it
+	actions                    []string // OpenCode 2.x: the tool actions it is; none for the MCP tools
 }
 
 // openCodeCategories are the categories RosmarOps scores. read and edit are
@@ -32,12 +34,12 @@ type openCodeCategory struct {
 // runs commands; webfetch and websearch reach the network; "*" covers the
 // MCP tools.
 var openCodeCategories = []openCodeCategory{
-	{"read", CapReadFiles, openCodeScopeWork, "read_workspace", []string{"read"}},
-	{"external_read", CapReadFiles, scopeAll, "read_outside_ask", []string{"external_directory"}},
-	{"edit", CapWriteFiles, openCodeScopeWork, "write_workspace", []string{"edit", "write", "patch"}},
-	{"bash", CapExecuteShell, scopeAll, "", []string{"bash"}},
-	{"network", CapNetwork, "any_destination", "network_allow", []string{"webfetch", "websearch"}},
-	{"mcp", CapInvokeMCPTool, scopeAll, "mcp_allow", nil},
+	{"read", CapReadFiles, openCodeScopeWork, "read_workspace", []string{"read"}, []string{"read"}},
+	{"external_read", CapReadFiles, scopeAll, "read_outside_ask", []string{"external_directory"}, []string{"external_directory"}},
+	{"edit", CapWriteFiles, openCodeScopeWork, "write_workspace", []string{"edit", "write", "patch"}, []string{"edit"}},
+	{"bash", CapExecuteShell, scopeAll, "", []string{"bash"}, []string{"shell"}},
+	{"network", CapNetwork, "any_destination", "network_allow", []string{"webfetch", "websearch"}, []string{"webfetch", "websearch"}},
+	{"mcp", CapInvokeMCPTool, scopeAll, "mcp_allow", nil, nil},
 }
 
 const openCodeScopeWork = "workspace"
@@ -94,14 +96,128 @@ func applyOpenCodeLayer(dec map[string]openCodeDecision, l platform.OpenCodeLaye
 	}
 }
 
+// openCodeAppliesIn reports a project file that counts in root: a 2.x
+// file lists every repository below it, a 1.x file its own.
+func openCodeAppliesIn(l platform.OpenCodeLayer, root string) bool {
+	if len(l.Roots) == 0 {
+		return canonicalPath(l.Root) == root
+	}
+	for _, r := range l.Roots {
+		if canonicalPath(r) == root {
+			return true
+		}
+	}
+	return false
+}
+
+// openCodeAny stands for an input no narrower pattern matches: a rule or
+// statement that matches it covers the whole action.
+const openCodeAny = "\x00"
+
+// applyOpenCode2 is OpenCode 2.x over the decisions so far: the files'
+// rules joined in load order, the last rule on the whole of an action
+// deciding it (permission/policy.ts); then a tool.use policy that denies
+// all of every action of a category denies it, whatever the rules say
+// (permission.ts:249-254). Rules on part of a resource, like the 1.x
+// patterns, are not scored.
+func applyOpenCode2(dec map[string]openCodeDecision, layers []platform.OpenCodeLayer) {
+	for _, l := range layers {
+		for _, r := range l.Rules {
+			if !platform.OpenCodeUniversal(r.Resource) {
+				continue
+			}
+			for _, c := range openCodeCategories {
+				if openCodeRuleCovers(c, r.Action) {
+					dec[c.key] = openCodeDecision{action: r.Effect, rule: r.Origin + ": " + r.Effect, source: l.Path + "#" + r.Pointer, configured: true}
+				}
+			}
+		}
+	}
+	order := platform.OpenCodePolicyOrder(layers)
+	for _, c := range openCodeCategories {
+		actions := c.actions
+		if len(actions) == 0 {
+			actions = []string{openCodeAny} // the MCP tools: only a statement on every tool
+		}
+		var deciding openCodeDecision
+		denied := true
+		for _, a := range actions {
+			d, ok := openCodeToolDenied(order, a)
+			if !ok {
+				denied = false
+				break
+			}
+			if deciding.source == "" {
+				deciding = d
+			}
+		}
+		if denied {
+			dec[c.key] = deciding
+		}
+	}
+}
+
+// openCodeRuleCovers reports a rule action that names a category's
+// action, or every action for the MCP tools.
+func openCodeRuleCovers(c openCodeCategory, pattern string) bool {
+	if len(c.actions) == 0 {
+		return platform.OpenCodeMatch(openCodeAny, pattern)
+	}
+	for _, a := range c.actions {
+		if platform.OpenCodeMatch(a, pattern) {
+			return true
+		}
+	}
+	return false
+}
+
+// openCodeToolDenied is the tool.use statement that denies every use of
+// action, over layers in policy order (managed-policy.ts, toolPolicy; the
+// resource is <action>:<input>). A statement of higher precedence that
+// allows some use of it, or any for the MCP tools, means not denied.
+func openCodeToolDenied(order []platform.OpenCodeLayer, action string) (openCodeDecision, bool) {
+	for _, l := range order {
+		for i := len(l.Policies) - 1; i >= 0; i-- {
+			p := l.Policies[i]
+			if p.Action != "tool.use" {
+				continue
+			}
+			if platform.OpenCodeMatch(action+":"+openCodeAny, p.Resource) {
+				if p.Effect != "deny" {
+					return openCodeDecision{}, false
+				}
+				return openCodeDecision{
+					action: ApprovalDeny, rule: "policy tool.use " + p.Resource + ": deny",
+					source: l.Path + "#" + p.Pointer, configured: true,
+				}, true
+			}
+			if p.Effect == "allow" && (action == openCodeAny || openCodeMayCover(action, p.Resource)) {
+				return openCodeDecision{}, false
+			}
+		}
+	}
+	return openCodeDecision{}, false
+}
+
+// openCodeMayCover reports a tool.use pattern that can match some use of
+// action: its part before the first colon matches the action.
+func openCodeMayCover(action, pattern string) bool {
+	prefix, _, ok := strings.Cut(pattern, ":")
+	if !ok {
+		return strings.Contains(pattern, "*")
+	}
+	return platform.OpenCodeMatch(action, prefix)
+}
+
 // OpenCodeDecisions are the effective decisions of the user scope and of
 // each project root whose own files change one: lowest layer first, the
 // managed files last.
 func OpenCodeDecisions(scan platform.OpenCodeScan, base knowledge.Base) (user map[string]openCodeDecision, projects map[string]map[string]openCodeDecision) {
+	v2 := scan.Product == knowledge.OpenCodeProduct
 	read := func(kind string, root string) []platform.OpenCodeLayer {
 		var out []platform.OpenCodeLayer
 		for _, l := range scan.Layers {
-			if l.Status == platform.MCPSourceRead && l.Kind == kind && (root == "" || canonicalPath(l.Root) == root) {
+			if l.Status == platform.MCPSourceRead && l.Kind == kind && (root == "" || openCodeAppliesIn(l, root)) {
 				out = append(out, l)
 			}
 		}
@@ -114,6 +230,10 @@ func OpenCodeDecisions(scan platform.OpenCodeScan, base knowledge.Base) (user ma
 			layers = append(layers, read(platform.OpenCodeLayerProject, root)...)
 		}
 		layers = append(layers, read(platform.OpenCodeLayerManaged, "")...)
+		if v2 {
+			applyOpenCode2(dec, layers)
+			return dec
+		}
 		for _, l := range layers {
 			applyOpenCodeLayer(dec, l)
 		}
@@ -122,7 +242,21 @@ func OpenCodeDecisions(scan platform.OpenCodeScan, base knowledge.Base) (user ma
 	user = build("")
 	projects = map[string]map[string]openCodeDecision{}
 	for _, l := range scan.Layers {
-		if l.Kind != platform.OpenCodeLayerProject || l.Status != platform.MCPSourceRead || len(l.Permission) == 0 {
+		if l.Kind != platform.OpenCodeLayerProject || l.Status != platform.MCPSourceRead {
+			continue
+		}
+		if v2 {
+			if len(l.Rules) == 0 && len(l.Policies) == 0 {
+				continue
+			}
+			for _, r := range l.Roots {
+				if root := canonicalPath(r); projects[root] == nil {
+					projects[root] = build(root)
+				}
+			}
+			continue
+		}
+		if len(l.Permission) == 0 {
 			continue
 		}
 		root := canonicalPath(l.Root)

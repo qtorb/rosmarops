@@ -458,9 +458,13 @@ func xdgConfigAll(home string, env Env) string {
 	return filepath.Join(home, ".config")
 }
 
-// OpenCodeDir is OpenCode's global configuration folder:
-// <xdg config>/opencode.
+// OpenCodeDir is OpenCode's global configuration folder: OPENCODE_CONFIG_DIR
+// when it is set, else <xdg config>/opencode (anomalyco/opencode v2.5.0,
+// packages/util/src/global.ts:78-80).
 func OpenCodeDir(home string, env Env) string {
+	if v, ok := lookup(env)("OPENCODE_CONFIG_DIR"); ok && v != "" {
+		return v
+	}
 	return filepath.Join(xdgConfigAll(home, env), "opencode")
 }
 

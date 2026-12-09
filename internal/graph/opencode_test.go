@@ -70,14 +70,20 @@ func TestFromOpenCode(t *testing.T) {
 		{
 			Kind: platform.OpenCodeLayerUser, Path: "/h/.config/opencode/opencode.json", Status: platform.MCPSourceRead,
 			Permission: map[string]platform.OpenCodeRule{"bash": {Action: "deny"}, "edit": {Patterns: map[string]string{"*": "ask"}}},
+			Rules: []platform.OpenCodePermRule{
+				{Action: "shell", Resource: "*", Effect: "deny", Origin: "permission.bash", Pointer: "/permission/bash"},
+				{Action: "edit", Resource: "*", Effect: "ask", Origin: "permission.edit", Pointer: "/permission/edit"},
+			},
 		},
 		{
-			Kind: platform.OpenCodeLayerProject, Path: "/r/opencode.json", Root: "/r", Status: platform.MCPSourceRead,
+			Kind: platform.OpenCodeLayerProject, Path: "/r/opencode.json", Root: "/r", Roots: []string{"/r"}, Status: platform.MCPSourceRead,
 			Permission: map[string]platform.OpenCodeRule{"*": {Action: "allow"}},
+			Rules:      []platform.OpenCodePermRule{{Action: "*", Resource: "*", Effect: "allow", Origin: "permission.*", Pointer: "/permission/*"}},
 		},
 		{
 			Kind: platform.OpenCodeLayerManaged, Path: "/etc/opencode/opencode.json", Status: platform.MCPSourceRead,
 			Permission: map[string]platform.OpenCodeRule{"webfetch": {Action: "deny"}},
+			Rules:      []platform.OpenCodePermRule{{Action: "webfetch", Resource: "*", Effect: "deny", Origin: "permission.webfetch", Pointer: "/permission/webfetch"}},
 		},
 		{Kind: platform.OpenCodeLayerProject, Path: "/r2/opencode.json", Root: "/r2", Status: platform.MCPSourceFailed, Reason: "parse"},
 	}}

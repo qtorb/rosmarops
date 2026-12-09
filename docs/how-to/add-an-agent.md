@@ -91,7 +91,7 @@ The graph must validate against `schemas/v2/graph.v2.schema.json`. Do not change
 
 - `internal/rules/rules.go`: add the scan to `Input` if the overview needs facts that are not in the graph (Cline: `Cline platform.ClineScan`). Add any new assumption code to `AllAssumptions` (Cline: `AssumeAgentModelJudgesCommandSafety`).
 - `internal/rules/overview.go`: add the agent's rows (Cline: `clineCells` and its five cell functions), dispatched by `v.node.Platform`. If the generic rows already fit, skip this.
-- Who receives what the agent reads (`providerCell`): if its settings choose the model provider, add a case like `claudeRecipient` or `codexRecipient`. Read the address only to compare it, keep the kind (`Recipient*`), and do not let a project's settings choose it. A new kind is a new value of `report.v2`'s recipient enum, which needs the owner's signature, a line in `schemas/v2/CHANGELOG.md` and its `html.ov.recipient.<code>` text ([ADR 0052](../decisions/0052-codex-model-recipient.md)).
+- Who receives what the agent reads (`providerCell`): if its settings choose the model provider, add a case like `claudeRecipient` or `codexRecipient`. Read the address only to compare it, keep the kind (`Recipient*`), and do not let a project's settings choose it. A new kind is a new value of `report.v2`'s recipient enum, which needs the owner's signature, a line in `schemas/v2/CHANGELOG.md` and its `html.ov.recipient.<code>` text ([ADR 0053](../decisions/0053-codex-model-recipient.md)).
 - `internal/rules/kinds.go`: `mcpDispositionRead` lists the products whose MCP «who decides» is read.
 - For a detected-only product: add a reason to `notEvaluatedReasonFor` and `AllNotEvaluatedReasons` only if the generic `no_inference` does not fit (Cline CLI: `NotEvaluatedClineCLI`). A new reason is a new enum value in the report schema: ask the owner.
 
@@ -127,6 +127,8 @@ The factory score of a new agent is a published figure. The owner signs it befor
 ## Two products that share one model
 
 OpenCode and Kilo Code (ADR 0027) share their configuration model, so one reader serves both. `adapters/windows/opencode.go` describes what tells them apart in an `openCodeFamily` value (file names, dot folders, the managed folder's name), and `internal/graph/opencode.go` builds both fragments from the product's own knowledge base. A third product of the same model is a new `openCodeFamily` and a knowledge file, not a new reader.
+
+OpenCode itself moved to a 2.x model (ADR 0052) and has its own reader, `adapters/windows/opencode2.go`; `ReadOpenCode` sends OpenCode there and keeps Kilo Code on the 1.x code. Its layers carry ordered `Rules` and `Policies` instead of the 1.x `Permission` map. Its tests (`adapters/windows/opencode2_test.go`) build each case as an in-memory folder tree written to a temporary folder, one case per behaviour of the reading: add a case there for each behaviour a new OpenCode version changes, citing the file and version it was read from.
 
 ## An agent that keeps its approvals in the app
 
