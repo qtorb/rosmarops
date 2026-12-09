@@ -18,7 +18,7 @@ Decided by Albert (BV-364, signed 9 December 2026). The dates that say when the 
 
 ## Consequences
 
-- The factory score of Antigravity CLI goes from 76 (`open_gaps`) to 31 (`exposed`). On the reference computer, the factory Auto reads two credentials and can send them out, decided by the reviewer model (two `cred_read_and_send`, of weight 30 and 12). The other factory scores do not change. Claude Code stays at 31: its Bash read already reached the same credentials, and there is one finding for each agent and credential.
+- The factory score of Antigravity CLI goes from 76 (`open_gaps`) to 31 (`exposed`). On the reference computer, the factory Auto reads two credentials and can send them out, decided by the reviewer model (two `cred_read_and_send`, of weight 30 and 12). Its class on the reference computer, published in `exposure-potential.json`, goes from B to D, like Claude Code's (signed by Albert, 9 December 2026). The other factory scores and classes do not change. Claude Code stays at 31: its Bash read already reached the same credentials, and there is one finding for each agent and credential.
 - A person with Antigravity CLI 1.5.7 or later and no `agentMode` can see a lower score. One with an older version sees the caveat that it may still ask.
 - In Auto, a person with Claude Code can see new credentials within its reach outside their projects.
 - OpenCode's «reads files» row can now cover the whole computer. Its score does not change: its terminal read already reached those files.
