@@ -62,7 +62,7 @@ A rule that loads an MCP server should read its `loads` edges with `rules.LoadsI
 
 A rule that enters an agent's score gets its weight in `weightIn`, from a new `index_version` on (`Version`), and 0 before it, so reports of two versions can still be compared. A rule that takes over another rule's findings for the same thing can take that rule's weight instead, so the scores and `Version` do not move: `mcp_archived_reference_server` weighs as `mcp_unpinned_launch`, which it replaces for an archived server (ADR 0047). Raising `Version` changes the method line of the reference pages in `internal/report/testdata/`. The space computes its own copy of the score: say in the PR which weights and version it must take.
 
-A finding counts on the agent of its first evidence node. One that is about several agents at once, as `mcp_shared_memory`, lists them first in `Evidence.Nodes`, sets `Params.Count` to how many they are, and is named in `rules.FindingAgentIDs`, so it weighs on each of them (ADR 0053).
+A finding counts on the agent of its first evidence node. One that is about several agents at once, as `mcp_shared_memory`, lists them first in `Evidence.Nodes`, sets `Params.Count` to how many they are, and is named in `rules.FindingAgentIDs`, so it weighs on each of them (ADR 0054).
 
 ### 6. The texts
 

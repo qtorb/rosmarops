@@ -2448,7 +2448,9 @@
             "microsoft_foundry",
             "anthropic_aws",
             "vendor_backend",
-            "not_readable"
+            "not_readable",
+            "openai_api",
+            "local_server"
           ],
           "description": "Only the code: never a URL or a host (T12)."
         },

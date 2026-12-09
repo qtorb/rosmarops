@@ -581,6 +581,8 @@
   "html.ov.recipient.google_vertex": "Google Vertex AI",
   "html.ov.recipient.microsoft_foundry": "Microsoft Foundry",
   "html.ov.recipient.not_readable": "No se puede saber desde tu disco",
+  "html.ov.recipient.openai_api": "OpenAI",
+  "html.ov.recipient.local_server": "Un servidor de este ordenador",
   "html.ov.recipient.vendor_backend": "Los servidores de {agent}, que lo pasan a sus proveedores de modelos",
   "html.ov.row.changes_other_agents": "Cambia a otros agentes",
   "html.ov.row.model_provider": "A quién envía lo que lee",

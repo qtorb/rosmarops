@@ -16,7 +16,7 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 **Subagent.** A helper agent of Claude Code, defined in a Markdown file in `~/.claude/agents/` or a project's `.claude/agents/`. RosmarOps reads only its header: which tools it may use, its permission mode, its hooks and the MCP servers it defines. One in the user's folder runs in every project without the folder-trust question.
 
-**OpenCode family.** OpenCode and Kilo Code. Kilo Code is a fork of OpenCode's code and keeps its configuration model: JSON or JSONC files in the user's folder, the project and a managed folder, each overriding the one before, with a `permission` key and an `mcp` key. RosmarOps scores both with one reader (ADR 0027).
+**OpenCode family.** OpenCode and Kilo Code. Kilo Code is a fork of OpenCode's code and keeps its configuration model: JSON or JSONC files in the user's folder, the project and a managed folder, each overriding the one before, with a `permission` key and an `mcp` key. RosmarOps scores both (ADR 0027). OpenCode 2.x changed the model: it also reads the folders above the project, keeps permission rules in the order written (the last one that matches wins) and adds administrator `policies`; RosmarOps reads OpenCode with the 2.x model and Kilo Code with the 1.x one (ADR 0052).
 
 **Managed policy.** Settings an administrator sets for a product, which override the person's: a file under `/etc`, `/Library` or ProgramData, or a registry key under `SOFTWARE\Policies`. RosmarOps reads Claude Desktop's managed files only when they and their folders belong to an administrator (ADR 0030), as it does for the company configuration.
 
@@ -152,4 +152,6 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 **Way out.** A way for an agent to send what it read outside the computer without a person approving: a network capability in force, allowed without asking, to any destination, such as a web search or fetch tool that is on. With a way out, a key the agent can read is «can read and send». Each agent's web tools have a switch that changes this ([ADR 0051](decisions/0051-web-tool-switches.md)).
 
-**Shared memory.** One memory server, with the same store, that two agents or more load: what one saves there, the others read as context. RosmarOps recognises seven memory servers and compares only the setting that chooses the store, never opening it ([ADR 0053](decisions/0053-shared-memory-server.md)).
+**Recipient.** Who receives what an agent reads: its model provider, as the agents table shows it (Anthropic, OpenAI, Amazon Bedrock, a server on this computer, a gateway you configured, …). RosmarOps reads it from the agent's settings and keeps only which kind it is, never the address ([ADR 0053](decisions/0053-codex-model-recipient.md)).
+
+**Shared memory.** One memory server, with the same store, that two agents or more load: what one saves there, the others read as context. RosmarOps recognises seven memory servers and compares only the setting that chooses the store, never opening it ([ADR 0054](decisions/0054-shared-memory-server.md)).
