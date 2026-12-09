@@ -1183,7 +1183,7 @@ func familyFolder(f rules.Finding) string {
 }
 
 // modelAPIs are the services whose impact is html.cred.model_api.impact.
-var modelAPIs = map[string]bool{"openai": true, "openrouter": true, "anthropic": true, "google": true}
+var modelAPIs = map[string]bool{"openai": true, "openrouter": true, "anthropic": true, "google": true, "aws_bedrock": true}
 
 // credKey resolves <k> of html.cred.<k> (§4): db for a db_credential;
 // <service>.<scope> when the key exists; <service> when it exists (model
@@ -1585,7 +1585,7 @@ func HTMLKeys() []string {
 	for _, k := range []string{"db", "private_key", "generic", "supabase", "supabase.service_role", "supabase.secret", "github", "npm", "railway", "stripe", "aws", "slack"} {
 		keys = append(keys, "html.cred."+k+".name", "html.cred."+k+".impact")
 	}
-	for _, k := range []string{"openai", "openrouter", "anthropic", "google"} {
+	for _, k := range []string{"openai", "openrouter", "anthropic", "google", "aws_bedrock"} {
 		keys = append(keys, "html.cred."+k+".name")
 	}
 	for _, a := range rules.AllAssumptions {

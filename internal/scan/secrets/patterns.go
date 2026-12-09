@@ -187,10 +187,11 @@ var builtinPrefilters = map[string]prefilter{
 	"stripe_webhook_secret":          {"whsec_", false},
 	// The payment names: a part of each name with no s or k, the
 	// letters (?i) also matches outside ASCII (U+017F, U+212A).
-	"paypal_key_by_name":    {"PAYPAL_", true},
-	"adyen_key_by_name":     {"ADYEN_API_", true},
-	"square_key_by_name":    {"QUARE_ACCE", true},
-	"braintree_key_by_name": {"BRAINTREE_", true},
+	"paypal_key_by_name":      {"PAYPAL_", true},
+	"adyen_key_by_name":       {"ADYEN_API_", true},
+	"square_key_by_name":      {"QUARE_ACCE", true},
+	"braintree_key_by_name":   {"BRAINTREE_", true},
+	"aws_bedrock_key_by_name": {"_BEARER_TO", true},
 }
 
 // NewPattern constructs a Pattern from a pre-compiled regexp.
@@ -371,6 +372,14 @@ var builtinSpecs = []struct {
 		"braintree_key_by_name",
 		"Braintree key",
 		`(?i)\b(?:BRAINTREE_PRIVATE_KEY|BRAINTREE_ACCESS_TOKEN)\s*[=:]\s*["']?[A-Za-z0-9_+/=.$-]{8,}`,
+	},
+	{
+		// An Amazon Bedrock API key, known by the variable the AWS SDKs read
+		// it from. Its value can hold "&" (a short-term key carries a
+		// signed request, ...&Version=1), so "&" is part of the value.
+		"aws_bedrock_key_by_name",
+		"Amazon Bedrock API key",
+		`(?i)\bAWS_BEARER_TOKEN_BEDROCK\s*[=:]\s*["']?[A-Za-z0-9_+/=.&-]{8,}`,
 	},
 
 	// ---- Messaging / webhooks -----------------------------------------------
