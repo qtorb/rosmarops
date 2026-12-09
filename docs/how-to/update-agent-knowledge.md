@@ -79,7 +79,7 @@ A mitigation (`Mitigation`): `id`, `setting` (the settings key, `permissions.ask
 3. Set `version` in the file to today's date.
 4. Set the product's version constant in `internal/knowledge/knowledge.go` to the same date (Cline: `ClineVersion`).
 5. Update `Composite` in the same file if a constant it names changed. It is built from the constants, so usually nothing to do; `TestComposite` checks it.
-6. Set `ReviewedOn` in `knowledge.go` to a date not before any base's `version`. The report shows this date («Agent knowledge reviewed on …») and warns when the program is more than 14 days older than it.
+6. Set `ReviewedOn` in `knowledge.go` to a date not before any base's `version`. The report shows this date («Agent knowledge reviewed on …») and warns when the program is more than 14 days older than it. A release stops if this date is more than 7 days before the release's day (see [release.md](release.md)).
 7. A new `ReviewedOn` changes the date on the golden report pages in `internal/report/testdata/`. Update them as «Golden pages» in [change-a-text.md](change-a-text.md) explains.
 8. If a default changed, scores may change. Run the score tests (below) and give the new figures to the owner before you change any pin.
 9. Say what changed in the next release note ([release.md](release.md)).
