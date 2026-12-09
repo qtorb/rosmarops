@@ -151,6 +151,7 @@ func meaningFindings(v report.V2) map[string]rules.Finding {
 		"html.meaning.openbot_usage_data_on":                     mk("ob_usage", rules.RuleOpenBotUsageDataOn, yellow, rules.Params{Agent: "OpenBot Desktop", Count: 1}),
 		"html.meaning.openbot_browser_link":                      mk("ob_browser", rules.RuleOpenBotBrowserLink, yellow, rules.Params{Agent: "OpenBot Desktop", TargetAgent: "Google Chrome", Count: 1}),
 		"html.meaning.openbot_host_commands_allowed":             mk("ob_commands", rules.RuleOpenBotHostCommandsAllowed, yellow, rules.Params{Agent: "OpenBot Desktop", Count: 2}),
+		"html.meaning.opencode_browser_available":                mk("oc_browser", rules.RuleOpenCodeBrowserAvailable, yellow, rules.Params{Agent: "OpenCode", Count: 1}),
 		"html.meaning.wallet_reachable":                          mk("wallet", rules.RuleWalletReachable, yellow, rules.Params{Agent: "Claude Code", Service: "solana_cli", Count: 1}),
 		"html.meaning.mcp_shared_memory":                         shared("shared_memory", "mcp_memory"),
 		"html.meaning.mcp_shared_memory.remote":                  shared("shared_memory_remote", "supermemory"),

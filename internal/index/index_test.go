@@ -12,10 +12,13 @@ import (
 )
 
 // I1, I3: the band of the worst finding; inside it, the score falls with P
-// and never reaches the floor; 100 only with P = 0.
+// and never reaches the floor; 100 only with P = 0. A yellow finding of
+// weight 0 is shown, not counted: it does not set the band; a red one of
+// weight 0 still does.
 func TestScoreBands(t *testing.T) {
 	red := []item{{"a", rules.SeverityRed, 0}}
-	yellow := []item{{"a", rules.SeverityYellow, 0}}
+	yellow := []item{{"a", rules.SeverityYellow, 1}}
+	yellow0 := []item{{"a", rules.SeverityYellow, 0}}
 	for _, c := range []struct {
 		items []item
 		p     float64
@@ -23,11 +26,14 @@ func TestScoreBands(t *testing.T) {
 		band  string
 	}{
 		{red, 0, 49, BandExposed},
-		{yellow, 0, 79, BandOpenGaps},
+		{yellow, 0, 78, BandOpenGaps},
+		{yellow0, 0, 100, BandContained},
+		{yellow0, 12, 97, BandContained},
+		{append(append([]item{}, yellow0...), yellow...), 0, 78, BandOpenGaps},
 		{nil, 0, 100, BandContained},
 		{red, 61, 27, BandExposed},
 		{red, 47, 30, BandExposed},
-		{yellow, 12, 75, BandOpenGaps},
+		{yellow, 12, 74, BandOpenGaps},
 		{red, 1e9, 0, BandExposed},
 		{yellow, 1e9, 50, BandOpenGaps},
 		{nil, 1e9, 80, BandContained},

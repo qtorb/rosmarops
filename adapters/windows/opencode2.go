@@ -109,6 +109,7 @@ func readOpenCode2(l agentdirs.Layout, home string, env agentdirs.Env, repoRoots
 			scan.Present = true
 		}
 	}
+	scan.BrowserProfile = openCodeBrowserProfile(l, home, env)
 	return scan
 }
 

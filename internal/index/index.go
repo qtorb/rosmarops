@@ -193,6 +193,10 @@ func GroupOf(rule string) string {
 	// extension can reach and where its Bots run commands without asking.
 	case rules.RuleOpenBotUsageDataOn, rules.RuleOpenBotBrowserLink, rules.RuleOpenBotHostCommandsAllowed:
 		return GroupAgentConfig
+	// OpenCode's browser is available to its agent unless its configuration
+	// denies it.
+	case rules.RuleOpenCodeBrowserAvailable:
+		return GroupAgentConfig
 	}
 	return ""
 }
@@ -467,13 +471,17 @@ type item struct {
 }
 
 // score is the formula (I3): the band of the worst finding, and inside it
-// ⌊span × K / (K + P)⌋ above the band's floor.
+// ⌊span × K / (K + P)⌋ above the band's floor. A yellow finding of weight 0
+// is not counted for the band.
 func score(items []item, posture float64) (int, string) {
 	p, red, yellow := posture, false, false
 	for _, it := range items {
 		p += it.weight
 		red = red || it.severity == rules.SeverityRed
-		yellow = yellow || it.severity == rules.SeverityYellow
+		// A yellow finding of weight 0 is shown, not counted: it does not
+		// mark the band either, so an agent with nothing else stays
+		// contained. A red one always marks it.
+		yellow = yellow || (it.severity == rules.SeverityYellow && it.weight > 0)
 	}
 	f := K / (K + p)
 	switch {

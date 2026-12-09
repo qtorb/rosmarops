@@ -529,6 +529,9 @@ type V2Input struct {
 	// Antigravity is the Antigravity CLI scan (BV-244): whether agentMode is
 	// written, for default_mode_depends_on_version. Optional.
 	Antigravity platform.AntigravityScan
+	// OpenCode are OpenCode and Kilo Code at rest, for
+	// opencode_browser_available. Optional.
+	OpenCode []platform.OpenCodeScan
 
 	// Declared are the person's answers about the settings RosmarOps cannot
 	// read at rest (BV-248, CTO-56), product → question → option, with when
@@ -990,6 +993,8 @@ var MemoryUntracked = map[string]bool{
 	rules.RuleOpenBotUsageDataOn:         true,
 	rules.RuleOpenBotBrowserLink:         true,
 	rules.RuleOpenBotHostCommandsAllowed: true,
+	// opencode_browser_available is re-derived each run from the profile.
+	rules.RuleOpenCodeBrowserAvailable: true,
 }
 
 // buildIndex computes the Agent Posture Score of the run (I1–I9).

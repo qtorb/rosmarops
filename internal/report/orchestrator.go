@@ -53,10 +53,15 @@ func IsOpenBotRule(r string) bool {
 	return r == rules.RuleOpenBotUsageDataOn || r == rules.RuleOpenBotBrowserLink || r == rules.RuleOpenBotHostCommandsAllowed
 }
 
+// IsOpenCodeBrowserRule reports opencode_browser_available: one signed
+// sentence, a «What it means» line and a step of its own, none with
+// parameters.
+func IsOpenCodeBrowserRule(r string) bool { return r == rules.RuleOpenCodeBrowserAvailable }
+
 // IsSentenceRule reports the rules whose one signed sentence is their title
 // everywhere: the orchestrator, the subagent, the MCP and OpenBot's rules.
 func IsSentenceRule(r string) bool {
-	return IsOrchestratorRule(r) || IsSubagentRule(r) || IsMCPSupplyRule(r) || IsOpenBotRule(r) || r == rules.RuleMCPSharedMemory
+	return IsOrchestratorRule(r) || IsSubagentRule(r) || IsMCPSupplyRule(r) || IsOpenBotRule(r) || r == rules.RuleMCPSharedMemory || IsOpenCodeBrowserRule(r)
 }
 
 // memoryServerNames are the display names of the memory servers of the
@@ -141,6 +146,9 @@ func orchestratorParams(f rules.Finding) map[string]string {
 			"package": untrusted.PlainText(f.Params.Package), "example": unpinnedExample, "scope": untrusted.PlainText(f.Params.Scope),
 		}
 	}
+	if IsOpenCodeBrowserRule(f.Rule) {
+		return map[string]string{"agent": f.Params.Agent}
+	}
 	if IsOpenBotRule(f.Rule) {
 		// {browser} is one of three fixed names, carried in target_agent.
 		return map[string]string{"agent": f.Params.Agent, "browser": f.Params.TargetAgent, "count": strconv.Itoa(f.Params.Count)}
@@ -180,6 +188,7 @@ var orchestratorFixKeys = []string{
 	"html.fix." + rules.RuleOpenBotUsageDataOn, "html.fix." + rules.RuleOpenBotBrowserLink, "html.fix." + rules.RuleOpenBotHostCommandsAllowed,
 	"html.fix." + rules.RuleWalletReachable,
 	"html.fix." + rules.RuleMCPSharedMemory,
+	"html.fix." + rules.RuleOpenCodeBrowserAvailable,
 }
 
 // paseoListenFixKey is Paseo's step for orchestrator_network_listen: its key

@@ -105,7 +105,7 @@ func TestBV235R2ClassesUnchanged(t *testing.T) {
 	want := map[string]string{
 		"claude-code": "D", "cursor": "D", "codex": "C", "github-copilot": "B", "gemini-cli": "B",
 		"cline": "D", "grok-build": "C", "hermes": "D",
-		"antigravity-cli": "D",                   // firmado por Albert 9-12, vigil docs/research/2026-12-09-repaso-conocimiento-decisiones.md, Firma 4
+		"antigravity-cli": "D",                   // signed by Albert, 9-12: Auto by default since 1.5.7
 		"opencode":        "C", "kilo-code": "B", // signed by Albert, 22-11
 		"claude-desktop": "A", // signed by Albert, 23-11 08:49
 	}

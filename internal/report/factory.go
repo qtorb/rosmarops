@@ -17,7 +17,7 @@ func evaluate(in V2Input, g graph.Graph, fams map[string]string) rules.Result {
 		Committed: committedOf(in.V1.Findings), Rotated: in.Rotated, Fixtures: in.Fixtures,
 		Dismissed: in.Dismissed, Accepted: in.Accepted,
 		ConfigFile: in.ConfigFile, Now: in.GeneratedAt, ClaudeSettings: in.ClaudeSettings, Home: in.Home,
-		Hermes: in.Hermes, Paperclip: in.Paperclip, Orchestrators: in.Orchestrators, Codex: in.Codex, Grok: in.Grok, Cline: in.Cline, Antigravity: in.Antigravity, ClaudeDesktop: in.ClaudeDesktop,
+		Hermes: in.Hermes, Paperclip: in.Paperclip, Orchestrators: in.Orchestrators, Codex: in.Codex, Grok: in.Grok, Cline: in.Cline, Antigravity: in.Antigravity, ClaudeDesktop: in.ClaudeDesktop, OpenCode: in.OpenCode,
 		Declared: in.Declared, GrokBot: in.GrokBot, Cursor: in.Cursor, DeclaredAt: in.DeclaredAt,
 		WSL: in.Environment != nil && in.Environment.Kind == hostenv.KindWSL,
 	})
@@ -51,6 +51,10 @@ func factoryPass(in V2Input, fams map[string]string) *factoryResult {
 	fin.Cline = pipeline.FactoryCline(in.Cline)
 	fin.ClaudeDesktop = pipeline.FactoryClaudeDesktop(in.ClaudeDesktop)
 	fin.Antigravity = pipeline.FactoryAntigravity(in.Antigravity)
+	// A browser profile is what the person did with the desktop app, not a
+	// product default: the factory pass has none, so the browser finding
+	// never changes a factory score.
+	fin.OpenCode = nil
 	f := pipeline.Factory(pipeline.Input{Declared: in.Declared, GrokBot: in.GrokBot})
 	fin.Declared, fin.GrokBot = f.Declared, f.GrokBot
 	return passOf(fin, *in.FactoryGraph, fams)

@@ -57,7 +57,7 @@ var AllRules = []string{
 	RuleSubagentAllTools, RuleSubagentPermissiveMode, RuleSubagentHookCommand, RuleSubagentInlineMCP,
 	RuleMCPUnpinnedLaunch, RuleMCPProjectAutoApprove, RuleMCPArchivedReferenceServer,
 	RuleOpenBotUsageDataOn, RuleOpenBotBrowserLink, RuleOpenBotHostCommandsAllowed,
-	RuleWalletReachable, RuleMCPSharedMemory,
+	RuleWalletReachable, RuleMCPSharedMemory, RuleOpenCodeBrowserAvailable,
 }
 
 // AssumeCodeLauncherRule marks a way that rests on the code launcher table
@@ -343,6 +343,11 @@ type Input struct {
 	// Optional: without it (Present false) the assumption is not added.
 	Antigravity platform.AntigravityScan
 
+	// OpenCode are OpenCode and Kilo Code at rest: opencode_browser_available
+	// reads OpenCode's browser profile and whether its configuration denies
+	// the browser. Optional.
+	OpenCode []platform.OpenCodeScan
+
 	// Declared are the person's answers (BV-248), product → question →
 	// option: Grok Bot's account answers (B2–B4) give its cloud risk kinds
 	// (CTO-56 §2.3). Optional.
@@ -587,6 +592,7 @@ func Evaluate(in Input) Result {
 	// accepted one carries its date (BV-278).
 	late := append(orchestratorFindings(in), subagentFindings(in)...) // BV-268
 	late = append(late, openBotFindings(in)...)
+	late = append(late, openCodeBrowserFindings(in)...)
 	late, dismissed := applyPersonLists(in, late)
 	res.Findings = append(res.Findings, late...)
 	res.Dismissed = append(res.Dismissed, dismissed...)
