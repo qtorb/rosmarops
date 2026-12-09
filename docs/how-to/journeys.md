@@ -23,6 +23,8 @@ R2 with the MSIX test package has two cases, because RosmarOps accepts a Microso
 
 `store_update` in `journey.py` decides which case applies. The `.exe` legs always ask.
 
+On Linux the job first installs Firefox as a snap, with up to three tries in at most 19 minutes. A try that runs out of time leaves snapd installing in the background, so before each new try the step waits for snapd's last install to finish (`snap watch --last=install?`, with its own limit) and, if Firefox is then installed, goes on without installing it again. Without Firefox the job fails: the journey is never skipped.
+
 Only on Linux does the locale choose RosmarOps's language. On Windows and macOS the language follows the system's display language, which is English on the runners: there the Spanish leg of R1 is `rosmarops run --lang es`, and R2 runs in English.
 
 ## The pieces
