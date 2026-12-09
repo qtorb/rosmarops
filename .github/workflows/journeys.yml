@@ -275,11 +275,36 @@ jobs:
         run: |
           set -euo pipefail
           # The Snap Store sometimes cuts a download («unexpected EOF») or
-          # snapd hangs restarting itself: try up to three times, waiting
-          # between tries. Each try gets 6 minutes, so the three fit in the
-          # job's 30. Without Firefox installed, the step still fails.
+          # snapd hangs restarting itself: try up to three times. When a try
+          # runs out of time, snapd goes on installing in the background, and
+          # a new «snap install» then fails at once because that install is
+          # still in progress. So before each new try, wait for snapd's last
+          # install to finish (snap watch, with its own limit; the trailing
+          # «?» makes it return at once if there is none), and if Firefox is
+          # then installed, go on without installing it again. The tries still
+          # wait 30 seconds between them. The whole step keeps to 19 minutes,
+          # so it still fits in the job's 30. Without Firefox installed, the
+          # step still fails.
+          deadline=$((SECONDS + 1140))
+          left() { local l=$((deadline - SECONDS)); if [ "$l" -gt "$1" ]; then l=$1; fi; echo "$l"; }
           for try in 1 2 3; do
-            if timeout 360 sudo snap install firefox; then
+            if [ "$try" -gt 1 ]; then
+              t=$(left 300)
+              if [ "$t" -gt 0 ]; then
+                echo "waiting up to ${t}s for snapd's install in progress"
+                timeout "$t" snap watch "--last=install?" || echo "snap watch: the install did not end well or in time"
+              fi
+              if snap list firefox >/dev/null 2>&1; then
+                echo "Firefox is installed: no new try"
+                break
+              fi
+            fi
+            t=$(left 360)
+            if [ "$t" -le 0 ]; then
+              echo "snap install firefox: no time left for try $try"
+              break
+            fi
+            if timeout "$t" sudo snap install firefox; then
               break
             fi
             echo "snap install firefox: try $try failed"
