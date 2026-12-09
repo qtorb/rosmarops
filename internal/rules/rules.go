@@ -57,7 +57,7 @@ var AllRules = []string{
 	RuleSubagentAllTools, RuleSubagentPermissiveMode, RuleSubagentHookCommand, RuleSubagentInlineMCP,
 	RuleMCPUnpinnedLaunch, RuleMCPProjectAutoApprove, RuleMCPArchivedReferenceServer,
 	RuleOpenBotUsageDataOn, RuleOpenBotBrowserLink, RuleOpenBotHostCommandsAllowed,
-	RuleWalletReachable,
+	RuleWalletReachable, RuleMCPSharedMemory,
 }
 
 // AssumeCodeLauncherRule marks a way that rests on the code launcher table
@@ -807,6 +807,8 @@ func evaluate(in Input, env map[[2]string]bool) Result {
 	res.Findings = append(res.Findings, mcpUnpinnedFindings(in, nodes)...)
 	res.Findings = append(res.Findings, mcpAutoApproveFindings(in)...)
 	res.Findings = append(res.Findings, mcpArchivedFindings(in, nodes)...)
+	// The same memory server, with the same store, in two agents or more.
+	res.Findings = append(res.Findings, sharedMemoryFindings(in, nodes)...)
 	// n8n over MCP (BV-175): one finding per (agent, n8n server). The server was
 	// marked by graph.CrossN8N; the first evidence node is the server, so the
 	// finding weighs 0 and sits outside the agent's band.

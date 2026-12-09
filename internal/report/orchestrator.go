@@ -2,10 +2,12 @@ package report
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/qtorb/rosmarops/internal/agentdirs"
 
 	"github.com/qtorb/rosmarops/internal/catalog"
+	"github.com/qtorb/rosmarops/internal/graph"
 	"github.com/qtorb/rosmarops/internal/knowledge"
 	"github.com/qtorb/rosmarops/internal/rules"
 	"github.com/qtorb/rosmarops/internal/untrusted"
@@ -54,7 +56,26 @@ func IsOpenBotRule(r string) bool {
 // IsSentenceRule reports the rules whose one signed sentence is their title
 // everywhere: the orchestrator, the subagent, the MCP and OpenBot's rules.
 func IsSentenceRule(r string) bool {
-	return IsOrchestratorRule(r) || IsSubagentRule(r) || IsMCPSupplyRule(r) || IsOpenBotRule(r)
+	return IsOrchestratorRule(r) || IsSubagentRule(r) || IsMCPSupplyRule(r) || IsOpenBotRule(r) || r == rules.RuleMCPSharedMemory
+}
+
+// memoryServerNames are the display names of the memory servers of the
+// closed list, product names.
+var memoryServerNames = map[string]string{
+	graph.MemoryServerMCPMemory: "Memory", graph.MemoryServerBasicMemory: "Basic Memory",
+	graph.MemoryServerQdrant: "Qdrant", graph.MemoryServerNeo4j: "Neo4j Memory",
+	graph.MemoryServerOpenMemory: "OpenMemory", graph.MemoryServerSupermemory: "Supermemory",
+	graph.MemoryServerZep: "Zep",
+}
+
+// sentenceParams are orchestratorParams with, for mcp_shared_memory, its
+// {agents}: every agent that shares the memory, joined in the page's language.
+func sentenceParams(cat catalog.Catalog, f rules.Finding) map[string]string {
+	p := orchestratorParams(f)
+	if f.Rule == rules.RuleMCPSharedMemory {
+		p["agents"] = listNames(cat, rules.SharedMemoryAgents(f))
+	}
+	return p
 }
 
 // IsWalletRule reports wallet_reachable. In the HTML report, the
@@ -99,6 +120,15 @@ func orchestratorKey(f rules.Finding) string {
 // and {fixed}: the orchestrator is the finding's agent, the launched agent its
 // target, and the fixed version comes from Paperclip's knowledge base.
 func orchestratorParams(f rules.Finding) map[string]string {
+	if f.Rule == rules.RuleMCPSharedMemory {
+		// {server} is one of seven fixed names; {agents} needs the catalog
+		// (sentenceParams).
+		name := memoryServerNames[f.Params.Service]
+		if name == "" {
+			name = f.Params.Service
+		}
+		return map[string]string{"agent": f.Params.Agent, "agents": strings.Join(rules.SharedMemoryAgents(f), ", "), "server": name}
+	}
 	if IsWalletRule(f.Rule) {
 		// {wallet} is one of six fixed names.
 		return map[string]string{"agent": f.Params.Agent, "wallet": walletName(f.Params.Service)}
@@ -129,7 +159,7 @@ func orchestratorParams(f rules.Finding) map[string]string {
 // OrchestratorTitle is an orchestrator or subagent finding's sentence; a
 // subagent in the user's folder adds the html.subagent.user_folder line.
 func OrchestratorTitle(cat catalog.Catalog, f rules.Finding) string {
-	t := cat.Text(orchestratorKey(f), orchestratorParams(f))
+	t := cat.Text(orchestratorKey(f), sentenceParams(cat, f))
 	if IsSubagentRule(f.Rule) && f.Params.ResourceType == rules.SubagentUserFolder {
 		t += " " + cat.Text(subagentUserFolderKey, nil)
 	}
@@ -149,6 +179,7 @@ var orchestratorFixKeys = []string{
 	"html.fix." + rules.RuleMCPArchivedReferenceServer,
 	"html.fix." + rules.RuleOpenBotUsageDataOn, "html.fix." + rules.RuleOpenBotBrowserLink, "html.fix." + rules.RuleOpenBotHostCommandsAllowed,
 	"html.fix." + rules.RuleWalletReachable,
+	"html.fix." + rules.RuleMCPSharedMemory,
 }
 
 // paseoListenFixKey is Paseo's step for orchestrator_network_listen: its key

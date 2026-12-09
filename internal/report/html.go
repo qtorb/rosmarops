@@ -461,7 +461,7 @@ func unknownBody(agent string) string {
 // ofScoredAgent reports a finding of the score's agent: its agent's, or
 // one with no agent, which weighs in every agent's score.
 func (c htmlCtx) ofScoredAgent(f rules.Finding, a *index.AgentIndex) bool {
-	return rules.IsMachineFinding(f) || len(f.Evidence.Nodes) > 0 && f.Evidence.Nodes[0] == a.AgentID
+	return rules.IsMachineFinding(f) || slices.Contains(rules.FindingAgentIDs(f), a.AgentID)
 }
 
 // renderCoverage is «What we could not read» (§6.1), only when there are
@@ -800,7 +800,7 @@ func (c htmlCtx) renderRow(f rules.Finding) {
 	} else if a, ok := rules.BestAction(f, c.v.Findings); ok {
 		c.renderFix(f, a, "html.fix.title")
 	} else if key := orchestratorFixKey(f); key != "" {
-		c.w(`<p>%s</p>`, html.EscapeString(c.cat.Text(key, orchestratorParams(f)))) // BV-264: its one step
+		c.w(`<p>%s</p>`, html.EscapeString(c.cat.Text(key, sentenceParams(c.cat, f)))) // BV-264: its one step
 	} else {
 		c.w(`<p>%s</p>`, c.t("html.fix.none", p)) // v3 §15.3
 	}

@@ -270,10 +270,10 @@ func TestMCPSupplyWeights(t *testing.T) {
 
 // An archived reference server weighs as an unpinned launch, with the same
 // radius rule, and the index stayed at version 7 for it (version 8 is
-// wallet_reachable, BV-343).
+// wallet_reachable, version 9 mcp_shared_memory).
 func TestMCPArchivedWeights(t *testing.T) {
-	if Version != 8 {
-		t.Errorf("index version %d, want 8", Version)
+	if Version != 9 {
+		t.Errorf("index version %d, want 9", Version)
 	}
 	for _, r := range []string{rules.RadiusAnyProject, rules.RadiusSameProject} {
 		archived := rules.Finding{Rule: rules.RuleMCPArchivedReferenceServer, Severity: rules.SeverityYellow, Radius: r}
@@ -311,5 +311,28 @@ func TestWalletReachableWeights(t *testing.T) {
 	}
 	if GroupOf(rules.RuleWalletReachable) != GroupKeys {
 		t.Error("group")
+	}
+}
+
+// mcp_shared_memory weighs 6, as foreign_agent_instructions_writable, from
+// index version 9, and on every agent that shares the memory.
+func TestSharedMemoryWeights(t *testing.T) {
+	f := rules.Finding{
+		ID: "f_m", Rule: rules.RuleMCPSharedMemory, Severity: rules.SeverityYellow,
+		Params:   rules.Params{Agent: "A", TargetAgent: "B", Count: 2},
+		Evidence: rules.Evidence{Nodes: []string{"agent_a", "agent_b", "agent_mcp_x"}},
+	}
+	if got := weightIn(9, f); got != 6 {
+		t.Errorf("version 9: %v, want 6", got)
+	}
+	if got := weightIn(8, f); got != 0 {
+		t.Errorf("version 8: %v, want 0", got)
+	}
+	if GroupOf(rules.RuleMCPSharedMemory) != GroupAgentInstructions {
+		t.Error("group")
+	}
+	byAgent, _ := groupFindings([]rules.Finding{f})
+	if len(byAgent["agent_a"]) != 1 || len(byAgent["agent_b"]) != 1 || len(byAgent["agent_mcp_x"]) != 0 {
+		t.Errorf("by agent %v", byAgent)
 	}
 }

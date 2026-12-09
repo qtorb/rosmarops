@@ -381,7 +381,8 @@
             "openbot_usage_data_on",
             "openbot_browser_link",
             "openbot_host_commands_allowed",
-            "wallet_reachable"
+            "wallet_reachable",
+            "mcp_shared_memory"
           ]
         },
         "rule_version": {

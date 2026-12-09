@@ -153,3 +153,5 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 **Way out.** A way for an agent to send what it read outside the computer without a person approving: a network capability in force, allowed without asking, to any destination, such as a web search or fetch tool that is on. With a way out, a key the agent can read is «can read and send». Each agent's web tools have a switch that changes this ([ADR 0051](decisions/0051-web-tool-switches.md)).
 
 **Recipient.** Who receives what an agent reads: its model provider, as the agents table shows it (Anthropic, OpenAI, Amazon Bedrock, a server on this computer, a gateway you configured, …). RosmarOps reads it from the agent's settings and keeps only which kind it is, never the address ([ADR 0053](decisions/0053-codex-model-recipient.md)).
+
+**Shared memory.** One memory server, with the same store, that two agents or more load: what one saves there, the others read as context. RosmarOps recognises seven memory servers and compares only the setting that chooses the store, never opening it ([ADR 0054](decisions/0054-shared-memory-server.md)).

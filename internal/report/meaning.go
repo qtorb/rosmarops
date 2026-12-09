@@ -3,6 +3,7 @@ package report
 import (
 	"slices"
 
+	"github.com/qtorb/rosmarops/internal/graph"
 	"github.com/qtorb/rosmarops/internal/rules"
 )
 
@@ -45,6 +46,12 @@ func meaningKey(f rules.Finding) string {
 		if f.Severity == rules.SeverityYellow {
 			key += ".yellow"
 		}
+	case rules.RuleMCPSharedMemory:
+		// A service on the internet: the same host does not prove the same
+		// account.
+		if graph.MemoryServerRemote[f.Params.Service] {
+			key += ".remote"
+		}
 	case rules.RuleMCPProjectAutoApprove:
 		// A project or local settings file applies in its own project only.
 		if f.Radius == rules.RadiusSameProject {
@@ -60,7 +67,7 @@ func (c htmlCtx) meaningText(f rules.Finding) string {
 	if key == "" {
 		return ""
 	}
-	p := orchestratorParams(f)
+	p := sentenceParams(c.cat, f)
 	if f.Rule == rules.RuleComputerUseAppAllowed {
 		p = computerUseParams(f)
 	}
@@ -79,4 +86,5 @@ var MeaningKeys = []string{
 	"html.meaning.mcp_archived_reference_server",
 	"html.meaning.openbot_usage_data_on", "html.meaning.openbot_browser_link", "html.meaning.openbot_host_commands_allowed",
 	"html.meaning.wallet_reachable",
+	"html.meaning.mcp_shared_memory", "html.meaning.mcp_shared_memory.remote",
 }
