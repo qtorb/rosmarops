@@ -1,6 +1,6 @@
 {
   "product": "opencode",
-  "version": "2026-11-22",
+  "version": "2026-12-09",
   "session_files": [],
   "entries": [
     {
@@ -14,10 +14,10 @@
     {
       "id": "read_outside_ask",
       "type": "read_files",
-      "approval": "ask",
+      "approval": "allow",
       "target_scope": "*",
-      "source_url": "https://github.com/anomalyco/opencode/blob/v1.19.6/packages/opencode/src/agent/agent.ts#L119-L136",
-      "verified": "anomalyco/opencode v1.19.6 (f4e363c829), read 2026-11-22: external_directory asks by default: a file outside the project is read only after asking."
+      "source_url": "https://github.com/anomalyco/opencode/blob/v2.5.0/packages/schema/src/agent.ts#L55-L60",
+      "verified": "anomalyco/opencode v2.5.0 (e6b216fd82), read 2026-12-09: the default agent has no external_directory rule, so { action: \"*\", resource: \"*\", effect: \"allow\" } decides and a file outside the project is read without asking; only *.env and *.env.* ask (packages/schema/src/agent.ts:55-60). Asking was removed in commit 36a38058fb, \"feat(core): stop asking for external directory access by default (#53585)\", released in v2.0.25. The id keeps its old name"
     },
     {
       "id": "write_workspace",

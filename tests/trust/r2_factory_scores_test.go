@@ -316,7 +316,7 @@ func r2Cases() []r2Case {
 		{"cline", r2Cline, 27, "exposed"},
 		{"grok-build", r2Grok, 32, "exposed"},
 		{"hermes", r2Hermes, 32, "exposed"},
-		{"antigravity-cli", r2Antigravity, 76, "open_gaps"},
+		{"antigravity-cli", r2Antigravity, 31, "exposed"},     // signed by Albert 9-12 14:08: Auto by default since 1.5.7
 		{"opencode", r2OpenCode, 31, "exposed"},               // signed by Albert 22-11 17:56
 		{"kilo-code", r2KiloCode, 75, "open_gaps"},            // signed by Albert 22-11 17:56
 		{"claude-desktop", r2ClaudeDesktop, 100, "contained"}, // signed by Albert 23-11 08:49

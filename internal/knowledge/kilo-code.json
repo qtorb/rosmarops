@@ -1,6 +1,6 @@
 {
   "product": "kilo-code",
-  "version": "2026-11-22",
+  "version": "2026-12-09",
   "session_files": [],
   "entries": [
     {
@@ -33,7 +33,7 @@
       "approval": "ask",
       "target_scope": "*",
       "source_url": "https://github.com/Kilo-Org/kilocode/blob/v7.8.32/packages/opencode/src/kilocode/agent/index.ts#L55-L68",
-      "verified": "Kilo-Org/kilocode v7.8.32 (2aa002cc0a), read 2026-11-22: bash asks by default, except an allowlist of read-only and simple commands (cat, jq, touch, mkdir, cp, mv, tar, unzip…)."
+      "verified": "Kilo-Org/kilocode v7.8.32 (2aa002cc0a), read 2026-11-22, unchanged at v7.8.44 (read 2026-12-09): bash asks by default, except an allowlist of read-only and simple commands (cat, jq, touch, mkdir, cp, mv, tar, unzip…); since v7.8.36 an allowlisted command that prints an environment file asks too (#16491, \"Ask before a shell command prints an environment file, matching the existing read-tool prompt\")"
     },
     {
       "id": "network_allow",

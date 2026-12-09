@@ -120,11 +120,12 @@ func TestAntigravity_CaseApproveAll(t *testing.T) {
 	}
 }
 
-// B. CLI default (CTO-16 Antigravity §7 B): writes the project without asking
-// (foreign project config, own .agents/mcp_config.json, AGENTS.md shared);
-// sending decides you.
+// B. agentMode default, the mode that asks (CTO-16 Antigravity §7 B, the
+// factory mode before 1.5.7): writes the project without asking (foreign
+// project config, own .agents/mcp_config.json, AGENTS.md shared); sending
+// decides you.
 func TestAntigravity_CaseDefault(t *testing.T) {
-	scan := platform.AntigravityScan{ConfigDir: agGemini, Present: true, Settings: platform.AntigravitySettings{Path: agSettings, Status: platform.MCPSourceRead}}
+	scan := platform.AntigravityScan{ConfigDir: agGemini, Present: true, Settings: platform.AntigravitySettings{Path: agSettings, Status: platform.MCPSourceRead, AgentMode: "default"}}
 	claude := []platform.ClaudeSettingsFile{
 		userSettings(platform.ClaudePermissions{}),
 		projectSettings(repoWeb, platform.ClaudePermissions{}),

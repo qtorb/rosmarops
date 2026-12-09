@@ -1,6 +1,6 @@
 {
   "product": "github-copilot",
-  "version": "2026-11-01",
+  "version": "2026-12-09",
   "entries": [
     {
       "id": "read_workspace",
@@ -16,7 +16,7 @@
       "approval": "allow",
       "target_scope": "workspace",
       "source_url": "https://code.visualstudio.com/docs/agents/reference/ai-settings",
-      "verified": "CTO-16 Copilot §4, read 2026-11-06: chat.tools.edits.autoApprove default {} = no file requires approval, so workspace edits apply without asking (the map lists files that REQUIRE approval; security baseline adds globs like \"**/.env\": false to protect files). Edits are written to disk and reviewed after with Keep/Undo, not approved before."
+      "verified": "microsoft/vscode chatSettings.ts:147, read 2026-12-09: chat.tools.edits.autoApprove defaults to DEFAULT_EDIT_AUTO_APPROVE_PATTERNS, so workspace edits apply without asking except for .env, .git, package.json and lockfiles, which ask (the map lists files that REQUIRE approval). Edits are written to disk and reviewed after with Keep/Undo, not approved before"
     },
     {
       "id": "write_outside",
@@ -40,7 +40,7 @@
       "approval": "ask",
       "target_scope": "any_destination",
       "source_url": "https://code.visualstudio.com/docs/agents/run/approvals",
-      "verified": "CTO-16 Copilot §4, read 2026-11-06: chat.tools.urls.autoApprove default []; URL fetches use a two-step approval (trust the domain, then review the fetched content)."
+      "verified": "vscode-docs security.md:65 (2026-11-19), read 2026-12-09: chat.tools.urls.autoApprove default []; in the default harness a URL is approved once per domain: \"URL approval permits contacting the destination. It doesn't provide a separate prompt to review the response\". The id keeps its old name"
     },
     {
       "id": "mcp_ask",
@@ -48,7 +48,7 @@
       "approval": "ask",
       "target_scope": "any_destination",
       "source_url": "https://code.visualstudio.com/docs/agents/run/approvals",
-      "verified": "CTO-16 Copilot §4, read 2026-11-06: \"MCP tool invocations require explicit user approval\" by default (Tool approval)."
+      "verified": "vscode-docs approvals.md:157 (2026-11-19), read 2026-12-09: MCP tool calls ask by default, and are approved per server or per tool"
     },
     {
       "id": "level_manual",
@@ -56,7 +56,7 @@
       "approval": "allow",
       "target_scope": "manual",
       "source_url": "https://code.visualstudio.com/docs/agents/reference/ai-settings",
-      "verified": "CTO-16 Copilot §4, read 2026-11-06: chat.permissions.default default \"default\" = Manual permissions; chat.agent.enabled default true; what is not auto-approved asks the user."
+      "verified": "vscode-docs docs/agents/reference/ai-settings.md:168 (commit 37af7f77, 2026-11-19), read 2026-12-09: in the default Copilot harness the level is chat.defaultConfiguration.approvals, default \"manual\"; chat.permissions.default (\"default\" = Manual) is the Local harness's key and \"doesn't set the Copilot harness default\"; what is not auto-approved asks the user"
     }
   ],
   "mitigations": [],

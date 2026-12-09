@@ -10,9 +10,9 @@ import (
 
 // Antigravity CLI effective permission levels (BV-140, CTO-16 Antigravity §4).
 const (
-	agRequestReview  = "request-review" // default: every command asks (you)
+	agRequestReview  = "request-review" // agentMode set to another mode: every command asks (you)
 	agAlwaysProceed  = "always-proceed" // approve everything (nobody)
-	agAuto           = "auto"           // agentMode auto: a reviewer model decides (model)
+	agAuto           = "auto"           // agentMode auto, the default since 1.5.7: a reviewer model decides (model)
 	agScopeMachine   = "machine"        // allowNonWorkspaceAccess: reads/writes the whole machine
 	agScopeWorkspace = "workspace"      // default: only the project
 )
@@ -67,20 +67,30 @@ func FromAntigravityCLI(scan platform.AntigravityScan, discoveredAt time.Time) F
 
 	level, levelRule := antigravityResolveLevel(scan.Settings)
 	if level == agAlwaysProceed || level == agAuto {
-		id := antigravityCapID(client, "mode", scan.ConfigDir, CapPermissionMode, level)
-		src := "antigravity:" + levelRule
+		basis, rule, src := BasisConfigured, levelRule, "antigravity:"+levelRule
+		termRule := TerminalReadRulePrefix + levelRule
+		if levelRule == "" {
+			// No saved mode: the factory Auto of 1.5.7 and later, from the
+			// knowledge base (a product_default capability whose source is
+			// kb: carries no rule; its terminal read carries one, as
+			// OpenCode's factory terminal read does).
+			basis, rule = BasisProductDefault, ""
+			src = "kb:" + knowledge.AntigravityCLIProduct + "/mode_auto@" + knowledge.AntigravityCLIVersion
+			termRule = TerminalReadRulePrefix + "agentMode: auto"
+		}
+		id := antigravityCapIDBasis(client, "mode", scan.ConfigDir, CapPermissionMode, level, basis)
 		b.node(Node{
-			ID: id, Kind: KindCapability, Type: CapPermissionMode, Basis: BasisConfigured, InForce: true,
-			Approval: ApprovalAllow, TargetScope: level, AppliesIn: platform.MCPScopeUser, Rule: levelRule, Source: src,
+			ID: id, Kind: KindCapability, Type: CapPermissionMode, Basis: basis, InForce: true,
+			Approval: ApprovalAllow, TargetScope: level, AppliesIn: platform.MCPScopeUser, Rule: rule, Source: src,
 		})
 		b.edge(Edge{ID: edgeID(EdgeHas, client, id), Type: EdgeHas, From: client, To: id, Source: src})
 		// BV-245 (b-i): commands run without a person (always-proceed) or with a
 		// reviewer model (auto) on the whole computer, so the terminal reads it.
-		tid := antigravityCapID(client, "terminal_read", scan.ConfigDir, CapReadFiles, terminalReadScope)
+		tid := antigravityCapIDBasis(client, "terminal_read", scan.ConfigDir, CapReadFiles, terminalReadScope, basis)
 		b.node(Node{
-			ID: tid, Kind: KindCapability, Type: CapReadFiles, Basis: BasisConfigured, InForce: true,
+			ID: tid, Kind: KindCapability, Type: CapReadFiles, Basis: basis, InForce: true,
 			Approval: ApprovalAllow, TargetScope: terminalReadScope, AppliesIn: platform.MCPScopeUser,
-			Rule: TerminalReadRulePrefix + levelRule, Source: src,
+			Rule: termRule, Source: src,
 		})
 		b.edge(Edge{ID: edgeID(EdgeHas, client, tid), Type: EdgeHas, From: client, To: tid, Source: src})
 		if level == agAlwaysProceed {
@@ -106,7 +116,11 @@ func AntigravityHookID(path, client string) string {
 // antigravityResolveLevel is the CLI's effective permission level and the rule
 // that set it (CTO-16 Antigravity §4): always-proceed (or permissions.allow
 // command(*)) approves everything; agentMode auto hands escalations to a
-// reviewer model; otherwise the default request-review asks.
+// reviewer model; another saved agentMode asks (request-review). With no
+// saved mode the CLI starts in Auto since 1.5.7 (its changelog, 2026-11-12:
+// «sessions with no saved mode, including headless -p runs, now start in
+// Auto wherever Auto mode is available»): auto with no rule, the factory
+// level.
 func antigravityResolveLevel(s platform.AntigravitySettings) (level, rule string) {
 	if s.ToolPermission == agAlwaysProceed {
 		return agAlwaysProceed, "toolPermission: always-proceed"
@@ -116,14 +130,23 @@ func antigravityResolveLevel(s platform.AntigravitySettings) (level, rule string
 			return agAlwaysProceed, "permissions.allow: command(*)"
 		}
 	}
-	if s.AgentMode == agAuto {
+	switch s.AgentMode {
+	case agAuto:
 		return agAuto, "agentMode: auto"
+	case "":
+		return agAuto, ""
 	}
-	return agRequestReview, ""
+	return agRequestReview, "agentMode: " + s.AgentMode
 }
 
 func antigravityCapID(client, kind, path, typ, scope string) string {
-	return "cap_" + keyHash(KindCapability, BasisConfigured, client, kind, canonicalPath(path), typ, scope)
+	return antigravityCapIDBasis(client, kind, path, typ, scope, BasisConfigured)
+}
+
+// antigravityCapIDBasis is a capability's id with its basis, so the factory
+// Auto and an Auto written in the settings are different nodes.
+func antigravityCapIDBasis(client, kind, path, typ, scope, basis string) string {
+	return "cap_" + keyHash(KindCapability, basis, client, kind, canonicalPath(path), typ, scope)
 }
 
 // antigravityInference is the CLI's reaches and writes (CTO-16 Antigravity §4):
@@ -147,7 +170,7 @@ func (p prepared) antigravityInference(client Node, repoRoots []string) antigrav
 			continue
 		}
 		switch {
-		case c.Type == CapPermissionMode && c.Basis == BasisConfigured && (c.TargetScope == agAlwaysProceed || c.TargetScope == agAuto):
+		case c.Type == CapPermissionMode && (c.Basis == BasisConfigured || c.Basis == BasisProductDefault) && (c.TargetScope == agAlwaysProceed || c.TargetScope == agAuto):
 			in.level = c.TargetScope
 		case IsTerminalRead(c) && c.Approval == ApprovalAllow:
 			in.termCap = &p.caps[client.ID][i]
