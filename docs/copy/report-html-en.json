@@ -1043,5 +1043,9 @@
   "html.headline.wallet_reachable": "{agent} can read your {wallet} wallet folder without asking you.",
   "html.headline.wallet_reachable.multi": "{agent} can read your {wallet} wallet folder without asking you.",
   "html.meaning.wallet_reachable": "RosmarOps only checked that the folder is there and within reach. It never opens a wallet.",
-  "html.fix.wallet_reachable": "Keep the wallet outside the folders your agents can read, or block {agent} from that folder in its settings."
+  "html.fix.wallet_reachable": "Keep the wallet outside the folders your agents can read, or block {agent} from that folder in its settings.",
+  "html.headline.mcp_shared_memory": "{agents} share the same memory server, {server}.",
+  "html.meaning.mcp_shared_memory": "What one of them saves there, the others read as context. If someone tricks one of them, it can leave notes the others will follow. RosmarOps only compared their settings; it never opens the memory.",
+  "html.meaning.mcp_shared_memory.remote": "{agents} connect to the same memory service, {server}. If they use the same account, what one saves, the others read as context. RosmarOps cannot tell which account each one uses.",
+  "html.fix.mcp_shared_memory": "Give each agent its own memory, or keep the shared one only for agents you trust with each other's work."
 }

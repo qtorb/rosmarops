@@ -240,6 +240,9 @@ func addMCPDestinations(f Fragment, servers []platform.MCPServer, salt []byte, d
 			f.Nodes[idx].Command = srv.Command
 		}
 		f.Nodes[idx].DestinationRef = destinationRef(salt, srv, patterns)
+		if server, store, ok := memoryStore(salt, srv); ok {
+			f.Nodes[idx].MemoryServer, f.Nodes[idx].MemoryStore = server, store
+		}
 
 		if srv.URL == "" {
 			continue
