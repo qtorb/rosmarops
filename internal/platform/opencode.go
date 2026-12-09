@@ -34,6 +34,10 @@ type OpenCodeScan struct {
 	// pipeline. Env and header values are SecretValues; references
 	// ({env:…}, {file:…}) are dropped.
 	Servers []MCPServer
+	// BrowserProfile is the OpenCode desktop app's built-in browser profile
+	// folder when it exists (OpenCode only): the browser has been used. Only
+	// its existence is known; nothing in it is opened or listed.
+	BrowserProfile string
 }
 
 // OpenCodeLayer is one configuration file.

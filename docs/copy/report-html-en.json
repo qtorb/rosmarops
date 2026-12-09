@@ -1043,5 +1043,8 @@
   "html.headline.wallet_reachable": "{agent} can read your {wallet} wallet folder without asking you.",
   "html.headline.wallet_reachable.multi": "{agent} can read your {wallet} wallet folder without asking you.",
   "html.meaning.wallet_reachable": "RosmarOps only checked that the folder is there and within reach. It never opens a wallet.",
-  "html.fix.wallet_reachable": "Keep the wallet outside the folders your agents can read, or block {agent} from that folder in its settings."
+  "html.fix.wallet_reachable": "Keep the wallet outside the folders your agents can read, or block {agent} from that folder in its settings.",
+  "html.headline.opencode_browser_available": "OpenCode's agent can use its built-in browser, which may hold your sign-ins.",
+  "html.meaning.opencode_browser_available": "OpenCode's browser can import your sign-ins from Chrome, Edge, Firefox or Safari. RosmarOps only checked that the browser has been used and that the agent is allowed to use it. It never opens the browser's data, so it cannot tell whether sign-ins were imported.",
+  "html.fix.opencode_browser_available": "If you imported sign-ins and don't need them, remove them in OpenCode's browser, or deny the \"browser\" permission to the agent in OpenCode's settings."
 }

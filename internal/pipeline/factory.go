@@ -235,15 +235,17 @@ func FactoryCline(s platform.ClineScan) platform.ClineScan {
 }
 
 // factoryOpenCode is OpenCode and Kilo Code at their factory permissions
-// (BV-276): every file's permission taken out; the files, and their MCP
-// servers, stay.
+// (BV-276): every file's permission taken out (the 1.x map, and OpenCode
+// 2.x's ordered rules and policies); the files, and their MCP servers, stay.
+// The browser profile is what the person did, not a default: it goes too.
 func factoryOpenCode(in []platform.OpenCodeScan) []platform.OpenCodeScan {
 	out := make([]platform.OpenCodeScan, len(in))
 	for i, s := range in {
 		out[i] = s
+		out[i].BrowserProfile = ""
 		out[i].Layers = make([]platform.OpenCodeLayer, len(s.Layers))
 		for j, l := range s.Layers {
-			l.Permission = nil
+			l.Permission, l.Rules, l.Policies = nil, nil, nil
 			out[i].Layers[j] = l
 		}
 	}

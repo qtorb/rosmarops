@@ -24,7 +24,8 @@ func TestRuleFamilies(t *testing.T) {
 		rules.RuleSubagentHookCommand: familySubagent, rules.RuleSubagentInlineMCP: familySubagent,
 		rules.RuleProjectHookRunsRepoScript: familyProject, rules.RuleComputerUseAppAllowed: familyDesktop,
 		rules.RuleOpenBotUsageDataOn: familyOrch, rules.RuleOpenBotBrowserLink: familyOrch, rules.RuleOpenBotHostCommandsAllowed: familyOrch,
-		rules.RulePackageKnownMalicious: "",
+		rules.RuleOpenCodeBrowserAvailable: familyAgent,
+		rules.RulePackageKnownMalicious:    "",
 	}
 	for _, r := range rules.AllRules {
 		w, ok := want[r]

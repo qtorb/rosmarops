@@ -18,6 +18,8 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 **OpenCode family.** OpenCode and Kilo Code. Kilo Code is a fork of OpenCode's code and keeps its configuration model: JSON or JSONC files in the user's folder, the project and a managed folder, each overriding the one before, with a `permission` key and an `mcp` key. RosmarOps scores both (ADR 0027). OpenCode 2.x changed the model: it also reads the folders above the project, keeps permission rules in the order written (the last one that matches wins) and adds administrator `policies`; RosmarOps reads OpenCode with the 2.x model and Kilo Code with the 1.x one (ADR 0052).
 
+**OpenCode's built-in browser.** The browser of OpenCode's desktop app, where the agent can read and drive pages. It can import the person's sign-ins from Chrome, Edge, Firefox or Safari into its profile. RosmarOps only checks that the profile folder exists and whether OpenCode's configuration denies `browser` to the agent; it never opens the profile. The finding is `opencode_browser_available`, yellow and weight 0 (ADR 0053).
+
 **Managed policy.** Settings an administrator sets for a product, which override the person's: a file under `/etc`, `/Library` or ProgramData, or a registry key under `SOFTWARE\Policies`. RosmarOps reads Claude Desktop's managed files only when they and their folders belong to an administrator (ADR 0030), as it does for the company configuration.
 
 **Desktop extension.** A packaged MCP server Claude Desktop installs (`.mcpb`). RosmarOps knows an extension by the name of its settings file and never opens that file, which can hold the extension's secrets; that it is active is an assumption.

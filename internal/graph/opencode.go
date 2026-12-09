@@ -267,6 +267,45 @@ func OpenCodeDecisions(scan platform.OpenCodeScan, base knowledge.Base) (user ma
 	return user, projects
 }
 
+// OpenCodeBrowserDenied reports an OpenCode 2.x configuration that denies
+// the agent its built-in browser in every project: in the user's and the
+// managed files, the last rule on every use of browser (a pattern matching
+// the action, on every resource) is deny, or a tool.use policy denies every
+// use of it. A project's own files are not counted: a browser denied in one
+// project only is still available in the others. ask is not deny: the agent
+// can still use the browser once the person accepts.
+func OpenCodeBrowserDenied(scan platform.OpenCodeScan) bool {
+	if scan.Product != knowledge.OpenCodeProduct {
+		return false
+	}
+	var layers []platform.OpenCodeLayer
+	for _, kind := range []string{platform.OpenCodeLayerUser, platform.OpenCodeLayerManaged} {
+		for _, l := range scan.Layers {
+			if l.Status == platform.MCPSourceRead && l.Kind == kind {
+				layers = append(layers, l)
+			}
+		}
+	}
+	effect := ""
+	for _, l := range layers {
+		for _, r := range l.Rules {
+			if platform.OpenCodeUniversal(r.Resource) && platform.OpenCodeMatch(openCodeBrowser, r.Action) {
+				effect = r.Effect
+			}
+		}
+	}
+	if effect == ApprovalDeny {
+		return true
+	}
+	_, denied := openCodeToolDenied(platform.OpenCodePolicyOrder(layers), openCodeBrowser)
+	return denied
+}
+
+// openCodeBrowser is the permission action of the desktop app's browser
+// tools; the resource is the operation (packages/plugin-browser/src/
+// machine.ts:18 and 587, README.md).
+const openCodeBrowser = "browser"
+
 // FromOpenCode builds an OpenCode-family product's fragment: its ai_client
 // when present, an agent_config resource per file read, and one capability
 // per category and scope. Its MCP servers come through the shared pipeline
@@ -464,4 +503,9 @@ func (in openCodeInference) edge(typ, to string, capNode Node) Edge {
 		e.Via = capNode.ID
 	}
 	return e
+}
+
+// OpenCodeAgentID is the id of an OpenCode-family product's ai_client node.
+func OpenCodeAgentID(scan platform.OpenCodeScan) string {
+	return clientID(scan.Product, scan.ConfigDir)
 }
