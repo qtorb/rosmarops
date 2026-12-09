@@ -110,6 +110,8 @@ const (
 	RecipientAnthropicAWS     = "anthropic_aws"
 	RecipientVendorBackend    = "vendor_backend"
 	RecipientNotReadable      = "not_readable"
+	RecipientOpenAIAPI        = "openai_api"
+	RecipientLocalServer      = "local_server"
 )
 
 // The closed sets the overview can emit into report.v2 (BV-202, CTO-28):
@@ -125,7 +127,7 @@ var (
 	AllNotEvaluatedReasons = []string{NotEvaluatedNoInference, NotEvaluatedAntigravityApp, NotEvaluatedCopilotJetBrains, NotEvaluatedClineCLI, NotEvaluatedContinue, NotEvaluatedCoverage, NotEvaluatedGraphMissing}
 	AllPendingReasons      = []string{PendingModelProviderResearch}
 	AllExcluded            = []string{ExcludedProtectedPaths, ExcludedSandboxProtectedPaths, ExcludedDefaultIgnoreFileTools, ExcludedDocumentedNetworkExceptions}
-	AllRecipients          = []string{RecipientAnthropicAPI, RecipientCustomGateway, RecipientAWSBedrock, RecipientGoogleVertex, RecipientMicrosoftFoundry, RecipientAnthropicAWS, RecipientVendorBackend, RecipientNotReadable}
+	AllRecipients          = []string{RecipientAnthropicAPI, RecipientCustomGateway, RecipientAWSBedrock, RecipientGoogleVertex, RecipientMicrosoftFoundry, RecipientAnthropicAWS, RecipientVendorBackend, RecipientNotReadable, RecipientOpenAIAPI, RecipientLocalServer}
 )
 
 // AssumeSessionEnvNotReadable: a variable set only in a terminal session
@@ -2224,10 +2226,82 @@ func (oi overviewInputs) providerCell(v *agentView) OverviewCell {
 			cell.Origin, cell.Data.Recipient, cell.Assumed = OriginProductDefault, RecipientAnthropicAPI, true
 			cell.Data.Assumptions = []string{AssumeSessionEnvNotReadable}
 		}
+	case knowledge.CodexProduct:
+		if r, ok := codexRecipient(oi.in.Codex); ok {
+			cell.Origin, cell.Data.Recipient = OriginConfigured, r
+		} else {
+			cell.Origin, cell.Data.Recipient, cell.Assumed = OriginProductDefault, RecipientOpenAIAPI, true
+			cell.Data.Assumptions = []string{AssumeLaunchFlagsNotReadable}
+		}
 	default:
 		cell.Origin, cell.Data.Recipient = OriginNone, RecipientNotReadable
 	}
 	return cell
+}
+
+// codexBuiltInRecipients are Codex's built-in providers whose recipient is
+// not OpenAI's API: the two local servers and the two clouds (openai/codex
+// 4e8df8d, codex-rs/model-provider-info/src/lib.rs: OLLAMA_OSS_PROVIDER_ID,
+// LMSTUDIO_OSS_PROVIDER_ID, AMAZON_BEDROCK_PROVIDER_ID,
+// AMAZON_BEDROCK_RUNTIME_PROVIDER_ID, GCP_PROVIDER_ID).
+var codexBuiltInRecipients = map[string]string{
+	"ollama":                 RecipientLocalServer,
+	"lmstudio":               RecipientLocalServer,
+	"amazon-bedrock":         RecipientAWSBedrock,
+	"amazon-bedrock-runtime": RecipientAWSBedrock,
+	"gcp":                    RecipientGoogleVertex,
+}
+
+// codexRecipient is where Codex sends what it reads, from model_provider,
+// openai_base_url and model_providers.<id>.base_url. Each key is taken from
+// the highest layer that sets it: the system requirements.toml first, then
+// the profiles, then the user config.toml. A project's .codex/config.toml does
+// not count: a repository someone else wrote must not be able to make the
+// report say the model is somewhere safer. ok is false when no layer sets
+// any of these keys.
+func codexRecipient(scan platform.CodexScan) (string, bool) {
+	var layers []platform.CodexLayer
+	for _, kind := range []string{platform.CodexLayerRequirements, platform.CodexLayerProfile, platform.CodexLayerUser} {
+		for _, l := range scan.Layers {
+			if l.Kind == kind && l.Status == platform.MCPSourceRead {
+				layers = append(layers, l)
+			}
+		}
+	}
+	provider, providerSet := "openai", false
+	for _, l := range layers {
+		if l.ModelProvider != "" {
+			provider, providerSet = l.ModelProvider, true
+			break
+		}
+	}
+	if provider == "openai" {
+		for _, l := range layers {
+			if l.OpenAIBaseURLSet {
+				if l.OpenAIBaseURLCustom {
+					return RecipientCustomGateway, true
+				}
+				return RecipientOpenAIAPI, true
+			}
+		}
+		if !providerSet {
+			return "", false
+		}
+		return RecipientOpenAIAPI, true
+	}
+	// A base_url given to the chosen provider, built-in or of the person's
+	// own, sends it to a gateway they configured.
+	for _, l := range layers {
+		if l.ProviderBaseURL[provider] {
+			return RecipientCustomGateway, true
+		}
+	}
+	if r, ok := codexBuiltInRecipients[provider]; ok {
+		return r, true
+	}
+	// A provider of the person's own with no base_url read: still not OpenAI's
+	// API, and Codex needs an address for it, so a gateway they configured.
+	return RecipientCustomGateway, true
 }
 
 // providerVars are Claude Code's provider variables by recipient, in the

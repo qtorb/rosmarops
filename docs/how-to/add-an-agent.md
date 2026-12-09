@@ -91,6 +91,7 @@ The graph must validate against `schemas/v2/graph.v2.schema.json`. Do not change
 
 - `internal/rules/rules.go`: add the scan to `Input` if the overview needs facts that are not in the graph (Cline: `Cline platform.ClineScan`). Add any new assumption code to `AllAssumptions` (Cline: `AssumeAgentModelJudgesCommandSafety`).
 - `internal/rules/overview.go`: add the agent's rows (Cline: `clineCells` and its five cell functions), dispatched by `v.node.Platform`. If the generic rows already fit, skip this.
+- Who receives what the agent reads (`providerCell`): if its settings choose the model provider, add a case like `claudeRecipient` or `codexRecipient`. Read the address only to compare it, keep the kind (`Recipient*`), and do not let a project's settings choose it. A new kind is a new value of `report.v2`'s recipient enum, which needs the owner's signature, a line in `schemas/v2/CHANGELOG.md` and its `html.ov.recipient.<code>` text ([ADR 0053](../decisions/0053-codex-model-recipient.md)).
 - `internal/rules/kinds.go`: `mcpDispositionRead` lists the products whose MCP «who decides» is read.
 - For a detected-only product: add a reason to `notEvaluatedReasonFor` and `AllNotEvaluatedReasons` only if the generic `no_inference` does not fit (Cline CLI: `NotEvaluatedClineCLI`). A new reason is a new enum value in the report schema: ask the owner.
 

@@ -151,3 +151,5 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 **Administrator fingerprint list.** `binaries.sha256`, next to the company configuration: the programs an administrator approved, by SHA-256 and version. A listed newer version is accepted without asking the person.
 
 **Way out.** A way for an agent to send what it read outside the computer without a person approving: a network capability in force, allowed without asking, to any destination, such as a web search or fetch tool that is on. With a way out, a key the agent can read is «can read and send». Each agent's web tools have a switch that changes this ([ADR 0051](decisions/0051-web-tool-switches.md)).
+
+**Recipient.** Who receives what an agent reads: its model provider, as the agents table shows it (Anthropic, OpenAI, Amazon Bedrock, a server on this computer, a gateway you configured, …). RosmarOps reads it from the agent's settings and keeps only which kind it is, never the address ([ADR 0053](decisions/0053-codex-model-recipient.md)).
