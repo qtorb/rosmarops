@@ -89,6 +89,8 @@ jobs:
           if [ "${green:-0}" -lt 1 ]; then
             echo "The checks workflow (ci.yml) is not green on ${SHA}"; exit 1
           fi
+          # f. the agent knowledge was reviewed at most 7 days before today (UTC)
+          sh .github/scripts/knowledge-fresh.sh
           # all checks passed; publish creates the tag on ${SHA} once the
           # build and the journeys have passed
 
@@ -108,6 +110,11 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
+      - name: The agent knowledge was reviewed at most 7 days ago
+        # On a tag push this is the first job that runs, so it makes the same
+        # check as «tag» does on a manual run, before anything is built.
+        if: github.event_name == 'push'
+        run: sh .github/scripts/knowledge-fresh.sh
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version: "1.27.4"

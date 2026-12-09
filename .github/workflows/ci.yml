@@ -55,6 +55,15 @@ jobs:
         run: |
           test "$(sh .github/scripts/release-flags.sh v0.5.0-alpha.1)" = "--prerelease --latest=false"
           test "$(sh .github/scripts/release-flags.sh v0.5.0)" = "--latest"
+      - name: Knowledge review age (release.yml stops past 7 days)
+        run: |
+          printf 'package knowledge\n\nconst ReviewedOn = "2026-12-01"\n' > "$RUNNER_TEMP/k.go"
+          KNOWLEDGE_FILE="$RUNNER_TEMP/k.go" KNOWLEDGE_TODAY=2026-12-08 sh .github/scripts/knowledge-fresh.sh
+          if KNOWLEDGE_FILE="$RUNNER_TEMP/k.go" KNOWLEDGE_TODAY=2026-12-09 sh .github/scripts/knowledge-fresh.sh; then
+            echo "8 days must stop the release"; exit 1
+          fi
+          # The real knowledge.go still has the line the script reads.
+          KNOWLEDGE_TODAY=2000-01-01 sh .github/scripts/knowledge-fresh.sh
       - name: go test (trust tests included), behind a proxy that records where it goes
         # Fails if any test asks for app.rosmarops.com: no test run may ever
         # reach production (BV-284). Only this Linux job runs the program in a

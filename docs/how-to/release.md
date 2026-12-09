@@ -4,7 +4,13 @@ A release is a version tag `vX.Y.Z` on `master`. The tag starts `.github/workflo
 
 A tag with a hyphen (`v0.5.0-alpha.1`, `v0.5.0-rc.1`) is published as a prerelease and never as «latest» (`.github/scripts/release-flags.sh`).
 
-## 1. Write the release note
+## 1. Review the agent knowledge
+
+Before every release, review the agent knowledge against the Observatory and set `ReviewedOn` in `internal/knowledge/knowledge.go` to the day you reviewed it, as [update-agent-knowledge.md](update-agent-knowledge.md) explains. Merge it to `master`.
+
+`release.yml` stops if `ReviewedOn`, at the commit being released, is more than 7 days before the run's day in UTC: «The agent knowledge was last reviewed on <date>, more than 7 days ago: review it before releasing». A review 7 days old still passes. The check is `.github/scripts/knowledge-fresh.sh`, which reads the date from its source line without building anything; it runs in the `tag` job on a manual run and first in `verify` on a tag push. There is no setting to skip it. This is separate from the report's own warning, which tells the person when their program is more than 14 days older than its review.
+
+## 2. Write the release note
 
 Create `docs/release-notes/vX.Y.Z.md`. The file name is the tag, exactly. The workflow fails without it, and the file becomes the text of the GitHub release. Follow the latest notes in [`docs/release-notes/`](../release-notes/):
 
@@ -17,7 +23,7 @@ Create `docs/release-notes/vX.Y.Z.md`. The file name is the tag, exactly. The wo
 
 Merge the note to `master` with the code it describes. Wait until `ci` (`.github/workflows/ci.yml`) is green on that commit.
 
-## 2. Start the release
+## 3. Start the release
 
 Either way works:
 
@@ -28,14 +34,14 @@ Either way works:
   git push origin vX.Y.Z
   ```
 
-- **Run workflow:** in GitHub Actions, open `release`, choose «Run workflow» on `master`, and enter the tag (`vX.Y.Z`). The `tag` job checks that it runs on `master`, that the tag has the form `vX.Y.Z` or `vX.Y.Z-prerelease`, that the tag does not exist yet, that `docs/release-notes/vX.Y.Z.md` exists, and that `ci.yml` is green on the commit. It does not create the tag yet: `publish` creates the annotated tag on that same `master` commit, after `verify`, `build` and `journeys` have passed. A run that stops before `publish` (a failed check, a failed build, the journeys gate) leaves no tag, so you can fix the cause and start «Run workflow» again with the same version.
+- **Run workflow:** in GitHub Actions, open `release`, choose «Run workflow» on `master`, and enter the tag (`vX.Y.Z`). The `tag` job checks that it runs on `master`, that the tag has the form `vX.Y.Z` or `vX.Y.Z-prerelease`, that the tag does not exist yet, that `docs/release-notes/vX.Y.Z.md` exists, that `ci.yml` is green on the commit, and that the agent knowledge was reviewed at most 7 days ago. It does not create the tag yet: `publish` creates the annotated tag on that same `master` commit, after `verify`, `build` and `journeys` have passed. A run that stops before `publish` (a failed check, a failed build, the journeys gate) leaves no tag, so you can fix the cause and start «Run workflow» again with the same version.
 
-## 3. What `release.yml` does
+## 4. What `release.yml` does
 
 | Job | Runs on | What it does |
 |---|---|---|
-| `tag` | manual runs only | The checks above. It does not create the tag. |
-| `verify` | Linux | The same checks as CI: `go vet` and `staticcheck` for Linux, Windows and macOS, `gofumpt`, the release flags, `go test -count=1 ./...`. |
+| `tag` | manual runs only | The checks above, the agent knowledge review age included. It does not create the tag. |
+| `verify` | Linux | On a tag push, first the agent knowledge review age (step 1). Then the same checks as CI: `go vet` and `staticcheck` for Linux, Windows and macOS, `gofumpt`, the release flags, `go test -count=1 ./...`. |
 | `build` | Linux | Builds `rosmarops.exe` (with the icon and version resource from `go run ./tools/winres -version X.Y.Z`), runs `govulncheck` on it, builds `rosmarops-macos-apple-silicon`, `rosmarops-macos-intel`, `rosmarops-linux-amd64` and `rosmarops-linux-arm64`, runs the network trust tests, writes `SHA256SUMS.txt`, and keeps them as the artifact `release-candidate`. |
 | `journeys` | Linux, Windows, macOS | The journey tests (`journeys.yml`) on exactly those binaries: see [journeys](journeys.md). They block `publish` only when the repository variable `JOURNEYS_GATE` is `on`. |
 | `publish` | Linux | On a manual run, first creates and pushes the annotated tag on the run's `master` commit (and stops if it already exists). Then checks every file against `build`'s `SHA256SUMS.txt`, creates the build provenance attestation and the GitHub release. |
@@ -49,7 +55,7 @@ Every executable is built with `CGO_ENABLED=0`, `-trimpath` and `-ldflags="-X ma
 
 If a job after `publish` fails, the GitHub release already exists. Fix the cause and re-run the failed job within a day (the jobs after `publish` take `rosmarops.exe` from an Actions artifact kept for one day). Do not delete and re-create the tag. If `journeys` fails with the gate on, nothing is published and, on a manual run, no tag exists: fix the cause, then re-run the failed jobs of the run, or start «Run workflow» again with the same version from the new `master`. On a tag push the tag is yours: delete it by hand before you push it again.
 
-## 4. Microsoft Store (MSIX)
+## 5. Microsoft Store (MSIX)
 
 `.github/workflows/msix.yml` builds the Store packages. It never touches the GitHub release or winget, and it uploads nothing to Partner Center.
 
@@ -63,7 +69,7 @@ If a job after `publish` fails, the GitHub release already exists. Fix the cause
 
 A pull request that changes `packaging/msix/`, `msix.yml` or `tools/winres/` also runs this workflow, as a review build.
 
-## 5. winget
+## 6. winget
 
 1. Write the manifests for the version, with PowerShell (`pwsh`):
 
@@ -75,7 +81,7 @@ A pull request that changes `packaging/msix/`, `msix.yml` or `tools/winres/` als
 2. Optional: run `.github/workflows/winget-check.yml` («Run workflow», version `X.Y.Z`). It validates the manifests and installs from them on a Windows runner. Each run downloads `rosmarops.exe` and adds one to the public download count.
 3. Run `.github/workflows/winget-submit.yml` («Run workflow», version `X.Y.Z`). It needs the repository secret `WINGET_TOKEN`, which the owner sets. It downloads a pinned `wingetcreate.exe` and checks its SHA-256, runs `winget validate` (a warning is a failure), checks that the manifest's `InstallerSha256` equals `rosmarops.exe` in `SHA256SUMS.txt`, and opens the pull request to `microsoft/winget-pkgs`. The link is in the run's summary.
 
-## 6. Homebrew
+## 7. Homebrew
 
 The formula lives in the separate public repository `qtorb/homebrew-rosmarops`. Homebrew builds RosmarOps from the source tarball of the tag, so the formula points to that tarball, not to a release asset.
 
@@ -90,7 +96,7 @@ The formula lives in the separate public repository `qtorb/homebrew-rosmarops`. 
 
 The program Homebrew builds does not match `SHA256SUMS.txt`, because it is built on the person's computer. That is expected and the README says so.
 
-## 7. Check afterwards
+## 8. Check afterwards
 
 - The `release` run is green, including `sample-report`, `factory-scores` and `e2e-realistic`.
 - The release page has `rosmarops.exe`, `rosmarops-macos-apple-silicon`, `rosmarops-macos-intel`, `rosmarops-linux-amd64`, `rosmarops-linux-arm64`, `SHA256SUMS.txt`, `sample-report.en.html`, `sample-report.es.html`, `factory-scores.json`, `exposure-potential.json` and `profile-scores.json`.
