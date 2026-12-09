@@ -446,6 +446,7 @@
   "html.coverage.reason.size_limit_exceeded": "not opened: it is larger than 2 MB",
   "html.coverage.reason.file_count_limit_exceeded": "has more files than RosmarOps reads per project; the rest were not read",
   "html.cred.anthropic.name": "Your Anthropic key",
+  "html.cred.aws_bedrock.name": "Your Amazon Bedrock key",
   "html.cred.aws.impact": "With it anyone can use your cloud account, and you pay for it.",
   "html.cred.aws.name": "Your AWS key",
   "html.cred.db.impact": "With it anyone can log straight into that database.",

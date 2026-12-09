@@ -96,6 +96,7 @@ var fakeSecrets = []struct {
 	{"paypal", fakePayPal, "paypal_key_by_name", "PAYPAL_CLIENT_SECRET"},
 	{"wallet_wif", fakeWIF, "wallet_wif_key", ""},
 	{"wallet_seed", fakeSeed, "wallet_recovery_phrase", "MNEMONIC"},
+	{"aws_bedrock", fakeBedrockKey, "aws_bedrock_key_by_name", "AWS_BEARER_TOKEN_BEDROCK"},
 }
 
 // fakeVar is the variable a fake is written under.

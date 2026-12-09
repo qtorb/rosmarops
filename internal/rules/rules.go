@@ -220,6 +220,10 @@ func classOf(cred graph.Node, scope string) string {
 		return ClassHigh
 	case cred.Type == graph.CredentialAPIKey && (cred.Service == "openai" || cred.Service == "openrouter" || cred.Service == "anthropic"):
 		return ClassMedium
+	// An Amazon Bedrock API key spends on the AWS account's models, like the
+	// other model keys; it does not open the rest of the account.
+	case cred.Type == graph.CredentialAPIKey && cred.Service == "aws_bedrock":
+		return ClassMedium
 	// Payment keys classified by variable name (AP-10 Anexo 1, point 3):
 	// medium, not high, because the name does not tell production from test.
 	case cred.Type == graph.CredentialAPIKey && (cred.Service == "paypal" || cred.Service == "adyen" || cred.Service == "square" || cred.Service == "braintree"):

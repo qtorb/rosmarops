@@ -104,6 +104,10 @@ var credentialKinds = map[string]credentialKind{
 	"square_key_by_name":    {CredentialAPIKey, "square"},
 	"braintree_key_by_name": {CredentialAPIKey, "braintree"},
 
+	// An Amazon Bedrock API key, known by its variable's name: the key has
+	// no prefix of its own that tells it apart.
+	"aws_bedrock_key_by_name": {CredentialAPIKey, "aws_bedrock"},
+
 	// Stripe's webhook signing secret (class medium), and wallet keys
 	// (class high, private keys): a WIF or hex key, and a recovery phrase,
 	// which gets its own service so the report can name it.
@@ -130,6 +134,9 @@ var paymentKeyByName = map[string]string{
 	"SQUARE_ACCESS_TOKEN":    "square_key_by_name",
 	"BRAINTREE_PRIVATE_KEY":  "braintree_key_by_name",
 	"BRAINTREE_ACCESS_TOKEN": "braintree_key_by_name",
+	// Not a payment key, but recognised the same way: by the exact name
+	// the AWS SDKs and the Bedrock documentation read it from.
+	"AWS_BEARER_TOKEN_BEDROCK": "aws_bedrock_key_by_name",
 }
 
 // SecretByNamePattern is the kind of an MCP server's env or headers value
