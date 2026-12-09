@@ -127,6 +127,8 @@ The factory score of a new agent is a published figure. The owner signs it befor
 
 OpenCode and Kilo Code (ADR 0027) share their configuration model, so one reader serves both. `adapters/windows/opencode.go` describes what tells them apart in an `openCodeFamily` value (file names, dot folders, the managed folder's name), and `internal/graph/opencode.go` builds both fragments from the product's own knowledge base. A third product of the same model is a new `openCodeFamily` and a knowledge file, not a new reader.
 
+OpenCode itself moved to a 2.x model (ADR 0052) and has its own reader, `adapters/windows/opencode2.go`; `ReadOpenCode` sends OpenCode there and keeps Kilo Code on the 1.x code. Its layers carry ordered `Rules` and `Policies` instead of the 1.x `Permission` map. Its tests (`adapters/windows/opencode2_test.go`) build each case as an in-memory folder tree written to a temporary folder, one case per behaviour of the reading: add a case there for each behaviour a new OpenCode version changes, citing the file and version it was read from.
+
 ## An agent that keeps its approvals in the app
 
 Claude Desktop (ADR 0030) keeps its «Always allow» approvals in the app's databases, which RosmarOps never opens. Its knowledge base keeps the factory fact (it asks before each MCP tool) and the least controlled case it is scored on (its tools run without asking), as for Grok Build (ex Cursor). Its overview rows rest on `ui_mode_choice_unknown`, and its assumptions say what was not read. An administrator's managed file for such a product is read through `company.ReadAdminFile`, which checks who owns the file and its folders before reading it.

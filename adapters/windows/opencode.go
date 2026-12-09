@@ -15,7 +15,9 @@ import (
 	"github.com/qtorb/rosmarops/internal/scan/secrets"
 )
 
-// The OpenCode family (BV-276). Sources, read at the latest release:
+// The OpenCode family (BV-276). This file is Kilo Code's reader; OpenCode
+// itself moved to 2.x and is read by opencode2.go. Sources, read at the
+// latest release:
 // anomalyco/opencode v1.19.6 (f4e363c829, 2026-11) and Kilo-Org/kilocode
 // v7.8.32 (2aa002cc0a), packages/opencode/src/config/config.ts and
 // config/managed.ts. Precedence, lowest first: the user's folder, the
@@ -71,6 +73,9 @@ func (w *WindowsPlatform) ListOpenCode(_ context.Context, repoRoots []string) ([
 // ReadOpenCode reads one product of the family on layout l. env is nil
 // outside tests.
 func ReadOpenCode(l agentdirs.Layout, home string, env agentdirs.Env, repoRoots []string, product string) platform.OpenCodeScan {
+	if product == agentdirs.OpenCode {
+		return readOpenCode2(l, home, env, repoRoots) // OpenCode 2.x (opencode2.go)
+	}
 	def, dir := openCodeDef, agentdirs.OpenCodeDir(home, env)
 	if product == agentdirs.KiloCode {
 		def, dir = kiloDef, agentdirs.KiloDir(home, env)
