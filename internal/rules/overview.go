@@ -1070,6 +1070,30 @@ func antigravityMode(v *agentView) string {
 	return agRequestReview
 }
 
+// antigravityModeBasis is where the CLI's level comes from: product_default
+// for the factory Auto (no agentMode written, 1.5.7 and later), configured
+// when the person wrote it (agentMode, toolPermission or a command(*)
+// allow). The mode that asks exists only when agentMode is written, so it
+// is configured too.
+func antigravityModeBasis(v *agentView) string {
+	for _, c := range v.inForce {
+		if c.Type == graph.CapPermissionMode && c.Basis == graph.BasisProductDefault {
+			return graph.BasisProductDefault
+		}
+	}
+	return graph.BasisConfigured
+}
+
+// capBasis is the basis of the in-force capability id, empty if none.
+func capBasis(v *agentView, id string) string {
+	for _, c := range v.inForce {
+		if c.ID == id {
+			return c.Basis
+		}
+	}
+	return ""
+}
+
 // antigravityMachine reports allowNonWorkspaceAccess: the read/write capability
 // reaches the whole machine (its product-default scope is machine, not workspace).
 func antigravityMachine(v *agentView) bool {
@@ -1168,7 +1192,13 @@ func (oi overviewInputs) antigravityWritesCell(v *agentView, level string, machi
 	if level == agAuto {
 		decider, assume = DeciderModel, []string{AssumeReviewerModelPermits}
 	}
-	cell := OverviewCell{Row: RowWritesFiles, Decider: decider, Scope: scope, Origin: OriginConfigured}
+	// The decider comes from the level; the whole machine from
+	// allowNonWorkspaceAccess, which the person writes.
+	basis := []string{antigravityModeBasis(v)}
+	if machine {
+		basis = append(basis, graph.BasisConfigured)
+	}
+	cell := OverviewCell{Row: RowWritesFiles, Decider: decider, Scope: scope, Origin: originOf(basis)}
 	cell.Data.Projects = intp(len(oi.in.RepoRoots))
 	cell.Data.Assumptions = sortedUnique(antigravityBaseAssumptions(assume...))
 	cell.Assumed = level == agAuto
@@ -1178,7 +1208,7 @@ func (oi overviewInputs) antigravityWritesCell(v *agentView, level string, machi
 }
 
 func (oi overviewInputs) antigravityRunsCell(v *agentView, level string) OverviewCell {
-	cell := OverviewCell{Row: RowRunsCommands, Scope: ScopeMachine, Origin: OriginConfigured}
+	cell := OverviewCell{Row: RowRunsCommands, Scope: ScopeMachine, Origin: originOf([]string{antigravityModeBasis(v)})}
 	assume := antigravityBaseAssumptions()
 	switch level {
 	case agAlwaysProceed:
@@ -1199,7 +1229,15 @@ func (oi overviewInputs) antigravityRunsCell(v *agentView, level string) Overvie
 }
 
 func (oi overviewInputs) antigravitySendsCell(v *agentView, level string) OverviewCell {
-	cell := OverviewCell{Row: RowSendsOut, Origin: OriginConfigured}
+	// Who decides sending out comes from the level; a way out also from the
+	// capability it goes through.
+	basis := []string{antigravityModeBasis(v)}
+	for _, w := range v.egress {
+		if b := capBasis(v, w.cap); b != "" {
+			basis = append(basis, b)
+		}
+	}
+	cell := OverviewCell{Row: RowSendsOut, Origin: originOf(basis)}
 	assume := antigravityBaseAssumptions()
 	if len(v.egress) > 0 {
 		cell.Decider, cell.Scope = DeciderNobody, ScopeAnyDestination
