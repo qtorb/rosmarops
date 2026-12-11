@@ -17,9 +17,9 @@ tasks:
       - go build -o {{.BINARY}}{{exeExt}} {{.CMD_PATH}}
 
   test:
-    desc: Run all tests
+    desc: Run all tests, without cached results, as CI does
     cmds:
-      - go test ./...
+      - go test -count=1 ./...
 
   vet:
     desc: Run go vet on all packages for Linux, Windows and macOS, as CI does
