@@ -2,6 +2,16 @@
 
 Thank you for helping. Read [ARCHITECTURE.md](ARCHITECTURE.md) first for the map of the code, and [docs/trust-model.md](docs/trust-model.md) for what the program promises.
 
+## Before a pull request
+
+Run one command from the repository root. It runs the main checks of CI: `go vet` and `staticcheck` for Linux, Windows and macOS, the `gofumpt` formatting check, the tests and the schema copies check:
+
+```bash
+task ci
+```
+
+It needs [Task](https://taskfile.dev) and the tools below. Without `task`, run the commands in «Build, test and check» one by one.
+
 ## Requirements
 
 - Go: the version in `go.mod` (`go 1.24`) is the minimum. CI builds with the version pinned in `.github/workflows/ci.yml`; use that one to get the same results.

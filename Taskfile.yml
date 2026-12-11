@@ -22,14 +22,16 @@ tasks:
       - go test ./...
 
   vet:
-    desc: Run go vet on all packages
+    desc: Run go vet on all packages for Linux, Windows and macOS, as CI does
     cmds:
-      - go vet ./...
+      - go vet ./... && GOOS=windows go vet ./... && GOOS=darwin go vet ./...
 
   fmt:
-    desc: Check formatting with gofumpt (exits non-zero if any file needs formatting)
+    desc: Check formatting with gofumpt (exits non-zero if any file needs formatting, as CI does)
     cmds:
-      - gofumpt -l -d .
+      # gofumpt -d alone exits 0 even when a file needs formatting, so the
+      # check is the one CI runs: fail when gofumpt -l lists any file.
+      - test -z "$(gofumpt -l .)" || (gofumpt -d . && exit 1)
 
   fmt-write:
     desc: Apply gofumpt formatting in-place
@@ -37,9 +39,9 @@ tasks:
       - gofumpt -w .
 
   lint:
-    desc: Run staticcheck on all packages
+    desc: Run staticcheck on all packages for Linux, Windows and macOS, as CI does
     cmds:
-      - staticcheck ./...
+      - staticcheck ./... && GOOS=windows staticcheck ./... && GOOS=darwin staticcheck ./...
 
   clean:
     desc: Remove build artifacts
