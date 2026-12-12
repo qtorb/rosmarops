@@ -21,6 +21,8 @@ Create `docs/release-notes/vX.Y.Z.md`. The file name is the tag, exactly. The wo
 5. `## Which file to download`, with every asset and who it is for (copy it from the last note and add any new asset).
 6. `---`, then the same note in Spanish. The Spanish part is written by the owner.
 
+If the version sends something new to the space (a new value or field in `space-view.v1`, such as the MCP category `home`, [ADR 0059](../decisions/0059-home-assistant-mcp.md)), deploy app.rosmarops.com with it first, and only then start the release: a program that sends what the space does not admit yet gets its packages rejected.
+
 Merge the note to `master` with the code it describes. Wait until `ci` (`.github/workflows/ci.yml`) is green on that commit.
 
 ## 3. Start the release

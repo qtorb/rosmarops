@@ -1928,7 +1928,8 @@
             "cloud_docs",
             "calendar",
             "issue_tracker",
-            "crm"
+            "crm",
+            "home"
           ]
         },
         "access": {

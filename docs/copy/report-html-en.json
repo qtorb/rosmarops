@@ -587,7 +587,7 @@
   "report.space_sent": "Sent to your space on {date}.",
   "space.change_fixed": "One issue was fixed since the last check.",
   "unknown.aux_model_permits": "Hermes Agent's smart mode: another AI model decides only on commands that match a dangerous pattern; other commands run without asking. RosmarOps assumes it lets them through.",
-  "unknown.mcp_exposed_entities_only": "This address reaches only the devices you exposed to voice assistants in {service}. Garage doors and gates are exposed unless you change it.",
+  "unknown.mcp_exposed_entities_only": "This address reaches only the devices you exposed to voice assistants in {service}. Garage doors are exposed unless you change it.",
   "unknown.hermes_backend_unknown": "Hermes Agent uses a terminal backend RosmarOps does not recognize ({backend}). RosmarOps treats it as running on your computer.",
   "unknown.remote_visibility_unknown": "Knows that a remote is declared, not whether it is public or whether these commits were pushed.",
   "html.agenthooks.title": "RosmarOps inside Claude Code",

@@ -899,7 +899,7 @@
   "unknown.auto_classifier_permits": "Depends on auto mode's classifier allowing the step. The classifier is a model, not a person, and RosmarOps cannot predict its decision.",
   "unknown.auto_mode_available": "Assumes auto mode is available to your account and model; if it is not, {agent} starts in manual mode.",
   "unknown.aux_model_permits": "Hermes Agent's smart mode: another AI model decides only on commands that match a dangerous pattern; other commands run without asking. RosmarOps assumes it lets them through.",
-  "unknown.mcp_exposed_entities_only": "This address reaches only the devices you exposed to voice assistants in {service}. Garage doors and gates are exposed unless you change it.",
+  "unknown.mcp_exposed_entities_only": "This address reaches only the devices you exposed to voice assistants in {service}. Garage doors are exposed unless you change it.",
   "unknown.bash_tool_available": "Assumes {agent} has its shell tool available in your sessions.",
   "unknown.code_launcher_rule": "Relies on a pre-approved rule that runs code, such as node -e or powershell -Command, which is as broad as an unrestricted shell.",
   "unknown.compat_cell_remote_unknown": "{agent} uses compatibility settings to decide whether it also loads Claude Code and Grok Build (ex Cursor) files. Some are not set in your file, and xAI can set them remotely; assumes they are on.",

@@ -2,14 +2,16 @@ package trust_test
 
 // Contract with the app (advisor, signed by Albert 17-11): the space-view
 // packages the program sends validate against the app's own copy of
-// space-view.v1 (testdata/app, from qtorb/rosmarops-app c411b3d). The test
+// space-view.v1 (testdata/app, from qtorb/rosmarops-app 89f5624, the change
+// that admits the service category home: qtorb/rosmarops-app#109). The test
 // fails if the program sends something the app does not admit. No network:
 // the copy is vendored.
 //
 // The packages exercise what the app must accept: the R2-todos computer at
 // factory; and R2-todos with Cursor and Grok Bot declared and Hermes Agent's
 // gateway on, which carries declared, orders, the always_on group and an
-// acts_without_you finding.
+// acts_without_you finding; and R2-todos with Home Assistant's MCP server in
+// Claude Code, which carries a service of the category home.
 
 import (
 	"encoding/json"
@@ -74,12 +76,23 @@ func TestAppSpaceViewContract(t *testing.T) {
 			in.Hermes.Configs[i].GatewayPlatforms = []platform.HermesPlatform{{Name: "telegram", Enabled: true, EnabledSet: true}}
 		}
 	}
+	// Home Assistant's own MCP server in Claude Code, as `claude mcp add
+	// --transport http` writes it: its services line carries the category
+	// home.
+	homeAssistant := func(in *pipeline.Input) {
+		in.MCP.Servers = append(in.MCP.Servers, platform.MCPServer{
+			Client: "claude-code", Name: "home-assistant", URL: "https://xxxx.ui.nabu.casa/api/mcp",
+			ConfigPath: fcHome + "/.claude.json", ConfigDir: fcClaudeDir, Pointer: "/mcpServers/home-assistant",
+			LoadsMCP: true, Scope: platform.MCPScopeUser,
+		})
+	}
 	cases := []struct {
 		name string
 		mod  func(*pipeline.Input)
 	}{
 		{"R2-todos at factory", nil},
 		{"R2-todos with Grok Build (ex Cursor) and Grok Bot declared and Hermes's gateway on", alwaysOn},
+		{"R2-todos with Home Assistant's MCP server in Claude Code", homeAssistant},
 	}
 	seen := map[string]bool{}
 	for _, c := range cases {
@@ -109,6 +122,9 @@ func TestAppSpaceViewContract(t *testing.T) {
 				Groups   []struct {
 					Group string `json:"group"`
 				} `json:"groups"`
+				Services []struct {
+					Category string `json:"category"`
+				} `json:"services"`
 			} `json:"agents"`
 			Findings []struct {
 				Rule string `json:"rule"`
@@ -129,6 +145,11 @@ func TestAppSpaceViewContract(t *testing.T) {
 					seen["always_on"] = true
 				}
 			}
+			for _, sv := range a.Services {
+				if sv.Category == "home" {
+					seen["home"] = true
+				}
+			}
 		}
 		for _, f := range doc.Findings {
 			if f.Rule == rules.RuleActsWithoutYou {
@@ -145,7 +166,7 @@ func TestAppSpaceViewContract(t *testing.T) {
 	if declaredAgents < 2 {
 		t.Errorf("the packages carry declared for %d agents, want Grok Build (ex Cursor) and Grok Bot (2)", declaredAgents)
 	}
-	for _, k := range []string{"orders", "always_on", "acts_without_you"} {
+	for _, k := range []string{"orders", "always_on", "acts_without_you", "home"} {
 		if !seen[k] {
 			t.Errorf("no package carries %s: the contract does not exercise it", k)
 		}

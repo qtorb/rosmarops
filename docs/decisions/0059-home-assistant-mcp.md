@@ -12,7 +12,7 @@ The catalog could only recognise a server by exact address, package, image or on
 
 ## Decision
 
-Signed by Albert on 2026-12-12 (CTO-86, points a to d; brief BV-377). The texts are proposed in English and wait for his signature, except the finding's title, which he signed.
+Signed by Albert on 2026-12-12 (CTO-86, points a to d; brief BV-377; the schemas and the texts the same day). The English texts are signed; the Spanish ones are his to write.
 
 - **A new way to recognise a catalog server: `url_signals`.** Each signal is a path condition (`path`, the whole path, or `path_prefix`, a folder and anything inside it) and, optionally, a host condition (`ports`, `hosts`, `host_suffixes`): the address must then have one of them. Any one signal is enough. It is read from the `url` field or from a URL argument of a local bridge (`mcp-remote`, `mcp-proxy`), as for the other ways. `LoadMCPCatalog` refuses a signal with no path or both, a path that is not absolute, a prefix that does not end in `/`, a port that is not a number, an upper-case host, or a suffix without its leading dot. The catalog's format change is part of the signature.
 - **Home Assistant is recognised by any of:**
@@ -30,4 +30,5 @@ Signed by Albert on 2026-12-12 (CTO-86, points a to d; brief BV-377). The texts 
 
 - RosmarOps only sees Home Assistant where the agent keeps its settings on the computer: Claude Code, Codex, OpenCode, Grok Build (ex Cursor) and the other agents it reads. The most common set-up, a connector in Claude or ChatGPT, stays invisible, and the help says so.
 - `MCPCatalogVersion` becomes `2026-12-12`. The existing entries are recognised exactly as before, Shopify Checkout's path suffix included.
-- **Pending a decision:** the category is an enum in `report.v2` (`agents_overview.services[].category`) and in `space-view.v1`, which the space also validates. Without `home` in both, a review that finds Home Assistant would write no report. That schema change is not part of the signature above.
+- **Schemas:** `home` is added to the category enum of `report.v2` (`agents_overview.services[].category`) and of `space-view.v1` (`services[].category`), and to the app's copy of `space-view.v1`. The change is additive and neither schema's version changes (signed by Albert on 2026-12-12). `tests/trust/app_contract_test.go` sends a package with Home Assistant to the app's copy.
+- **Deployment order:** the space (app.rosmarops.com) is deployed with `home` before the program version that emits it is published. A program that emits `home` before the space admits it sends packages the space rejects. See [the release how-to](../how-to/release.md).
