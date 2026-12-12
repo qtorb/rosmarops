@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -22,6 +23,11 @@ import (
 func TestNoIdentityInShareImage(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds and runs the binary")
+	}
+	if runtime.GOOS == "windows" {
+		// buildBinary and sandboxEnv serve Unix-like hosts, as for the other
+		// black-box runs; Linux and macOS run this test.
+		t.Skip("black-box run is implemented for Unix-like hosts")
 	}
 	root := t.TempDir()
 	home := filepath.Join(root, "home")
