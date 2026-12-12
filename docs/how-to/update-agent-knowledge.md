@@ -93,7 +93,8 @@ When an agent's own setting removes one of its product defaults (Codex's read-on
 
 ## Steps to change the MCP catalog
 
-1. Edit `internal/knowledge/mcp_catalog.json`. Each entry needs `id`, `service`, `category`, `verified`, and at least one way to recognise it: `remote_urls`, `packages`, `images` or `url_suffix`.
+1. Edit `internal/knowledge/mcp_catalog.json`. Each entry needs `id`, `service`, `category`, `verified`, and at least one way to recognise it: `remote_urls`, `packages`, `images`, `url_suffix` or `url_signals`.
+   - `url_signals` is for a service people host themselves, whose address cannot be listed. Each signal has exactly one of `path` (the whole path) or `path_prefix` (a folder, ending in `/`: it matches the folder and anything inside it), and may add `ports`, `hosts` or `host_suffixes` (lowercase, a suffix starting with a dot): then the address must also have one of them. Any one signal is enough. `limited: "exposed_only"` marks an address that reaches only what the person exposed; the finding still shows, with that in its evidence. `LoadMCPCatalog` refuses a signal that could match more than intended. See [ADR 0059](../decisions/0059-home-assistant-mcp.md).
 2. `category` is one of `AllMCPCategories` in `internal/knowledge/mcp_catalog.go`. A new category needs its `category.<code>` text (see [change-a-text.md](change-a-text.md)).
 3. Set `version` in the file and `MCPCatalogVersion` in `mcp_catalog.go` to the same date.
 

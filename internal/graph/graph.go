@@ -295,6 +295,10 @@ type ExternalActionMatch struct {
 	Category string // money, infrastructure, …
 	Writes   bool   // the catalog says the server writes
 	ReadOnly bool   // --read-only, read_only=true, /readonly or DISALLOW_WRITES
+	// Limited is the catalog's «limited» value of the URL signal that
+	// matched (knowledge.LimitedExposedOnly), "" when the address reaches
+	// the whole service.
+	Limited string
 }
 
 // Edge is any graph edge.

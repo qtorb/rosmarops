@@ -137,6 +137,9 @@ func mcpFinding(in Input, client, server graph.Node, edge graph.Edge, disp, scop
 		confidence = ConfidenceMedium
 		assumptions = mcpModelAssumptions(client.Platform, v)
 	}
+	if ea.Limited == knowledge.LimitedExposedOnly {
+		assumptions = append(assumptions, AssumeMCPExposedOnly)
+	}
 	locations := mcpLocations(edge, server)
 	f := Finding{
 		ID:          findingID(RuleMCPExternalAction, client.ID, server.ID),

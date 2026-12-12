@@ -1,6 +1,8 @@
 package graph_test
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/qtorb/rosmarops/internal/graph"
@@ -99,5 +101,92 @@ func TestCrossMCPCatalog_ReadOnly(t *testing.T) {
 		if !ea.ReadOnly {
 			t.Errorf("%s: read_only=false, want true (%+v)", name, ea)
 		}
+	}
+}
+
+// Home Assistant's own MCP server is self-hosted: it is recognised by its
+// path, with a Home Assistant host for the bare /api/mcp, and never by
+// /api/mcp alone on another host (Microsoft Learn, a Vercel template, a
+// person's own proxy).
+func TestCrossMCPCatalog_HomeAssistant(t *testing.T) {
+	servers := []platform.MCPServer{
+		cc("local", "", "http://homeassistant.local:8123/api/mcp", nil),
+		cc("nabu", "", "https://xxxx.ui.nabu.casa/api/mcp", nil),
+		cc("assist", "", "https://casa.example.org/api/mcp/assist", nil),
+		cc("sse", "", "http://192.168.1.10:8123/mcp_server/sse", nil),
+		cc("msg", "", "http://192.168.1.10/mcp_server/messages/01ABC", nil),
+		cc("all", "", "https://casa.example.org/api/mcp/homeassistant", nil),
+		cc("knx", "", "http://10.0.0.2:8123/api/mcp/knx", nil),
+		cc("wrapped", "npx", "", []string{"-y", "mcp-remote", "https://xxxx.ui.nabu.casa/api/mcp/"}),
+		cc("learn", "", "https://learn.microsoft.com/api/mcp", nil),
+		cc("vercel", "", "https://mi-app.vercel.app/api/mcp", nil),
+		cc("proxy", "", "https://casa.example.org/api/mcp", nil),
+		cc("lookalike", "", "https://evil-ui.nabu.casa.example.com/api/mcp", nil),
+		cc("nabu-root", "", "https://ui.nabu.casa/api/mcp", nil),
+		cc("mcpx", "", "http://homeassistant.local:8123/api/mcpx", nil),
+		cc("assistx", "", "https://casa.example.org/api/mcp/assistant", nil),
+	}
+	got := crossed(t, servers)
+	for _, name := range []string{"local", "nabu", "assist", "sse", "msg", "all", "knx", "wrapped"} {
+		ea := got[name]
+		if ea == nil {
+			t.Errorf("%s: not recognised as Home Assistant", name)
+			continue
+		}
+		if ea.ID != "home_assistant" || ea.Service != "Home Assistant" || ea.Category != "home" || !ea.Writes || ea.ReadOnly {
+			t.Errorf("%s: %+v", name, ea)
+		}
+		// Only the Assist address reaches just the exposed entities.
+		if want := map[bool]string{true: "exposed_only"}[name == "assist"]; ea.Limited != want {
+			t.Errorf("%s: limited %q, want %q", name, ea.Limited, want)
+		}
+	}
+	for _, name := range []string{"learn", "vercel", "proxy", "lookalike", "nabu-root", "mcpx", "assistx"} {
+		if got[name] != nil {
+			t.Errorf("%s: recognised as %+v, want nothing", name, got[name])
+		}
+	}
+}
+
+// The Assist address on a Home Assistant host meets two signals: the broad
+// one (/api/mcp/ on port 8123) and the narrow one (/api/mcp/assist); the
+// narrow one's limit wins.
+func TestCrossMCPCatalog_HomeAssistantAssistOnLocalHost(t *testing.T) {
+	got := crossed(t, []platform.MCPServer{cc("a", "", "http://homeassistant.local:8123/api/mcp/assist", nil)})
+	if ea := got["a"]; ea == nil || ea.Limited != "exposed_only" {
+		t.Fatalf("got %+v, want home_assistant limited to exposed_only", ea)
+	}
+}
+
+// The full Home Assistant address never reaches the graph: the catalog match
+// is in memory only, and an address is kept, as for every remote MCP server,
+// only as its origin (by the destinations pass, not exercised here).
+func TestCrossMCPCatalog_HomeAssistantOnlyOrigin(t *testing.T) {
+	servers := []platform.MCPServer{
+		cc("ha", "", "https://xxxx.ui.nabu.casa/api/mcp/assist?token=abc", nil),
+		cc("ha2", "npx", "", []string{"mcp-remote", "http://homeassistant.local:8123/mcp_server/sse"}),
+	}
+	f := graph.FromMCP(nil, servers, scanTime)
+	g := graph.Build(f, graph.Provenance{EngineVersion: "t", RulesVersion: "0", KnowledgeVersion: "k", HostID: "host_x"}, scanTime)
+	graph.CrossMCPCatalog(&g, servers, catalogForTest(t), scanTime)
+	raw, err := json.Marshal(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := string(raw)
+	for _, leak := range []string{"/api/mcp", "/mcp_server", "assist", "token=abc", "home_assistant"} {
+		if strings.Contains(out, leak) {
+			t.Errorf("graph holds %q", leak)
+		}
+	}
+	// Not vacuous: both servers were recognised.
+	n := 0
+	for _, node := range g.Nodes {
+		if node.ExternalAction != nil && node.ExternalAction.ID == "home_assistant" {
+			n++
+		}
+	}
+	if n != 2 {
+		t.Errorf("%d servers recognised, want 2", n)
 	}
 }
