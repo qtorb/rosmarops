@@ -242,6 +242,11 @@ func (c htmlCtx) renderR3Result(iss []issue) {
 	}
 	text = strings.Replace(html.EscapeString(text), mark, "<b>"+html.EscapeString(c.agentName(m.AgentID))+"</b>", 1)
 	c.w(`<p class="r3-text">%s</p></div>`, text)
+	// The score image the run writes next to this page, for the person to
+	// post if they want; the program sends nothing.
+	if name := ShareFileName(c.cat.Lang()); c.exists != nil && c.exists(name) {
+		c.w(`<p class="r3-note"><a href="%s">%s</a></p>`, html.EscapeString(name), c.t("share.link", nil))
+	}
 	c.renderR3Start(iss)
 	c.renderR3Done(m)
 	if len(c.v.Dismissed) > 0 { // the score leaves out what the person dismissed

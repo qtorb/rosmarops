@@ -112,6 +112,8 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 ## Reports and integrity
 
+**Score image.** `rosmarops-score.<lang>.svg`, written next to the report when the review has a score, for the person to post if they want: the score, the class, the status, the version, the date and rosmarops.com, and nothing read from the computer. The report links it as «Share your score». See [the decision](decisions/0058-share-your-score-image.md) and [how to share it](how-to/share-your-score.md).
+
 **Reports folder.** Where each review writes its pages (`report.html` and one per language) and, in `data/`, everything else it keeps. `~/.rosmarops/reports/` on Windows and macOS, `~/RosmarOps/` on Linux, where a browser installed as a snap cannot open a hidden folder; `report_directory` in the configuration sets another. See [the decision](decisions/0019-linux-reports-findings-hint-problem-fields.md).
 
 **Journey test.** A run of a candidate RosmarOps as a person would, through a terminal with planned answers, on a test computer: R1 the first time, R2 an update from the last published version, R3 a computer with 60 projects. They run before a release is published. Not the same R2 as the factory scores' reference computer (`TestR2FactoryScores`). See [the how-to](how-to/journeys.md).
