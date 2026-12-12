@@ -118,7 +118,7 @@ The entry point is `cmd/rosmarops`. Data flows from the readers to the engine to
 - `internal/spacenet`: the only package that uses the network: HTTPS to `app.rosmarops.com`, only with permission.
 - `internal/results`: the sealed results package for the space.
 - `internal/kit`: the user's kit key, its file format and its storage on each computer.
-- `internal/agenthooks`: RosmarOps inside Claude Code: the session check and the status line.
+- `internal/agenthooks`: RosmarOps inside Claude Code: the session check and the status line. RosmarOps's own Claude Code plugin is recognised in `adapters/windows/ownplugin.go`, by metadata only: its hook, no `bin/`, MCP or LSP file, no `agents/`, `commands/` or `monitors/`, and a `skills/` with only its two text skills, `rosmarops` and `audit-my-agents` ([ADR 0057](docs/decisions/0057-audit-my-agents-skill.md), [how to change the plugin](docs/how-to/change-the-claude-code-plugin.md)).
 - `internal/notify`: the Windows notification after a scheduled review.
 - `internal/problems`: the local problem notebook and the problem report.
 - `internal/usage`: the usage statistics summary (`usage.v1`): `Build` keeps only fixed values and closed lists, and the result is checked against the schema before it is sent. See [docs/usage-statistics.md](docs/usage-statistics.md).
