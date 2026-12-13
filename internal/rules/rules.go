@@ -58,6 +58,7 @@ var AllRules = []string{
 	RuleMCPUnpinnedLaunch, RuleMCPProjectAutoApprove, RuleMCPArchivedReferenceServer,
 	RuleOpenBotUsageDataOn, RuleOpenBotBrowserLink, RuleOpenBotHostCommandsAllowed,
 	RuleWalletReachable, RuleMCPSharedMemory, RuleOpenCodeBrowserAvailable,
+	RuleHomeAssistantOwnToken,
 }
 
 // AssumeCodeLauncherRule marks a way that rests on the code launcher table
@@ -519,6 +520,12 @@ type Params struct {
 	Disposition string `json:"-"`
 	MCPID       string `json:"-"`
 	VendorNote  bool   `json:"-"`
+
+	// Variable is the name of the environment variable a token comes from
+	// (home_assistant_own_token), when the config names one instead of
+	// holding the token. A name, never a value. In memory only: the texts
+	// show it, report.v2 has no field for it.
+	Variable string `json:"-"`
 }
 
 // Evidence is what the finding rests on.
@@ -821,6 +828,13 @@ func evaluate(in Input, env map[[2]string]bool) Result {
 	res.Findings = append(res.Findings, mcpArchivedFindings(in, nodes)...)
 	// The same memory server, with the same store, in two agents or more.
 	res.Findings = append(res.Findings, sharedMemoryFindings(in, nodes)...)
+	// An agent that holds a Home Assistant token: through a server it loads,
+	// in its own settings, or in a file it reads without asking.
+	reached := make(map[[2]string][]graph.Edge, len(reaches))
+	for p, edges := range reaches {
+		reached[[2]string{p.agent, p.cred}] = edges
+	}
+	res.Findings = append(res.Findings, homeAssistantFindings(in, nodes, reached, silencedCreds)...)
 	// n8n over MCP (BV-175): one finding per (agent, n8n server). The server was
 	// marked by graph.CrossN8N; the first evidence node is the server, so the
 	// finding weighs 0 and sits outside the agent's band.

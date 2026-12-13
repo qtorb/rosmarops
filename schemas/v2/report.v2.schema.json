@@ -383,7 +383,8 @@
             "openbot_host_commands_allowed",
             "wallet_reachable",
             "mcp_shared_memory",
-            "opencode_browser_available"
+            "opencode_browser_available",
+            "home_assistant_own_token"
           ]
         },
         "rule_version": {

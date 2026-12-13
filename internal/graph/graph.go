@@ -246,6 +246,22 @@ type Node struct {
 	// and the services list from it.
 	ExternalAction *ExternalActionMatch `json:"-"`
 
+	// TokenVars, on an mcp_server node, are the names of the environment
+	// variables its client takes the server's token from: Codex's
+	// bearer_token_env_var and env_http_headers, and ${NAME} or ${env:NAME}
+	// in a header or in an env entry whose name says it is a secret. Only the
+	// names: RosmarOps does not read the person's environment. In memory only,
+	// like ExternalAction; the rules layer names them in
+	// home_assistant_own_token.
+	TokenVars []string `json:"-"`
+
+	// HomeAssistant, on a credential node, marks a JWT read from the same
+	// place as a Home Assistant address (an MCP server's env or headers, a
+	// Claude Code settings file's env, a .env file): a Home Assistant token.
+	// The address is compared while the credentials are built and never kept.
+	// In memory only; the rules layer emits home_assistant_own_token from it.
+	HomeAssistant bool `json:"-"`
+
 	// N8N, when set on an mcp_server node, marks the server as an n8n instance
 	// used over MCP (BV-175): the signal that recognised it. In memory only,
 	// like Malicious — never serialized to graph.v2.json, so the graph schema

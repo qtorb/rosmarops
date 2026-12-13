@@ -276,10 +276,10 @@ func TestMCPSupplyWeights(t *testing.T) {
 
 // An archived reference server weighs as an unpinned launch, with the same
 // radius rule, and the index stayed at version 7 for it (version 8 is
-// wallet_reachable, version 9 mcp_shared_memory).
+// wallet_reachable, version 9 mcp_shared_memory, version 10 home_assistant_own_token).
 func TestMCPArchivedWeights(t *testing.T) {
-	if Version != 9 {
-		t.Errorf("index version %d, want 9", Version)
+	if Version != 10 {
+		t.Errorf("index version %d, want 10", Version)
 	}
 	for _, r := range []string{rules.RadiusAnyProject, rules.RadiusSameProject} {
 		archived := rules.Finding{Rule: rules.RuleMCPArchivedReferenceServer, Severity: rules.SeverityYellow, Radius: r}
@@ -340,5 +340,24 @@ func TestSharedMemoryWeights(t *testing.T) {
 	byAgent, _ := groupFindings([]rules.Finding{f})
 	if len(byAgent["agent_a"]) != 1 || len(byAgent["agent_b"]) != 1 || len(byAgent["agent_mcp_x"]) != 0 {
 		t.Errorf("by agent %v", byAgent)
+	}
+}
+
+// home_assistant_own_token weighs 10, as wallet_reachable, from index version
+// 10 and nothing before, and counts with the keys.
+func TestHomeAssistantOwnTokenWeights(t *testing.T) {
+	f := rules.Finding{
+		ID: "f_ha", Rule: rules.RuleHomeAssistantOwnToken, Severity: rules.SeverityRed,
+		Params:   rules.Params{Agent: "A", Service: "Home Assistant", Count: 1},
+		Evidence: rules.Evidence{Nodes: []string{"agent_a", "cred_x"}},
+	}
+	if got := weightIn(10, f); got != 10 {
+		t.Errorf("version 10: %v, want 10", got)
+	}
+	if got := weightIn(9, f); got != 0 {
+		t.Errorf("version 9: %v, want 0", got)
+	}
+	if GroupOf(rules.RuleHomeAssistantOwnToken) != GroupKeys {
+		t.Error("group")
 	}
 }

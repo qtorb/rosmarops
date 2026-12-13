@@ -58,10 +58,14 @@ func IsOpenBotRule(r string) bool {
 // parameters.
 func IsOpenCodeBrowserRule(r string) bool { return r == rules.RuleOpenCodeBrowserAvailable }
 
+// IsHomeAssistantTokenRule reports home_assistant_own_token: one signed
+// sentence, a «What it means» line and a step of its own.
+func IsHomeAssistantTokenRule(r string) bool { return r == rules.RuleHomeAssistantOwnToken }
+
 // IsSentenceRule reports the rules whose one signed sentence is their title
 // everywhere: the orchestrator, the subagent, the MCP and OpenBot's rules.
 func IsSentenceRule(r string) bool {
-	return IsOrchestratorRule(r) || IsSubagentRule(r) || IsMCPSupplyRule(r) || IsOpenBotRule(r) || r == rules.RuleMCPSharedMemory || IsOpenCodeBrowserRule(r)
+	return IsOrchestratorRule(r) || IsSubagentRule(r) || IsMCPSupplyRule(r) || IsOpenBotRule(r) || r == rules.RuleMCPSharedMemory || IsOpenCodeBrowserRule(r) || IsHomeAssistantTokenRule(r)
 }
 
 // memoryServerNames are the display names of the memory servers of the
@@ -149,6 +153,11 @@ func orchestratorParams(f rules.Finding) map[string]string {
 	if IsOpenCodeBrowserRule(f.Rule) {
 		return map[string]string{"agent": f.Params.Agent}
 	}
+	if IsHomeAssistantTokenRule(f.Rule) {
+		// {variable} is a variable name read from a configuration file:
+		// sanitized. The token's value never reaches the finding.
+		return map[string]string{"agent": f.Params.Agent, "variable": untrusted.PlainText(f.Params.Variable)}
+	}
 	if IsOpenBotRule(f.Rule) {
 		// {browser} is one of three fixed names, carried in target_agent.
 		return map[string]string{"agent": f.Params.Agent, "browser": f.Params.TargetAgent, "count": strconv.Itoa(f.Params.Count)}
@@ -189,6 +198,7 @@ var orchestratorFixKeys = []string{
 	"html.fix." + rules.RuleWalletReachable,
 	"html.fix." + rules.RuleMCPSharedMemory,
 	"html.fix." + rules.RuleOpenCodeBrowserAvailable,
+	"html.fix." + rules.RuleHomeAssistantOwnToken,
 }
 
 // paseoListenFixKey is Paseo's step for orchestrator_network_listen: its key

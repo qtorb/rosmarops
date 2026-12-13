@@ -187,21 +187,22 @@ func CodexMCPServers(scan platform.CodexScan) []platform.MCPServer {
 				transport = "http"
 			}
 			out = append(out, platform.MCPServer{
-				Client:     knowledge.CodexProduct,
-				URL:        s.URL,
-				Transport:  transport,
-				Name:       s.ID,
-				Command:    s.Command,
-				Args:       s.Args,
-				EnvKeys:    s.EnvKeys,
-				Env:        s.Env,
-				Headers:    s.Headers,
-				ConfigPath: l.Path,
-				ConfigDir:  scan.ConfigDir,
-				Pointer:    "/mcp_servers/" + s.ID,
-				LoadsMCP:   true,
-				Scope:      scope,
-				ScopePath:  l.Root,
+				Client:       knowledge.CodexProduct,
+				URL:          s.URL,
+				TokenEnvVars: s.TokenEnvVars,
+				Transport:    transport,
+				Name:         s.ID,
+				Command:      s.Command,
+				Args:         s.Args,
+				EnvKeys:      s.EnvKeys,
+				Env:          s.Env,
+				Headers:      s.Headers,
+				ConfigPath:   l.Path,
+				ConfigDir:    scan.ConfigDir,
+				Pointer:      "/mcp_servers/" + s.ID,
+				LoadsMCP:     true,
+				Scope:        scope,
+				ScopePath:    l.Root,
 			})
 		}
 	}

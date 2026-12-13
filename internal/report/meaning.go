@@ -52,6 +52,12 @@ func meaningKey(f rules.Finding) string {
 		if graph.MemoryServerRemote[f.Params.Service] {
 			key += ".remote"
 		}
+	case rules.RuleHomeAssistantOwnToken:
+		// A token read through a variable: the name is known, the value is
+		// not read.
+		if f.Params.Variable != "" {
+			key += ".variable"
+		}
 	case rules.RuleMCPProjectAutoApprove:
 		// A project or local settings file applies in its own project only.
 		if f.Radius == rules.RadiusSameProject {
@@ -86,6 +92,7 @@ var MeaningKeys = []string{
 	"html.meaning.mcp_archived_reference_server",
 	"html.meaning.openbot_usage_data_on", "html.meaning.openbot_browser_link", "html.meaning.openbot_host_commands_allowed",
 	"html.meaning.opencode_browser_available",
+	"html.meaning.home_assistant_own_token", "html.meaning.home_assistant_own_token.variable",
 	"html.meaning.wallet_reachable",
 	"html.meaning.mcp_shared_memory", "html.meaning.mcp_shared_memory.remote",
 }

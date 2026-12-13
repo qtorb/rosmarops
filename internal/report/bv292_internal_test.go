@@ -14,6 +14,7 @@ func TestRuleFamilies(t *testing.T) {
 	want := map[string]string{
 		rules.RuleCredReadAndSend: familyKey, rules.RuleCredReadable: familyKey, rules.RuleCredInGit: familyKey, rules.RuleN8NKeyWithData: familyKey,
 		rules.RuleWalletReachable:            familyKey,
+		rules.RuleHomeAssistantOwnToken:      familyKey,
 		rules.RuleForeignAgentConfigWritable: familyBetween, rules.RuleForeignAgentInstructionsWritable: familyBetween,
 		rules.RuleOwnInstructionsWritable: familyAgent, rules.RuleOwnConfigWritable: familyAgent, rules.RuleActsWithoutYou: familyAgent,
 		rules.RuleMCPExternalAction: familyMCP, rules.RuleMCPUnpinnedLaunch: familyMCP, rules.RuleMCPProjectAutoApprove: familyMCP, rules.RuleN8NMCPBridge: familyMCP,

@@ -186,6 +186,13 @@ type MCPServer struct {
 	// host and non-default port) and a salted hash reach the graph.
 	URL string
 
+	// TokenEnvVars are the names of the environment variables the client
+	// takes the server's token from, when its config names them instead of
+	// holding the token (Codex's bearer_token_env_var and env_http_headers).
+	// Only the names, never a value: RosmarOps does not read the person's
+	// environment.
+	TokenEnvVars []string
+
 	// CommandFileDigest is the SHA-256 (lowercase hex) of the local program a
 	// stdio server runs — its command when that is a file path, else the first
 	// argument that is a file path — when the file exists and is at most 2 MB
@@ -1166,6 +1173,11 @@ type CodexMCPServer struct {
 	Env        []EnvVar // values wrapped as SecretValue
 	HeaderKeys []string // http_headers names only
 	Headers    []EnvVar // http_headers values wrapped as SecretValue
+	// TokenEnvVars are the names of the environment variables Codex takes a
+	// remote server's token from: bearer_token_env_var and the values of
+	// env_http_headers. Only the names: RosmarOps does not read the
+	// environment.
+	TokenEnvVars []string
 	// URL is the url of a streamable HTTP server, in clear and only in
 	// memory, like MCPServer.URL. Codex treats an entry with a command as a
 	// stdio server and refuses one that also sets url, so URL is read only

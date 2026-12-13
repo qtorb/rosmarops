@@ -322,6 +322,7 @@ func codexMCPServers(m tomlsubset.Map) []platform.CodexMCPServer {
 		s.Args = tomlStringArray(sm, "args")
 		if s.Command == "" {
 			s.URL, _ = tomlString(sm, "url")
+			s.TokenEnvVars = codexTokenEnvVars(sm)
 		}
 		s.EnvKeys, s.Env = tomlSecretTable(sm, "env")
 		s.HeaderKeys, s.Headers = tomlSecretTable(sm, "http_headers")
@@ -330,6 +331,25 @@ func codexMCPServers(m tomlsubset.Map) []platform.CodexMCPServer {
 		}
 		out = append(out, s)
 	}
+	return out
+}
+
+// codexTokenEnvVars are the names of the variables a remote server's token
+// comes from: bearer_token_env_var and the values of env_http_headers (header
+// → variable name). Only names: the variables themselves are not read.
+func codexTokenEnvVars(sm tomlsubset.Map) []string {
+	var out []string
+	if name, ok := tomlString(sm, "bearer_token_env_var"); ok && strings.TrimSpace(name) != "" {
+		out = append(out, strings.TrimSpace(name))
+	}
+	if hm, ok := sm["env_http_headers"].(tomlsubset.Map); ok {
+		for _, v := range hm {
+			if name, ok := v.(string); ok && strings.TrimSpace(name) != "" {
+				out = append(out, strings.TrimSpace(name))
+			}
+		}
+	}
+	sort.Strings(out)
 	return out
 }
 
