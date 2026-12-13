@@ -19,7 +19,7 @@ Decided by Albert (BV-378).
 - RosmarOps reads `url` of an entry without a `command`, and only then. It goes to the shared MCP pipeline as the server's address with the `http` transport, as for Claude Code and Cursor. The address is kept in memory only: the graph gets the origin (scheme, host and a non-default port) and a salted `destination_ref`, never the path, the query or the address in full.
 - An entry with a `command` is read as before: its transport stays empty and its `url`, which Codex refuses, is not read. A local bridge (`npx mcp-remote <url>`) keeps its address in `args`, as before.
 - `http_headers` values are, as before, credentials the server receives, by fingerprint only.
-- `bearer_token_env_var` and `env_http_headers` are not read for now. They only name environment variables, and RosmarOps does not read the person's environment, so there is no value to fingerprint and no credential to draw. Showing «this server receives the variable X» would need a credential without a fingerprint, which the graph does not have; that is a schema decision.
+- `bearer_token_env_var` and `env_http_headers` add no credential (Albert, 13-12, with no schema change). They only name environment variables, and RosmarOps does not read the person's environment, so there is no value to fingerprint. Showing «this server receives the variable X» would need a credential without a fingerprint, which graph.v2 does not have. A `Bearer ${TOKEN}` header in Claude Code is skipped the same way.
 - `bearer_token` is not read: Codex refuses it.
 
 ## Consequences
