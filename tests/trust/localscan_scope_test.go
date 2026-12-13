@@ -28,7 +28,11 @@ package trust_test
 //     the network as theirs;
 //   - anything is written outside ~/.rosmarops/home.
 //
-// Without unshare, ip, strace or script, or where the system does not allow
+// Each run also has its own mount namespace with its own /etc/resolv.conf, a
+// home one or a company one, so the organisation question is asked because
+// of the case and never because of the host's DNS suffix.
+//
+// Without unshare, ip, strace, script or mount, or where the system does not allow
 // an unprivileged network namespace, it is skipped, unless
 // ROSMAROPS_REQUIRE_NETNS=1 (set in CI), where it fails.
 
@@ -47,6 +51,9 @@ import (
 
 const scopeScript = `set -e
 W=$1
+# The organisation check reads /etc/resolv.conf: each case brings its own,
+# so the host's DNS suffix (a cloud runner's is a company's) never decides.
+mount --bind "$W/resolv.conf" /etc/resolv.conf
 ip link set lo up
 ip link add v0 type veth peer name v1
 ip link set v0 up
@@ -83,12 +90,12 @@ func scopeTools(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("the network namespace check runs on Linux")
 	}
-	for _, tool := range []string{"unshare", "ip", "strace", "script"} {
+	for _, tool := range []string{"unshare", "ip", "strace", "script", "mount"} {
 		if _, err := exec.LookPath(tool); err != nil {
 			fail("%s not available: local network scan check not executed", tool)
 		}
 	}
-	if out, err := exec.Command("unshare", "-rn", "true").CombinedOutput(); err != nil {
+	if out, err := exec.Command("unshare", "-rnm", "true").CombinedOutput(); err != nil {
 		fail("no unprivileged network namespace here (%v: %s): local network scan check not executed", err, out)
 	}
 }
@@ -108,7 +115,14 @@ type scopeEvent struct {
 	line string
 }
 
-func runScope(t *testing.T, bin, responder, answers string) scopeRun {
+// Two resolv.conf files: a home router's suffix, and a company's, which
+// makes the computer look like an organisation's.
+const (
+	homeResolv    = "nameserver 10.77.0.1\nsearch lan\n"
+	companyResolv = "nameserver 10.77.0.1\nsearch corp.example.com\n"
+)
+
+func runScope(t *testing.T, bin, responder, answers, resolv string) scopeRun {
 	t.Helper()
 	dir := t.TempDir()
 	mustMkdir(t, filepath.Join(dir, "home"))
@@ -118,8 +132,9 @@ func runScope(t *testing.T, bin, responder, answers string) scopeRun {
 		}
 	}
 	mustWrite(t, filepath.Join(dir, "answers"), answers)
+	mustWrite(t, filepath.Join(dir, "resolv.conf"), resolv)
 	mustWrite(t, filepath.Join(dir, "run.sh"), scopeScript)
-	cmd := exec.Command("unshare", "-rn", "sh", filepath.Join(dir, "run.sh"), dir)
+	cmd := exec.Command("unshare", "-rnm", "sh", filepath.Join(dir, "run.sh"), dir)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		log, _ := os.ReadFile(filepath.Join(dir, "responder.log"))
 		t.Fatalf("namespace run: %v\n%s\nresponder:\n%s", err, out, log)
@@ -185,7 +200,10 @@ func TestLocalscanScope(t *testing.T) {
 	}
 
 	t.Run("the person says yes", func(t *testing.T) {
-		r := runScope(t, bin, responder, "y\ny\n")
+		r := runScope(t, bin, responder, "y\ny\n", homeResolv)
+		if strings.Contains(r.out, "belongs to an organisation") {
+			t.Errorf("a home DNS suffix must not ask the organisation question:\n%s", r.out)
+		}
 		var sends []float64
 		multicast := 0
 		for _, e := range r.events {
@@ -265,13 +283,21 @@ func TestLocalscanScope(t *testing.T) {
 		t.Logf("sends at %v (%d), %d s", relative(sends), len(sends), r.seconds)
 	})
 
-	for name, answers := range map[string]string{
-		"the person says no":                      "n\n",
-		"the person does not confirm the network": "y\nn\n",
-		"nobody answers":                          "",
+	t.Run("an organisation's computer, the person has permission", func(t *testing.T) {
+		r := runScope(t, bin, responder, "y\ny\ny\n", companyResolv)
+		if !strings.Contains(r.out, "belongs to an organisation") || !strings.Contains(r.out, "Devices found: 12") {
+			t.Errorf("output:\n%s", r.out)
+		}
+	})
+
+	for name, c := range map[string]struct{ answers, resolv string }{
+		"the person says no":                        {"n\n", homeResolv},
+		"the person does not confirm the network":   {"y\nn\n", homeResolv},
+		"nobody answers":                            {"", homeResolv},
+		"an organisation's computer, no permission": {"y\ny\nn\n", companyResolv},
 	} {
 		t.Run(name, func(t *testing.T) {
-			r := runScope(t, bin, responder, answers)
+			r := runScope(t, bin, responder, c.answers, c.resolv)
 			for _, e := range r.events {
 				if strings.Contains(e.line, "AF_INET") && !strings.Contains(e.line, "AF_NETLINK") {
 					t.Errorf("network activity without a yes: %s", e.line)
