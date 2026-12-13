@@ -144,6 +144,12 @@ var staticKeys = []string{
 	"usage.window.yes", "usage.window.no", "usage.window.thanks", "usage.window.ok",
 	// BV-271: the team mark (rosmarops usage team on|off)
 	"console.usage_team_on", "console.usage_team_off",
+	// The local network scan (rosmarops network scan, cmd/rosmarops).
+	"network.scan.ask", "network.scan.declined", "network.no_console", "network.unsupported",
+	"network.no_network", "network.public", "network.confirm.own", "network.confirm.organisation",
+	"network.confirm.declined", "network.maker_unknown", "network.scan.running", "network.scan.failed",
+	"network.result.count", "network.result.incomplete", "network.result.silent", "network.result.saved",
+	"network.device.new", "network.device.router", "network.device.private_address",
 }
 
 // mcpExternalKeys are the catalog codes of mcp_external_action (BV-117/

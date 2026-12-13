@@ -1,0 +1,46 @@
+# 0064. Local network scan, only when the person asks
+
+Date: 2026-12-13
+
+## Context
+
+People who build with AI agents often run them on a home network shared with printers, TVs, cameras and other people's devices. RosmarOps maps what the agents on this computer can reach; it did not know what else was on the network around it. A list of the devices there, with which ones are new since last time, is the first piece of that picture.
+
+Until now only `internal/spacenet` could open a socket, and only to `app.rosmarops.com`. Asking the devices of a network what they are called needs a second, narrower allowance. The owner signed it on 13-12-2026 (text F1 of the design `docs/research/2026-12-13-cto-88-rosmarops-home-diseno.md` in the internal repository, and its three addenda). The invariant itself is written in CLAUDE.md in the same release.
+
+## Decision
+
+Signed by Albert on 13-12-2026. Built in BV-385.
+
+**What is sent, and only from `internal/localscan`:**
+
+- The neighbour table and the default route are read from the system, which sends nothing: `/proc/net/arp` and `/proc/net/route` on Linux, `GetIpNetTable` and `GetIpForwardTable` on Windows.
+- One mDNS query to 224.0.0.251:5353 (one message asking for the list of service types and 17 common ones), and one SSDP search to 239.255.255.250:1900. Each comes from a socket bound to this computer's own address on that network, with a port the system picks, and only that socket receives the answers. Multicast leaves with the system's time to live of 1, so it never crosses a router.
+- One `GET` without credentials for each UPnP description a device announced, at most 64. The address must be written as an IP address (a name would need a DNS lookup), be plain `http`, carry no user name, be in the same subnet and be private, and be the address of the device that announced it. The check runs again when the connection is opened. No proxy, no redirects, no cookies, no kept connections, 3 seconds at most, 64 KB at most.
+- At most 5 sends per second (a send is one mDNS query, one SSDP search, or one connection for a description), and nothing after 120 seconds.
+- Never: a listening socket, a wildcard address, a fixed local port, a port probe, a sweep of addresses, NetBIOS, IPv6, a password.
+
+**When:** only `rosmarops network scan`, typed by the person in a console. It shows the signed text and asks; anything but yes, or no console, scans nothing. There is no flag to skip the question. Nothing else imports `internal/localscan`: not `run`, `session-check`, `statusline`, the weekly task or the plugin.
+
+**Where:**
+
+- The network is identified by its gateway and the gateway's hardware address. The first time on a network, the person is asked whether it is theirs; the answer is kept for that network only.
+- A network Windows marks as public is never scanned. A profile that cannot be read counts as public.
+- A computer that looks like an organisation's is asked one more question: whether the person runs the network or has permission. On Windows that means joined to a domain, a domain network profile, an MDM enrollment, or a primary DNS suffix that is not a home router's. On Linux it means SSSD, a Kerberos host key, or such a DNS search suffix.
+- macOS: «not available on this system yet».
+
+**What is kept:** only in `~/.rosmarops/home/`. `networks.json` holds the confirmed networks. `devices.json` holds each network's devices: address, hardware address, maker, announced names and services, UPnP model, and when each was first and last seen. Nothing leaves the computer. The inventory is not in the JSON report, the results package, the usage statistics or the problem reports.
+
+**The maker table:** the IEEE MA-L listing, reduced by `tools/ouitable` and embedded (`internal/localscan/oui.txt.gz`). The IEEE does not assert copyright in the listing or restrict its distribution. The embedded copy is the one Debian and Ubuntu ship in `ieee-data` (2022). `tools/ouitable` refreshes it from an `oui.csv` downloaded by hand; the tool itself opens no connection.
+
+**Trust tests:**
+
+- `no_network_test.go` allows `internal/localscan` as well as `internal/spacenet`, and no other package. Only `cmd_network.go` may import it.
+- `localscan_scope_test.go` runs the real binary in a network namespace with a reachable public address, under `strace`. It fails if anything goes outside the subnet or the two groups, if a socket listens or binds a fixed port or a wildcard, if a TCP connection goes anywhere but an announced same-subnet description, or if more than 5 sends fall in one second or the scan passes 120 s. It also fails if anything is sent without the person's yes, or anything is written outside `~/.rosmarops/home`. CI runs it and does not let it skip.
+
+## Consequences
+
+- RosmarOps now has two ways to the network. Both are proven by trust tests.
+- The list depends on what devices announce, and many don't. The output says so: «Devices that don't announce themselves may not appear.» No sweep will be added without a new decision.
+- Windows Defender Firewall or another firewall may ask whether to let RosmarOps receive on the network. Antivirus products may also look at a program that sends multicast. Each release is checked with Defender and at least two other antivirus products ([how-to](../how-to/check-antivirus.md)).
+- The scan is console-only for now. Whether Windows should get a window with a «Scan my network» button, as the invariant's wording suggests, is open with the owner.

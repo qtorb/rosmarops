@@ -134,6 +134,8 @@ The entry point is `cmd/rosmarops`. Data flows from the readers to the engine to
 - `internal/untrusted`: makes text read from disk safe to show.
 - `internal/proc`: starts child processes without a window.
 - `internal/winpath`: trusted Windows system paths from the Windows API.
+- `internal/localscan`: the local network scan, run only by `rosmarops network scan` after the person's yes ([ADR 0064](docs/decisions/0064-local-network-scan-only-when-asked.md)). It reads the neighbour table and default route, sends one mDNS query and one SSDP search from the computer's own address on that network, and reads announced UPnP descriptions in the same subnet. It sends at most 5 per second and stops at 120 s. With `internal/spacenet`, it is the only package that opens a socket. It also reads, without sending, whether Windows marks the network as public and whether the computer looks like an organisation's. Its maker table is the IEEE MA-L listing (`oui.txt.gz`, made by `tools/ouitable`).
+- `internal/homestore`: what the network scan keeps in `~/.rosmarops/home/`: the networks the person confirmed (`networks.json`) and each network's devices with when each was first seen (`devices.json`). Nothing else reads it, and it never leaves the computer.
 - `internal/winpkg`: the Microsoft Store package identity of the running process, and the checks on it: `IdentityIsOwn` (RosmarOps's own package, run from its own folder) and `Accepts` (a Store update the integrity check accepts). The usage statistics' channel `store` uses `IdentityIsOwn`.
 
 ## The graph
@@ -181,6 +183,7 @@ Only these places receive writes (invariant 2 in [CLAUDE.md](CLAUDE.md)):
 - `~/.rosmarops/state.json`: the state, written atomically.
 - `~/.rosmarops/config.json`: created once by `init`, and rewritten only when the person dismisses or accepts findings, or marks a key saved in git as changed ([ADR 0043](docs/decisions/0043-i-have-changed-it.md)).
 - `~/.rosmarops/kit.dpapi` (Windows) or `~/.rosmarops/kit.key` (macOS, Linux): the kit key.
+- `~/.rosmarops/home/`: written only by `rosmarops network scan`, after the person's yes: `networks.json` and `devices.json` ([ADR 0064](docs/decisions/0064-local-network-scan-only-when-asked.md)).
 - The reports directory, `~/.rosmarops/reports/` (`~/RosmarOps/` on Linux) unless the configuration sets another:
   - `report.html` and `report.<lang>.html`: the visual report, one page per language;
   - `data/`: everything else. That is `report.md`, `report.json`, `report.v2.json`, the export for your AI, `graph.v2.json`, `index-history.json`, `findings-memory.json`, `config.accepted.json`, the run logs, `rosmarops-sends.log`, `rosmarops-problems.jsonl`, `rosmarops-usage-last.json` (the last usage summary sent or tried), `rosmarops-run.inprogress`, `statusline.txt`, the Claude Code session snapshots in `data/session/`, the sealed `rosmarops-results-*.locked.json` packages, and, on a computer a company manages with the summary on, `rosmarops-summary.json`;
@@ -190,7 +193,7 @@ Only these places receive writes (invariant 2 in [CLAUDE.md](CLAUDE.md)):
 
 ## Tests that run the real program
 
-- `tests/trust`: the invariants, mechanically (network, writes, secrets, integrity, and that what reaches the console comes from the catalog).
+- `tests/trust`: the invariants, mechanically (network, writes, secrets, integrity, and that what reaches the console comes from the catalog). `localscan_scope_test.go` runs `rosmarops network scan` in a Linux network namespace under `strace`, with pretend devices from `internal/localscan`'s `TestScopeResponder`.
 - `tests/integration`: the real binary on fixture computers.
 - `tests/journeys` and `.github/workflows/journeys.yml`: the journey tests R1-R3, a candidate driven as a person would through a pseudo-terminal (ConPTY on Windows) on ubuntu-24.04 with Firefox as a snap, windows-latest (also through the MSIX test package) and macos-latest, with test computers built by `tests/journeys/makehome`. `release.yml` runs them between `build` and `publish`, on the same bytes; they block the publication once `JOURNEYS_GATE` is `on`. See [docs/how-to/journeys.md](docs/how-to/journeys.md) and [ADR 0021](docs/decisions/0021-journey-tests-before-publishing.md).
 

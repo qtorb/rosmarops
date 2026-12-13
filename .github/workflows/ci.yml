@@ -44,7 +44,11 @@ jobs:
           go install honnef.co/go/tools/cmd/staticcheck@2026.2.2
           go install mvdan.cc/gofumpt@v0.7.0
       - name: Strace for the runtime network trust test
-        run: sudo apt-get update && sudo apt-get install -y strace
+        run: sudo apt-get update && sudo apt-get install -y strace iproute2
+      - name: Network namespace for the local network scan trust test
+        # localscan_scope_test.go runs the scan in a network namespace of its
+        # own, without root; Ubuntu 24.04 restricts those by default.
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: go vet
         run: go vet ./... && GOOS=windows go vet ./... && GOOS=darwin go vet ./...
       - name: staticcheck
@@ -68,6 +72,10 @@ jobs:
         # Fails if any test asks for app.rosmarops.com: no test run may ever
         # reach production (BV-284). Only this Linux job runs the program in a
         # terminal, where the usage statistics question is asked.
+        # ROSMAROPS_REQUIRE_NETNS: the local network scan check must run here,
+        # never skip.
+        env:
+          ROSMAROPS_REQUIRE_NETNS: "1"
         run: bash .github/scripts/go-test-recorded.sh
       - name: Full-machine pipeline (BV-203 E8, required on all three systems)
         run: go test -count=1 -run TestFullMachinePipeline ./tests/integration/

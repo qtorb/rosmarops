@@ -5,8 +5,10 @@ package trust_test
 // person's permission.
 //
 // Static part, never skipped: of every package in the module, only
-// internal/spacenet imports net, any net/*, or crypto/tls — directly or in its
-// own test files. The single binary does link those packages through
+// internal/spacenet and internal/localscan (the local network scan, signed by
+// the owner on 13-12-2026, proven by localscan_scope_test.go) import net, any
+// net/*, or crypto/tls — directly or in their own test files; and only the
+// network command imports internal/localscan. The single binary does link those packages through
 // internal/spacenet, so option B drops the former "no net in the binary graph
 // or symbols" checks; the direct-import check and the runtime check below are
 // what prove the invariant now. No module code refers to a raw socket call of
@@ -40,8 +42,19 @@ import (
 	"github.com/qtorb/rosmarops/internal/kit"
 )
 
-// spacenetPkg is the one package allowed to import the network (invariant 1).
+// spacenetPkg is the package allowed to import the network to reach
+// app.rosmarops.com (invariant 1).
 const spacenetPkg = "github.com/qtorb/rosmarops/internal/spacenet"
+
+// localscanPkg is the one other package allowed to import the network: the
+// local network scan, which never leaves the network the computer is on and
+// runs only when the person asks (signed by the owner on 13-12-2026; its
+// limits are proven by localscan_scope_test.go). No other package is
+// allowed, and nothing but the network command imports it.
+const localscanPkg = "github.com/qtorb/rosmarops/internal/localscan"
+
+// networkPkgs are the packages allowed network imports.
+var networkPkgs = map[string]bool{spacenetPkg: true, localscanPkg: true}
 
 // staticTargets are the systems the static checks run for (CTO-14 P1): Windows
 // is the main target, so a windows-only file that imports the network must not
@@ -76,21 +89,21 @@ func TestNoNetwork_OnlySpacenetImportsNetwork(t *testing.T) {
 	for _, tgt := range staticTargets {
 		t.Run(tgt.goos+"/"+tgt.goarch, func(t *testing.T) {
 			out := goListFor(t, tgt.goos, tgt.goarch, "-f", `{{.ImportPath}}|{{join .Imports ","}},{{join .TestImports ","}},{{join .XTestImports ","}}`, "./...")
-			sawSpacenet := false
+			saw := map[string]bool{}
 			for _, line := range out {
 				pkg, imports, _ := strings.Cut(line, "|")
-				if pkg == spacenetPkg {
-					sawSpacenet = true
-					continue // the one package allowed network imports
+				if networkPkgs[pkg] {
+					saw[pkg] = true
+					continue // the packages allowed network imports
 				}
 				for _, imp := range strings.Split(imports, ",") {
 					if isNet(imp) {
-						t.Errorf("package %s imports network package %s (only %s may)", pkg, imp, spacenetPkg)
+						t.Errorf("package %s imports network package %s (only %s and %s may)", pkg, imp, spacenetPkg, localscanPkg)
 					}
 				}
 			}
-			if !sawSpacenet {
-				t.Fatalf("internal/spacenet not found in go list; the allowance check is miscalibrated")
+			if !saw[spacenetPkg] || !saw[localscanPkg] {
+				t.Fatalf("internal/spacenet or internal/localscan not found in go list; the allowance check is miscalibrated")
 			}
 		})
 	}
@@ -106,12 +119,12 @@ func TestNoNetwork_OnlySpacenetImportsNetwork(t *testing.T) {
 func TestNoNetwork_NetworkPackagesOnlyViaSpacenet(t *testing.T) {
 	for _, tgt := range staticTargets {
 		t.Run(tgt.goos+"/"+tgt.goarch, func(t *testing.T) {
-			spacenetClosure := map[string]bool{}
-			for _, line := range goListFor(t, tgt.goos, tgt.goarch, "-deps", "-f", `{{.ImportPath}}`, "./internal/spacenet") {
-				spacenetClosure[line] = true
+			allowedClosure := map[string]bool{}
+			for _, line := range goListFor(t, tgt.goos, tgt.goarch, "-deps", "-f", `{{.ImportPath}}`, "./internal/spacenet", "./internal/localscan") {
+				allowedClosure[line] = true
 			}
-			if !spacenetClosure[spacenetPkg] {
-				t.Fatalf("internal/spacenet not in its own -deps closure; the check is miscalibrated")
+			if !allowedClosure[spacenetPkg] || !allowedClosure[localscanPkg] {
+				t.Fatalf("internal/spacenet or internal/localscan not in the -deps closure; the check is miscalibrated")
 			}
 			for _, line := range goListFor(t, tgt.goos, tgt.goarch, "-deps", "-f", `{{.ImportPath}}|{{join .Imports ","}}`, "./cmd/rosmarops") {
 				pkg, imports, _ := strings.Cut(line, "|")
@@ -122,8 +135,8 @@ func TestNoNetwork_NetworkPackagesOnlyViaSpacenet(t *testing.T) {
 						break
 					}
 				}
-				if importsNet && !spacenetClosure[pkg] {
-					t.Errorf("package %s is in the binary and imports the network but is not in internal/spacenet's closure (the network must enter only through %s)", pkg, spacenetPkg)
+				if importsNet && !allowedClosure[pkg] {
+					t.Errorf("package %s is in the binary and imports the network but is not in the closure of internal/spacenet or internal/localscan (the network must enter only through %s or %s)", pkg, spacenetPkg, localscanPkg)
 				}
 			}
 		})
@@ -469,5 +482,51 @@ func TestNoNetwork_CompanyPackages(t *testing.T) {
 				t.Errorf("%s imports %s", pkg, dep)
 			}
 		}
+	}
+}
+
+// TestNoNetwork_LocalscanOnlyFromTheNetworkCommand: the local network scan
+// runs only when the person types `rosmarops network scan`. Of every package
+// of the module, only cmd/rosmarops imports internal/localscan, and in it
+// only cmd_network.go and the tests do: run, session-check, statusline, the
+// weekly task and the plugin cannot reach it.
+func TestNoNetwork_LocalscanOnlyFromTheNetworkCommand(t *testing.T) {
+	const cmdPkg = "github.com/qtorb/rosmarops/cmd/rosmarops"
+	for _, tgt := range staticTargets {
+		for _, line := range goListFor(t, tgt.goos, tgt.goarch, "-f", `{{.ImportPath}}|{{join .Imports ","}}`, "./...") {
+			pkg, imports, _ := strings.Cut(line, "|")
+			for _, imp := range strings.Split(imports, ",") {
+				if imp == localscanPkg && pkg != cmdPkg {
+					t.Errorf("%s/%s: package %s imports %s (only the network command may)", tgt.goos, tgt.goarch, pkg, localscanPkg)
+				}
+			}
+		}
+	}
+	dir := filepath.Join(repoRoot(t), "cmd", "rosmarops")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	importers := 0
+	for _, e := range entries {
+		name := e.Name()
+		if !strings.HasSuffix(name, ".go") {
+			continue
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, name), nil, parser.ImportsOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, imp := range f.Imports {
+			if p, _ := strconv.Unquote(imp.Path.Value); p == localscanPkg {
+				importers++
+				if name != "cmd_network.go" && !strings.HasSuffix(name, "_test.go") {
+					t.Errorf("cmd/rosmarops/%s imports %s (only cmd_network.go may)", name, localscanPkg)
+				}
+			}
+		}
+	}
+	if importers == 0 {
+		t.Fatal("cmd_network.go does not import internal/localscan; the check is miscalibrated")
 	}
 }
