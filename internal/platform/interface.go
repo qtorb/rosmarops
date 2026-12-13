@@ -1166,6 +1166,11 @@ type CodexMCPServer struct {
 	Env        []EnvVar // values wrapped as SecretValue
 	HeaderKeys []string // http_headers names only
 	Headers    []EnvVar // http_headers values wrapped as SecretValue
+	// URL is the url of a streamable HTTP server, in clear and only in
+	// memory, like MCPServer.URL. Codex treats an entry with a command as a
+	// stdio server and refuses one that also sets url, so URL is read only
+	// when Command is empty.
+	URL string
 	// Disabled is enabled = false in [mcp_servers.<id>]: Codex does not
 	// start the server (BV-274).
 	Disabled bool
