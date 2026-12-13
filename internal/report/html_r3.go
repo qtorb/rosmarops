@@ -92,11 +92,7 @@ func (c htmlCtx) renderR3(iss []issue) {
 	// The map, when there is one, comes first and the first screen's list
 	// waits behind its «List» button; without JavaScript the list shows.
 	mapHTML := c.fragment(func(s htmlCtx) { s.renderMap(iss) })
-	cls := "r3"
-	if mapHTML != "" {
-		cls += " has-map"
-	}
-	c.w(`<div class="%s" id="top">`, cls)
+	c.w(`<div class="r3" id="top">`)
 	c.renderR3Head()
 	c.renderSheetNotes()
 	c.w(`%s<div class="r3-list" id="list">`, mapHTML)

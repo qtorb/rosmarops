@@ -1,8 +1,9 @@
 .rmap{display:none}
-.js .has-map .rmap{display:block}
+.js .rmap{display:block}
 .r3-list{display:contents}
-.js:not(.list-on) .has-map .r3-list{display:none}
-.js.list-on .has-map .rmap-top,.js.list-on .has-map .rmap-grid,.js.list-on .has-map .rmap-note,.js.list-on .has-map .rmap-crumb{display:none}
+/* The list hides only behind a map: a page without one is the list. */
+.js:not(.list-on) .rmap~.r3-list{display:none}
+.js.list-on .rmap-top,.js.list-on .rmap-grid,.js.list-on .rmap-note,.js.list-on .rmap-crumb{display:none}
 .rmap-top{display:flex;gap:16px 32px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 20px}
 .rmap-score{margin:0;display:flex;align-items:baseline;gap:8px;white-space:nowrap}
 .rmap-score b{font-size:48px;line-height:1;font-weight:800;letter-spacing:-.02em}

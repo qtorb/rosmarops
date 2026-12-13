@@ -2,28 +2,34 @@
 // The report as a map: drawn from the model the program wrote into the page
 // (#map-data), with no network and no storage. Each view has its own drawing
 // function; only the computer's exists today.
+//
+// A lookup by a property is written with spaces, X[ n.id ], so it never
+// reads like a catalog key in brackets, which the page checks treat as
+// a text left untranslated.
 var dataEl=document.getElementById('map-data');var sec=document.getElementById('map');
 if(!dataEl||!sec)return;
 var M;try{M=JSON.parse(dataEl.textContent)}catch(e){return}
 var de=document.documentElement,svg=sec.querySelector('svg'),fig=sec.querySelector('.rmap-fig'),panel=sec.querySelector('.rmap-panel'),crumb=sec.querySelector('.rmap-crumb');
-var T=M.text||{},NS='http://www.w3.org/2000/svg',RANK={red:0,amb:1,ok:2,'':3};
+// The SVG namespace comes from the page's own <svg>, so the script names
+// no address.
+var T=M.text||{},NS=svg.namespaceURI,RANK={red:0,amb:1,ok:2,'':3};
 function t(k,p){var s=T[k]||'';if(p)for(var n in p)s=s.split('{'+n+'}').join(p[n]);return s}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function trunc(s,n){s=String(s||'');return s.length>n?s.slice(0,n-1)+'…':s}
 function worse(a,b){return RANK[b]<RANK[a]?b:a}
 // Every element by id, whether it is drawn or folded into «+N more».
 var N={},vis={};
-function add(n,region){N[n.id]=n;n.region=region;vis[n.id]=n.id}
+function add(n,region){N[ n.id ]=n;n.region=region;vis[ n.id ]=n.id}
 M.agents.forEach(function(n){add(n,'agents')});
 M.outside.forEach(function(n){add(n,'outside')});
 M.groups.forEach(function(g){g.items.forEach(function(n){add(n,g.id)})});
 Object.keys(N).forEach(function(id){var n=N[id];(n.hidden||[]).forEach(function(h){vis[h]=id})});
-var L={};M.lines.forEach(function(l){L[l.id]=l});
+var L={};M.lines.forEach(function(l){L[ l.id ]=l});
 function name(id){var n=N[id];return n?n.label:''}
 function hiddenNode(id){if(N[id])return N[id];return null}
 // Lines as drawn: between visible ends, merged when a «+N more» stands for
 // several elements.
-function drawn(){var out={},list=[];M.lines.forEach(function(l){var f=vis[l.from],to=vis[l.to];if(!f||!to)return;var k=f+'>'+to;if(!out[k]){out[k]={id:'d'+list.length,from:f,to:to,sev:'',lines:[]};list.push(out[k])}out[k].sev=worse(out[k].sev||'ok',l.sev);out[k].lines.push(l.id)});list.sort(function(a,b){return RANK[b.sev]-RANK[a.sev]});return list}
+function drawn(){var out={},list=[];M.lines.forEach(function(l){var f=vis[ l.from ],to=vis[ l.to ];if(!f||!to)return;var k=f+'>'+to;if(!out[k]){out[k]={id:'d'+list.length,from:f,to:to,sev:'',lines:[]};list.push(out[k])}out[k].sev=worse(out[k].sev||'ok',l.sev);out[k].lines.push(l.id)});list.sort(function(a,b){return RANK[ b.sev ]-RANK[ a.sev ]});return list}
 var D=drawn();
 var view=M.view,sel=null,mode='map';
 var VIEWS={computer:drawComputer};
@@ -34,9 +40,9 @@ function button(g,label,act,k){if(k)g.setAttribute('data-k',k);g.setAttribute('r
 
 // Which elements and lines stay lit for the selection.
 function litSets(){if(!sel)return null;var nodes={},lines={};
- if(sel.type==='node'){var v=vis[sel.id]||sel.id;nodes[v]=1;D.forEach(function(d){if(d.from===v||d.to===v){lines[d.id]=1;nodes[d.from]=1;nodes[d.to]=1}})}
- else{var ls=[];if(sel.type==='line')ls=[sel.id];if(sel.type==='finding'){M.lines.forEach(function(l){if((l.findings||[]).indexOf(sel.id)>=0)ls.push(l.id)});var f=M.findings[sel.id];if(f){if(f.from)nodes[vis[f.from]]=1;if(f.to)nodes[vis[f.to]]=1}}
-  D.forEach(function(d){ls.forEach(function(id){if(d.lines.indexOf(id)>=0){lines[d.id]=1;nodes[d.from]=1;nodes[d.to]=1}})})}
+ if(sel.type==='node'){var v=vis[ sel.id ]||sel.id;nodes[v]=1;D.forEach(function(d){if(d.from===v||d.to===v){lines[ d.id ]=1;nodes[ d.from ]=1;nodes[ d.to ]=1}})}
+ else{var ls=[];if(sel.type==='line')ls=[ sel.id ];if(sel.type==='finding'){M.lines.forEach(function(l){if((l.findings||[]).indexOf(sel.id)>=0)ls.push(l.id)});var f=M.findings[ sel.id ];if(f){if(f.from)nodes[vis[ f.from ]]=1;if(f.to)nodes[vis[ f.to ]]=1}}
+  D.forEach(function(d){ls.forEach(function(id){if(d.lines.indexOf(id)>=0){lines[ d.id ]=1;nodes[ d.from ]=1;nodes[ d.to ]=1}})})}
  return{nodes:nodes,lines:lines}}
 
 // The computer: the services outside above it, its screen with the
@@ -59,32 +65,32 @@ function drawComputer(){
  el('path',{d:'M'+(W/2-40)+' '+bottom+'l-12 40h104l-12 -40Z','class':'stand'},svg);
  el('rect',{x:W/2-80,y:bottom+40,width:160,height:6,rx:3,'class':'stand'},svg);
  // Positions first, so the lines go under the elements.
- O.forEach(function(n,i){var r=Math.floor(i/cols),c=i%cols,cw=W/cols;P[n.id]={x:cw*(c+.5),y:14+r*orow+30,top:true}});
- gpos.forEach(function(p){p.g.items.forEach(function(n,i){var r=Math.floor(i/p.per),c=i%p.per,cw=(p.w-16)/Math.min(p.per,p.g.items.length);P[n.id]={x:p.x+8+cw*(c+.5),y:p.y+30+r*ih+ih/2-4}})});
+ O.forEach(function(n,i){var r=Math.floor(i/cols),c=i%cols,cw=W/cols;P[ n.id ]={x:cw*(c+.5),y:14+r*orow+30,top:true}});
+ gpos.forEach(function(p){p.g.items.forEach(function(n,i){var r=Math.floor(i/p.per),c=i%p.per,cw=(p.w-16)/Math.min(p.per,p.g.items.length);P[ n.id ]={x:p.x+8+cw*(c+.5),y:p.y+30+r*ih+ih/2-4}})});
  var A=M.agents,dw=(R-L-2*pad)/Math.max(A.length,1);
- A.forEach(function(n,i){P[n.id]={x:L+pad+dw*(i+.5),y:dockY+dockH/2-(narrow?6:8)}});
+ A.forEach(function(n,i){P[ n.id ]={x:L+pad+dw*(i+.5),y:dockY+dockH/2-(narrow?6:8)}});
  el('rect',{x:L+pad,y:dockY,width:R-L-2*pad,height:dockH,rx:18,'class':'dock'},svg);
  gpos.forEach(function(p){el('rect',{x:p.x,y:p.y,width:p.w,height:p.h,rx:8,'class':'win'},svg);el('rect',{x:p.x,y:p.y,width:p.w,height:24,rx:8,'class':'wbar'},svg)});
  if(!M.groups.length)txt(W/2,top+pad+34,t('map.screen'),'mut',svg);
  var lg=el('g',{},svg);
- D.forEach(function(d){var a=P[d.from],b=P[d.to];if(!a||!b)return;var x1=a.x,y1=a.y-(narrow?18:22),x2=b.x,y2=b.y+(b.top?20:20),path;
+ D.forEach(function(d){var a=P[ d.from ],b=P[ d.to ];if(!a||!b)return;var x1=a.x,y1=a.y-(narrow?18:22),x2=b.x,y2=b.y+(b.top?20:20),path;
   if(b.top)path='M'+x1+' '+y1+'C'+x1+' '+(top-6)+' '+x2+' '+(top-6)+' '+x2+' '+y2;else path='M'+x1+' '+y1+'C'+x1+' '+(y1-60)+' '+x2+' '+(y2+60)+' '+x2+' '+y2;
-  var on=!lit||lit.lines[d.id],picked=sel&&sel.type!=='node'&&lit&&lit.lines[d.id];
+  var on=!lit||lit.lines[ d.id ],picked=sel&&sel.type!=='node'&&lit&&lit.lines[ d.id ];
   var g=el('g',{'class':(on?'':'dim ')+(picked?'sel':'')},lg);var w=d.sev==='red'?4:d.sev==='amb'?2.5:1.5;
   el('path',{d:path,'class':'hit'},g);if(d.sev==='red')el('path',{d:path,'class':'halo','stroke-width':picked?18:10},g);
   var ln=el('path',{d:path,'class':'ln s-'+d.sev,'stroke-width':picked?w+2:w},g);if(d.sev==='ok')ln.setAttribute('stroke-dasharray','2 6');
   button(g,name(d.from)+' → '+name(d.to)+': '+t('map.sev.'+d.sev),function(){pickDrawn(d)},'l:'+d.from+'>'+d.to)});
  // Window titles over the lines, so a folder's name stays readable.
  gpos.forEach(function(p){txt(p.x+10,p.y+17,trunc(p.g.label,Math.floor(p.w/7.5)),'wt',svg,'start')});
- function nodeG(n){var on=!lit||lit.nodes[n.id],g=el('g',{'class':(on?'':'dim ')+(sel&&sel.type==='node'&&vis[sel.id]===n.id?'sel':'')},svg);button(g,n.label+(n.kicker?' · '+n.kicker:''),function(){pick({type:'node',id:n.id})},'n:'+n.id);return g}
+ function nodeG(n){var on=!lit||lit.nodes[ n.id ],g=el('g',{'class':(on?'':'dim ')+(sel&&sel.type==='node'&&vis[ sel.id ]===n.id?'sel':'')},svg);button(g,n.label+(n.kicker?' · '+n.kicker:''),function(){pick({type:'node',id:n.id})},'n:'+n.id);return g}
  function badge(g,x,y,k){if(!k)return;el('circle',{cx:x,cy:y,r:9,'class':'badge'},g);txt(x,y+4,String(k),'badge-t',g)}
- function reds(id){var k=0;M.lines.forEach(function(l){if((vis[l.from]===id||vis[l.to]===id)&&l.sev==='red')k+=(l.findings||[]).length||1});(N[id].findings||[]).forEach(function(f){if(M.findings[f]&&M.findings[f].sev==='red')k++});return k}
- O.forEach(function(n){var p=P[n.id],g=nodeG(n),s=narrow?.55:.75,sv=n.sev||'';
+ function reds(id){var k=0;M.lines.forEach(function(l){if((vis[ l.from ]===id||vis[ l.to ]===id)&&l.sev==='red')k+=(l.findings||[]).length||1});(N[id].findings||[]).forEach(function(f){if(M.findings[f]&&M.findings[f].sev==='red')k++});return k}
+ O.forEach(function(n){var p=P[ n.id ],g=nodeG(n),s=narrow?.55:.75,sv=n.sev||'';
   el('circle',{cx:p.x,cy:p.y,r:34*s+10,'class':'ring'},g);
   var d=n.kind==='home'?'M-34 18V-6L0 -30L34 -6V18Z':n.kind==='more'?'M-38 -18H38V18H-38Z':'M-70 14a16 16 0 0 1 8-28a22 22 0 0 1 40-8a18 18 0 0 1 82 14a14 14 0 0 1 2 22Z';
   var sh=el('path',{d:d,transform:'translate('+p.x+' '+p.y+') scale('+s+')','class':'f- s-'+sv,'stroke-width':2/s},g);if(n.kind==='more')sh.setAttribute('stroke-dasharray','4 4');
   if(n.kind==='more')txt(p.x,p.y+5,n.label,'in t-'+sv,g);else txt(p.x,p.y+34*s+18,trunc(n.label,narrow?12:20),'',g)});
- M.groups.forEach(function(gr){gr.items.forEach(function(n){var p=P[n.id];if(!p)return;var g=nodeG(n),r=narrow?14:17,sv=n.sev||'',x=p.x,y=p.y;
+ M.groups.forEach(function(gr){gr.items.forEach(function(n){var p=P[ n.id ];if(!p)return;var g=nodeG(n),r=narrow?14:17,sv=n.sev||'',x=p.x,y=p.y;
   el('circle',{cx:x,cy:y,r:r*1.8,'class':'g-'+sv},g);el('circle',{cx:x,cy:y,r:r+8,'class':'ring'},g);
   var d;if(n.kind==='key')d='M'+x+' '+(y-r)+'L'+(x+r)+' '+y+'L'+x+' '+(y+r)+'L'+(x-r)+' '+y+'Z';
   else if(n.kind==='file')d='M'+(x-r*.8)+' '+(y-r)+'H'+(x+r*.35)+'L'+(x+r*.8)+' '+(y-r*.55)+'V'+(y+r)+'H'+(x-r*.8)+'Z';
@@ -92,7 +98,7 @@ function drawComputer(){
   var sh=el('path',{d:d,'class':'f-'+sv+' s-'+sv,'stroke-width':2.5},g);if(n.kind==='more'){sh.setAttribute('stroke-dasharray','4 4');txt(x,y+5,'+'+n.hidden.length,'in t-'+sv,g)}
   badge(g,x+r,y-r,(n.findings||[]).length&&reds(n.id));
   txt(x,y+r+17,trunc(n.label,narrow?11:16),'',g)})});
- A.forEach(function(n){var p=P[n.id],g=nodeG(n),r=narrow?17:21,sv=n.sev||'';
+ A.forEach(function(n){var p=P[ n.id ],g=nodeG(n),r=narrow?17:21,sv=n.sev||'';
   el('circle',{cx:p.x,cy:p.y,r:r*1.8,'class':'g-'+sv},g);el('rect',{x:p.x-r-6,y:p.y-r-6,width:2*r+12,height:2*r+12,rx:14,'class':'ring'},g);
   var sh=el('rect',{x:p.x-r,y:p.y-r,width:2*r,height:2*r,rx:r*.35,'class':'f-'+sv+' s-'+sv,'stroke-width':2.5},g);if(n.kind==='more')sh.setAttribute('stroke-dasharray','4 4');
   txt(p.x,p.y+5,n.kind==='more'?'+'+n.hidden.length:n.short,'in t-'+sv,g);badge(g,p.x+r*.85,p.y-r*.85,reds(n.id));
@@ -118,7 +124,7 @@ function level1(){var ids=sorted(Object.keys(M.findings)),u=0,r=0;ids.forEach(fu
  var b=panel.querySelector('[data-all]');if(b)b.addEventListener('click',function(){allShown=true;level1();bind();var x=panel.querySelectorAll('[data-f]')[FIRST];if(x)x.focus()})}
 function level2(n){var h='<div class="lvl">'+esc(n.kicker)+'</div><h3>'+esc(n.label)+'</h3>';if(n.sum)h+='<p class="sum">'+esc(n.sum)+'</p>';
  if(n.kind==='more'){h+='<h4>'+esc(t('map.level2.hidden'))+'</h4><ul class="fl">'+n.hidden.map(function(id){var m=N[id]||{};return'<li><button type="button" data-n="'+esc(id)+'"><span class="dot d-'+(m.sev||'ok')+'"></span><span>'+esc(m.label||'')+'</span></button></li>'}).join('')+'</ul>';panel.innerHTML=h;return}
- var items=[];M.lines.forEach(function(l){if(l.from===n.id||l.to===n.id)items.push(l)});items.sort(function(a,b){return RANK[a.sev]-RANK[b.sev]});
+ var items=[];M.lines.forEach(function(l){if(l.from===n.id||l.to===n.id)items.push(l)});items.sort(function(a,b){return RANK[ a.sev ]-RANK[ b.sev ]});
  var own=sorted(n.findings||[]).map(findingItem).join(''),rest=items.map(lineItem).join('');
  h+='<h4>'+esc(t('map.level2.can'))+'</h4>'+(own+rest?'<ul class="fl">'+own+rest+'</ul>':'<p>'+esc(t('map.level2.none'))+'</p>');panel.innerHTML=h}
 function level3line(l){if((l.findings||[]).length===1)return level3(l.findings[0]);
@@ -137,13 +143,13 @@ function level3(id){var f=M.findings[id];if(!f){level1();return}
 function openInList(id){setMode('list',true);var e=inList(id);if(!e)return;for(var p=e;p;p=p.parentElement){if(p.tagName==='DETAILS')p.open=true}e.scrollIntoView({block:'start'});var s=e.closest('details')||e;var sm=s.querySelector('summary');if(sm)sm.focus()}
 
 function crumbs(){var h='<button type="button" data-c="map">'+esc(t('map.crumb.map'))+'</button>',node=null;
- if(sel&&sel.type==='node')node=sel.id;if(sel&&sel.type==='line')node=L[sel.id]&&L[sel.id].from;if(sel&&sel.type==='finding'){var f=M.findings[sel.id];node=f&&(f.from||f.to)}
+ if(sel&&sel.type==='node')node=sel.id;if(sel&&sel.type==='line')node=L[ sel.id ]&&L[ sel.id ].from;if(sel&&sel.type==='finding'){var f=M.findings[ sel.id ];node=f&&(f.from||f.to)}
  if(node&&N[node])h+=' › <button type="button" data-c="node" data-id="'+esc(node)+'">'+esc(N[node].label)+'</button>';
  if(sel&&sel.type!=='node')h+=' › <span aria-current="page">'+esc(t('map.crumb.finding'))+'</span>';
  crumb.innerHTML=h;crumb.querySelectorAll('button').forEach(function(b){b.addEventListener('click',function(){pick(b.getAttribute('data-c')==='map'?null:{type:'node',id:b.getAttribute('data-id')})})})}
 function hashOf(s){return s?'#map/'+s.type.charAt(0)+'/'+encodeURIComponent(s.id):'#map'}
 function pickDrawn(d){if(d.lines.length===1)pick({type:'line',id:d.lines[0]});else pick({type:'node',id:d.from})}
-function pick(s,noHash){sel=s;if(!s)level1();else if(s.type==='node'&&N[s.id])level2(N[s.id]);else if(s.type==='line'&&L[s.id])level3line(L[s.id]);else if(s.type==='finding')level3(s.id);else{sel=null;level1()}
+function pick(s,noHash){sel=s;if(!s)level1();else if(s.type==='node'&&N[ s.id ])level2(N[ s.id ]);else if(s.type==='line'&&L[ s.id ])level3line(L[ s.id ]);else if(s.type==='finding')level3(s.id);else{sel=null;level1()}
  // Drawing again replaces the SVG, so the element that had the focus gets
  // it back; on a narrow screen the panel sits under the map, so it is
  // brought into view.

@@ -22,8 +22,8 @@ func TestRenderHTML_Map(t *testing.T) {
 	v := buildV2(t, &g, report.Build("t", nil, nil, 0, 0, 0, 0, nil))
 	page := renderHTML(t, "en", v)
 	for _, want := range []string{
-		`<div class="r3 has-map" id="top">`, `<section class="rmap" id="map"`, `<div class="r3-list" id="list">`,
-		`.rmap{display:none}`, `.js .has-map .rmap{display:block}`, `.js:not(.list-on) .has-map .r3-list{display:none}`,
+		`<div class="r3" id="top">`, `<section class="rmap" id="map"`, `<div class="r3-list" id="list">`,
+		`.rmap{display:none}`, `.js .rmap{display:block}`, `.js:not(.list-on) .rmap~.r3-list{display:none}`,
 		`data-mapview="map" aria-pressed="true"`, `data-mapview="list" aria-pressed="false"`, `<aside class="rmap-panel" aria-live="polite">`,
 	} {
 		if !strings.Contains(page, want) {
@@ -105,7 +105,7 @@ func TestRenderHTML_MapNeedsTheGraph(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := renderHTML(t, "en", back)
-	if strings.Contains(page, `id="map"`) || strings.Contains(page, `class="r3 has-map"`) || strings.Contains(page, `id="map-data"`) {
+	if strings.Contains(page, `id="map"`) || strings.Contains(page, `id="map-data"`) {
 		t.Error("a map without the graph")
 	}
 	if !strings.Contains(page, `<div class="r3-list" id="list">`) {
