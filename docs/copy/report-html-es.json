@@ -1275,5 +1275,9 @@
   "findings.when.subagent_all_tools": "Si este subagente lo escribiste tú o confías en quien lo hizo.",
   "findings.when.subagent_permissive_mode": "Si este subagente lo escribiste tú o confías en quien lo hizo.",
   "findings.when.subagent_hook_command": "Si este subagente lo escribiste tú o confías en quien lo hizo.",
-  "findings.when.subagent_inline_mcp": "Si este subagente lo escribiste tú o confías en quien lo hizo."
+  "findings.when.subagent_inline_mcp": "Si este subagente lo escribiste tú o confías en quien lo hizo.",
+  "html.headline.home_assistant_own_token": "{agent} puede llegar a Home Assistant con su propio token.",
+  "html.meaning.home_assistant_own_token": "Con este token, {agent} puede hablar directamente con Home Assistant, sin pasar por el servidor MCP ni por nada que lo vigile. Home Assistant apunta lo que hace como si fueras tú, igual que lo que haces tú mismo.",
+  "html.meaning.home_assistant_own_token.variable": "Con este token, {agent} puede hablar directamente con Home Assistant, sin pasar por el servidor MCP ni por nada que lo vigile. Home Assistant apunta lo que hace como si fueras tú, igual que lo que haces tú mismo. El token está en la variable {variable}; RosmarOps no lee su valor.",
+  "html.fix.home_assistant_own_token": "En Home Assistant, dale al agente un usuario propio sin permisos de administrador y conéctalo con el inicio de sesión del servidor MCP, no con un token de larga duración. Después revoca este token en tu perfil de Home Assistant."
 }
