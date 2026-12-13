@@ -180,8 +180,16 @@ func CodexMCPServers(scan platform.CodexScan) []platform.MCPServer {
 				// JSON clients (BV-274).
 				continue
 			}
+			transport := ""
+			if s.URL != "" && s.Command == "" {
+				// A remote server: Codex speaks streamable HTTP to its url.
+				// Servers with a command keep an empty transport, as before.
+				transport = "http"
+			}
 			out = append(out, platform.MCPServer{
 				Client:     knowledge.CodexProduct,
+				URL:        s.URL,
+				Transport:  transport,
 				Name:       s.ID,
 				Command:    s.Command,
 				Args:       s.Args,
