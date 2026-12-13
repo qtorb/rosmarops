@@ -89,15 +89,23 @@ func (c htmlCtx) rowFixed(r *credRow) bool {
 
 // renderR3 is the first screen.
 func (c htmlCtx) renderR3(iss []issue) {
-	c.w(`<div class="r3" id="top">`)
+	// The map, when there is one, comes first and the first screen's list
+	// waits behind its «List» button; without JavaScript the list shows.
+	mapHTML := c.fragment(func(s htmlCtx) { s.renderMap(iss) })
+	cls := "r3"
+	if mapHTML != "" {
+		cls += " has-map"
+	}
+	c.w(`<div class="%s" id="top">`, cls)
 	c.renderR3Head()
 	c.renderSheetNotes()
+	c.w(`%s<div class="r3-list" id="list">`, mapHTML)
 	c.renderR3Result(iss)
 	c.renderR3Findings(iss)
 	c.renderR3Template(iss)
 	c.renderFleet(iss)
 	c.renderR3Folds()
-	c.w(`<footer class="r3-foot"><span>%s</span><span>%s</span></footer>`,
+	c.w(`</div><footer class="r3-foot"><span>%s</span><span>%s</span></footer>`,
 		c.t("html.r3.footer", nil), c.t("html.r3.method", map[string]string{"method": index.ClassRule}))
 	c.w(`</div>`)
 }

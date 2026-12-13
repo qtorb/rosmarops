@@ -136,6 +136,8 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 **What it means.** The sentence a finding shows in the HTML report under its title, where the others show their impact. The eleven rules whose title was their only sentence have one now, with variants for the cases the main sentence would overstate. See [the decision](decisions/0035-verdict-start-here-and-what-it-means.md).
 
+**Report map.** The HTML report's first screen drawn as this computer: the projects' folders with their keys and files inside its screen, the agents as apps in a bar at its bottom, the services outside above it, and a line from each agent to what it reaches, red, amber or green by its worst finding. Choosing an element shows what it can do; choosing a line or a finding shows its proof and how to fix it. «List» shows the report as a list. See [the decision](decisions/0062-report-as-a-map.md) and [how to read it](how-to/read-your-report-as-a-map.md).
+
 ## Problems and statistics
 
 **First review.** The installation's first review: no review ran before, so the state has no `last_run` and the reports folder has no earlier report. It shows only the usage statistics question and, if something failed, the problem list ([ADR 0034](decisions/0034-one-question-after-the-first-review.md)).
