@@ -79,6 +79,7 @@ The entry point is `cmd/rosmarops`. Data flows from the readers to the engine to
 - `internal/scan/deps`: empty (a `.gitkeep` only).
 - `internal/scan/globals`: new global npm and pnpm packages and non-default registries (v1).
 - `internal/scan/mcp`: where each MCP server's command lives (v1).
+- `internal/scan/flowise`: whether Flowise's folder, `~/.flowise`, holds its database and the key that encrypts its credentials. It only calls `os.Stat`: neither file is opened, and a trust test checks it ([ADR 0063](docs/decisions/0063-flowise-key-beside-credentials.md)).
 - `internal/scan/n8n`: an n8n user folder at rest.
 - `internal/scan/projects`: the project search under the user's folder and the configured roots.
 - `internal/scan/pyenv`: installed Python packages, from their folder names.
@@ -151,9 +152,9 @@ Edge types: `has`, `reaches`, `writes_config_of`, `reads_config_of`, `loads`, `r
 
 `pipeline.Assemble` builds the graph in this order:
 
-1. `fragment`: the agent readers and merges. First the scans of Claude Code, Cursor, the credential files, the repositories, Hermes Agent, Codex and Grok Build. Then GitHub Copilot, Antigravity CLI, Gemini CLI and Cline. Then the shared instruction and skills files, the VS Code extensions, Grok Bot, and what can wake an agent without the person. Last, Paperclip (`graph.AddPaperclip`) and the other orchestrators (`graph.AddOrchestrators`: Paseo, Claude Squad, Orca, OpenBot Desktop): their `launches` and `writes_config_of` edges point at the agents, skills and configuration files already merged. Then the desktop wallet folders (`graph.AddWallets`).
+1. `fragment`: the agent readers and merges. First the scans of Claude Code, Cursor, the credential files, the repositories, Hermes Agent, Codex and Grok Build. Then GitHub Copilot, Antigravity CLI, Gemini CLI and Cline. Then the shared instruction and skills files, the VS Code extensions, Grok Bot, and what can wake an agent without the person. Last, Paperclip (`graph.AddPaperclip`) and the other orchestrators (`graph.AddOrchestrators`: Paseo, Claude Squad, Orca, OpenBot Desktop): their `launches` and `writes_config_of` edges point at the agents, skills and configuration files already merged. Then the desktop wallet folders (`graph.AddWallets`) and the key to Flowise's credentials when it sits beside its database (`graph.AddFlowise`): credentials known by their path, added before the agents' reaches are inferred.
 2. `BuildGraph`: build, mark the untrusted folders of Codex and Gemini CLI and the Claude Code mode under the VS Code extension, infer the `reaches` and `writes_config_of` edges (with Hermes Agent in an isolated backend, only those of its memory and skill tools, which still write on the computer, `graph.HermesWritesOnHost`; Claude Code in Manual mode also writes its own auto memory unless `autoMemoryEnabled` is false, [ADR 0042](docs/decisions/0042-memory-and-skills-written-on-the-computer.md)), mark the MCP servers launched without an exact version (`graph.MarkUnpinned`) and those that launch one of the 13 MCP reference servers archived on 29 May 2025 (`graph.MarkArchivedReference`, [ADR 0047](docs/decisions/0047-archived-mcp-reference-servers.md)), both in memory only, and cross with the threat data.
-3. The MCP catalog cross and the n8n cross.
+3. The MCP catalog cross and the n8n cross, then the folder resources the key-beside-data findings stand on (`graph.AddN8NKeyNode`, `graph.AddFlowiseKeyNode`).
 4. `graph.Encode`: validation against the schema and referential integrity. A graph that fails is never returned.
 
 **The order inside `fragment` matters.** Every `ai_client` must be merged before `AddInstructions` and `AddSkills`, because those attach the shared files (`AGENTS.md`, a skills folder) only to the agents already in the fragment. A new agent merged after them silently misses its instructions and skills.

@@ -795,7 +795,7 @@ func (c htmlCtx) renderRow(f rules.Finding) {
 		c.w(`<p>%s</p>`, html.EscapeString(c.cat.Text("finding.project_hook_runs_repo_script.fix", c.params(f)))) // BV-107
 	} else if f.Rule == rules.RuleMCPExternalAction {
 		c.w(`<p>%s</p>`, html.EscapeString(mcpAction(c.cat, c.params(f)))) // BV-124: the «what to do»
-	} else if f.Rule == rules.RuleN8NMCPBridge || f.Rule == rules.RuleN8NKeyWithData {
+	} else if isStepRule(f.Rule) {
 		c.w(`%s`, c.n8nSteps(f)) // BV-175: the steps
 	} else if a, ok := rules.BestAction(f, c.v.Findings); ok {
 		c.renderFix(f, a, "html.fix.title")
@@ -1210,9 +1210,19 @@ func (c htmlCtx) credKey(f rules.Finding) string {
 // title is the finding's title (§4), escaped.
 func (c htmlCtx) title(f rules.Finding) string { return html.EscapeString(c.titleText(f)) }
 
-// n8nSteps is the «what to do» of an n8n finding (BV-175) as an HTML list: two
-// steps for n8n_mcp_bridge, one for n8n_key_with_data. Each step text is
-// escaped by c.t.
+// isStepRule reports the findings that render from their own title, what and
+// numbered steps: n8n's two and flowise_key_with_data.
+func isStepRule(rule string) bool {
+	switch rule {
+	case rules.RuleN8NMCPBridge, rules.RuleN8NKeyWithData, rules.RuleFlowiseKeyWithData:
+		return true
+	}
+	return false
+}
+
+// n8nSteps is the «what to do» of a step finding (isStepRule) as an HTML
+// list: two steps for n8n_mcp_bridge, one for the key-beside-data findings.
+// Each step text is escaped by c.t.
 func (c htmlCtx) n8nSteps(f rules.Finding) string {
 	p := c.params(f)
 	out := `<ul><li>` + c.t("finding."+f.Rule+".step1", p) + `</li>`
@@ -1289,7 +1299,7 @@ func (c htmlCtx) titleText(f rules.Finding) string {
 	if f.Rule == rules.RuleMCPExternalAction { // BV-117/BV-121
 		return c.cat.Text(mcpTitleKey(f), c.params(f))
 	}
-	if f.Rule == rules.RuleN8NMCPBridge || f.Rule == rules.RuleN8NKeyWithData { // BV-175
+	if isStepRule(f.Rule) { // BV-175
 		return c.cat.Text("finding."+f.Rule+".title", c.params(f))
 	}
 	if f.Rule == rules.RuleComputerUseAppAllowed { // BV-193
@@ -1387,7 +1397,7 @@ func (c htmlCtx) impactText(f rules.Finding) string {
 	if f.Rule == rules.RuleMCPExternalAction { // BV-117/BV-121/BV-124
 		return mcpWhatItMeans(c.cat, f, c.params(f))
 	}
-	if f.Rule == rules.RuleN8NMCPBridge || f.Rule == rules.RuleN8NKeyWithData { // BV-175
+	if isStepRule(f.Rule) { // BV-175
 		return c.cat.Text("finding."+f.Rule+".what", c.params(f))
 	}
 	if f.Rule == rules.RuleComputerUseAppAllowed || IsSentenceRule(f.Rule) || IsWalletRule(f.Rule) { // BV-193, BV-264: the one signed sentence is the title; no separate impact
@@ -1553,7 +1563,7 @@ func HTMLKeys() []string {
 	}
 	for _, r := range rules.AllRules {
 		if r == rules.RulePackageKnownMalicious || r == rules.RuleProjectHookRunsRepoScript || r == rules.RuleMCPExternalAction ||
-			r == rules.RuleN8NMCPBridge || r == rules.RuleN8NKeyWithData || r == rules.RuleComputerUseAppAllowed ||
+			isStepRule(r) || r == rules.RuleComputerUseAppAllowed ||
 			r == rules.RuleActsWithoutYou {
 			continue // renders with finding.* title, no html.headline key (BV-100, BV-107, BV-117, BV-175, BV-193)
 		}
@@ -1582,7 +1592,7 @@ func HTMLKeys() []string {
 	keys = append(keys, "html.f.foreign_agent_config_writable.title.executable",
 		"html.f.foreign_agent_config_writable.impact.executable",
 		"html.f.own_config_writable.title.executable")
-	for _, k := range []string{"db", "private_key", "generic", "supabase", "supabase.service_role", "supabase.secret", "github", "npm", "railway", "stripe", "aws", "slack"} {
+	for _, k := range []string{"db", "private_key", "generic", "supabase", "supabase.service_role", "supabase.secret", "github", "npm", "railway", "stripe", "aws", "slack", "flowise"} {
 		keys = append(keys, "html.cred."+k+".name", "html.cred."+k+".impact")
 	}
 	for _, k := range []string{"openai", "openrouter", "anthropic", "google", "aws_bedrock"} {
@@ -1610,7 +1620,9 @@ func HTMLKeys() []string {
 	keys = append(keys, "finding.n8n_mcp_bridge.title", "finding.n8n_mcp_bridge.what",
 		"finding.n8n_mcp_bridge.step1", "finding.n8n_mcp_bridge.step2",
 		"finding.n8n_key_with_data.title", "finding.n8n_key_with_data.what",
-		"finding.n8n_key_with_data.step1")
+		"finding.n8n_key_with_data.step1",
+		"finding.flowise_key_with_data.title", "finding.flowise_key_with_data.what",
+		"finding.flowise_key_with_data.step1")
 	sort.Strings(keys)
 	keys = append(keys, sheetKeys()...)  // BV-236
 	keys = append(keys, guidedKeys()...) // BV-238

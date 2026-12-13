@@ -58,6 +58,7 @@ var AllRules = []string{
 	RuleMCPUnpinnedLaunch, RuleMCPProjectAutoApprove, RuleMCPArchivedReferenceServer,
 	RuleOpenBotUsageDataOn, RuleOpenBotBrowserLink, RuleOpenBotHostCommandsAllowed,
 	RuleWalletReachable, RuleMCPSharedMemory, RuleOpenCodeBrowserAvailable,
+	RuleFlowiseKeyWithData,
 }
 
 // AssumeCodeLauncherRule marks a way that rests on the code launcher table
@@ -140,6 +141,7 @@ var AllAssumptions = []string{
 	AssumeWSLWindowsDriveReadable,
 	AssumeOrchestratorAgentConfigured,
 	AssumeOrchestratorSettingsNotRead,
+	AssumeFlowiseFactorySetting,
 }
 
 // premiseAssumptions say the way depends on a model or a mode RosmarOps
@@ -237,6 +239,10 @@ func classOf(cred graph.Node, scope string) string {
 	// medium, the name says it is a secret but not of what.
 	case cred.SecretByName:
 		return ClassMedium
+	// The key to Flowise's credentials opens every credential Flowise
+	// stores at once.
+	case cred.Service == graph.ServiceFlowise:
+		return ClassHigh
 	}
 	return ClassUnclassified
 }
@@ -838,6 +844,11 @@ func evaluate(in Input, env map[[2]string]bool) Result {
 	for _, n := range g.Nodes {
 		if n.N8NKey {
 			res.Findings = append(res.Findings, n8nKeyFinding(in, n))
+		}
+		// Flowise keeps its key beside its database: one finding per
+		// marked folder (graph.AddFlowiseKeyNode).
+		if n.FlowiseKey {
+			res.Findings = append(res.Findings, flowiseKeyFinding(in, n))
 		}
 	}
 	res.Silenced, res.TestData = silenced, testData

@@ -80,6 +80,8 @@ const (
 	Hermes           = "hermes"
 	ClaudeDesktop    = "claude-desktop"
 	N8N              = "n8n" // BV-175: detected by its user folder
+	// Flowise, detected by its folder like n8n, with no agent score.
+	Flowise = "flowise"
 )
 
 // Env reads environment variables; os.LookupEnv outside tests.
@@ -394,6 +396,10 @@ func (l Layout) Detect(home string, env Env) []Present {
 	if n8n := N8NDir(home, env); isDir(n8n) {
 		out = append(out, Present{N8N, n8n, n8n})
 	}
+	// Flowise: its folder, ~/.flowise on every system.
+	if fw := FlowiseDir(home); isDir(fw) {
+		out = append(out, Present{Flowise, fw, fw})
+	}
 	return out
 }
 
@@ -422,6 +428,13 @@ func N8NDir(home string, env Env) string {
 	}
 	return filepath.Join(home, ".n8n")
 }
+
+// FlowiseDir is Flowise's folder, <home>/.flowise on Windows, macOS and
+// Linux: Flowise puts its database, its key and its logs there when it is
+// installed with npm or npx, and so does its official Docker Compose file.
+// Flowise can be told to use other places, but only in its .env, which the
+// program does not read. Existence is checked by the caller.
+func FlowiseDir(home string) string { return filepath.Join(home, ".flowise") }
 
 // Products is the set of products in present.
 func Products(present []Present) map[string]bool {

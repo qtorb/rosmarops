@@ -958,6 +958,9 @@ var MemoryUntracked = map[string]bool{
 	// them to it would be a memory-schema change.
 	rules.RuleN8NMCPBridge:   true,
 	rules.RuleN8NKeyWithData: true,
+	// flowise_key_with_data likewise, from Flowise's folder; like n8n's, it
+	// is not in the memory schema's rule enum.
+	rules.RuleFlowiseKeyWithData: true,
 	// wallet_reachable is re-derived each run from the wallet folders
 	// that exist; it is not in the memory schema's rule enum.
 	rules.RuleWalletReachable: true,

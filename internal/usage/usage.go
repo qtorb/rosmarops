@@ -101,7 +101,7 @@ var (
 // knownProducts is the closed list of product ids the package may carry: every
 // product the review can find, the evaluated ones (problems' list) and those
 // it only detects (Claude Desktop, Antigravity App and IDE, Copilot in
-// JetBrains, the Cline CLI, n8n, Grok Bot, agent extensions such as
+// JetBrains, the Cline CLI, n8n, Flowise, Grok Bot, agent extensions such as
 // Continue). Anything else, even a string that fits the schema's pattern, is
 // left out: no value outside a fixed list ever leaves.
 var knownProducts = func() map[string]bool {
@@ -111,7 +111,7 @@ var knownProducts = func() map[string]bool {
 	}
 	for _, a := range []string{
 		agentdirs.ClaudeDesktop, agentdirs.Antigravity, agentdirs.CopilotJetBrains,
-		agentdirs.ClineCLI, agentdirs.N8N, knowledge.GrokBotProduct,
+		agentdirs.ClineCLI, agentdirs.N8N, agentdirs.Flowise, knowledge.GrokBotProduct,
 	} {
 		m[a] = true
 	}

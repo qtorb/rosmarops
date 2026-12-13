@@ -74,7 +74,7 @@ A rule with the generic layout needs these keys:
 
 A rule whose title is one signed sentence (the orchestrator, subagent and MCP supply rules) uses `html.headline.<rule>`, `html.meaning.<rule>` and, when it has a step of its own, `html.fix.<rule>`. List it in `IsMCPSupplyRule` (or its family's function) in `internal/report/orchestrator.go`, its step in `orchestratorFixKeys` and its meaning in `MeaningKeys` (`internal/report/meaning.go`). `mcp_archived_reference_server` is one; the three OpenBot Desktop rules (`IsOpenBotRule`) are another family, and `opencode_browser_available` (`IsOpenCodeBrowserRule`) one more. A rule that only knows a folder exists, such as that one or `wallet_reachable`, reads it with `os.Lstat` in a file of its own, and a trust test parses that file to show it calls nothing else.
 
-`n8n_key_with_data` has its own layout: `finding.n8n_key_with_data.title`, `.what` and `.step1`, and `findings.when.n8n_key_with_data`. Add each key to `internal/catalog/messages/en.json` and to the English copy in `docs/copy/`, as [change-a-text.md](change-a-text.md) explains. The HTML finding texts must also be in Spanish; the owner supplies them.
+`n8n_key_with_data` has its own layout: `finding.n8n_key_with_data.title`, `.what` and `.step1`, and `findings.when.n8n_key_with_data`. `flowise_key_with_data` has the same one. Add each key to `internal/catalog/messages/en.json` and to the English copy in `docs/copy/`, as [change-a-text.md](change-a-text.md) explains. The HTML finding texts must also be in Spanish; the owner supplies them.
 
 ### 7. List the keys and render them: `internal/report/`
 
@@ -85,7 +85,7 @@ The catalog coverage test fails if a key exists that nothing emits, or a key is 
 - `HTMLFindingKeys` in `internal/report/v2_markdown.go`, for a rule whose HTML texts are its own `finding.*` keys.
 - `findings.when.<rule>` goes in the static key list at the top of `internal/report/v2_markdown.go`.
 
-For a rule with its own layout, also render it where the other special rules are rendered: search for `rules.RuleN8NKeyWithData` in `internal/report/v2_markdown.go`, `internal/report/html.go` and `internal/report/spaceview_report.go` (`isBespokeFixRule`, `svFixStepsText`).
+For a rule with its own layout, also render it where the other special rules are rendered: search for `rules.RuleN8NKeyWithData` in `internal/report/v2_markdown.go`, `internal/report/html.go` and `internal/report/spaceview_report.go` (`isBespokeFixRule`, `svFixStepsText`). A rule with a title, a «what» and numbered steps, like the n8n and Flowise ones, goes in `isStepRule` (`internal/report/html.go`), which both reports use to render it, with the finding's own assumptions under «What I don't know» in the Markdown.
 
 ### 8. Tests
 
