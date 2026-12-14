@@ -46,6 +46,20 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 **Edge certainty.** How an edge of the graph is known. `observed`: read in a file. `inferred`: worked out from the product's documented behaviour (see knowledge file).
 
+## The local network
+
+**Network scan.** `rosmarops network scan`: RosmarOps asks the devices on the computer's network what they are called, with one mDNS query and one SSDP search, and reads the UPnP description each one announces in the same subnet. It runs only when the person types it and then presses «Scan my network» (on Windows, in a window) or answers yes in the console, on a network they confirmed as theirs, and keeps what it finds in `~/.rosmarops/home/` (ADR 0064).
+
+**Confirmed network.** A network the person said is theirs, known by its router's address and the router's hardware address. Another router, or the same address with another hardware address, is another network and is asked again.
+
+**Neighbour table.** The list the system keeps of the addresses on its network it has talked to, with their hardware addresses (ARP). Reading it sends nothing.
+
+**mDNS and SSDP.** The two ways devices on a home network announce themselves: mDNS (Bonjour, used by printers, speakers and Apple devices) on 224.0.0.251, and SSDP (UPnP, used by TVs, routers and media devices) on 239.255.255.250. Both stay inside the network.
+
+**UPnP description.** A small XML file a device announces over SSDP, with its name, maker and model. RosmarOps reads it only from a private address in the same subnet: no redirects, 3 seconds and 64 KB at most.
+
+**OUI.** The first three bytes of a hardware address, assigned by the IEEE to a maker. RosmarOps names a device's maker from them with the IEEE listing it carries. A locally administered address (a phone or laptop hiding its real one) has no maker.
+
 ## Findings
 
 **Finding.** Something the report tells you to look at, with its evidence and severity. There are two kinds in the code:
@@ -135,6 +149,10 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 **Start here.** The card under the score in block 1 with one recommended action, the first case that holds: a template that fixes urgent findings, when none is in use; a key saved in git whose service is known; or problem 1. No problems, no card. See [the decision](decisions/0035-verdict-start-here-and-what-it-means.md).
 
 **What it means.** The sentence a finding shows in the HTML report under its title, where the others show their impact. The eleven rules whose title was their only sentence have one now, with variants for the cases the main sentence would overstate. See [the decision](decisions/0035-verdict-start-here-and-what-it-means.md).
+
+**Report map.** The HTML report's first screen drawn as this computer: the projects' folders with their keys and files inside its screen, the agents as apps in a bar at its bottom, the services outside above it, and a line from each agent to what it reaches, red, amber or green by its worst finding. Choosing an element shows what it can do; choosing a line or a finding shows its proof and how to fix it. «List» shows the report as a list. See [the decision](decisions/0062-report-as-a-map.md) and [how to read it](how-to/read-your-report-as-a-map.md).
+
+**Home map.** The report map's second view, «My home»: the devices the last network scan found, under the roof of a house, the router first and the others by type, each with a halo coloured by its worst warning. No line leaves the house, because who a device talks to needs the home's DNS. Choosing a device shows what it probably is and why, since when it is there, and how to name it with `rosmarops network name`. See [the decision](decisions/0068-home-map-level-1.md) and [how to read it](how-to/read-your-home-map.md).
 
 ## Problems and statistics
 

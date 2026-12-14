@@ -21,7 +21,7 @@ import (
 // what is catalog text.
 func visibleText(page string) string {
 	for _, re := range []*regexp.Regexp{
-		regexp.MustCompile(`(?s)<style>.*?</style>`), regexp.MustCompile(`(?s)<script>.*?</script>`),
+		regexp.MustCompile(`(?s)<style>.*?</style>`), regexp.MustCompile(`(?s)<script[^>]*>.*?</script>`),
 		regexp.MustCompile(`(?s)<template[^>]*>.*?</template>`), regexp.MustCompile(`(?s)<pre[^>]*>.*?</pre>`),
 		regexp.MustCompile(`(?s)<code>.*?</code>`), regexp.MustCompile(`<[^>]+>`),
 	} {

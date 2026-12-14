@@ -55,6 +55,8 @@ Every executable is built with `CGO_ENABLED=0`, `-trimpath` and `-ldflags="-X ma
 
 If a job after `publish` fails, the GitHub release already exists. Fix the cause and re-run the failed job within a day (the jobs after `publish` take `rosmarops.exe` from an Actions artifact kept for one day). Do not delete and re-create the tag. If `journeys` fails with the gate on, nothing is published and, on a manual run, no tag exists: fix the cause, then re-run the failed jobs of the run, or start «Run workflow» again with the same version from the new `master`. On a tag push the tag is yours: delete it by hand before you push it again.
 
+Check the candidate with Microsoft Defender and at least two other antivirus products: see [check a release with antivirus products](check-antivirus.md).
+
 ## 5. Microsoft Store (MSIX)
 
 `.github/workflows/msix.yml` builds the Store packages. It never touches the GitHub release or winget, and it uploads nothing to Partner Center.

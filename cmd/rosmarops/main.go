@@ -74,6 +74,7 @@ func newRootCmd() *cli.Command {
 			newKitCmd(),          // cmd_kit.go
 			newConnectCmd(),      // cmd_space.go
 			newDisconnectCmd(),   // cmd_space.go
+			newNetworkCmd(),      // cmd_network.go — only when the person asks
 			newSessionCheckCmd(), // cmd_agenthooks.go — BV-226, hidden
 			newStatuslineCmd(),   // cmd_agenthooks.go — BV-226, hidden
 		},

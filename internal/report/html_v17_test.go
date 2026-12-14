@@ -256,7 +256,9 @@ func TestRenderHTML_StripAndAssumptions(t *testing.T) {
 	for _, lang := range []string{"en", "es"} {
 		cat, _ := catalog.Load(lang)
 		page := renderHTML(t, lang, v)
-		outside := regexp.MustCompile(`(?s)<template[^>]*>.*?</template>`).ReplaceAllString(page, "")
+		// The map's data carries its own texts (its level 3 says «What we
+		// don't know» with its own key), not the retired sections.
+		outside := regexp.MustCompile(`(?s)<template[^>]*>.*?</template>|<script type="application/json" id="map-data">.*?</script>`).ReplaceAllString(page, "")
 		for _, k := range []string{"html.memory.title", "html.unknown.title", "html.ai.title", "html.ai.note", "html.card.title", "html.card.note"} {
 			if strings.Contains(outside, htmlEscape(cat.Text(k, nil))) {
 				t.Errorf("%s: retired %s in the HTML", lang, k)

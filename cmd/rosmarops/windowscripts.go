@@ -1748,3 +1748,192 @@ $form.Add_Shown({
 })
 [void]$form.ShowDialog()
 if ($script:result -eq '') { [Console]::Out.WriteLine('later'); [Console]::Out.Flush() }`
+
+// networkWindowScript is the «Scan my network» window, built from the usage
+// window's pieces (the same form, colours, fonts and flat buttons). The first
+// stdin line is the base64 JSON config. The window writes SHOWN once it has
+// painted, then one answer line: "scan" (the button «Scan my network») or
+// "notnow" («Not now»); closing it with the X or Esc writes "notnow" too.
+// The scan starts only on "scan". No button has the focus when it opens and
+// there is no default button, so Enter and the space bar do nothing until the
+// person moves the focus to a button with Tab. Under Constrained Language
+// Mode Add-Type fails and PowerShell exits before SHOWN, which the caller
+// treats as «no window» and asks in the console.
+//
+// ROSMAROPS_NETWORK_WINDOW_SELFTEST makes the window report its layout and
+// answer by itself: ROSMAROPS_NETWORK_WINDOW_SELFTEST_ANSWER set to scan or
+// notnow presses that button, keys types Enter, the space bar and Esc, and
+// anything else closes it. ROSMAROPS_NETWORK_WINDOW_SHOT (a PNG path) and
+// _SHOT_SCALE capture it for the screenshots. None is ever set in production.
+const networkWindowScript = `$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+$selftest = -not [string]::IsNullOrEmpty($env:ROSMAROPS_NETWORK_WINDOW_SELFTEST)
+$stAnswer = $env:ROSMAROPS_NETWORK_WINDOW_SELFTEST_ANSWER
+$cfg = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadLine().Trim())) | ConvertFrom-Json
+try {
+  Add-Type -Namespace RO -Name Dpi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(System.IntPtr value);'
+  [void][RO.Dpi]::SetProcessDpiAwarenessContext([System.IntPtr](-4))
+} catch {
+  try {
+    Add-Type -Namespace RO -Name Dpi2 -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
+    [void][RO.Dpi2]::SetProcessDPIAware()
+  } catch { }
+}
+$shot = $env:ROSMAROPS_NETWORK_WINDOW_SHOT
+$shotScale = $env:ROSMAROPS_NETWORK_WINDOW_SHOT_SCALE
+$f = 1.0
+if ($shot -and $shotScale) { $f = [double]$shotScale }
+function Px($n) { return [int][math]::Round([double]$n * $f) }
+$cWhite  = [System.Drawing.ColorTranslator]::FromHtml('#FFFFFF')
+$cInk    = [System.Drawing.ColorTranslator]::FromHtml('#1B1A18')
+$cMuted  = [System.Drawing.ColorTranslator]::FromHtml('#4F4C46')
+$cBorder = [System.Drawing.ColorTranslator]::FromHtml('#C9C5BC')
+$cCobalt = [System.Drawing.ColorTranslator]::FromHtml('#2346B8')
+$fTitle  = New-Object System.Drawing.Font('Segoe UI Semibold', [single](15 * $f))
+$fBody   = New-Object System.Drawing.Font('Segoe UI', [single](10.5 * $f))
+$fBtnP   = New-Object System.Drawing.Font('Segoe UI Semibold', [single](10.5 * $f))
+$fBtnS   = New-Object System.Drawing.Font('Segoe UI', [single](10.5 * $f))
+$form = New-Object System.Windows.Forms.Form
+$form.Text = $cfg.title
+if ($shot) { $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::None }
+else { $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::Dpi; $form.AutoScaleDimensions = New-Object System.Drawing.SizeF(96, 96) }
+$form.TopMost = $true
+$form.FormBorderStyle = 'FixedSingle'
+$form.StartPosition = 'CenterScreen'
+$form.BackColor = $cWhite
+$form.ClientSize = New-Object System.Drawing.Size((Px 480), (Px 248))
+$form.MaximizeBox = $false
+$form.MinimizeBox = $false
+$iconSet = $false
+if ($cfg.icon -and (Test-Path -LiteralPath $cfg.icon)) {
+  try { $ic = [System.Drawing.Icon]::ExtractAssociatedIcon($cfg.icon); if ($ic -ne $null) { $form.Icon = $ic; $iconSet = $true } } catch { }
+}
+if (-not $iconSet -and $cfg.iconfallback -and (Test-Path -LiteralPath $cfg.iconfallback)) {
+  try { $form.Icon = New-Object System.Drawing.Icon($cfg.iconfallback); $iconSet = $true } catch { }
+}
+# '' until the person answers; 'scan' or 'notnow' once written.
+$script:result = ''
+function New-Para($text, $font, $fore, $y) {
+  $l = New-Object System.Windows.Forms.Label
+  $l.AutoSize = $true
+  $l.MaximumSize = New-Object System.Drawing.Size((Px 424), 0)
+  $l.Font = $font; $l.ForeColor = $fore; $l.BackColor = $cWhite
+  $l.Text = $text
+  $l.Location = New-Object System.Drawing.Point((Px 28), $y)
+  $form.Controls.Add($l)
+  return $l
+}
+# The question at (28, 28), the text that says what the scan does 12 px under
+# it, both 424 wide. The window grows with the text; the buttons sit 16 px
+# under it and 28 px from the bottom edge.
+$tl = New-Para $cfg.titletext $fTitle $cInk (Px 28)
+$bl = New-Para $cfg.body $fBody $cMuted ($tl.Bottom + (Px 12))
+$clientH = $bl.Bottom + (Px 16) + (Px 40) + (Px 28)
+$form.ClientSize = New-Object System.Drawing.Size((Px 480), $clientH)
+$btnY = $clientH - (Px 28) - (Px 40)
+function New-FlatButton($text, $font, $back, $fore, $borderSize) {
+  $b = New-Object System.Windows.Forms.Button
+  $b.Text = $text
+  $b.Font = $font
+  $b.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
+  $b.FlatAppearance.BorderSize = $borderSize
+  if ($borderSize -gt 0) { $b.FlatAppearance.BorderColor = $cBorder }
+  $b.BackColor = $back
+  $b.ForeColor = $fore
+  $b.AutoSize = $false
+  $m = [System.Windows.Forms.TextRenderer]::MeasureText($text, $font)
+  $b.Height = Px 40
+  $b.Width = $m.Width + (Px 36)
+  $b.Cursor = [System.Windows.Forms.Cursors]::Hand
+  $form.Controls.Add($b)
+  return $b
+}
+# "Scan my network" (cobalt, white text, ink on hover) on the right, 28 px
+# from the edge; "Not now" (white, 1 px border, ink text) 12 px to its left.
+$scan = New-FlatButton $cfg.scan $fBtnP $cCobalt $cWhite 0
+$scan.FlatAppearance.MouseOverBackColor = $cInk
+$scan.FlatAppearance.MouseDownBackColor = $cInk
+$notnow = New-FlatButton $cfg.notnow $fBtnS $cWhite $cInk 1
+$scan.Location = New-Object System.Drawing.Point(((Px 480) - (Px 28) - $scan.Width), $btnY)
+$notnow.Location = New-Object System.Drawing.Point(($scan.Left - (Px 12) - $notnow.Width), $btnY)
+$form.AcceptButton = $null
+$form.CancelButton = $null
+# Esc closes the window like the X. Until the person moves the focus to a
+# button with Tab, Enter and the space bar do nothing.
+$form.KeyPreview = $true
+$script:tabbed = $false
+$form.Add_KeyDown({
+  param($s, $e)
+  if ($e.KeyCode -eq [System.Windows.Forms.Keys]::Escape) { $e.Handled = $true; $e.SuppressKeyPress = $true; $form.Close(); return }
+  if ($e.KeyCode -eq [System.Windows.Forms.Keys]::Tab) { $script:tabbed = $true; return }
+  if (-not $script:tabbed -and ($e.KeyCode -eq [System.Windows.Forms.Keys]::Return -or $e.KeyCode -eq [System.Windows.Forms.Keys]::Space)) { $e.Handled = $true; $e.SuppressKeyPress = $true }
+})
+$form.Add_KeyUp({
+  param($s, $e)
+  if (-not $script:tabbed -and ($e.KeyCode -eq [System.Windows.Forms.Keys]::Return -or $e.KeyCode -eq [System.Windows.Forms.Keys]::Space)) { $e.Handled = $true }
+})
+$scan.Add_Click({
+  if ($script:result -ne '') { return }
+  $script:result = 'scan'
+  [Console]::Out.WriteLine('scan'); [Console]::Out.Flush()
+  $form.Close()
+})
+$notnow.Add_Click({
+  if ($script:result -ne '') { return }
+  $script:result = 'notnow'
+  [Console]::Out.WriteLine('notnow'); [Console]::Out.Flush()
+  $form.Close()
+})
+function Write-Layout {
+  [Console]::Out.WriteLine('CLIENT=' + $form.ClientSize.Width + ',' + $form.ClientSize.Height)
+  foreach ($p in @(@('TITLE', $tl), @('BODY', $bl), @('SCAN', $scan), @('NOTNOW', $notnow))) {
+    $c = $p[1]
+    [Console]::Out.WriteLine($p[0] + '=' + $c.Left + ',' + $c.Top + ',' + $c.Width + ',' + $c.Height + ',' + $c.Visible)
+  }
+  [Console]::Out.WriteLine('COLORS=' + $form.BackColor.ToArgb() + ',' + $tl.ForeColor.ToArgb() + ',' + $bl.ForeColor.ToArgb() + ',' + $scan.BackColor.ToArgb() + ',' + $scan.ForeColor.ToArgb() + ',' + $notnow.BackColor.ToArgb() + ',' + $notnow.ForeColor.ToArgb() + ',' + $notnow.FlatAppearance.BorderSize)
+  [Console]::Out.WriteLine('KEYS=accept:' + ($form.AcceptButton -eq $null) + ' cancel:' + ($form.CancelButton -eq $null) + ' preview:' + $form.KeyPreview + ' focus:' + ($form.ActiveControl -eq $null))
+  [Console]::Out.WriteLine('TEXT=' + ($tl.Text -eq $cfg.titletext) + ',' + ($bl.Text -eq $cfg.body) + ',' + ($scan.Text -eq $cfg.scan) + ',' + ($notnow.Text -eq $cfg.notnow))
+  [Console]::Out.Flush()
+}
+$form.Add_Shown({
+  # No button has the focus when the window opens.
+  $form.ActiveControl = $null
+  [Console]::Out.WriteLine('SHOWN'); [Console]::Out.Flush()
+  if ($shot) {
+    $form.Refresh()
+    Start-Sleep -Milliseconds 500
+    $b = $form.Bounds
+    $bmp = New-Object System.Drawing.Bitmap($b.Width, $b.Height)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+    $bmp.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
+    $g.Dispose(); $bmp.Dispose()
+    $script:result = 'shot'
+    $form.Close()
+    return
+  }
+  if (-not $selftest) { return }
+  Write-Layout
+  switch ($stAnswer) {
+    'scan' { $scan.PerformClick() }
+    'notnow' { $notnow.PerformClick() }
+    'keys' {
+      # Enter and the space bar with no button chosen: the window must stay
+      # open with no answer; then Esc closes it like the X.
+      $kt = New-Object System.Windows.Forms.Timer
+      $kt.Interval = 400
+      $script:kstep = 0
+      $kt.Add_Tick({
+        $script:kstep++
+        if ($script:kstep -eq 1) { $form.Activate(); [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); [System.Windows.Forms.SendKeys]::SendWait(' ') }
+        elseif ($script:kstep -eq 2) { [Console]::Out.WriteLine('AFTERKEYS=open:' + $form.Visible + ' result:' + $script:result); [Console]::Out.Flush(); [System.Windows.Forms.SendKeys]::SendWait('{ESC}') }
+        else { $kt.Stop(); if ($form.Visible) { $form.Close() } }
+      })
+      $kt.Start()
+    }
+    default { $form.Close() }
+  }
+})
+[void]$form.ShowDialog()
+if ($script:result -eq '') { [Console]::Out.WriteLine('notnow'); [Console]::Out.Flush() }`
