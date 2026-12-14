@@ -249,12 +249,12 @@ func everyNodeTypeNodes(seen string) []graph.Node {
 	})
 	resTypes := []string{
 		"file", "database", "external_service", "agent_config", "agent_instructions", "agent_executable", "git_repository",
-		"inbound_channel", "agent_schedule", "agent_memory",
+		"inbound_channel", "agent_schedule", "agent_memory", "agent_history",
 	} // BV-251
 	for _, ty := range resTypes {
 		n := graph.Node{ID: nid("res"), Kind: graph.KindResource, Type: ty, Path: "/res", DiscoveredAt: seen}
 		switch ty {
-		case "agent_config", "agent_instructions", "agent_executable", "agent_memory":
+		case "agent_config", "agent_instructions", "agent_executable", "agent_memory", "agent_history":
 			n.Configures = aiClientID // these resources configure an agent
 		}
 		out = append(out, n)

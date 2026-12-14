@@ -80,6 +80,11 @@ const (
 	ResourceInboundChannel = "inbound_channel"
 	ResourceAgentSchedule  = "agent_schedule"
 	ResourceAgentMemory    = "agent_memory"
+
+	// ResourceAgentHistory is the past conversations an agent writes and
+	// loads back when a session is resumed: a folder or a file, known from
+	// its metadata only (existence, file count, size). It is never opened.
+	ResourceAgentHistory = "agent_history"
 )
 
 // Graph mirrors schemas/v2/graph.v2.schema.json.
@@ -182,7 +187,8 @@ type Node struct {
 	TaskCount    *int     `json:"task_count"`
 	ActiveCount  *int     `json:"active_count"`
 	Destinations []string `json:"destinations"`
-	// agent_memory: from the files' metadata, never their content.
+	// agent_memory and agent_history: from the files' metadata, never their
+	// content.
 	FileCount    *int   `json:"file_count"`
 	TotalBytes   *int64 `json:"total_bytes"`
 	InRepository bool   `json:"in_repository"`
@@ -246,6 +252,13 @@ type Node struct {
 	// and the services list from it.
 	ExternalAction *ExternalActionMatch `json:"-"`
 
+	// OutsideText, when set on an mcp_server node, is the catalog entry that
+	// says the server brings the agent text someone else wrote (web pages,
+	// searches, a browser, mail, issues, chat). In memory only, like
+	// ExternalAction: the report's «Where text reaches it from» table reads
+	// it; no rule does.
+	OutsideText *OutsideTextMatch `json:"-"`
+
 	// N8N, when set on an mcp_server node, marks the server as an n8n instance
 	// used over MCP (BV-175): the signal that recognised it. In memory only,
 	// like Malicious — never serialized to graph.v2.json, so the graph schema
@@ -295,6 +308,13 @@ type ExternalActionMatch struct {
 	Category string // money, infrastructure, …
 	Writes   bool   // the catalog says the server writes
 	ReadOnly bool   // --read-only, read_only=true, /readonly or DISALLOW_WRITES
+}
+
+// OutsideTextMatch is an mcp_server node's outside-text catalog match: the
+// entry id and its display name.
+type OutsideTextMatch struct {
+	ID      string
+	Service string
 }
 
 // Edge is any graph edge.
@@ -374,7 +394,7 @@ var edgeEndpoints = map[string]struct{ from, to []endpoint }{
 	EdgeWritesConfigOf: {
 		from: []endpoint{{kind: KindAgent}},
 		to: []endpoint{{kind: KindResource, types: []string{
-			ResourceAgentConfig, ResourceAgentInstructions, ResourceAgentExecutable, ResourceAgentMemory,
+			ResourceAgentConfig, ResourceAgentInstructions, ResourceAgentExecutable, ResourceAgentMemory, ResourceAgentHistory,
 		}}},
 	},
 	EdgeReadsConfigOf: {

@@ -1117,6 +1117,15 @@ func writeRuleOf(agent string, r graph.Node) (rule, key string) {
 	if r.Type == graph.ResourceAgentMemory {
 		r.Type = graph.ResourceAgentInstructions
 	}
+	// The past conversations an agent loads back count as its instructions
+	// too, but only when another agent can write them: every agent writes
+	// its own history, so that is its normal work, not a finding.
+	if r.Type == graph.ResourceAgentHistory {
+		if r.Configures == agent {
+			return "", ""
+		}
+		r.Type = graph.ResourceAgentInstructions
+	}
 	config := r.Type == graph.ResourceAgentConfig || r.Type == graph.ResourceAgentExecutable
 	switch {
 	case r.Configures != agent && config:

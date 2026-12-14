@@ -772,7 +772,8 @@ func (in inference) edge(typ, to string, v via, assumptions, extra []string) Edg
 
 func isAgentResource(t string) bool {
 	return t == ResourceAgentConfig || t == ResourceAgentInstructions || t == ResourceAgentExecutable ||
-		t == ResourceAgentMemory // BV-251: who can write an agent's memory counts as for its instructions
+		t == ResourceAgentMemory || // BV-251: who can write an agent's memory counts as for its instructions
+		t == ResourceAgentHistory // and so does who can write the past conversations it loads back
 }
 
 // resourceFile is the file of a resource path: the part before "#". A

@@ -261,6 +261,7 @@ func readGrokLayer(path, kind, root string, project bool) platform.GrokLayer {
 		}
 	}
 	l.Compat = grokCompatCells(m)
+	l.Sessions = grokSessionsCells(m)
 	if cc, ok := m["claude_compat"].(tomlsubset.Map); ok {
 		if b, ok := tomlBool(cc, "imported"); ok {
 			l.ClaudeImported = b
@@ -303,6 +304,29 @@ func grokCompatCells(m tomlsubset.Map) map[string]bool {
 		for _, surface := range grokCompatSurfaces {
 			if b, ok := tomlBool(vm, surface); ok {
 				out[vendor+"."+surface] = b
+			}
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// grokSessionsCells reads the sessions cell of [compat.claude] and
+// [compat.codex]: whether Grok Build offers those agents' past
+// conversations as its own context (xai-org/grok-build 2bdd1d6,
+// crates/codegen/xai-grok-foreign-sessions, compat.rs:298-307).
+func grokSessionsCells(m tomlsubset.Map) map[string]bool {
+	compat, ok := m["compat"].(tomlsubset.Map)
+	if !ok {
+		return nil
+	}
+	out := map[string]bool{}
+	for _, vendor := range []string{"claude", "codex"} {
+		if vm, ok := compat[vendor].(tomlsubset.Map); ok {
+			if b, ok := tomlBool(vm, "sessions"); ok {
+				out[vendor] = b
 			}
 		}
 	}

@@ -37,6 +37,9 @@ func CrossMCPCatalog(g *Graph, servers []platform.MCPServer, catalog knowledge.M
 		if !ok {
 			continue
 		}
+		if o, ok := outsideTextMatch(srv, catalog, sandbox); ok {
+			g.Nodes[idx].OutsideText = &OutsideTextMatch{ID: o.ID, Service: o.Service}
+		}
 		e, readonly, ok := catalogMatch(srv, catalog, sandbox)
 		if !ok {
 			continue
@@ -45,6 +48,32 @@ func CrossMCPCatalog(g *Graph, servers []platform.MCPServer, catalog knowledge.M
 			ID: e.ID, Service: e.Service, Category: e.Category, Writes: e.Writes, ReadOnly: readonly,
 		}
 	}
+}
+
+// outsideTextMatch is the catalog entry that says srv brings outside text:
+// an entry it matches that is marked so, or one of the outside_text list.
+func outsideTextMatch(srv platform.MCPServer, catalog knowledge.MCPCatalog, sandbox map[string]bool) (knowledge.MCPCatalogEntry, bool) {
+	if e, _, ok := catalogMatch(srv, catalog, sandbox); ok && e.BringsOutsideText {
+		return e, true
+	}
+	return outsideListMatch(srv, catalog.OutsideText, sandbox)
+}
+
+// outsideListMatch is the first entry of list srv matches.
+func outsideListMatch(srv platform.MCPServer, list []knowledge.MCPCatalogEntry, sandbox map[string]bool) (knowledge.MCPCatalogEntry, bool) {
+	raw := candidateURLs(srv)
+	var urls []string
+	for _, u := range raw {
+		if n := normalizeURL(u); n != "" && !sandbox[n] {
+			urls = append(urls, n)
+		}
+	}
+	for _, e := range list {
+		if matchEntry(e, srv, urls, raw) {
+			return e, true
+		}
+	}
+	return knowledge.MCPCatalogEntry{}, false
 }
 
 // sandboxURLs is the set of normalised sandbox URLs across the catalog: a

@@ -98,6 +98,26 @@ func RenderAIExport(v V2, cat catalog.Catalog, home string) string {
 	for _, s := range v.NewMCP {
 		fmt.Fprintf(&tail, "%s\n\n", cat.Text("memory.new_mcp", mcpParams(cat, s)))
 	}
+	// «Where text reaches it from»: one line per surface of each evaluated
+	// agent, with the HTML's texts. Only catalog texts, agent names and
+	// service names: never anything read from a file.
+	surfaces := false
+	for _, a := range v.AgentsOverview {
+		for _, sf := range a.ContextSurfaces {
+			if !surfaces {
+				fmt.Fprintf(&tail, "## %s\n\n", cat.Text("html.surfaces.title", nil))
+				surfaces = true
+			}
+			line := a.Agent + " · " + cat.Text(surfaceRowKey[sf.Surface], nil) + " · " + SurfaceReadsText(cat, sf)
+			if w := SurfaceWritersText(cat, sf, v.agentNames); w != "" {
+				line += " · " + w
+			}
+			tail.WriteString("- " + line + "\n")
+		}
+	}
+	if surfaces {
+		tail.WriteString("\n")
+	}
 	tail.WriteString(cat.Text(v.osKey("ai.limits"), nil) + "\n")
 	// What this system does not check yet, next to the limits (decision
 	// 2026-10-29, point 3).

@@ -299,6 +299,14 @@
       "path": "/res",
       "discovered_at": "2026-11-09T12:00:00Z",
       "configures": "agent_b1"
+    },
+    {
+      "id": "res_f31",
+      "kind": "resource",
+      "type": "agent_history",
+      "path": "/res",
+      "discovered_at": "2026-11-09T12:00:00Z",
+      "configures": "agent_b1"
     }
   ],
   "edges": []

@@ -257,6 +257,9 @@ func TestRenderHTML_StripAndAssumptions(t *testing.T) {
 		cat, _ := catalog.Load(lang)
 		page := renderHTML(t, lang, v)
 		outside := regexp.MustCompile(`(?s)<template[^>]*>.*?</template>`).ReplaceAllString(page, "")
+		// «Where text reaches it from» has a row whose signed text, «Memory»,
+		// is also the retired memory title's: the block is not that title.
+		outside = regexp.MustCompile(`(?s)<div class="ovsf">.*?</div>`).ReplaceAllString(outside, "")
 		for _, k := range []string{"html.memory.title", "html.unknown.title", "html.ai.title", "html.ai.note", "html.card.title", "html.card.note"} {
 			if strings.Contains(outside, htmlEscape(cat.Text(k, nil))) {
 				t.Errorf("%s: retired %s in the HTML", lang, k)

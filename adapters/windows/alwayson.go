@@ -57,6 +57,7 @@ func readAlwaysOn(l agentdirs.Layout, home, claudeDir string, repoRoots []string
 	for _, root := range repoRoots {
 		addMemory(&scan, knowledge.GitHubCopilotProduct, vscode, filepath.Join(root, ".github", "copilot-memories.jsonl"), true)
 	}
+	readHistory(&scan, home, claudeDir, env, dirs)
 	return scan
 }
 

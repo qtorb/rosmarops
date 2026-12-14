@@ -71,7 +71,7 @@ func htmlCSS() string {
 		fmt.Fprintf(&light, "--%s:%s;", t.Name, t.Light)
 		fmt.Fprintf(&dark, "--%s:%s;", t.Name, t.Dark)
 	}
-	return ":root{" + strings.TrimSuffix(light.String(), ";") + "}\n@media (prefers-color-scheme:dark){:root{" + strings.TrimSuffix(dark.String(), ";") + "}}\n" + htmlRules + overviewCSS + moreCSS
+	return ":root{" + strings.TrimSuffix(light.String(), ";") + "}\n@media (prefers-color-scheme:dark){:root{" + strings.TrimSuffix(dark.String(), ";") + "}}\n" + htmlRules + overviewCSS + surfacesCSS + moreCSS
 }
 
 const htmlRules = `*{box-sizing:border-box}

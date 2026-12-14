@@ -1296,7 +1296,12 @@ type GrokLayer struct {
 	// Compat are the [compat.<vendor>] cells set in this layer: "<vendor>.<surface>"
 	// → enabled. ClaudeImported is [claude_compat] imported = true. Absent
 	// cells are decided elsewhere (compat_cell_remote_unknown).
-	Compat         map[string]bool
+	Compat map[string]bool
+	// Sessions are the [compat.<vendor>] sessions cells this layer sets,
+	// "claude" or "codex" → enabled: whether Grok Build offers to continue
+	// that vendor's past conversations (on by default; xai-org/grok-build
+	// 2bdd1d6, compat.rs:298-307). Only the key is read; no history is.
+	Sessions       map[string]bool
 	ClaudeImported bool
 
 	// DisableBypass is [ui] disable_bypass_permissions_mode = true (requirements
@@ -1662,6 +1667,10 @@ type AlwaysOnScan struct {
 	Channels  []InboundChannel
 	Schedules []AgentSchedule
 	Memory    []AgentMemory
+	// History are the past conversations each agent keeps and loads back
+	// when a session is resumed: path, file count and size, from metadata
+	// only. AutoMemoryOff and InRepository are not used.
+	History []AgentMemory
 	// Failed are the files considered that exist and could not be read.
 	Failed []SourceFailure
 }
