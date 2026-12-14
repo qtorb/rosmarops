@@ -36,15 +36,15 @@ type usageWindowConfig struct {
 func usageWindowConfigFrom(cat catalog.Catalog) usageWindowConfig {
 	icon, _ := os.Executable()
 	return usageWindowConfig{
-		Title:     "RosmarOps",
-		TitleText: cat.Text("usage.ask.title", nil),
-		Why:       cat.Text("usage.ask.why", nil),
-		Body:      cat.Text("usage.ask.body", nil),
-		Never:     cat.Text("usage.ask.never", nil),
-		Check:     cat.Text("usage.ask.check", nil),
-		Yes:       cat.Text("usage.window.yes", nil),
-		No:        cat.Text("usage.window.no", nil),
-		Thanks:    cat.Text("usage.window.thanks", nil),
+		Title: "RosmarOps",
+		// The notice (BV-386): title, what is sent, what is never sent and how
+		// to turn it off, then «OK» and «Turn off». The earlier question's why,
+		// check and thank-you are empty, so the window leaves them out.
+		TitleText: cat.Text("usage.notice.title", nil),
+		Body:      cat.Text("usage.notice.body", nil),
+		Never:     cat.Text("usage.notice.never", nil),
+		Yes:       cat.Text("usage.window.ok", nil),
+		No:        cat.Text("usage.notice.turn_off", nil),
 		OK:        cat.Text("usage.window.ok", nil),
 		Icon:      icon,
 	}
@@ -55,12 +55,11 @@ func usageWindowInput(c usageWindowConfig) string {
 	return base64.StdEncoding.EncodeToString(b)
 }
 
-// askUsageWindow shows the usage statistics window (BV-286) and returns the
-// person's answer, and a function the caller runs once it has recorded the
-// answer and sent this review's summary: after «Yes, help» the window stays
-// on its thank-you (OK, the X, or 60 seconds), and finish waits for it to
-// close. A window that could not be shown, or that ended before it painted,
-// is usageWindowNotShown: the question is then asked in the console.
+// askUsageWindow shows the usage statistics notice in its window (BV-286,
+// BV-386) and returns the person's choice, and a function the caller runs once
+// it has recorded it, which waits for the window to close. A window that could
+// not be shown, or that ended before it painted, is usageWindowNotShown: the
+// notice is then printed in the console.
 func askUsageWindow(cat catalog.Catalog) (usageWindowAnswer, func()) {
 	// PowerShell by absolute path, with PSModulePath narrowed to the system
 	// modules, as for every RosmarOps window.
@@ -94,15 +93,11 @@ func askUsageWindow(cat catalog.Catalog) (usageWindowAnswer, func()) {
 	fmt.Fprintln(stdin, usageWindowInput(usageWindowConfigFrom(cat)))
 	ans := awaitUsageWindow(readUsageWindow(stdout), usageAnswerLimit, time.After, func() { _ = cmd.Process.Kill() })
 	if ans == usageWindowNotShown {
-		slog.Info("usage window ended before it showed; asking in the console")
+		slog.Info("usage window ended before it showed; showing the notice in the console")
 		recordWindowFailure()
-	}
-	limit := windowExitLimit
-	if ans == usageWindowYes {
-		limit = usageThanksLimit
 	}
 	return ans, func() {
 		_ = stdin.Close()
-		waitWindowExit(cmd, "usage", limit)
+		waitWindowExit(cmd, "usage", windowExitLimit)
 	}
 }

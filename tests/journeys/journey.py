@@ -171,6 +171,10 @@ class Journey:
             locale = "es_ES.UTF-8" if lang == "es" else "C.UTF-8"
             e.update({"LANG": locale, "LC_ALL": locale})
         e["PATH"] = self.stub + os.pathsep + e.get("PATH", "")
+        # A published version shows the usage statistics notice at its first
+        # review with someone present, and the notice turns them on (BV-386);
+        # this makes it count as «Turn off», so a test computer stays off.
+        e["ROSMAROPS_USAGE_NOTICE_OFF"] = "1"
         return e
 
     def tool(self, name):
@@ -203,8 +207,9 @@ class Journey:
             for w in tuple(windows) + tuple(may_open):
                 env[SELFTEST_HOOK[w]] = "1"
             # The usage statistics window (BV-286) opens only in a published
-            # version; whenever it does, it answers itself as «later», so no
-            # journey ever waits for it.
+            # version; whenever it does, it closes itself as «later», so no
+            # journey ever waits for it, and ROSMAROPS_USAGE_NOTICE_OFF (env)
+            # records it as «Turn off».
             env[SELFTEST_HOOK["usage"]] = "1"
         p = subprocess.run(cmd, env=env, cwd=home, capture_output=True, text=True,
                            encoding="utf-8", errors="replace")
@@ -426,8 +431,9 @@ def usage_windows(version):
 # R2, after the update: the previous version already reviewed this computer,
 # so no finding is new unless the new version reads more (see R2_MAY_OPEN);
 # the double click asks about usage statistics first
-# while there is no answer (the window answers itself «later», and TextVersion
-# 2 asks again whoever answered text 1), then offers to connect; `findings`
+# while there is no answer (the notice window closes itself and counts as
+# «Turn off»; an answer the previous version recorded stands), then offers to
+# connect; `findings`
 # always opens its window.
 # R2 only: a new version that reads more than the previous one (a new agent,
 # a new folder) finds things the previous review did not, so after the update

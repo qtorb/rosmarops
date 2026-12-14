@@ -77,13 +77,18 @@ type Declared struct {
 }
 
 // Usage records the usage statistics answer: whether they are on,
-// when the person answered (UTC RFC 3339), the version of the question's text
+// when the person answered (UTC RFC 3339), the version of the text
 // they answered, and the random install id (UUID v4) sent with them.
+// NoticeShownAt is when the notice that they are on was shown (UTC RFC 3339):
+// an installation that never answered gets them on only once the notice has
+// been shown, so nothing is sent before it. Empty for an answer given to the
+// question of earlier versions or with `rosmarops usage on|off`.
 type Usage struct {
-	Enabled     bool   `json:"enabled"`
-	DecidedAt   string `json:"decided_at"`
-	TextVersion int    `json:"text_version"`
-	InstallID   string `json:"install_id"`
+	Enabled       bool   `json:"enabled"`
+	DecidedAt     string `json:"decided_at"`
+	TextVersion   int    `json:"text_version"`
+	InstallID     string `json:"install_id"`
+	NoticeShownAt string `json:"notice_shown_at,omitempty"`
 }
 
 // Integrity holds hashes used for the self-integrity check on startup.

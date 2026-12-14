@@ -1494,11 +1494,14 @@ $timer.Start()
 
 // usageWindowScript is the usage statistics window (BV-286), built from the
 // connect window's pieces (connectWindowScript: the same form, colours, fonts,
-// scale and flat buttons) without changing it. The first stdin line is the
+// scale and flat buttons) without changing it. Since BV-386 it shows the
+// notice: a paragraph with no text is left out, and with no thank-you text the
+// primary button closes the window at once. The first stdin line is the
 // base64 JSON config. The window writes SHOWN once it has painted, then one
-// answer line: "yes" («Yes, help»: the window then shows its thank-you, which
-// closes with OK, the X, or by itself after 60 seconds), "no" («No, thanks»:
-// the window closes) or "later" (closed with the X or Esc before answering).
+// line: "yes" (the primary button, «OK»; with a thank-you text the window
+// shows it, closing with OK, the X, or by itself after 60 seconds), "no" (the
+// secondary button, «Turn off»: the window closes) or "later" (closed with the
+// X or Esc).
 // There is no default or cancel button and no button has the focus when it
 // opens, so Enter and the space bar do nothing until the person moves the
 // focus to a button with Tab; Esc closes like the X. Under Constrained
@@ -1575,19 +1578,25 @@ function New-Para($text, $font, $fore, $y) {
   $form.Controls.Add($l)
   return $l
 }
-# Title (usage.ask.title) at (28, 28); then why, body, never (Semibold, ink)
-# and check, each 424 wide: why 12 px under the title, the others 10 px apart.
+# Title at (28, 28); then why, body, never (Semibold, ink) and check, each 424
+# wide: the first 12 px under the title, the others 10 px apart. A paragraph
+# with no text (the notice has no why and no check) is hidden and takes no
+# room: the next one goes where it would have gone.
+function Next-Y($prev, $gap) { if ($prev.Visible) { return $prev.Bottom + (Px $gap) } else { return $prev.Top } }
+function Hide-Empty($l) { if ([string]::IsNullOrEmpty($l.Text)) { $l.Visible = $false; $l.Height = 0 } }
 $tl = New-Para $cfg.titletext $fTitle $cInk (Px 28)
-$wl = New-Para $cfg.why $fBody $cMuted ($tl.Bottom + (Px 12))
-$bl = New-Para $cfg.body $fBody $cMuted ($wl.Bottom + (Px 10))
-$nl = New-Para $cfg.never $fStrong $cInk ($bl.Bottom + (Px 10))
-$cl = New-Para $cfg.check $fBody $cMuted ($nl.Bottom + (Px 10))
+$wl = New-Para $cfg.why $fBody $cMuted ($tl.Bottom + (Px 12)); Hide-Empty $wl
+$bl = New-Para $cfg.body $fBody $cMuted (Next-Y $wl 10); Hide-Empty $bl
+$nl = New-Para $cfg.never $fStrong $cInk (Next-Y $bl 10); Hide-Empty $nl
+$cl = New-Para $cfg.check $fBody $cMuted (Next-Y $nl 10); Hide-Empty $cl
+$last = $cl
+if (-not $last.Visible) { $last = $nl }
 # The thank-you (usage.window.thanks) replaces them at (28, 28).
 $thl = New-Para $cfg.thanks $fBody $cMuted (Px 28)
 $thl.Visible = $false
 # The window grows with the text; the buttons never wrap: 16 px under the last
 # paragraph and 28 px from the bottom edge.
-$clientH = $cl.Bottom + (Px 16) + (Px 40) + (Px 28)
+$clientH = $last.Bottom + (Px 16) + (Px 40) + (Px 28)
 $form.ClientSize = New-Object System.Drawing.Size((Px 480), $clientH)
 $btnY = $clientH - (Px 28) - (Px 40)
 function New-FlatButton($text, $font, $back, $fore, $borderSize, $primary) {
@@ -1661,11 +1670,12 @@ function Show-Thanks {
   $form.ActiveControl = $null
   $thanksTimer.Start()
 }
+# With no thank-you text (the notice's OK), the window closes at once.
 $yes.Add_Click({
   if ($script:result -ne '') { return }
   $script:result = 'yes'
   [Console]::Out.WriteLine('yes'); [Console]::Out.Flush()
-  Show-Thanks
+  if ([string]::IsNullOrEmpty($cfg.thanks)) { $form.Close() } else { Show-Thanks }
 })
 $no.Add_Click({
   if ($script:result -ne '') { return }
@@ -1712,8 +1722,7 @@ $form.Add_Shown({
   switch ($stAnswer) {
     'yes' {
       $yes.PerformClick()
-      Write-Layout 'T'
-      $form.Close()
+      if ($form.Visible) { Write-Layout 'T'; $form.Close() }
     }
     'no' { $no.PerformClick() }
     'keys' {

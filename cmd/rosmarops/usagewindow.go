@@ -8,15 +8,10 @@ import (
 	"time"
 )
 
-// The usage statistics window's limits (BV-286). No window may hold the run
-// without one: a window nobody answers within usageAnswerLimit closes as if
-// the X had been pressed (nothing recorded); after «Yes, help» the window
-// shows its thank-you, which closes by itself after 60 seconds, and
-// usageThanksLimit is that plus a margin before RosmarOps ends it.
-const (
-	usageAnswerLimit = 10 * time.Minute
-	usageThanksLimit = 70 * time.Second
-)
+// The usage statistics window's limit (BV-286). No window may hold the run
+// without one: a window nobody touches within usageAnswerLimit is closed and
+// counts as unanswered (BV-386: nothing recorded, the notice comes back).
+const usageAnswerLimit = 10 * time.Minute
 
 // usageSelfTestEnv is the usage window's self-test hook: with it set, the
 // window reports its layout and closes itself as «later» (the journeys on
@@ -65,16 +60,16 @@ func readUsageWindow(out io.Reader) <-chan usageWindowAnswer {
 }
 
 // awaitUsageWindow waits for the window's answer; with none within limit it
-// ends the window (kill) and counts it as «later», as the X. after is
-// time.After in production.
+// ends the window (kill) and counts it as unanswered. after is time.After in
+// production.
 func awaitUsageWindow(done <-chan usageWindowAnswer, limit time.Duration, after func(time.Duration) <-chan time.Time, kill func()) usageWindowAnswer {
 	select {
 	case a := <-done:
 		return a
 	case <-after(limit):
-		slog.Info("usage window: no answer in 10 minutes; closing it and asking again next time")
+		slog.Info("usage window: untouched for 10 minutes; closing it and showing it again next time")
 		kill()
 		<-done
-		return usageWindowLater
+		return usageWindowUnanswered
 	}
 }

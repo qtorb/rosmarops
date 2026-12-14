@@ -13,7 +13,7 @@ import (
 )
 
 // TestUsageWindowScreenshots (BV-286) renders the usage statistics window in
-// ES and EN, the question and the thank-you, at 100 % and 150 %, to PNG files
+// ES and EN, the notice (BV-386), at 100 % and 150 %, to PNG files
 // for the PR. It is gated on ROSMAROPS_USAGE_WINDOW_SHOT_DIR so the normal test
 // run never opens a GUI; the diagnostic-windows.yml usage-window job sets it
 // and uploads the images. Each image is the real window captured off the
@@ -37,7 +37,7 @@ func TestUsageWindowScreenshots(t *testing.T) {
 		if ico, err := filepath.Abs(filepath.Join("..", "..", "assets", "windows", "rosmarops.ico")); err == nil {
 			cfg.IconFallback = ico
 		}
-		for _, state := range []string{"question", "thanks"} {
+		for _, state := range []string{"notice"} {
 			for _, s := range []struct{ scale, pct string }{{"1", "100"}, {"1.5", "150"}} {
 				out := filepath.Join(dir, "usage-"+lang+"-"+state+"-"+s.pct+".png")
 				cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-STA", "-File", ps1)

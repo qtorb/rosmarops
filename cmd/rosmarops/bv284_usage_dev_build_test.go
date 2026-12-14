@@ -11,7 +11,7 @@ import (
 // candidate, a prerelease) never asks about usage statistics and never sends
 // them, even with the state recording them on; a published version does.
 func TestUsageOnlyPublishedVersionsAskOrSend(t *testing.T) {
-	on := &state.Usage{Enabled: true, DecidedAt: "2026-11-18T12:00:00Z", TextVersion: usage.TextVersion, InstallID: "3b2c1d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"}
+	on := &state.Usage{Enabled: true, DecidedAt: "2026-11-18T12:00:00Z", TextVersion: usage.TextVersion, InstallID: "3b2c1d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d", NoticeShownAt: "2026-11-18T10:00:00Z"}
 	for _, tc := range []struct {
 		version string
 		sends   bool

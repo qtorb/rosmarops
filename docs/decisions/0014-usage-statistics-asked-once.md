@@ -1,5 +1,7 @@
 # 0014. Usage statistics, asked once
 
+Amended on 2026-12-15 by [ADR 0067](0067-usage-statistics-on-after-a-notice.md): usage statistics are on by default after a notice; an answer to this question stands.
+
 Date: 2026-11-18
 
 ## Context

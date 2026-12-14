@@ -50,12 +50,13 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["enabled", "decided_at", "text_version", "install_id"],
-      "description": "The person's answer about usage statistics (BV-256): whether they are on, when they answered, the version of the question's text they answered, and the random install id sent with them. Absent until the person answers. Optional.",
+      "description": "The person's answer about usage statistics (BV-256): whether they are on, when they answered, the version of the text they answered, the random install id sent with them and, since BV-386, when the notice was shown. Absent until the person answers or the notice is shown; while absent, nothing is sent. Optional.",
       "properties": {
         "enabled": {"type": "boolean"},
         "decided_at": {"type": "string", "format": "date-time"},
         "text_version": {"type": "integer", "minimum": 1},
-        "install_id": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"}
+        "install_id": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"},
+        "notice_shown_at": {"type": "string", "format": "date-time", "description": "When the notice that usage statistics are on was shown (BV-386). An installation that never answered has them on only from then: nothing is sent before it. Absent for an answer to the earlier question or given with `rosmarops usage on|off`. Optional."}
       }
     },
     "declared": {

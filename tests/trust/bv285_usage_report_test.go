@@ -13,11 +13,13 @@ import (
 	"github.com/qtorb/rosmarops/internal/state"
 )
 
-// The report does not say «RosmarOps will ask at the end of the next scan»
-// when it asks in this very review (BV-285, as the problem list does). With
+// The report does not say «nothing is sent until the notice» when the notice
+// comes in this very review (BV-285, BV-386, as the problem list does). With
 // someone at a terminal and no answer, the report has no usage line and the
-// console asks; Enter alone then records nothing, so the question stays for
-// the next review. A scheduled review cannot ask, and its report says so.
+// console shows the notice, which records it and turns usage statistics on;
+// the send goes to the sandbox's dead proxy, so nothing leaves. A scheduled
+// review cannot show it: its report says they are on but nothing is sent
+// until the notice, and the state stays without an answer.
 func TestUsageReportLineWhenAskedNow(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("the pseudo-terminal is implemented for Linux")
@@ -26,8 +28,8 @@ func TestUsageReportLineWhenAskedNow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	undecided := cat.Text("usage.state.undecided", nil)
-	prompt := cat.Text("usage.ask.prompt", nil)
+	pending := cat.Text("usage.state.pending", nil)
+	title := cat.Text("usage.notice.title", nil)
 	bin := buildBin(t, "./cmd/rosmarops", publishedBuild)
 	env := func(home string) []string {
 		return append(os.Environ(), "HOME="+home, "USERPROFILE="+home,
@@ -40,30 +42,36 @@ func TestUsageReportLineWhenAskedNow(t *testing.T) {
 		}
 		return string(raw)
 	}
+	load := func(home string) *state.Usage {
+		st, err := state.LoadState(filepath.Join(home, ".rosmarops", "state.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return st.Usage
+	}
 
-	// At a terminal: asked now, so no «next scan» line; Enter leaves it for later.
+	// At a terminal: the notice now, so no «until the notice» line.
 	home := usageHome(t, nil)
 	out := runInPTY(t, &sandbox{work: home, env: env(home)}, []string{bin, "run", "--lang", "en"}, strings.Repeat("\n", 20))
-	if !strings.Contains(out, prompt) {
-		t.Fatalf("the usage question was not asked:\n%s", out)
+	if !strings.Contains(out, title) || !strings.Contains(out, "rosmarops usage off") {
+		t.Fatalf("the usage notice was not shown:\n%s", out)
 	}
-	if strings.Contains(page(home), undecided) {
-		t.Error("the report says it will ask at the next scan while it asks in this one")
+	if strings.Contains(page(home), pending) {
+		t.Error("the report says nothing is sent until the notice while it shows it in this review")
 	}
-	st, err := state.LoadState(filepath.Join(home, ".rosmarops", "state.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if st.Usage != nil {
-		t.Errorf("Enter alone recorded an answer: %+v", st.Usage)
+	if u := load(home); u == nil || !u.Enabled || u.NoticeShownAt == "" {
+		t.Errorf("after the notice: %+v, want on with notice_shown_at", u)
 	}
 
-	// Scheduled: not asked, and the report says when it will be.
+	// Scheduled: no notice, and the report says nothing is sent until it.
 	home = usageHome(t, nil)
 	cmd := exec.Command(bin, "run", "--unattended", "--lang", "en")
 	cmd.Dir, cmd.Env = home, env(home)
 	_ = cmd.Run()
-	if !strings.Contains(page(home), undecided) {
-		t.Error("a scheduled review's report lacks the «off until you answer» line")
+	if !strings.Contains(page(home), pending) {
+		t.Error("a scheduled review's report lacks the «nothing is sent until the notice» line")
+	}
+	if u := load(home); u != nil {
+		t.Errorf("a scheduled review recorded %+v", u)
 	}
 }

@@ -15,12 +15,12 @@ import (
 	"github.com/qtorb/rosmarops/internal/catalog"
 )
 
-// TestUsageWindowSelfTest runs the real usage statistics window (BV-286) on
-// windows-latest. It is gated on ROSMAROPS_USAGE_WINDOW_SELFTEST_RUN so the
-// normal `go test ./...` never opens a GUI; the diagnostic-windows.yml
-// usage-window job sets it. With the real Spanish and English texts it checks
-// the §4 layout, that Enter and the space bar do nothing and Esc closes as
-// «later», and each button's answer and the thank-you.
+// TestUsageWindowSelfTest runs the real usage statistics window (BV-286), with
+// the notice (BV-386), on windows-latest. It is gated on
+// ROSMAROPS_USAGE_WINDOW_SELFTEST_RUN so the normal `go test ./...` never
+// opens a GUI; the diagnostic-windows.yml usage-window job sets it. With the
+// real Spanish and English texts it checks the layout, that Enter and the
+// space bar do nothing and Esc closes as «later», and each button's answer.
 func TestUsageWindowSelfTest(t *testing.T) {
 	if os.Getenv("ROSMAROPS_USAGE_WINDOW_SELFTEST_RUN") == "" {
 		t.Skip("set ROSMAROPS_USAGE_WINDOW_SELFTEST_RUN=1 on a Windows runner with a desktop session")
@@ -132,7 +132,8 @@ func lastLine(lines []string) string {
 }
 
 // §4 at 96 DPI (the runner): 480 wide, 28 margins, 424 of text, the title at
-// (28, 28), why 12 px under it, the other paragraphs 10 px apart, the buttons
+// (28, 28); the notice has no why and no check, which are hidden, so the body
+// is 12 px under the title and «never» 10 px under the body; the buttons
 // 40 tall, 16 px under the last paragraph and 28 px from the bottom, sized to
 // their text plus 18 each side, «Yes» 28 px from the right and «No» 12 px to
 // its left; no default or cancel button, no button with the focus, the keys
@@ -161,17 +162,22 @@ func testUsageLayout(t *testing.T, lang string) {
 	for _, p := range []struct {
 		name, above string
 		gap         int
-	}{{"WHY", "TITLE", 12}, {"BODY", "WHY", 10}, {"NEVER", "BODY", 10}, {"CHECK", "NEVER", 10}} {
+	}{{"BODY", "TITLE", 12}, {"NEVER", "BODY", 10}} {
 		got := r[p.name]
-		if got.l != 28 || got.w > 424 || got.t != r[p.above].bottom()+p.gap {
-			t.Errorf("%s at (%d, %d) %d wide, want x 28, at most 424 wide, %d px under %s", p.name, got.l, got.t, got.w, p.gap, p.above)
+		if !got.visible || got.l != 28 || got.w > 424 || got.t != r[p.above].bottom()+p.gap {
+			t.Errorf("%s at (%d, %d) %d wide, want visible, x 28, at most 424 wide, %d px under %s", p.name, got.l, got.t, got.w, p.gap, p.above)
+		}
+	}
+	for _, k := range []string{"WHY", "CHECK"} {
+		if r[k].visible {
+			t.Errorf("%s is visible: the notice has no %s", k, strings.ToLower(k))
 		}
 	}
 	yes, no := r["YES"], r["NO"]
 	if yes.h != 40 || no.h != 40 {
 		t.Errorf("button heights %d and %d, want 40", yes.h, no.h)
 	}
-	if yes.t != r["CHECK"].bottom()+16 || yes.bottom() != ch-28 || no.t != yes.t {
+	if yes.t != r["NEVER"].bottom()+16 || yes.bottom() != ch-28 || no.t != yes.t {
 		t.Errorf("buttons at y %d/%d (bottom %d of %d), want 16 under the last paragraph and 28 from the bottom", yes.t, no.t, yes.bottom(), ch)
 	}
 	if yes.right() != 480-28 || no.right() != yes.l-12 {
@@ -233,60 +239,20 @@ func testUsageKeys(t *testing.T, lang string) {
 	}
 }
 
-// «Yes, help» writes yes and shows the thank-you at (28, 28) with one primary
-// OK button on the right, 28 px from the edge; the question is gone.
+// «OK» writes yes and closes the window: the notice has no thank-you.
 func testUsageYes(t *testing.T, lang string) {
 	lines := runUsageWindow(t, lang, "yes")
-	yesAt := -1
-	for i, l := range lines {
-		if l == "yes" {
-			yesAt = i
+	if lastLine(lines) != "yes" {
+		t.Errorf("last line %q, want yes", lastLine(lines))
+	}
+	for _, l := range lines {
+		if l == "later" || l == "no" || strings.HasPrefix(l, "TCLIENT=") {
+			t.Errorf("after OK the window wrote %q", l)
 		}
-		if l == "later" || l == "no" {
-			t.Errorf("after yes the window wrote %q", l)
-		}
-	}
-	if yesAt < 0 {
-		t.Fatalf("no yes line: %v", lines)
-	}
-	r, raw := layoutOf(t, lines, "T")
-	th, ok := r["THANKS"], r["OK"]
-	if !th.visible || th.l != 28 || th.t != 28 {
-		t.Errorf("thank-you %+v, want visible at (28, 28)", th)
-	}
-	if !ok.visible || ok.right() != 480-28 || ok.h != 40 {
-		t.Errorf("OK %+v, want a visible 40 px button ending at 452", ok)
-	}
-	for _, k := range []string{"TITLE", "WHY", "BODY", "NEVER", "CHECK", "YES", "NO"} {
-		if r[k].visible {
-			t.Errorf("%s still visible on the thank-you", k)
-		}
-	}
-	if !strings.HasSuffix(raw["KEYS"], "timer:60000") {
-		t.Errorf("thank-you timer %q, want 60000 ms", raw["KEYS"])
-	}
-	// The thank-you fits its content (§4, corrected 23-11): 28 px above the
-	// text, OK 16 px under it, 28 px below OK; the width and the top-left
-	// corner do not change. The text is Segoe UI 10.5 in the body colour,
-	// 424 px wide.
-	cw, ch := 0, 0
-	if c := strings.Split(raw["CLIENT"], ","); len(c) == 2 {
-		cw, _ = strconv.Atoi(c[0])
-		ch, _ = strconv.Atoi(c[1])
-	}
-	if cw != 480 || ok.t != th.bottom()+16 || ok.bottom() != ch-28 {
-		t.Errorf("thank-you window %dx%d, OK at y %d (bottom %d), text bottom %d: want 480 wide, OK 16 px under the text and 28 px from the bottom", cw, ch, ok.t, ok.bottom(), th.bottom())
-	}
-	_, before := layoutOf(t, lines, "")
-	if raw["POS"] == "" || raw["POS"] != before["POS"] {
-		t.Errorf("the window moved: %q, then %q", before["POS"], raw["POS"])
-	}
-	if want := "Segoe UI,10.5," + strconv.Itoa(argbOf(0x4F4C46)) + ",424"; raw["THFONT"] != want {
-		t.Errorf("thank-you text %q, want %q", raw["THFONT"], want)
 	}
 }
 
-// «No, thanks» writes no and closes.
+// «Turn off» writes no and closes.
 func testUsageNo(t *testing.T, lang string) {
 	lines := runUsageWindow(t, lang, "no")
 	if lastLine(lines) != "no" {

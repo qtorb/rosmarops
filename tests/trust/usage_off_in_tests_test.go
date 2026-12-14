@@ -102,3 +102,20 @@ func TestUsageOnPattern(t *testing.T) {
 		}
 	}
 }
+
+// The journeys and the realistic end-to-end run run published versions, whose
+// usage statistics notice turns them on (BV-386): both set the switch that
+// makes the notice count as «Turn off».
+func TestUsageNoticeOffInTestRuns(t *testing.T) {
+	root := repoRoot(t)
+	for _, p := range []string{filepath.Join("tests", "journeys", "journey.py"), filepath.Join("scripts", "e2e", "run.ps1")} {
+		raw, err := os.ReadFile(filepath.Join(root, p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := string(raw)
+		if !strings.Contains(s, `"ROSMAROPS_USAGE_NOTICE_OFF"] = "1"`) && !strings.Contains(s, `$env:ROSMAROPS_USAGE_NOTICE_OFF = '1'`) {
+			t.Errorf("%s does not set ROSMAROPS_USAGE_NOTICE_OFF=1", p)
+		}
+	}
+}

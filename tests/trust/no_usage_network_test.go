@@ -15,9 +15,11 @@ import (
 	"github.com/qtorb/rosmarops/internal/usage"
 )
 
-// Usage statistics open no connection unless the state records
-// that the person turned them on. With usage off, and with no answer at all,
-// a review (interactive or scheduled) opens no inet socket; with usage on, the
+// Usage statistics open no connection unless the state records that the
+// notice about them was shown and the person has not turned them off. With
+// usage off, and with no answer and no notice yet (a review without a
+// console never shows it), a review (interactive or scheduled) opens no inet
+// socket; with usage on, the
 // only connection the program asks for is app.rosmarops.com:443, through a
 // local proxy that only records (it never reaches the internet). Linux +
 // strace, like the problem reports' tests.
@@ -51,7 +53,7 @@ func usageHome(t *testing.T, u *state.Usage) string {
 }
 
 func usageAnswer(on bool) *state.Usage {
-	return &state.Usage{Enabled: on, DecidedAt: "2026-11-18T10:00:00Z", TextVersion: usage.TextVersion, InstallID: "3b2c1d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"}
+	return &state.Usage{Enabled: on, DecidedAt: "2026-11-18T10:00:00Z", TextVersion: usage.TextVersion, InstallID: "3b2c1d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d", NoticeShownAt: "2026-11-18T10:00:00Z"}
 }
 
 func TestNoNetwork_Usage_NoSendWithoutConsent(t *testing.T) {

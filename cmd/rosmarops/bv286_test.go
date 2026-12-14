@@ -92,10 +92,9 @@ func bv286Home(t *testing.T, usage *state.Usage, withProblem bool, window usageW
 	version = "0.20.0"
 	runCanAsk = func() bool { return true }
 	runInput = strings.NewReader("")
-	sendUsageFn = func(context.Context, spacenet.UsageConsent, []byte) (int, error) {
-		t.Error("a test sent usage statistics")
-		return 204, nil
-	}
+	// A fake send: the notice turns usage statistics on (BV-386), so these
+	// reviews may «send»; nothing leaves the test.
+	sendUsageFn = func(context.Context, spacenet.UsageConsent, []byte) (int, error) { return 204, nil }
 	order := []string{}
 	connectOfferHook = func(spacePaths, catalog.Catalog) connectResult {
 		order = append(order, "C")
@@ -179,20 +178,22 @@ func TestBV286AnsweredNoWindow(t *testing.T) {
 	}
 }
 
-// §6.7: TextVersion is 2, so an answer to the earlier text (1) is asked again,
-// once, with the window.
-func TestBV286OldAnswerAskedAgain(t *testing.T) {
-	if usageTextVersion != 2 {
-		t.Fatalf("usage.TextVersion = %d, want 2 (BV-286, owner's decision)", usageTextVersion)
+// BV-386: an answer to the earlier question (text 1 or 2) stands: the notice
+// window does not come.
+func TestBV286EarlierAnswerNoNotice(t *testing.T) {
+	if usageTextVersion != 3 {
+		t.Fatalf("usage.TextVersion = %d, want 3 (BV-386)", usageTextVersion)
 	}
-	old := &state.Usage{Enabled: true, DecidedAt: "2026-11-18T10:00:00Z", TextVersion: 1, InstallID: "3b2c1d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"}
-	order, _ := bv286Home(t, old, false, usageWindowLater)
-	seedEarlierReview(t)
-	if code := runNoArgs(); code != 0 {
-		t.Fatalf("exit %d", code)
-	}
-	if got := *order; len(got) == 0 || got[0] != "E" {
-		t.Errorf("an answer to text 1: %v, want the usage window first", got)
+	for _, on := range []bool{true, false} {
+		old := &state.Usage{Enabled: on, DecidedAt: "2026-11-18T10:00:00Z", TextVersion: 1, InstallID: "3b2c1d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"}
+		order, _ := bv286Home(t, old, false, usageWindowLater)
+		seedEarlierReview(t)
+		if code := runNoArgs(); code != 0 {
+			t.Fatalf("exit %d", code)
+		}
+		if got := joinOrder(*order); strings.Contains(got, "E") {
+			t.Errorf("an answer (%v) to text 1: %s, want no notice", on, got)
+		}
 	}
 }
 
@@ -219,27 +220,26 @@ func TestBV286RunOrder(t *testing.T) {
 	}
 }
 
-// The four answers of the window (§2): «Yes, help» turns them on and sends
-// this review's summary, then the window is let close (finish runs after the
-// send); «No, thanks» turns them off and sends nothing; the X, Esc or no
-// answer (later) record nothing and send nothing; no window falls back to the
-// console question.
+// The notice window's outcomes (BV-386): «OK» and the X or Esc leave usage
+// statistics on and send this review's summary, then the window is let
+// close; «Turn off» records them off and sends nothing; a window nobody
+// touched in 10 minutes records nothing and sends nothing; no window prints
+// the notice in the console, and then they are on and the summary is sent.
 func TestBV286WindowAnswers(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		ans      usageWindowAnswer
-		console  string
 		wantOn   *bool
 		wantSent int
 	}{
-		{"yes", usageWindowYes, "", ptrBool(true), 1},
-		{"no", usageWindowNo, "", ptrBool(false), 0},
-		{"later", usageWindowLater, "y\n", nil, 0},
-		{"no window, console yes", usageWindowNotShown, "y\n", ptrBool(true), 1},
-		{"no window, console Enter", usageWindowNotShown, "\n", nil, 0},
+		{"OK", usageWindowYes, ptrBool(true), 1},
+		{"Turn off", usageWindowNo, ptrBool(false), 0},
+		{"X or Esc", usageWindowLater, ptrBool(true), 1},
+		{"untouched", usageWindowUnanswered, nil, 0},
+		{"no window, console notice", usageWindowNotShown, ptrBool(true), 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			stPath, sends := usageTestHome(t, nil, tc.console)
+			stPath, sends := usageTestHome(t, nil, "")
 			prevHook := usageWindowHook
 			t.Cleanup(func() { usageWindowHook = prevHook })
 			finished, sentBeforeFinish := false, -1
@@ -251,8 +251,8 @@ func TestBV286WindowAnswers(t *testing.T) {
 			switch {
 			case tc.wantOn == nil && u != nil:
 				t.Errorf("recorded %+v, want nothing", u)
-			case tc.wantOn != nil && (u == nil || u.Enabled != *tc.wantOn):
-				t.Errorf("recorded %+v, want enabled=%v", u, *tc.wantOn)
+			case tc.wantOn != nil && (u == nil || u.Enabled != *tc.wantOn || u.NoticeShownAt == "" || u.TextVersion != 3):
+				t.Errorf("recorded %+v, want enabled=%v with the notice shown, text 3", u, *tc.wantOn)
 			}
 			if *sends != tc.wantSent {
 				t.Errorf("%d sends, want %d", *sends, tc.wantSent)
@@ -260,7 +260,7 @@ func TestBV286WindowAnswers(t *testing.T) {
 			if !finished {
 				t.Error("the window was not let close")
 			}
-			if tc.ans == usageWindowYes && sentBeforeFinish != 1 {
+			if tc.wantSent == 1 && sentBeforeFinish != 1 {
 				t.Errorf("the summary was sent after the window closed (sent %d before)", sentBeforeFinish)
 			}
 		})
@@ -293,8 +293,8 @@ func TestBV286NeverOpensWindow(t *testing.T) {
 	}
 }
 
-// The console asks with the window's texts, in the brief's order: title, why,
-// body, never, check, off, and then the question.
+// The console notice has the window's texts in order: title, what is sent,
+// and what is never sent with how to turn it off. There is no question.
 func TestBV286ConsoleTextOrder(t *testing.T) {
 	for _, lang := range []string{"en", "es"} {
 		cat, err := catalog.Load(lang)
@@ -302,14 +302,17 @@ func TestBV286ConsoleTextOrder(t *testing.T) {
 			t.Fatal(err)
 		}
 		var out bytes.Buffer
-		askUsage(strings.NewReader("\n"), &out, cat)
+		showUsageNotice(&out, cat)
 		s, at := out.String(), -1
-		for _, k := range []string{"usage.ask.title", "usage.ask.why", "usage.ask.body", "usage.ask.never", "usage.ask.check", "usage.ask.off", "usage.ask.prompt"} {
+		for _, k := range []string{"usage.notice.title", "usage.notice.body", "usage.notice.never"} {
 			i := strings.Index(s, cat.Text(k, nil))
 			if i <= at {
 				t.Errorf("%s: %s out of order in %q", lang, k, s)
 			}
 			at = i
+		}
+		if strings.Contains(s, cat.Text("usage.ask.prompt", nil)) {
+			t.Errorf("%s: the notice asks a question", lang)
 		}
 	}
 }
@@ -332,7 +335,8 @@ func TestBV286ReadUsageWindow(t *testing.T) {
 	}
 }
 
-// Nobody answers within the limit: the window is ended and it counts as the X.
+// Nobody touches it within the limit: the window is ended and it counts as
+// unanswered (BV-386), not as the X.
 func TestBV286AwaitUsageWindowTimeout(t *testing.T) {
 	done := make(chan usageWindowAnswer, 1)
 	fire := make(chan time.Time, 1)
@@ -340,14 +344,11 @@ func TestBV286AwaitUsageWindowTimeout(t *testing.T) {
 	var gotLimit time.Duration
 	after := func(d time.Duration) <-chan time.Time { gotLimit = d; fire <- time.Time{}; return fire }
 	kill := func() { killed = true; done <- usageWindowLater }
-	if got := awaitUsageWindow(done, usageAnswerLimit, after, kill); got != usageWindowLater || !killed {
+	if got := awaitUsageWindow(done, usageAnswerLimit, after, kill); got != usageWindowUnanswered || !killed {
 		t.Errorf("timeout: %v killed %v", got, killed)
 	}
 	if gotLimit != 10*time.Minute {
 		t.Errorf("answer limit %v, want 10 minutes", gotLimit)
-	}
-	if usageThanksLimit <= 60*time.Second {
-		t.Errorf("thanks limit %v does not leave the 60-second thank-you time to close", usageThanksLimit)
 	}
 }
 
@@ -373,14 +374,15 @@ func TestBV286UsageSelfTestShownLogged(t *testing.T) {
 
 // The window script, on every OS: no default or cancel button, the keys
 // previewed (Esc closes, Enter and the space bar do nothing until Tab), no
-// button with the focus when it opens, the 60-second thank-you, and its three
-// answers. The real window is checked on Windows (TestUsageWindowSelfTest).
+// button with the focus when it opens, the 60-second thank-you kept for a
+// window with a thank-you text, empty paragraphs left out, «OK» closing at
+// once with no thank-you, and its three answers. The real window is checked on Windows (TestUsageWindowSelfTest).
 func TestBV286UsageWindowScript(t *testing.T) {
 	for _, want := range []string{
 		"$form.AcceptButton = $null", "$form.CancelButton = $null", "$form.KeyPreview = $true",
 		"$form.ActiveControl = $null", "$thanksTimer.Interval = 60000",
 		"WriteLine('yes')", "WriteLine('no')", "WriteLine('later')", "WriteLine('SHOWN')",
-		"[System.Windows.Forms.Keys]::Escape", "(Px 480)", "(Px 424)", "(Px 28)", "'#2346B8'",
+		"[System.Windows.Forms.Keys]::Escape", "Hide-Empty $wl", "Hide-Empty $cl", "if ([string]::IsNullOrEmpty($cfg.thanks)) { $form.Close() }", "(Px 480)", "(Px 424)", "(Px 28)", "'#2346B8'",
 	} {
 		if !strings.Contains(usageWindowScript, want) {
 			t.Errorf("usageWindowScript lacks %q", want)
@@ -394,13 +396,13 @@ func TestBV286UsageWindowScript(t *testing.T) {
 }
 
 // session-check and statusline (the Claude Code plugin) never reach the
-// usage question or its window: their source calls neither.
+// usage notice or its window: their source calls neither.
 func TestBV286AgentCommandsNeverAsk(t *testing.T) {
 	src, err := os.ReadFile("cmd_agenthooks.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"afterReportUsage", "usageWindowHook", "askUsageWindow", "askUsage("} {
+	for _, name := range []string{"afterReportUsage", "usageWindowHook", "askUsageWindow", "showUsageNotice"} {
 		if strings.Contains(string(src), name) {
 			t.Errorf("cmd_agenthooks.go calls %s", name)
 		}
