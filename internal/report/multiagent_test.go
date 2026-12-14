@@ -195,6 +195,8 @@ func TestRenderHTML_MultiAgentReading(t *testing.T) {
 // with the map's «My computer / My home» tabs, the home view in the
 // script, its CSS and its data, and «Your home» at the end of the list,
 // off here (checked: only those);
+// with the home view's Spanish texts, signed (checked: only the Spanish
+// page's home texts);
 // before, at 7b41e35 with the changes of BV-51 and BV-54). A change to it
 // is a change to review.
 func TestRenderHTML_OneAgentUnchanged(t *testing.T) {
