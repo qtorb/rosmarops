@@ -223,6 +223,7 @@ jobs:
           path: network-shots/*.png
           if-no-files-found: warn
       - name: Build the test rosmarops.exe
+        if: always()
         shell: bash
         env:
           VER: "0.25.0"
@@ -235,6 +236,7 @@ jobs:
           echo "$VER-test.$GITHUB_RUN_NUMBER from $SHA" > test-exe/VERSION.txt
           (cd test-exe && sha256sum rosmarops.exe | tee SHA256SUMS.txt)
       - name: Upload the test rosmarops.exe
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: rosmarops-test-exe

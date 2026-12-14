@@ -27,7 +27,7 @@ func TestNetworkWindowSelfTest(t *testing.T) {
 	for _, lang := range []string{"es", "en"} {
 		t.Run(lang+" layout", func(t *testing.T) { testNetworkLayout(t, lang) })
 		t.Run(lang+" keys", func(t *testing.T) {
-			lines := runNetworkWindow(t, lang, "keys", "")
+			lines := runNetworkWindow(t, lang, "keys")
 			found := false
 			for _, l := range lines {
 				if strings.HasPrefix(l, "AFTERKEYS=") {
@@ -48,12 +48,12 @@ func TestNetworkWindowSelfTest(t *testing.T) {
 			}
 		})
 		t.Run(lang+" scan", func(t *testing.T) {
-			if got := lastLine(runNetworkWindow(t, lang, "scan", "")); got != "scan" {
+			if got := lastLine(runNetworkWindow(t, lang, "scan")); got != "scan" {
 				t.Errorf("«Scan my network»: last line %q, want scan", got)
 			}
 		})
 		t.Run(lang+" not now", func(t *testing.T) {
-			if got := lastLine(runNetworkWindow(t, lang, "notnow", "")); got != "notnow" {
+			if got := lastLine(runNetworkWindow(t, lang, "notnow")); got != "notnow" {
 				t.Errorf("«Not now»: last line %q, want notnow", got)
 			}
 		})
