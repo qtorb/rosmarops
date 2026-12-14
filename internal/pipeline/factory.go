@@ -36,6 +36,7 @@ func Factory(in Input) Input {
 	out.Gemini = factoryGemini(in.Gemini)
 	out.Cline = FactoryCline(in.Cline)
 	out.OpenCode = factoryOpenCode(in.OpenCode)
+	out.Muse = factoryMuse(in.Muse)
 	out.ClaudeDesktop = FactoryClaudeDesktop(in.ClaudeDesktop)
 	// BV-251: inbound channels and scheduled tasks are set up by the person,
 	// not defaults: taken out. The memory files stay, like the instruction
@@ -259,4 +260,14 @@ func factoryOpenCode(in []platform.OpenCodeScan) []platform.OpenCodeScan {
 func FactoryClaudeDesktop(s platform.ClaudeDesktopScan) platform.ClaudeDesktopScan {
 	s.Managed = platform.ClaudeDesktopManaged{}
 	return s
+}
+
+// factoryMuse is Muse Code at its factory profile: the profile and the web
+// tool switches taken out; the file, its MCP servers, the hook files and the
+// project .mcp.json stay. A settings.json that is not valid stays failed.
+func factoryMuse(s platform.MuseScan) platform.MuseScan {
+	out := s
+	st := s.Settings
+	out.Settings = platform.MuseSettings{Path: st.Path, Status: st.Status, Reason: st.Reason, HasHooks: st.HasHooks}
+	return out
 }

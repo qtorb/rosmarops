@@ -108,6 +108,7 @@ func TestBV235R2ClassesUnchanged(t *testing.T) {
 		"antigravity-cli": "D",                   // signed by Albert, 9-12: Auto by default since 1.5.7
 		"opencode":        "C", "kilo-code": "B", // signed by Albert, 22-11
 		"claude-desktop": "A", // signed by Albert, 23-11 08:49
+		"muse-code":      "C",
 	}
 	got := r2ExposureAgents(t)
 	if len(got) != len(want) {

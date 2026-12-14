@@ -729,6 +729,12 @@ type Platform interface {
 	// credential files are never opened.
 	ListOpenCode(ctx context.Context, repoRoots []string) ([]OpenCodeScan, error)
 
+	// ListMuse reads Meta's Muse Code at rest: its settings.json (profile,
+	// web tools, MCP servers, whether hooks exist) and, per repository, the
+	// existence of .muse/hooks.json and .mcp.json. Its sessions, its memory
+	// and the Keychain are never opened. On Windows it only detects it.
+	ListMuse(ctx context.Context, repoRoots []string) (MuseScan, error)
+
 	// ListCodex reads OpenAI Codex's TOML config layers (BV-140, CTO-16 §2):
 	// the user config, the profiles, each repository's .codex/config.toml (in
 	// force only when the user config trusts it) and the system requirements.

@@ -92,6 +92,24 @@ type folder struct {
 // resolved as their ai_clients are.
 type agents struct {
 	claude, cursor, codex, antigravity, hermes, cline, copilot, gemini agent
+
+	// muse is Muse Code, only on macOS and Linux: its documentation gives
+	// no Windows paths, so on Windows no skill is attributed to it (museOff).
+	muse    agent
+	museOff bool
+}
+
+// museIf is Muse Code alone, or nobody on Windows.
+func (a agents) museIf() []agent {
+	if a.museOff {
+		return nil
+	}
+	return []agent{a.muse}
+}
+
+// withMuse is list plus Muse Code, except on Windows.
+func (a agents) withMuse(list ...agent) []agent {
+	return append(list, a.museIf()...)
 }
 
 // resolve is the configuration folder of every agent, on layout l: Cline's
@@ -118,6 +136,8 @@ func resolve(l agentdirs.Layout, home string, env agentdirs.Env) agents {
 		// The skill search paths (.copilot/skills, .agents/skills) do not change.
 		copilot: agent{copilotProduct, l.VSCodeUserDir(home, env)},
 		gemini:  agent{knowledge.GeminiCLIProduct, agentdirs.AntigravityDir(home)},
+		muse:    agent{agentdirs.MuseCode, l.MuseConfigDir(home, env)},
+		museOff: l == agentdirs.WindowsLayout,
 	}
 }
 
@@ -130,12 +150,29 @@ func resolve(l agentdirs.Layout, home string, env agentdirs.Env) agents {
 //     user-global skills in ~/.agents/skills», changelog of 24-11-2026);
 //   - Hermes Agent: <HERMES_HOME>\skills (hermes_constants.get_skills_dir);
 //   - Cline: .cline\skills;
-//   - Copilot: .copilot\skills and .agents\skills.
+//   - Copilot: .copilot\skills and .agents\skills;
+//   - Muse Code (macOS and Linux): its own <configuration folder>/skills, and
+//     by default ~/.claude/skills and $CODEX_HOME/skills (or ~/.codex/skills)
+//     (its documentation, page extending, «Skills», Muse Code 1.4.28).
 //
 // Continue and Claude Desktop load no skills.
 func userFolders(home string, a agents) []folder {
+	claudeSkills := folder{path: filepath.Join(a.claude.configDir, "skills"), agents: []agent{a.claude}}
+	var museClaude []folder
+	if pathKey(a.claude.configDir) == pathKey(filepath.Join(home, ".claude")) {
+		claudeSkills.agents = a.withMuse(a.claude)
+	} else {
+		museClaude = []folder{{path: filepath.Join(home, ".claude", "skills"), agents: a.museIf()}}
+	}
+	return append(append(museClaude,
+		folder{path: filepath.Join(a.muse.configDir, "skills"), agents: a.museIf()},
+		folder{path: filepath.Join(a.codex.configDir, "skills"), agents: a.museIf()}),
+		userFoldersOf(home, a, claudeSkills)...)
+}
+
+func userFoldersOf(home string, a agents, claudeSkills folder) []folder {
 	return []folder{
-		{path: filepath.Join(a.claude.configDir, "skills"), agents: []agent{a.claude}},
+		claudeSkills,
 		{path: filepath.Join(home, ".cursor", "skills"), agents: []agent{a.cursor}},
 		{path: filepath.Join(home, ".agents", "skills"), agents: []agent{a.cursor, a.codex, a.antigravity, a.copilot, a.gemini, a.cline}},
 		{path: filepath.Join(home, ".gemini", "skills"), agents: []agent{a.gemini}},
@@ -152,14 +189,16 @@ func userFolders(home string, a agents) []folder {
 // trusted (hermesTrust); otherwise they are not attributed to it, and when
 // its trust is unknown the folders go to its coverage.
 func repoFolders(root string, a agents, trust hermesTrust) []folder {
-	agentsFolder := []agent{a.cursor, a.codex, a.antigravity, a.copilot, a.cline, a.gemini}
+	// Muse Code loads .agents/skills, and also .claude/skills and
+	// .codex/skills (its documentation, page extending, «Skills»).
+	agentsFolder := a.withMuse(a.cursor, a.codex, a.antigravity, a.copilot, a.cline, a.gemini)
 	var hermesFolder []agent
 	if trust.trusts(root) {
 		agentsFolder = append(agentsFolder, a.hermes)
 		hermesFolder = []agent{a.hermes}
 	}
 	fs := []folder{
-		{path: filepath.Join(root, ".claude", "skills"), agents: []agent{a.claude, a.cursor, a.copilot, a.cline}},
+		{path: filepath.Join(root, ".claude", "skills"), agents: a.withMuse(a.claude, a.cursor, a.copilot, a.cline)},
 		{path: filepath.Join(root, ".cursor", "skills"), agents: []agent{a.cursor}},
 		{path: filepath.Join(root, ".agents", "skills"), agents: agentsFolder},
 		{path: filepath.Join(root, ".agent", "skills"), agents: []agent{a.antigravity}},
@@ -167,6 +206,7 @@ func repoFolders(root string, a agents, trust hermesTrust) []folder {
 		{path: filepath.Join(root, ".cline", "skills"), agents: []agent{a.cline}},
 		{path: filepath.Join(root, ".clinerules", "skills"), agents: []agent{a.cline}},
 		{path: filepath.Join(root, ".github", "skills"), agents: []agent{a.copilot}},
+		{path: filepath.Join(root, ".codex", "skills"), agents: a.museIf()},
 	}
 	if trust.unknown != "" {
 		fs[2].hermesUnknown, fs[2].hermes = trust.unknown, a.hermes
@@ -336,6 +376,9 @@ func isLink(m fs.FileMode) bool { return m&(fs.ModeSymlink|fs.ModeIrregular) != 
 // the forced exclusion list (invariant 5), up to MaxSkillsPerFolder. A skill
 // that is a link is kept for resolveLinks.
 func (d *discovery) folder(ctx context.Context, f folder) {
+	if len(f.agents) == 0 && f.hermes.product == "" {
+		return // nobody loads it here (Muse Code's folders on Windows)
+	}
 	info, err := os.Lstat(f.path)
 	switch {
 	case os.IsNotExist(err):

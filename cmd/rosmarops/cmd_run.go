@@ -516,6 +516,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 		openCodeScans   []platform.OpenCodeScan    // BV-276: OpenCode and Kilo Code
 		desktopScan     platform.ClaudeDesktopScan // BV-277: Claude Desktop's extensions and policy
 		clineScan       platform.ClineScan         // BV-193: cline globalState drives its caps
+		museScan        platform.MuseScan          // Muse Code: settings.json drives its caps
 		credFiles       platform.CredentialFileScan
 		built           *graph.Graph // the graph written this run, for the v2 report
 		builtSHA        string
@@ -641,7 +642,12 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 			// drives its caps; its MCP servers already joined above as client cline.
 			cline, clineErr := plat.ListCline(ctx, repoList)
 			clineScan = cline
-			listErr = errors.Join(listErr, hermesErr, paperclipErr, orchErr, codexErr, grokErr, copilotErr, antigravityErr, geminiErr, clineErr, openCodeErr, desktopErr)
+			// Muse Code: its MCP servers join every agent's; the scan is kept
+			// for the graph step. On Windows it is only detected.
+			muse, museErr := plat.ListMuse(ctx, repoList)
+			scanned.Servers = append(scanned.Servers, graph.MuseMCPServers(muse)...)
+			museScan = muse
+			listErr = errors.Join(listErr, hermesErr, paperclipErr, orchErr, codexErr, grokErr, copilotErr, antigravityErr, geminiErr, clineErr, openCodeErr, desktopErr, museErr)
 			// Only the servers a client loads (A4); no reference: new and
 			// modified servers are the v2 memory's, or retired.
 			mcpResult := mcp.ScanMCPServers(scanned.Servers, cfg.AllowList.MCPServers, homeDir,
@@ -774,7 +780,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 					// gives at the end of the review (a pass in memory; the
 					// graph file is rewritten in the reports directory).
 					regraph = func(s state.State) bool {
-						g, graphSHA, _, factoryGraph, graphErr := writeGraph(mcpScan, listErr, settingsScan, cursorScan, hermesScan, codexScan, grokScan, copilotScan, antigravityScan, geminiScan, clineScan, instructions, skillScan, credFiles, vscodeExts, repoGraph, repoList, homeDir, s, report.DataDir(reportDir), start, intelMatcher, pkgObs, n8nResult.Folder, n8nResult.KeyAndData(), walletFolders, grokBotScan, alwaysOnScan, paperclipScan, orchScan, openCodeScans, desktopScan)
+						g, graphSHA, _, factoryGraph, graphErr := writeGraph(mcpScan, listErr, settingsScan, cursorScan, hermesScan, codexScan, grokScan, copilotScan, antigravityScan, geminiScan, clineScan, instructions, skillScan, credFiles, vscodeExts, repoGraph, repoList, homeDir, s, report.DataDir(reportDir), start, intelMatcher, pkgObs, n8nResult.Folder, n8nResult.KeyAndData(), walletFolders, grokBotScan, alwaysOnScan, paperclipScan, orchScan, openCodeScans, desktopScan, museScan)
 						if graphErr != nil {
 							slog.Warn("graph: rebuild with the answers failed", "err", graphErr)
 							return false
@@ -782,7 +788,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 						built, builtSHA, builtFactory, builtProfiles = g, graphSHA, factoryGraph.factory, factoryGraph.profiles
 						return true
 					}
-					g, graphSHA, graphPath, factoryGraph, graphErr := writeGraph(mcpScan, listErr, settingsScan, cursorScan, hermesScan, codexScan, grokScan, copilotScan, antigravityScan, geminiScan, clineScan, instructions, skillScan, credFiles, vscodeExts, repoGraph, repoList, homeDir, st, report.DataDir(reportDir), start, intelMatcher, pkgObs, n8nResult.Folder, n8nResult.KeyAndData(), walletFolders, grokBotScan, alwaysOnScan, paperclipScan, orchScan, openCodeScans, desktopScan)
+					g, graphSHA, graphPath, factoryGraph, graphErr := writeGraph(mcpScan, listErr, settingsScan, cursorScan, hermesScan, codexScan, grokScan, copilotScan, antigravityScan, geminiScan, clineScan, instructions, skillScan, credFiles, vscodeExts, repoGraph, repoList, homeDir, st, report.DataDir(reportDir), start, intelMatcher, pkgObs, n8nResult.Folder, n8nResult.KeyAndData(), walletFolders, grokBotScan, alwaysOnScan, paperclipScan, orchScan, openCodeScans, desktopScan, museScan)
 					if graphErr == nil {
 						built, builtSHA, builtSettings, builtFactory, builtProfiles = g, graphSHA, &settingsScan, factoryGraph.factory, factoryGraph.profiles
 					}
@@ -1014,6 +1020,9 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 	if err != nil {
 		return "", fmt.Errorf("knowledge base: %w", err)
 	}
+	// An agent only detected on this system (Muse Code on Windows) has no
+	// base here, so it is shown as detected and not evaluated.
+	bases = knowledge.ForSystem(bases, runtime.GOOS)
 	base := bases[knowledge.ClaudeCodeProduct]
 	// The score history (I9): the last entry is the comparison's base; an
 	// invalid file is set aside, never deleted.
@@ -1373,6 +1382,7 @@ func writeGraph(
 	orchestrators platform.OrchestratorScan,
 	openCode []platform.OpenCodeScan,
 	desktop platform.ClaudeDesktopScan,
+	muse platform.MuseScan,
 ) (*graph.Graph, string, string, passGraphs, error) {
 	fail := func(err error) (*graph.Graph, string, string, passGraphs, error) {
 		if rmErr := graph.RemoveStale(dir); rmErr != nil {
@@ -1399,6 +1409,7 @@ func writeGraph(
 		Orchestrators: orchestrators,
 		OpenCode:      openCode,
 		ClaudeDesktop: desktop,
+		Muse:          muse,
 		Codex:         codex,
 		Grok:          grok,
 		Copilot:       copilot,

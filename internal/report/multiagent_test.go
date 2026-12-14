@@ -187,6 +187,8 @@ func TestRenderHTML_MultiAgentReading(t *testing.T) {
 // the four problems keep their text, each folded line as before);
 // with Claude Code's knowledge read again on 9 December 2026 (checked: only
 // its date, once on each page);
+// with the knowledge review date of 13 December 2026, the day Muse Code's
+// base was read (checked: only that date, once on each page);
 // before, at 7b41e35 with the changes of BV-51 and BV-54). A change to it
 // is a change to review.
 func TestRenderHTML_OneAgentUnchanged(t *testing.T) {

@@ -31,6 +31,7 @@ type allAgentScans struct {
 	cline       platform.ClineScan
 	openCode    []platform.OpenCodeScan    // BV-276: OpenCode and Kilo Code
 	desktop     platform.ClaudeDesktopScan // BV-277: Claude Desktop
+	muse        platform.MuseScan
 	instr       platform.InstructionScan
 }
 
@@ -55,6 +56,7 @@ func allAgents(configured bool) allAgentScans {
 			{Product: "kilo-code", ConfigDir: fcHome + "/.config/kilo", Present: true},
 		},
 		desktop: platform.ClaudeDesktopScan{Present: true, ConfigDir: fcHome + "/AppData/Roaming/Claude", Extensions: []string{"ant.dir.filesystem"}},
+		muse:    platform.MuseScan{ConfigDir: fcHome + "/.config/muse", Present: true, Settings: platform.MuseSettings{Path: fcHome + "/.config/muse/settings.json", Status: st}},
 	}
 	if configured {
 		s.codex.Layers = []platform.CodexLayer{
@@ -161,6 +163,7 @@ func buildAllAgentsGraph(t *testing.T, s allAgentScans) graph.Graph {
 		Cline:         s.cline,
 		OpenCode:      s.openCode,
 		ClaudeDesktop: s.desktop,
+		Muse:          s.muse,
 		Instructions:  s.instr,
 		CredFiles:     creds,
 		Extensions:    []platform.VSCodeExtension{{ID: "github.copilot"}, {ID: "saoudrizwan.claude-dev"}},
