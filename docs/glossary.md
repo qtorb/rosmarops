@@ -46,6 +46,20 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 **Edge certainty.** How an edge of the graph is known. `observed`: read in a file. `inferred`: worked out from the product's documented behaviour (see knowledge file).
 
+## The local network
+
+**Network scan.** `rosmarops network scan`: RosmarOps asks the devices on the computer's network what they are called, with one mDNS query and one SSDP search, and reads the UPnP description each one announces in the same subnet. It runs only when the person types it and answers yes, on a network they confirmed as theirs, and keeps what it finds in `~/.rosmarops/home/` (ADR 0064).
+
+**Confirmed network.** A network the person said is theirs, known by its router's address and the router's hardware address. Another router, or the same address with another hardware address, is another network and is asked again.
+
+**Neighbour table.** The list the system keeps of the addresses on its network it has talked to, with their hardware addresses (ARP). Reading it sends nothing.
+
+**mDNS and SSDP.** The two ways devices on a home network announce themselves: mDNS (Bonjour, used by printers, speakers and Apple devices) on 224.0.0.251, and SSDP (UPnP, used by TVs, routers and media devices) on 239.255.255.250. Both stay inside the network.
+
+**UPnP description.** A small XML file a device announces over SSDP, with its name, maker and model. RosmarOps reads it only from a private address in the same subnet: no redirects, 3 seconds and 64 KB at most.
+
+**OUI.** The first three bytes of a hardware address, assigned by the IEEE to a maker. RosmarOps names a device's maker from them with the IEEE listing it carries. A locally administered address (a phone or laptop hiding its real one) has no maker.
+
 ## Findings
 
 **Finding.** Something the report tells you to look at, with its evidence and severity. There are two kinds in the code:
