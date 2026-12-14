@@ -1581,8 +1581,9 @@ function New-Para($text, $font, $fore, $y) {
 # Title at (28, 28); then why, body, never (Semibold, ink) and check, each 424
 # wide: the first 12 px under the title, the others 10 px apart. A paragraph
 # with no text (the notice has no why and no check) is hidden and takes no
-# room: the next one goes where it would have gone.
-function Next-Y($prev, $gap) { if ($prev.Visible) { return $prev.Bottom + (Px $gap) } else { return $prev.Top } }
+# room: the next one goes where it would have gone. (A control reads as not
+# visible until the form is shown, so this looks at the text, not Visible.)
+function Next-Y($prev, $gap) { if ([string]::IsNullOrEmpty($prev.Text)) { return $prev.Top } else { return $prev.Bottom + (Px $gap) } }
 function Hide-Empty($l) { if ([string]::IsNullOrEmpty($l.Text)) { $l.Visible = $false; $l.Height = 0 } }
 $tl = New-Para $cfg.titletext $fTitle $cInk (Px 28)
 $wl = New-Para $cfg.why $fBody $cMuted ($tl.Bottom + (Px 12)); Hide-Empty $wl
@@ -1590,7 +1591,7 @@ $bl = New-Para $cfg.body $fBody $cMuted (Next-Y $wl 10); Hide-Empty $bl
 $nl = New-Para $cfg.never $fStrong $cInk (Next-Y $bl 10); Hide-Empty $nl
 $cl = New-Para $cfg.check $fBody $cMuted (Next-Y $nl 10); Hide-Empty $cl
 $last = $cl
-if (-not $last.Visible) { $last = $nl }
+if ([string]::IsNullOrEmpty($cl.Text)) { $last = $nl }
 # The thank-you (usage.window.thanks) replaces them at (28, 28).
 $thl = New-Para $cfg.thanks $fBody $cMuted (Px 28)
 $thl.Visible = $false
@@ -1721,8 +1722,10 @@ $form.Add_Shown({
   Write-Layout ''
   switch ($stAnswer) {
     'yes' {
+      # Close() inside Shown only takes effect once this handler returns, so
+      # the thank-you layout is written only when there is a thank-you.
       $yes.PerformClick()
-      if ($form.Visible) { Write-Layout 'T'; $form.Close() }
+      if (-not [string]::IsNullOrEmpty($cfg.thanks)) { Write-Layout 'T'; $form.Close() }
     }
     'no' { $no.PerformClick() }
     'keys' {

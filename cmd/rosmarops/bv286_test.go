@@ -382,7 +382,7 @@ func TestBV286UsageWindowScript(t *testing.T) {
 		"$form.AcceptButton = $null", "$form.CancelButton = $null", "$form.KeyPreview = $true",
 		"$form.ActiveControl = $null", "$thanksTimer.Interval = 60000",
 		"WriteLine('yes')", "WriteLine('no')", "WriteLine('later')", "WriteLine('SHOWN')",
-		"[System.Windows.Forms.Keys]::Escape", "Hide-Empty $wl", "Hide-Empty $cl", "if ([string]::IsNullOrEmpty($cfg.thanks)) { $form.Close() }", "(Px 480)", "(Px 424)", "(Px 28)", "'#2346B8'",
+		"[System.Windows.Forms.Keys]::Escape", "Hide-Empty $wl", "function Next-Y($prev, $gap) { if ([string]::IsNullOrEmpty($prev.Text))", "Hide-Empty $cl", "if ([string]::IsNullOrEmpty($cfg.thanks)) { $form.Close() }", "(Px 480)", "(Px 424)", "(Px 28)", "'#2346B8'",
 	} {
 		if !strings.Contains(usageWindowScript, want) {
 			t.Errorf("usageWindowScript lacks %q", want)
