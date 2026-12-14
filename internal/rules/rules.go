@@ -70,6 +70,11 @@ const AssumeCodeLauncherRule = graph.AssumeCodeLauncherRule
 // it lowers the finding's confidence to medium.
 const AssumeAuxModelPermits = "aux_model_permits"
 
+// AssumeMCPExposedOnly: the server's address reaches only what the person
+// exposed in the service (Home Assistant's Assist address). The finding still
+// shows: what is exposed can include garage doors and gates.
+const AssumeMCPExposedOnly = "mcp_exposed_entities_only"
+
 // AssumeHermesBackendUnknown: Hermes Agent's terminal.backend is a value
 // RosmarOps does not recognize, treated as running on the computer (BV-111,
 // follow-up). The {backend} parameter carries the value, redacted and cut.
@@ -130,7 +135,7 @@ var AllAssumptions = []string{
 	graph.AssumeUIModeChoiceUnknown, AssumeCodeLauncherRule,
 	graph.AssumeIDERunModeNotReadable, graph.AssumeThirdPartyImportsNotReadable, graph.AssumeSandboxPlatformUnknown,
 	graph.AssumeConfigFileProtectionUnknown, graph.AssumeTeamPolicyUnknown, AssumeRemoteVisibilityUnknown,
-	AssumeAuxModelPermits, AssumeHermesBackendUnknown,
+	AssumeAuxModelPermits, AssumeHermesBackendUnknown, AssumeMCPExposedOnly,
 	AssumeReviewerModelPermits, AssumeLaunchFlagsNotReadable, AssumeExecRulesNotEvaluated,
 	AssumeWindowsSandboxUnknown, AssumeCompatCellRemoteUnknown, AssumeAgentModelJudgesCommandSafety,
 	AssumeDefaultModeDependsOnVersion,

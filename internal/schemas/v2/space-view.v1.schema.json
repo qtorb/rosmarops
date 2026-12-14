@@ -33,7 +33,7 @@
               "required": ["service", "category", "access", "approval", "finding_id"],
               "properties": {
                 "service": { "type": "string", "maxLength": 60 },
-                "category": { "enum": ["money", "infrastructure", "database", "messaging", "email_drafts", "code_repo", "cloud_docs", "calendar", "issue_tracker", "crm"] },
+                "category": { "enum": ["money", "infrastructure", "database", "messaging", "email_drafts", "code_repo", "cloud_docs", "calendar", "issue_tracker", "crm", "home"] },
                 "access": { "enum": ["writes", "read_only"] },
                 "approval": { "enum": ["person", "another_model", "nobody", "deny"] },
                 "finding_id": { "type": ["string", "null"] }

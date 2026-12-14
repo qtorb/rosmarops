@@ -133,6 +133,22 @@ To reproduce the released `rosmarops.exe` exactly, check out the release tag in 
 | Repositories | Keys in tracked files and in git history, hooks, workflows |
 | Windows | The list of scheduled tasks and Windows Defender's exclusions, to tell you when a new one appears, and whether Windows allows notifications |
 
+### MCP servers it recognises
+
+When an agent is set up to use one of these MCP servers, which act outside your computer, RosmarOps tells you whether the agent asks you first. It recognises them by their address, package or image in the agent's settings, never by connecting to them:
+
+- money: Stripe, PayPal, Square, Shopify Checkout;
+- infrastructure: Vercel, Cloudflare;
+- database: Supabase;
+- messages and email: Slack, Gmail;
+- code: GitHub;
+- documents and calendar: Google Drive, Notion, Google Calendar;
+- issue trackers: Linear, Atlassian, Asana, Sentry;
+- CRM: HubSpot;
+- home: Home Assistant's own MCP server, by its path (`/mcp_server/…`, or `/api/mcp` with port 8123, `homeassistant.local` or a `*.ui.nabu.casa` address, or `/api/mcp/assist` and `/api/mcp/homeassistant` anywhere). A bare `/api/mcp` on another address is not taken for Home Assistant: many other servers use it.
+
+A connector added in Claude or ChatGPT lives in your account with that company, not on your computer, so RosmarOps does not see it.
+
 ## What it sends, only with your permission
 
 - **Your results, if you connect this computer to your space.** It sends only your results, encrypted, only to app.rosmarops.com, after each check. You can disconnect at any time.

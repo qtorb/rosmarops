@@ -13,7 +13,8 @@ import (
 // machine (AP-10 Anexo 1). Recognition is from the raw server (URL, command and
 // arguments, never persisted): by exact remote URL — in the url field or as an
 // argument of a local wrapper such as `npx mcp-remote <url>` — by package or
-// image in command/args, or by a URL path suffix (Shopify Checkout). A server
+// image in command/args, by a URL path suffix (Shopify Checkout), or by a URL
+// signal for a self-hosted service (a path, optionally with a port or host). A server
 // is read-only (still listed, no finding) with --read-only, read_only=true in
 // the URL, a /readonly path, or DISALLOW_WRITES in its environment. A sandbox
 // URL never matches. The match is carried on the node's in-memory
@@ -43,6 +44,7 @@ func CrossMCPCatalog(g *Graph, servers []platform.MCPServer, catalog knowledge.M
 		}
 		g.Nodes[idx].ExternalAction = &ExternalActionMatch{
 			ID: e.ID, Service: e.Service, Category: e.Category, Writes: e.Writes, ReadOnly: readonly,
+			Limited: signalLimit(e, candidateURLs(srv)),
 		}
 	}
 }
@@ -113,6 +115,68 @@ func matchEntry(e knowledge.MCPCatalogEntry, srv platform.MCPServer, urls, raw [
 			if p := urlPath(u); p != "" && strings.HasSuffix(p, e.URLSuffix) {
 				return true
 			}
+		}
+	}
+	for _, sig := range e.URLSignals {
+		for _, u := range raw {
+			if signalMatches(sig, u) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// signalLimit is the «limited» value of a URL signal of e that one of the
+// server's URLs meets; "" when none of the matching signals limits the
+// address (a narrower signal wins over a broader one that also matches).
+func signalLimit(e knowledge.MCPCatalogEntry, raw []string) string {
+	for _, sig := range e.URLSignals {
+		if sig.Limited == "" {
+			continue
+		}
+		for _, u := range raw {
+			if signalMatches(sig, u) {
+				return sig.Limited
+			}
+		}
+	}
+	return ""
+}
+
+// signalMatches reports whether an http(s) URL meets a catalog URL signal:
+// its path (one trailing slash removed) is the signal's path or starts with
+// its prefix, and, when the signal names ports, hosts or host suffixes, the
+// URL has one of them. The port is the one written in the URL: an address
+// without a port never meets a port condition.
+func signalMatches(sig knowledge.MCPURLSignal, raw string) bool {
+	u, ok := parseMCPURL(raw)
+	if !ok || (u.scheme != "http" && u.scheme != "https") {
+		return false
+	}
+	path := strings.TrimRight(u.path, "/")
+	switch {
+	case sig.Path != "" && path != sig.Path:
+		return false
+	case sig.PathPrefix != "" && !strings.HasPrefix(path+"/", sig.PathPrefix):
+		return false
+	}
+	if len(sig.Ports) == 0 && len(sig.Hosts) == 0 && len(sig.HostSuffixes) == 0 {
+		return true
+	}
+	for _, p := range sig.Ports {
+		if u.port == p {
+			return true
+		}
+	}
+	for _, h := range sig.Hosts {
+		if u.host == h {
+			return true
+		}
+	}
+	for _, s := range sig.HostSuffixes {
+		if strings.HasSuffix(u.host, s) {
+			return true
 		}
 	}
 	return false
