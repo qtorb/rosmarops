@@ -1176,6 +1176,9 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 	if usageWillAsk(st.Usage, unattended) {
 		v2.UsageState = ""
 	}
+	// «My home» in the HTML pages: what the last network scan saved, read
+	// here; the report never scans the network.
+	v2.Home = reportHome()
 
 	// Write report files.
 	progress.line("console.progress.report", nil)

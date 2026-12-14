@@ -282,7 +282,9 @@ const [file, c1] = process.argv.slice(1);
   await p.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) } }) });
   const errs = [];
   p.on('pageerror', e => errs.push(e.message));
-  await p.goto('file://' + file);
+  // The report opens on its map; these checks are about the list, at its
+  // own address.
+  await p.goto('file://' + file + '#list');
   const fail = m => { console.error(m); process.exitCode = 1 };
   const bottom = await p.evaluate(() => document.querySelector('#r3-h3').closest('section').getBoundingClientRect().bottom);
   console.log('first screen: block 3 ends at ' + Math.round(bottom) + 'px');

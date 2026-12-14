@@ -8,3 +8,8 @@ internal/kit/eff_large_wordlist.txt -text
 internal/schemaval/testdata/** -text
 # The BIP-39 English wordlist is embedded unchanged and checked by its SHA-256.
 internal/scan/secrets/bip39_english.txt -text
+# The report map's CSS and script are embedded in the page as they are: no
+# end-of-line conversion on checkout (Windows), so every system writes the
+# same page.
+internal/report/map.js -text
+internal/report/map.css -text

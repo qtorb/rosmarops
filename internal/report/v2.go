@@ -75,6 +75,10 @@ type V2 struct {
 	// as it is; nil when the company reads none.
 	CompanyPath string          `json:"-"`
 	CompanyRead *CompanySummary `json:"-"`
+	// Home is the last scan of the person's own network, for the HTML
+	// pages' «My home» only: never in the JSON or any output that leaves
+	// this computer. nil when no network the person confirmed was scanned.
+	Home *Home `json:"-"`
 	// TestData are the keys treated as test data by default (decision
 	// 2026-10-26, ruido del informe, point 1): shown, not in the JSON.
 	TestData rules.TestData `json:"-"`
@@ -131,6 +135,11 @@ type V2 struct {
 	// fleet are the graph's launches edges from an orchestrator, for the
 	// «Your orchestrators» card (0.19). In memory only.
 	fleet []fleetRow
+	// mapNodes are the graph's nodes by id, for the report's map: what each
+	// finding's evidence nodes are (an agent, a key, a file, a server). In
+	// memory only; nil when the report is read back, and then there is no
+	// map.
+	mapNodes map[string]graph.Node
 	// integrityNotChecked is V2Input's (v3 §17.5).
 	integrityNotChecked bool
 	// storeOld and storeNew are the versions of a Microsoft Store update the
@@ -663,10 +672,12 @@ func BuildV2(in V2Input) (V2, rules.Result) {
 		res = evaluate(in, g, fams)
 		v.Silenced, v.TestData = res.Silenced, res.TestData
 		v.agentNames = map[string]string{}
+		v.mapNodes = make(map[string]graph.Node, len(g.Nodes))
 		for _, n := range g.Nodes {
 			if n.Kind == graph.KindAgent {
 				v.agentNames[n.ID] = n.Name
 			}
+			v.mapNodes[n.ID] = n
 		}
 		v.Findings, v.Today, v.Posture = res.Findings, res.Today, res.Posture
 		v.Dismissed = res.Dismissed // BV-184: kept out of the score, shown and recoverable

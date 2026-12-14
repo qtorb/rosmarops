@@ -317,7 +317,7 @@ func renderHTML(v V2, cat catalog.Catalog, home string, loc *time.Location, exis
 		c.score[v.Index.Agents[i].AgentID] = &v.Index.Agents[i]
 	}
 	c.w(`<!DOCTYPE html><html lang="%s"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>%s</title><script>document.documentElement.classList.add('js')</script><style>%s</style></head><body>`,
-		html.EscapeString(cat.Lang()), c.t("html.doc_title", nil), htmlCSS()+c.osCSS()+sheetCSS()+r3CSS())
+		html.EscapeString(cat.Lang()), c.t("html.doc_title", nil), htmlCSS()+c.osCSS()+sheetCSS()+r3CSS()+mapCSS)
 
 	// BV-236 §1: the top bar and the sheet replace the old header and step 1.
 	c.renderBar()
@@ -365,7 +365,7 @@ func renderHTML(v V2, cat catalog.Catalog, home string, loc *time.Location, exis
 		c.renderOverviewDialog()
 		c.renderAssumeDialog()
 	}
-	c.w(`</main><script>%s</script></body></html>`+"\n", htmlJS+"\n"+dialogJS+"\n"+sheetJS+"\n"+foldJS)
+	c.w(`</main><script>%s</script></body></html>`+"\n", htmlJS+"\n"+dialogJS+"\n"+sheetJS+"\n"+foldJS+"\n"+mapJS)
 	return sb.String()
 }
 
@@ -789,6 +789,18 @@ func (c htmlCtx) renderRow(f rules.Finding) {
 	if g := c.gain(f, false); g != "" {
 		c.w(`%s`, g)
 	}
+	c.renderRowFix(f)
+	c.w(`<details class="tech"><summary>%s</summary><p>%s `, c.t("html.tech", nil), c.t("html.tech.where", nil))
+	c.where(f.Evidence.Locations)
+	c.w(`</p><p>%s</p><ul>`, c.t("html.tech.confidence."+f.Confidence, p))
+	c.assumptions(f)
+	c.w(`</ul></details></div>%s`, c.rowEnd())
+}
+
+// renderRowFix is a single finding's «what to do»: its fix box, its own step
+// or the line that says there is none. The row and the map's panel share it.
+func (c htmlCtx) renderRowFix(f rules.Finding) {
+	p := c.params(f)
 	if f.Rule == rules.RulePackageKnownMalicious {
 		c.w(`<p>%s</p>`, html.EscapeString(c.cat.Text("finding.package_known_malicious.action", malParams(f)))) // BV-100
 	} else if f.Rule == rules.RuleProjectHookRunsRepoScript {
@@ -804,11 +816,6 @@ func (c htmlCtx) renderRow(f rules.Finding) {
 	} else {
 		c.w(`<p>%s</p>`, c.t("html.fix.none", p)) // v3 §15.3
 	}
-	c.w(`<details class="tech"><summary>%s</summary><p>%s `, c.t("html.tech", nil), c.t("html.tech.where", nil))
-	c.where(f.Evidence.Locations)
-	c.w(`</p><p>%s</p><ul>`, c.t("html.tech.confidence."+f.Confidence, p))
-	c.assumptions(f)
-	c.w(`</ul></details></div>%s`, c.rowEnd())
 }
 
 // rowEnd closes a row: its details, unless it is drawn as its problem's sole
@@ -1487,6 +1494,7 @@ func HTMLKeys() []string {
 		"html.verdict.new", "html.verdict.still", "html.verdict.again", "html.verdict.not_checked",
 	}
 	keys = append(keys, r3Keys()...)
+	keys = append(keys, mapKeys()...) // the report as a map
 	keys = append(keys, MeaningKeys...)
 	keys = append(keys, fleetKeys()...)
 	// v3
