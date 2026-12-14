@@ -1589,8 +1589,10 @@ $wl = New-Para $cfg.why $fBody $cMuted ($tl.Bottom + (Px 12)); Hide-Empty $wl
 $bl = New-Para $cfg.body $fBody $cMuted (Next-Y $wl 10); Hide-Empty $bl
 $nl = New-Para $cfg.never $fStrong $cInk (Next-Y $bl 10); Hide-Empty $nl
 $cl = New-Para $cfg.check $fBody $cMuted (Next-Y $nl 10); Hide-Empty $cl
-$last = $cl
-if ([string]::IsNullOrEmpty($cl.Text)) { $last = $nl }
+# The last paragraph with text: a hidden auto-sized label keeps its height,
+# so its Bottom cannot place the buttons.
+$last = $tl
+foreach ($para in @($wl, $bl, $nl, $cl)) { if (-not [string]::IsNullOrEmpty($para.Text)) { $last = $para } }
 # The thank-you (usage.window.thanks) replaces them at (28, 28).
 $thl = New-Para $cfg.thanks $fBody $cMuted (Px 28)
 $thl.Visible = $false
