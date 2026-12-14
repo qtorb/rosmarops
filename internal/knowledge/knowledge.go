@@ -105,8 +105,9 @@ const (
 const ClaudeDesktopVersion = "2026-12-09"
 
 // GrokBotVersion is the version of the embedded Grok Bot base (grok-bot.json,
-// BV-248): the day its documentation was read (CTO-46 §1.4).
-const GrokBotVersion = "2026-11-14"
+// BV-248): the day it was last checked against its changelog; two entries
+// are marked not verified there.
+const GrokBotVersion = "2026-12-09"
 
 // ReviewedOn (YYYY-MM-DD) is the date of the last weekly review of the
 // knowledge base against the Observatory (BV-148): every Tuesday the new
@@ -115,7 +116,7 @@ const GrokBotVersion = "2026-11-14"
 // older than it, warns that the program may be out of date (compared offline
 // against the run's own local date). It is not before any embedded base's
 // Version (checked by tests).
-const ReviewedOn = "2026-12-09"
+const ReviewedOn = "2026-12-14"
 
 // Composite is the knowledge_version recorded in the graph's and the
 // report's provenance: every embedded base as product@version, sorted by

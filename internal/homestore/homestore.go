@@ -15,7 +15,10 @@ import (
 	"time"
 )
 
-// Version is the format of both files.
+// Version is the format of both files. Adding an optional field keeps it;
+// removing, renaming or changing the meaning of a field raises it. The map of
+// the home reads these files too, so docs/home-folder.md describes them and
+// TestFormatIsStable fixes their keys.
 const Version = 1
 
 // maxDevices bounds the devices kept per network; the ones seen longest ago
@@ -101,11 +104,21 @@ func (d Device) key() string {
 	return "ip:" + d.Address
 }
 
-// Inventory is one network's devices.
+// Inventory is one network's devices. Network is the network's ID.
 type Inventory struct {
-	Network  string   `json:"network"`
-	LastScan string   `json:"last_scan"`
-	Devices  []Device `json:"devices"`
+	Network  string `json:"network"`
+	LastScan string `json:"last_scan"`
+	// PreviousScan is the scan before LastScan, empty after the first one:
+	// a device first seen after it is new since the previous scan.
+	PreviousScan string   `json:"previous_scan,omitempty"`
+	Devices      []Device `json:"devices"`
+}
+
+// NewSincePrevious reports whether d appeared in the last scan and was not
+// there before. Nothing is new on the first scan: there was no earlier one
+// to compare with.
+func (inv Inventory) NewSincePrevious(d Device) bool {
+	return inv.PreviousScan != "" && d.FirstSeen > inv.PreviousScan
 }
 
 // Devices is devices.json.
@@ -149,6 +162,9 @@ func (ds *Devices) Merge(network string, seen []Device, now time.Time) map[strin
 	sort.SliceStable(inv.Devices, func(i, j int) bool { return inv.Devices[i].LastSeen > inv.Devices[j].LastSeen })
 	if len(inv.Devices) > maxDevices {
 		inv.Devices = inv.Devices[:maxDevices]
+	}
+	if inv.LastScan != "" && inv.LastScan != stamp {
+		inv.PreviousScan = inv.LastScan
 	}
 	inv.LastScan = stamp
 	return isNew

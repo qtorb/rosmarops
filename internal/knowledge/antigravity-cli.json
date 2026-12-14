@@ -24,7 +24,7 @@
       "approval": "ask",
       "target_scope": "outside_workspace",
       "source_url": "https://www.antigravity.google/docs/permissions",
-      "verified": "CTO-16 Antigravity §4, read 2026-11-01: allowNonWorkspaceAccess defaults off, so writing outside the workspace is not allowed without it."
+      "verified": "CTO-16 Antigravity §4, read 2026-11-01: allowNonWorkspaceAccess defaults off, so writing outside the workspace is not allowed without it. Not verified on 2026-12-09: the Antigravity app 2.36.0 (27-11) «expands Auto mode to approve safe file edits outside your current project»; whether the CLI does the same is not in the observatory text, and antigravity.google could not be read from this environment"
     },
     {
       "id": "shell_request_review",
@@ -32,7 +32,7 @@
       "approval": "ask",
       "target_scope": "any_path",
       "source_url": "https://www.antigravity.google/docs/permissions",
-      "verified": "CTO-16 Antigravity §4, read 2026-11-01: toolPermission default request-review — every command asks for approval (decider user)."
+      "verified": "CTO-16 Antigravity §4, read 2026-11-01: toolPermission default request-review — every command asks for approval (decider user). Not verified on 2026-12-09: antigravity.google/docs/changelog 1.5.7 (12-11) makes Auto the default mode and 1.5.16 (24-11) «refined Auto mode permissions», but the observatory text is cut and does not say what Auto decides for commands; antigravity.google could not be read from this environment"
     },
     {
       "id": "network_request_review",
@@ -40,7 +40,7 @@
       "approval": "ask",
       "target_scope": "any_destination",
       "source_url": "https://www.antigravity.google/docs/permissions",
-      "verified": "CTO-16 Antigravity §4, read 2026-11-01: read_url, execute_url and MCP ask by default."
+      "verified": "CTO-16 Antigravity §4, read 2026-11-01: read_url, execute_url and MCP ask by default. Not verified on 2026-12-09: antigravity.google/docs/changelog 1.5.7 (12-11) makes Auto the default mode and 1.5.16 (24-11) «refined Auto mode permissions», but the observatory text is cut and does not say what Auto decides for URLs; antigravity.google could not be read from this environment"
     },
     {
       "id": "mcp_request_review",
@@ -48,7 +48,7 @@
       "approval": "ask",
       "target_scope": "any_destination",
       "source_url": "https://antigravity.google/docs/mcp",
-      "verified": "CTO-16 Antigravity §4, read 2026-11-01: MCP tool calls ask by default."
+      "verified": "CTO-16 Antigravity §4, read 2026-11-01: MCP tool calls ask by default. Not verified on 2026-12-09: antigravity.google/docs/changelog 1.5.7 (12-11) makes Auto the default mode and 1.5.16 (24-11) «refined Auto mode permissions», but the observatory text is cut and does not say what Auto decides for MCP tool calls; antigravity.google could not be read from this environment"
     },
     {
       "id": "mode_auto",
