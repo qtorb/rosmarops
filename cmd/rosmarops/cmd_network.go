@@ -6,15 +6,19 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/signal"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/qtorb/rosmarops/internal/catalog"
 	"github.com/qtorb/rosmarops/internal/cli"
 	"github.com/qtorb/rosmarops/internal/homestore"
 	"github.com/qtorb/rosmarops/internal/localscan"
+	"github.com/qtorb/rosmarops/internal/report"
 )
 
 // The local network scan, program side. It runs only here: when the person
@@ -22,8 +26,10 @@ import (
 // and answers yes, on a network they say is theirs. Nothing else in the
 // program imports internal/localscan (a trust test checks it), so run,
 // session-check, statusline, the weekly task and the plugin cannot start it.
-// What it finds stays in ~/.rosmarops/home/ and is never part of a report,
-// a results package, the usage statistics or a problem report.
+// What it finds stays in ~/.rosmarops/home/. The next review draws it in the
+// HTML report's «My home», a page on this computer; it is never part of the
+// report's JSON, the AI export, a results package, the usage statistics or
+// a problem report.
 
 // Seams for the tests; production reads the system and scans for real.
 var (
@@ -37,7 +43,7 @@ var (
 	networkCanAsk            = func() bool { return canAsk(os.Stdin, os.Stdout) }
 )
 
-// newNetworkCmd is `rosmarops network scan`.
+// newNetworkCmd is `rosmarops network scan` and `rosmarops network name`.
 func newNetworkCmd() *cli.Command {
 	return &cli.Command{
 		Name: "network", Short: "cli.cmd.network.short",
@@ -47,6 +53,15 @@ func newNetworkCmd() *cli.Command {
 				Flags:  []cli.Flag{{Name: "lang", Default: systemLang(), Usage: "cli.flag.lang"}},
 				Before: integrityCheck,
 				Run:    runNetworkScan,
+			},
+			{
+				Name: "name", Short: "cli.cmd.network.name.short", Long: "cli.cmd.network.name.long", Args: 2,
+				Flags: []cli.Flag{
+					{Name: "lang", Default: systemLang(), Usage: "cli.flag.lang"},
+					{Name: "room", Usage: "cli.flag.room"},
+				},
+				Before: integrityCheck,
+				Run:    runNetworkName,
 			},
 		},
 	}
@@ -203,4 +218,115 @@ func deviceLine(cat catalog.Catalog, d homestore.Device, isNew, router bool) str
 		parts = append(parts, cat.Text("network.device.new", nil))
 	}
 	return strings.Join(parts, "  ·  ")
+}
+
+// Bounds of what the person types for a device: a name and a room are short
+// labels, one line each.
+const (
+	maxDeviceName = 60
+	maxDeviceRoom = 40
+)
+
+// runNetworkName is `rosmarops network name <device> <name> [--room R]`:
+// the person names a device of the network they scanned last, found by the
+// hardware address or address its card in the report shows. An empty name
+// forgets the name. It writes only names.json in the home folder, and it
+// never touches the network.
+func runNetworkName(inv cli.Invocation) error {
+	cat, err := catalog.Load(inv.Flags["lang"])
+	if err != nil {
+		return fmt.Errorf("load catalog: %w", err)
+	}
+	out := networkOut
+	say := func(key string, p map[string]string) { fmt.Fprintln(out, cat.Text(key, p)) }
+	device, name, room := strings.TrimSpace(inv.Args[0]), strings.TrimSpace(inv.Args[1]), strings.TrimSpace(inv.Flags["room"])
+	if !labelOK(name, maxDeviceName) || !labelOK(room, maxDeviceRoom) {
+		say("network.name.invalid", map[string]string{"name": fmt.Sprint(maxDeviceName), "room": fmt.Sprint(maxDeviceRoom)})
+		return nil
+	}
+	dir, err := networkHomeDir()
+	if err != nil {
+		return err
+	}
+	nets, err := homestore.LoadNetworks(dir)
+	if err != nil {
+		return err
+	}
+	devs, err := homestore.LoadDevices(dir)
+	if err != nil {
+		return err
+	}
+	inventory, _, ok := homestore.Latest(nets, devs)
+	if !ok {
+		say("network.name.no_scan", nil)
+		return nil
+	}
+	var found *homestore.Device
+	for i, d := range inventory.Devices {
+		if strings.EqualFold(homestore.DeviceID(d), device) || strings.EqualFold(d.MAC, device) || d.Address == device {
+			found = &inventory.Devices[i]
+			break
+		}
+	}
+	if found == nil {
+		say("network.name.not_found", map[string]string{"device": device})
+		return nil
+	}
+	names, err := homestore.LoadNames(dir)
+	if err != nil {
+		return err
+	}
+	names.Put(inventory.Network, *found, name, room, networkNow())
+	if err := homestore.SaveNames(dir, names); err != nil {
+		return err
+	}
+	if name == "" {
+		say("network.name.forgotten", map[string]string{"device": device})
+		return nil
+	}
+	say("network.name.saved", map[string]string{"device": device, "name": name})
+	return nil
+}
+
+// labelOK: a name or room is one line of printable text, at most max
+// characters.
+func labelOK(s string, max int) bool {
+	if utf8.RuneCountInString(s) > max {
+		return false
+	}
+	for _, r := range s {
+		if !unicode.IsPrint(r) {
+			return false
+		}
+	}
+	return true
+}
+
+// reportHome is the home the report's «My home» draws: the last scan of a
+// network the person confirmed, with the names they gave. nil when there is
+// none, or when the home folder cannot be read, which leaves the view
+// explaining how to turn it on.
+func reportHome() *report.Home {
+	dir, err := networkHomeDir()
+	if err != nil {
+		slog.Warn("home folder", "err", err)
+		return nil
+	}
+	nets, err := homestore.LoadNetworks(dir)
+	if err != nil {
+		slog.Warn("home networks", "err", err)
+		return nil
+	}
+	devs, err := homestore.LoadDevices(dir)
+	if err != nil {
+		slog.Warn("home devices", "err", err)
+		return nil
+	}
+	names, err := homestore.LoadNames(dir)
+	if err != nil {
+		// The devices still show, under the names they announce.
+		slog.Warn("home names", "err", err)
+		names = homestore.Names{}
+	}
+	return report.NewHome(nets, devs, names)
 }

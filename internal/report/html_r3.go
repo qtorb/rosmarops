@@ -101,6 +101,7 @@ func (c htmlCtx) renderR3(iss []issue) {
 	c.renderR3Template(iss)
 	c.renderFleet(iss)
 	c.renderR3Folds()
+	c.renderHomeList()
 	c.w(`</div><footer class="r3-foot"><span>%s</span><span>%s</span></footer>`,
 		c.t("html.r3.footer", nil), c.t("html.r3.method", map[string]string{"method": index.ClassRule}))
 	c.w(`</div>`)

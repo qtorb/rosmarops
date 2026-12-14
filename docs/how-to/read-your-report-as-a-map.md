@@ -45,4 +45,4 @@ So the map stays readable, it draws at most 6 agents, 10 services outside, 4 fol
 
 ## Another view
 
-The model names its view (`computer`), and `map.js` draws each view with its own function (`VIEWS`). A second view, such as your home's, is a new function and a new value of the view, with the same panel, levels and addresses.
+The model names its view (`computer`), and `map.js` draws each view with its own function (`VIEWS`). «My home» is the second view, behind the «My computer / My home» tabs, with the same panel, levels and addresses: see [Read your home map](read-your-home-map.md).

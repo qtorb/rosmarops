@@ -1,6 +1,6 @@
 # The home folder: `~/.rosmarops/home/`
 
-This is what `rosmarops network scan` keeps about the network the computer is on. It stays on the computer: no report, JSON output, results package, usage statistics or problem report reads it. The home map reads it to draw the devices, and it never scans the network itself.
+This is what `rosmarops network scan` keeps about the network the computer is on. It stays on the computer: no JSON output, AI export, results package, usage statistics or problem report reads it. The HTML report's «My home» reads it to draw the devices, and it never scans the network itself.
 
 Only `internal/homestore` reads or writes these files. The folder and its files can be read only by the person (`0700` and `0600` on macOS and Linux). Each file is written to a temporary file beside it and then renamed, so a reader never sees half a file.
 
@@ -75,6 +75,25 @@ Both files carry `"version": 1`, and the reader refuses any other version.
 - **New since the previous scan:** `first_seen` is later than `previous_scan`. On the first scan nothing is new, because there was nothing to compare with (`Inventory.NewSincePrevious`).
 - The latest 512 devices of each network are kept, by `last_seen`.
 
-## Reserved for the home map
+## `names.json`: the names the person gives
 
-The names the person gives to a device, and the room if they choose one, go in this folder in their own file, `names.json`, keyed by the device's `mac`, or its `address` when it has none. The home map owns that file and describes it here when it adds it. The scan never writes it.
+```json
+{
+  "version": 1,
+  "names": [
+    {
+      "network": "192.168.1.1|aa:bb:cc:00:00:01",
+      "device": "f4:f5:d8:11:22:33",
+      "name": "Living room TV",
+      "room": "Living room",
+      "named_at": "2026-12-14T11:00:00Z"
+    }
+  ]
+}
+```
+
+- Only `rosmarops network name <device> <name> [--room <room>]` writes it, when the person types it. The scan never writes it.
+- `network` is the network's ID. `device` is the device's `mac`, or its `address` when it has none: the same identity the scans use. Hardware addresses match in any letter case.
+- `name` is at most 60 characters and `room` at most 40, each on one line. `room` is missing when the person gave none.
+- An empty name forgets the device's entry.
+- The home map shows the person's name before the names the device announces. `TestNamesFormat` in `internal/homestore` fixes the keys.

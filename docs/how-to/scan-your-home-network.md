@@ -40,8 +40,9 @@ Only on this computer, in `~/.rosmarops/home/`:
 
 - `networks.json`: the networks you said are yours, and when.
 - `devices.json`: for each network, each device's address, hardware address, maker, names, services and model, and when it was first and last seen.
+- `names.json`: the names you give devices with `rosmarops network name`, and their rooms. The scan never writes it.
 
-None of it goes into the report, the results package, the usage statistics or the problem reports. To forget everything, delete the folder.
+The next review draws these devices in the HTML report's «My home», a page that stays on this computer ([how to read it](read-your-home-map.md)). None of it goes into the report's JSON, the AI export, the results package, the usage statistics or the problem reports. To forget everything, delete the folder.
 
 ## Where it is in the code
 

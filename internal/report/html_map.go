@@ -28,8 +28,8 @@ import (
 // escaped fragments the list renders. Without JavaScript the map is not
 // shown and the page is the list.
 //
-// Only the computer's view exists today. The model names its view so a
-// second one (the home's) can be added beside it.
+// Two views share the map: the computer's, and the home's (html_home.go),
+// behind the «My computer / My home» tabs.
 
 //go:embed map.js
 var mapJS string
@@ -64,8 +64,11 @@ const (
 	mapMaxGroups  = 4  // folders on the screen
 )
 
-// mapViewComputer is the only view today.
-const mapViewComputer = "computer"
+// The map's views.
+const (
+	mapViewComputer = "computer"
+	mapViewHome     = "home"
+)
 
 // mapModel is what the page's script draws.
 type mapModel struct {
@@ -76,6 +79,8 @@ type mapModel struct {
 	Lines    []mapLine             `json:"lines"`
 	Findings map[string]mapFinding `json:"findings"`
 	Text     map[string]string     `json:"text"`
+	// Home is the «My home» view, drawn over the same map.
+	Home *mapHomeView `json:"home"`
 }
 
 // mapGroup is a folder window on the screen.
@@ -100,6 +105,8 @@ type mapNode struct {
 	Findings []string `json:"findings,omitempty"`
 	// Hidden are, for a «+N more» node, the elements it stands for.
 	Hidden []string `json:"hidden,omitempty"`
+	// Home is a home device's card.
+	Home *mapDevice `json:"home,omitempty"`
 }
 
 // mapLine is a line from an agent to an element.
@@ -502,7 +509,7 @@ func (b *mapBuilder) model() mapModel {
 		agents = append(agents, *b.agents[id])
 	}
 	byWorst(agents)
-	m := mapModel{View: mapViewComputer, Findings: b.findings, Text: c.mapTexts()}
+	m := mapModel{View: mapViewComputer, Findings: b.findings, Text: c.mapTexts(), Home: c.buildHome()}
 	m.Agents = fold(agents, mapMaxAgents, "m-more-agents")
 
 	var outside []mapNode
@@ -607,7 +614,7 @@ func mapKeys() []string {
 		"map.line.service.person", "map.line.service.nobody", "map.line.service.another_model", "map.line.service.writes",
 		"map.line.sends_out.nobody", "map.line.sends_out.model", "map.line.sends_out.you",
 	)
-	return keys
+	return append(keys, homeKeys()...)
 }
 
 // renderMap writes the map's section, at the top of the first screen: the
@@ -642,12 +649,17 @@ func (c htmlCtx) renderMap(iss []issue) bool {
 		}
 		c.w(`</ol></div>`)
 	}
-	c.w(`</div><div class="rmap-bar"><nav class="rmap-crumb" aria-label="%s"></nav><div class="rmap-mode" role="group" aria-label="%s"><button type="button" class="b2" data-mapview="map" aria-pressed="true">%s</button><button type="button" class="b2" data-mapview="list" aria-pressed="false">%s</button></div></div>`,
+	c.w(`</div><div class="rmap-tabs" role="group" aria-label="%s"><button type="button" data-maptab="%s" aria-pressed="true">%s</button><button type="button" data-maptab="%s" aria-pressed="false">%s</button></div>`,
+		c.t("map.tab.aria", nil), mapViewComputer, c.t("map.tab.computer", nil), mapViewHome, c.t("map.tab.home", nil))
+	c.w(`<div class="rmap-bar"><nav class="rmap-crumb" aria-label="%s"></nav><div class="rmap-mode" role="group" aria-label="%s"><button type="button" class="b2" data-mapview="map" aria-pressed="true">%s</button><button type="button" class="b2" data-mapview="list" aria-pressed="false">%s</button></div></div>`,
 		c.t("map.crumb.aria", nil), c.t("map.view.aria", nil), c.t("map.view.map", nil), c.t("map.view.list", nil))
 	c.w(`<div class="rmap-grid"><div><div class="rmap-fig"><svg role="group" aria-label="%s"></svg></div>`, c.t("map.aria", nil))
-	c.w(`<p class="rmap-legend"><span class="lg-red">%s</span><span class="lg-amb">%s</span><span class="lg-ok">%s</span><span>%s</span></p></div>`,
+	c.w(`<p class="rmap-legend"><span class="lg-red">%s</span><span class="lg-amb">%s</span><span class="lg-ok">%s</span><span>%s</span></p>`,
 		c.t("map.legend.red", nil), c.t("map.legend.amb", nil), c.t("map.legend.ok", nil), c.t("map.legend.shapes", nil))
+	c.w(`<p class="rmap-legend hlegend"><span class="lg-amb">%s</span><span class="lg-ok">%s</span><span>%s</span></p></div>`,
+		c.t("map.legend.amb", nil), c.t("map.legend.ok", nil), c.t("home.legend.dot", nil))
 	c.w(`<aside class="rmap-panel" aria-live="polite"></aside></div><p class="rmap-note">%s</p>`, c.t("map.note", nil))
+	c.w(`<p class="rmap-note hnote"></p>`)
 	c.w(`<script type="application/json" id="map-data">%s</script></section>`, data)
 	return true
 }

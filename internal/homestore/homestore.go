@@ -1,8 +1,10 @@
-// Package homestore keeps what the local network scan stores, and nothing
-// else, in ~/.rosmarops/home/: the networks the person confirmed as theirs,
-// and each network's devices with the day each was first seen. It never
-// leaves the computer: no report, results package, usage statistics or
-// problem report reads it.
+// Package homestore keeps what the local network scan stores, and the
+// names the person gives its devices, in ~/.rosmarops/home/: the networks
+// the person confirmed as theirs, each network's devices with the day each
+// was first seen, and the names. It never leaves the computer: only the
+// HTML report's «My home», a page on this computer, draws it; no JSON
+// output, AI export, results package, usage statistics or problem report
+// reads it.
 package homestore
 
 import (

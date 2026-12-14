@@ -75,3 +75,29 @@
 .rmap-note{font-size:13px;color:var(--mut);margin:10px 0 0}
 @media (max-width:860px){.rmap-grid{grid-template-columns:minmax(0,1fr)}.rmap-panel{position:static;max-height:none;overflow:visible}}
 @media (max-width:520px){.rmap-score b{font-size:40px}.rmap-top{padding:14px 16px}}
+/* The tabs over the map: «My computer / My home». */
+.rmap-tabs{display:flex;gap:4px;margin:16px 0 0;border-bottom:1px solid var(--line)}
+.rmap-tabs button{all:unset;cursor:pointer;padding:10px 16px;min-height:24px;font-weight:650;color:var(--mut);border-bottom:3px solid transparent;margin-bottom:-1px}
+.rmap-tabs button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.rmap-tabs button:focus-visible{outline:3px solid var(--focus);outline-offset:-3px;border-radius:6px}
+.js.list-on .rmap-tabs{display:none}
+.rmap .hlegend{display:none}
+.rmap.home-on .rmap-top,.rmap.home-on .rmap-legend:not(.hlegend),.rmap.home-on .rmap-note:not(.hnote){display:none}
+.rmap.home-on .hlegend{display:flex}
+.rmap-legend.hlegend .lg-amb::before,.rmap-legend.hlegend .lg-ok::before{width:12px;height:12px;border:0;border-radius:50%}
+.rmap-legend.hlegend .lg-amb::before{background:var(--ambfill)}
+.rmap-legend.hlegend .lg-ok::before{background:var(--grnfill)}
+.rmap-fig .roof{fill:var(--line)}
+.rmap-fig .house{fill:var(--bg);stroke:var(--line);stroke-width:2}
+.rmap-fig .cloud{fill:none;stroke:var(--mut)}
+.rmap-fig .pill{fill:var(--amb-bg);stroke:var(--ambfill);stroke-width:1}
+.rmap-fig text.pill-t{fill:var(--amb);stroke:none;font-size:11px;font-weight:700}
+.rmap-panel .hcmd pre,.home-list .hcmd pre{white-space:pre-wrap;word-break:break-all;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:13px}
+.rmap-panel .hcmd button.b2,.home-list .hcmd button.b2{margin:0 8px 0 0}
+.home-list{margin:28px 0 0;padding:18px 20px;background:var(--card);border:1px solid var(--line);border-radius:16px}
+.home-list h2{margin:0 0 6px}
+.home-list h3{font-size:16px;margin:16px 0 4px}
+.home-list .home-sub{color:var(--mut);margin:4px 0}
+.home-list ul{margin:4px 0;padding-left:20px}
+.home-list li{margin:4px 0}
+.home-list .hnew{font-weight:700;color:var(--amb)}

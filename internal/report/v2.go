@@ -75,6 +75,10 @@ type V2 struct {
 	// as it is; nil when the company reads none.
 	CompanyPath string          `json:"-"`
 	CompanyRead *CompanySummary `json:"-"`
+	// Home is the last scan of the person's own network, for the HTML
+	// pages' «My home» only: never in the JSON or any output that leaves
+	// this computer. nil when no network the person confirmed was scanned.
+	Home *Home `json:"-"`
 	// TestData are the keys treated as test data by default (decision
 	// 2026-10-26, ruido del informe, point 1): shown, not in the JSON.
 	TestData rules.TestData `json:"-"`
