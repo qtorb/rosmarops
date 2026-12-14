@@ -15,12 +15,10 @@ import (
 	"github.com/qtorb/rosmarops/internal/usage"
 )
 
-// Usage statistics are on by default, but open no connection until the state
-// records them on: the person chose «OK» on the notice about them (or ran
-// `rosmarops usage on`, or said yes to the earlier question). With usage off,
-// and with no answer yet (the notice closed, or never shown in a review
-// without a console), a review (interactive or scheduled) opens no inet
-// socket; with usage on, the only connection the program asks for is app.rosmarops.com:443, through a
+// Usage statistics open no connection unless the state records
+// that the person turned them on. With usage off, and with no answer at all,
+// a review (interactive or scheduled) opens no inet socket; with usage on, the
+// only connection the program asks for is app.rosmarops.com:443, through a
 // local proxy that only records (it never reaches the internet). Linux +
 // strace, like the problem reports' tests.
 

@@ -5,8 +5,7 @@ package trust_test
 // runs to app.rosmarops.com as if a person had made them. At run time,
 // journey.py and scripts/e2e/run.ps1 check each test computer's state.json
 // and that no usage package was built; this test checks what they are told
-// to do: every journey answers «no» to the earlier usage question and «off»
-// to the usage notice, and no workflow
+// to do: every journey answers «no» to the usage question, and no workflow
 // or script turns usage statistics on or marks an installation as the team's.
 //
 // Go tests are not scanned here. A test that turned usage statistics on by
@@ -36,10 +35,7 @@ func TestUsageOffInJourneys(t *testing.T) {
 	if err != nil || len(steps) == 0 {
 		t.Fatalf("no steps files: %v", err)
 	}
-	// The earlier question (asked by the previous version in the update
-	// journeys) is answered no; the notice is answered «off» («Turn off»).
-	answers := map[string]string{"usage.ask.prompt": "n", "usage.notice.prompt": "off"}
-	asked := map[string]int{}
+	asked := 0
 	for _, p := range steps {
 		raw, err := os.ReadFile(p)
 		if err != nil {
@@ -47,23 +43,17 @@ func TestUsageOffInJourneys(t *testing.T) {
 		}
 		for i, line := range strings.Split(string(raw), "\n") {
 			f := strings.Fields(line)
-			if len(f) < 2 {
+			if len(f) < 2 || f[1] != "usage.ask.prompt" {
 				continue
 			}
-			want, ok := answers[f[1]]
-			if !ok {
-				continue
-			}
-			asked[f[1]]++
-			if len(f) != 4 || f[0] != "if-asked" || f[2] != "send" || !strings.HasPrefix(strings.ToLower(f[3]), want) {
-				t.Errorf("%s:%d: %s must be answered %q: %q", filepath.Base(p), i+1, f[1], want, line)
+			asked++
+			if len(f) != 4 || f[0] != "if-asked" || f[2] != "send" || !strings.HasPrefix(strings.ToLower(f[3]), "n") {
+				t.Errorf("%s:%d: the usage question must be answered no: %q", filepath.Base(p), i+1, line)
 			}
 		}
 	}
-	for key := range answers {
-		if asked[key] == 0 {
-			t.Errorf("no steps file answers %s: the check would pass for nothing", key)
-		}
+	if asked == 0 {
+		t.Error("no steps file answers the usage question: the check would pass for nothing")
 	}
 }
 
@@ -106,7 +96,7 @@ func TestUsageOnPattern(t *testing.T) {
 			t.Errorf("not caught: %s", s)
 		}
 	}
-	for _, s := range []string{`rosmarops usage off`, `("usage", ["usage"], "ask")`, `echo "usage: conpty -steps FILE"`, `if-asked usage.ask.prompt send n\r`, `if-asked usage.notice.prompt send off\r`} {
+	for _, s := range []string{`rosmarops usage off`, `("usage", ["usage"], "ask")`, `echo "usage: conpty -steps FILE"`, `if-asked usage.ask.prompt send n\r`} {
 		if usageOn.MatchString(s) {
 			t.Errorf("caught by mistake: %s", s)
 		}

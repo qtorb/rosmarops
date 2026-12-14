@@ -23,12 +23,12 @@ The command is for the team, so the general help does not show it.
 ## What changes
 
 - While the mark is on, each `usage.v1` summary carries the channel `internal` instead of the real one (`store`, `homebrew` or `other`). No other field changes.
-- The mark is not the answer about usage statistics. If they are off, or the person has not chosen «OK» on their notice yet, nothing is sent, mark or no mark. Marking an installation never records an answer, and `rosmarops usage on` or `off` never changes the mark.
+- The mark is not the answer to the usage question. If usage statistics are off, or the person has not answered yet, nothing is sent, mark or no mark. Marking an installation never answers the question, and `rosmarops usage on` or `off` never changes the mark.
 - The mark belongs to the installation's state. A new state (a new computer, or a state started from scratch) starts unmarked.
 
 ## Tests never turn usage statistics on
 
-Test computers are not the team's installations: they must send nothing. Every journey answers no to the earlier usage question and `off` to the usage statistics notice ([ADR 0067](../decisions/0067-usage-statistics-on-after-a-notice.md)), and the journeys and the realistic end-to-end run check at the end that their test computers have usage statistics off and built no usage summary ([journeys](journeys.md)). A trust test fails if a steps file, workflow or script turns them on or marks an installation. A build that is not a published version (`0.1.0-dev` from `go build` or `go test`, a journey's `X.Y.Z-journeys.N`) never asks or sends at all; the trust sandbox runs behind a proxy where nothing listens; and CI's Linux `verify` job runs the tests behind a proxy that records where they go, failing if any asks for app.rosmarops.com ([ADR 0032](../decisions/0032-only-published-versions-send-usage.md)).
+Test computers are not the team's installations: they must send nothing. Every journey answers no to the usage question, and the journeys and the realistic end-to-end run check at the end that their test computers have usage statistics off and built no usage summary ([journeys](journeys.md)). A trust test fails if a steps file, workflow or script turns them on or marks an installation. A build that is not a published version (`0.1.0-dev` from `go build` or `go test`, a journey's `X.Y.Z-journeys.N`) never asks or sends at all; the trust sandbox runs behind a proxy where nothing listens; and CI's Linux `verify` job runs the tests behind a proxy that records where they go, failing if any asks for app.rosmarops.com ([ADR 0032](../decisions/0032-only-published-versions-send-usage.md)).
 
 ## Where it is
 

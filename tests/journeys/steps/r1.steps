@@ -7,6 +7,5 @@ if-asked findings.console.prompt.accept send \r
 # Enter is «I don't know», the least controlled case.
 if-asked decl.unknown send \r
 if-asked usage.ask.prompt send n\r
-if-asked usage.notice.prompt send off\r
 if-asked console.press_enter send \r
 expect-exit 0 timeout 600s

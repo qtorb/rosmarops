@@ -1494,14 +1494,13 @@ $timer.Start()
 
 // usageWindowScript is the usage statistics window (BV-286), built from the
 // connect window's pieces (connectWindowScript: the same form, colours, fonts,
-// scale and flat buttons) without changing it. Since BV-386 it shows the
-// notice: a paragraph with no text is left out, and with no thank-you text the
-// primary button closes the window at once. The first stdin line is the
+// scale and flat buttons) without changing it. A paragraph with no text is
+// left out. The first stdin line is the
 // base64 JSON config. The window writes SHOWN once it has painted, then one
-// line: "yes" (the primary button, «OK»; with a thank-you text the window
-// shows it, closing with OK, the X, or by itself after 60 seconds), "no" (the
-// secondary button, «Turn off»: the window closes) or "later" (closed with the
-// X or Esc).
+// answer line: "yes" («Allow statistics»: the window then shows its thank-you, which
+// closes with OK, the X, or by itself after 60 seconds), "no" («Don't send
+// statistics»: the window closes) or "later" (closed with the X or Esc before
+// answering).
 // There is no default or cancel button and no button has the focus when it
 // opens, so Enter and the space bar do nothing until the person moves the
 // focus to a button with Tab; Esc closes like the X. Under Constrained
@@ -1580,7 +1579,7 @@ function New-Para($text, $font, $fore, $y) {
 }
 # Title at (28, 28); then why, body, never (Semibold, ink) and check, each 424
 # wide: the first 12 px under the title, the others 10 px apart. A paragraph
-# with no text (the notice has no why and no check) is hidden and takes no
+# with no text (the question has only a body) is hidden and takes no
 # room: the next one goes where it would have gone. (A control reads as not
 # visible until the form is shown, so this looks at the text, not Visible.)
 function Next-Y($prev, $gap) { if ([string]::IsNullOrEmpty($prev.Text)) { return $prev.Top } else { return $prev.Bottom + (Px $gap) } }
@@ -1617,13 +1616,15 @@ function New-FlatButton($text, $font, $back, $fore, $borderSize, $primary) {
   $form.Controls.Add($b)
   return $b
 }
-# Primary "Yes, help" (cobalt, white text, ink on hover) on the right, 28 px
-# from the edge; secondary "No, thanks" (white, 1 px border, ink text) 12 px
-# to its left. The thank-you has one primary button, OK, on the right.
-$yes = New-FlatButton $cfg.yes $fBtnP $cCobalt $cWhite 0 $true
-$yes.FlatAppearance.MouseOverBackColor = $cInk
-$yes.FlatAppearance.MouseDownBackColor = $cInk
-$no  = New-FlatButton $cfg.no  $fBtnS $cWhite $cInk 1 $false
+# The two answers weigh the same: "Allow statistics" on the right, 28 px from
+# the edge, and "Don't send statistics" 12 px to its left, both white with a
+# 1 px border and ink text, the same font, the same hand cursor and the same
+# width (the wider of the two). The thank-you has one primary button, OK, on
+# the right.
+$yes = New-FlatButton $cfg.yes $fBtnS $cWhite $cInk 1 $true
+$no  = New-FlatButton $cfg.no  $fBtnS $cWhite $cInk 1 $true
+$bw = [math]::Max($yes.Width, $no.Width)
+$yes.Width = $bw; $no.Width = $bw
 $ok  = New-FlatButton $cfg.ok  $fBtnP $cCobalt $cWhite 0 $true
 $ok.FlatAppearance.MouseOverBackColor = $cInk
 $ok.FlatAppearance.MouseDownBackColor = $cInk
@@ -1671,12 +1672,11 @@ function Show-Thanks {
   $form.ActiveControl = $null
   $thanksTimer.Start()
 }
-# With no thank-you text (the notice's OK), the window closes at once.
 $yes.Add_Click({
   if ($script:result -ne '') { return }
   $script:result = 'yes'
   [Console]::Out.WriteLine('yes'); [Console]::Out.Flush()
-  if ([string]::IsNullOrEmpty($cfg.thanks)) { $form.Close() } else { Show-Thanks }
+  Show-Thanks
 })
 $no.Add_Click({
   if ($script:result -ne '') { return }
@@ -1694,8 +1694,8 @@ function Write-Layout($prefix) {
     [Console]::Out.WriteLine($prefix + $p[0] + '=' + $c.Left + ',' + $c.Top + ',' + $c.Width + ',' + $c.Height + ',' + $c.Visible)
   }
   [Console]::Out.WriteLine($prefix + 'PT=' + $tl.Font.SizeInPoints + ',' + $wl.Font.SizeInPoints + ',' + $nl.Font.Bold + ',' + $nl.Font.Name + ',' + $yes.Font.SizeInPoints)
-  [Console]::Out.WriteLine($prefix + 'TEXTW=' + ([System.Windows.Forms.TextRenderer]::MeasureText($cfg.yes, $fBtnP).Width) + ',' + ([System.Windows.Forms.TextRenderer]::MeasureText($cfg.no, $fBtnS).Width) + ',' + ([System.Windows.Forms.TextRenderer]::MeasureText($cfg.ok, $fBtnP).Width) + ',' + (Px 36))
-  [Console]::Out.WriteLine($prefix + 'COLORS=' + $form.BackColor.ToArgb() + ',' + $tl.ForeColor.ToArgb() + ',' + $wl.ForeColor.ToArgb() + ',' + $nl.ForeColor.ToArgb() + ',' + $yes.BackColor.ToArgb() + ',' + $yes.ForeColor.ToArgb() + ',' + $yes.FlatAppearance.MouseOverBackColor.ToArgb() + ',' + $no.BackColor.ToArgb() + ',' + $no.ForeColor.ToArgb() + ',' + $no.FlatAppearance.BorderSize)
+  [Console]::Out.WriteLine($prefix + 'TEXTW=' + ([System.Windows.Forms.TextRenderer]::MeasureText($cfg.yes, $fBtnS).Width) + ',' + ([System.Windows.Forms.TextRenderer]::MeasureText($cfg.no, $fBtnS).Width) + ',' + ([System.Windows.Forms.TextRenderer]::MeasureText($cfg.ok, $fBtnP).Width) + ',' + (Px 36))
+  [Console]::Out.WriteLine($prefix + 'COLORS=' + $form.BackColor.ToArgb() + ',' + $tl.ForeColor.ToArgb() + ',' + $wl.ForeColor.ToArgb() + ',' + $nl.ForeColor.ToArgb() + ',' + $yes.BackColor.ToArgb() + ',' + $yes.ForeColor.ToArgb() + ',' + $yes.FlatAppearance.BorderSize + ',' + $no.BackColor.ToArgb() + ',' + $no.ForeColor.ToArgb() + ',' + $no.FlatAppearance.BorderSize)
   [Console]::Out.WriteLine($prefix + 'KEYS=accept:' + ($form.AcceptButton -eq $null) + ' cancel:' + ($form.CancelButton -eq $null) + ' preview:' + $form.KeyPreview + ' focus:' + ($form.ActiveControl -eq $null) + ' timer:' + $thanksTimer.Interval)
   [Console]::Out.WriteLine($prefix + 'FORM=' + $form.FormBorderStyle + ',' + $form.TopMost + ',' + $form.StartPosition + ',' + $form.Text)
   [Console]::Out.Flush()
@@ -1722,10 +1722,9 @@ $form.Add_Shown({
   Write-Layout ''
   switch ($stAnswer) {
     'yes' {
-      # Close() inside Shown only takes effect once this handler returns, so
-      # the thank-you layout is written only when there is a thank-you.
       $yes.PerformClick()
-      if (-not [string]::IsNullOrEmpty($cfg.thanks)) { Write-Layout 'T'; $form.Close() }
+      Write-Layout 'T'
+      $form.Close()
     }
     'no' { $no.PerformClick() }
     'keys' {

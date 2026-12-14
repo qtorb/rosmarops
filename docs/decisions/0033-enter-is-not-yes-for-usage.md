@@ -1,7 +1,5 @@
 # 0033. Enter is not «yes» to the usage statistics question
 
-Amended on 2026-12-15 by [ADR 0067](0067-usage-statistics-on-after-a-notice.md): usage statistics are on by default after a notice; an answer to this question stands.
-
 Date: 2026-11-23
 
 ## Context

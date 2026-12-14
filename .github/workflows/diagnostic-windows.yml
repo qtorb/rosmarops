@@ -143,11 +143,11 @@ jobs:
           path: findings-shots/*.png
           if-no-files-found: warn
 
-  # BV-286: the usage statistics window on a real Windows desktop, showing the
-  # notice since BV-386. The self-test checks the window's layout and colours
-  # (§4), that Enter and the space bar do nothing and Esc closes it, and each
-  # button's answer, in ES and EN; the screenshots render the notice in ES and
-  # EN at 100 % and 150 %. Gated behind the run env vars so
+  # BV-286: the usage statistics window on a real Windows desktop. The
+  # self-test checks the window's layout and colours (§4), that Enter and the
+  # space bar do nothing and Esc closes it, and each button's answer and the
+  # thank-you, in ES and EN; the screenshots render the question and the
+  # thank-you in ES and EN at 100 % and 150 %. Gated behind the run env vars so
   # the normal verify-windows job never launches a GUI; runs by hand and, via
   # the pull_request trigger above, on a PR that touches usagewindow*.go.
   usage-window:
@@ -168,7 +168,7 @@ jobs:
         run: go test ./cmd/rosmarops -run '^TestUsageWindowSelfTest$' -count=1 -v
       # Every capture must land: a failed capture fails the job. The upload runs
       # even on failure so whatever was captured is still there for diagnosis.
-      - name: Usage window screenshots (ES/EN, the notice, 100% and 150%)
+      - name: Usage window screenshots (ES/EN, question and thank-you, 100% and 150%)
         env:
           ROSMAROPS_USAGE_WINDOW_SHOT_DIR: ${{ github.workspace }}\usage-shots
         run: |

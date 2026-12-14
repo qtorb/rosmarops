@@ -48,4 +48,4 @@ Decided by Albert (BV-343).
 - A computer with one of the six wallets, within reach of an agent, shows a wallet finding and a lower score: the index is at version 8.
 - A wallet folder RosmarOps does not know, or moved with an option, is not reported. A key inside a wallet folder is not reported by its value: the folder is never opened.
 - The rules version stays at 6, so the next run compares with the previous one; a wallet finding shows as new.
-- The usage statistics (`usage.v1`), while they are on (after the person chose «OK» on their notice, or turned them on; ADR 0067), count `wallet_reachable` like any other rule code (`rules.AllRules`): the code and how many, never which wallet.
+- The usage statistics (`usage.v1`), when the person turned them on, count `wallet_reachable` like any other rule code (`rules.AllRules`): the code and how many, never which wallet.

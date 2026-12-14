@@ -90,40 +90,54 @@ func SendProblems(ctx context.Context, consent ProblemsConsent, body []byte) (in
 	return resp.StatusCode, nil
 }
 
-// UsageConsent is proof that the state records that the person turned usage
-// statistics on. It can be obtained only from UsageConsentFromState,
-// which reads the state itself; its zero value is unusable, so SendUsage
+// UsageConsent is proof that the state records that the person allowed usage
+// statistics. It can be obtained only from UsageConsentFromState, which reads
+// the state itself, and it names that state: SendUsage reads the state again
+// before it opens a connection. Its zero value is unusable, so SendUsage
 // refuses without it and opens no connection.
-type UsageConsent struct{ ok bool }
+type UsageConsent struct{ statePath string }
 
 // ErrNoUsageConsent is returned when a usage send is attempted while the state
 // does not record that the person turned usage statistics on.
 var ErrNoUsageConsent = errors.New("spacenet: usage statistics are not turned on")
 
+// UsageAllowed reports whether a state's usage answer lets statistics be
+// sent: a «yes» with the date it was given and the version of the question's
+// text it answered (any version: an answer to an older text stands). No
+// answer, a «no», or a «yes» without its date or text version allows nothing.
+func UsageAllowed(u *state.Usage) bool {
+	return u != nil && u.Enabled && u.DecidedAt != "" && u.TextVersion >= 1
+}
+
 // UsageConsentFromState returns a usable UsageConsent only when the state at
-// statePath records usage.enabled == true. Otherwise it returns
+// statePath records a «yes» (UsageAllowed). Otherwise it returns
 // ErrNoUsageConsent and no network can happen.
 func UsageConsentFromState(statePath string) (UsageConsent, error) {
 	st, err := state.LoadState(statePath)
 	if err != nil {
 		return UsageConsent{}, err
 	}
-	if st.Usage == nil || !st.Usage.Enabled {
+	if !UsageAllowed(st.Usage) {
 		return UsageConsent{}, ErrNoUsageConsent
 	}
-	return UsageConsent{ok: true}, nil
+	return UsageConsent{statePath: statePath}, nil
 }
 
 // usageTimeout caps a usage send: one try, no retries, no queue.
 const usageTimeout = 3 * time.Second
 
 // SendUsage POSTs a usage.v1 body to /api/v1/usage over the one host-pinned
-// client, only with the consent the state records. Like SendProblems
-// it needs no account, space, credential or cookie. It tries once, within 3
-// seconds, and returns the HTTP status (0 on a network error) and, on a network
-// error, that error.
+// client, only with the consent the state records. The check is here, in the
+// function that sends, whoever calls it: it reads the consent's state again
+// and, without a «yes» there (UsageAllowed), refuses before opening any
+// connection. Like SendProblems it needs no account, space, credential or
+// cookie. It tries once, within 3 seconds, and returns the HTTP status (0 on a
+// network error) and, on a network error, that error.
 func SendUsage(ctx context.Context, consent UsageConsent, body []byte) (int, error) {
-	if !consent.ok {
+	if consent.statePath == "" {
+		return 0, ErrNoUsageConsent
+	}
+	if _, err := UsageConsentFromState(consent.statePath); err != nil {
 		return 0, ErrNoUsageConsent
 	}
 	ctx, cancel := context.WithTimeout(ctx, usageTimeout)

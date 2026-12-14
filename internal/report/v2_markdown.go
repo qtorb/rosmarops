@@ -142,10 +142,7 @@ var staticKeys = []string{
 	"usage.ask.title", "usage.ask.why", "usage.ask.body", "usage.ask.never", "usage.ask.check", "usage.ask.off", "usage.ask.prompt",
 	// BV-286: the usage statistics window on Windows (cmd/rosmarops).
 	"usage.window.yes", "usage.window.no", "usage.window.thanks", "usage.window.ok",
-	// BV-386: the usage statistics notice, in the window and the console
-	// (cmd/rosmarops). The question's texts above stay: an earlier version
-	// still asks it in the update journeys.
-	"usage.notice.title", "usage.notice.body", "usage.notice.never", "usage.notice.turn_off", "usage.notice.prompt",
+	"usage.question.title", "usage.question.body", "usage.question.allow", "usage.question.deny",
 	// BV-271: the team mark (rosmarops usage team on|off)
 	"console.usage_team_on", "console.usage_team_off",
 }

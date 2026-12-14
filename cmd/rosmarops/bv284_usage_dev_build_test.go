@@ -34,9 +34,9 @@ func TestUsageOnlyPublishedVersionsAskOrSend(t *testing.T) {
 		if !loadUsage(t, stPath).Enabled {
 			t.Errorf("%q: the person's answer changed", tc.version)
 		}
-		// No answer, someone at a console answering «ok»: asked (and so
+		// No answer, someone at a console answering «yes»: asked (and so
 		// recorded and sent) only from a published version.
-		stPath, sends = usageTestHome(t, nil, "ok\n")
+		stPath, sends = usageTestHome(t, nil, "y\n")
 		version = tc.version
 		afterReportUsage(t.TempDir(), "en", true)
 		if asked := loadUsage(t, stPath) != nil; asked != tc.sends || (*sends == 1) != tc.sends {
