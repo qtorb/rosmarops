@@ -47,5 +47,5 @@ None of it goes into the report, the results package, the usage statistics or th
 
 - The command: `cmd/rosmarops/cmd_network.go`.
 - The scan: `internal/localscan` (the only package besides `internal/spacenet` that opens a socket).
-- What is kept: `internal/homestore`.
+- What is kept: `internal/homestore`. The files are described in [The home folder](../home-folder.md).
 - The proof: `tests/trust/localscan_scope_test.go` and `tests/trust/no_network_test.go`.
