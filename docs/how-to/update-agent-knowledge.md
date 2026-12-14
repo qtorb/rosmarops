@@ -34,7 +34,7 @@ Cline's `read_default` entry is a good model:
 }
 ```
 
-In `mcp_catalog.json` the source is `docs_url` and `verified` is the date it was checked. The decoder requires `verified` but not `docs_url`; fill both.
+In `mcp_catalog.json` the source is `docs_url`. `verified` says what was checked: the date and the official repository commit read, or «not verified on <date>» with the source that was tried and why. The decoder requires `verified` but not `docs_url`; fill both.
 
 Do not write a fact you have not read in a source. If the documentation and the code disagree, write what you read in both and ask the owner.
 
