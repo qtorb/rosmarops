@@ -124,6 +124,10 @@ Add the agent, with a realistic configuration, to the machines the cross-agent t
 
 The factory score of a new agent is a published figure. The owner signs it before you pin it in `r2Cases`.
 
+## An agent scored on some systems only
+
+Muse Code (ADR 0066) documents its paths for macOS and Linux only. Its reader reads nothing on Windows and only checks that the assumed settings file exists (`DetectedOnly`), its instruction and skills folders are not attributed there, and `knowledge.ForSystem` takes its base out of the run on Windows, so the report shows it as «detected, not evaluated yet» with the generic reason. Do the same for any agent whose documentation leaves a system out: never guess its paths.
+
 ## Two products that share one model
 
 OpenCode and Kilo Code (ADR 0027) share their configuration model, so one reader serves both. `adapters/windows/opencode.go` describes what tells them apart in an `openCodeFamily` value (file names, dot folders, the managed folder's name), and `internal/graph/opencode.go` builds both fragments from the product's own knowledge base. A third product of the same model is a new `openCodeFamily` and a knowledge file, not a new reader.

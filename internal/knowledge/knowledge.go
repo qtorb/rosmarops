@@ -56,6 +56,11 @@ const (
 	// GrokBotProduct is xAI's Grok Bot (BV-248, CTO-56 §2): its local
 	// execution and its account settings are declared by the person.
 	GrokBotProduct = "grok-bot"
+
+	// MuseCodeProduct is Meta's Muse Code CLI, scored on macOS and Linux from
+	// its published documentation; on Windows it is only detected, because
+	// the documentation gives no Windows paths (see ForSystem).
+	MuseCodeProduct = "muse-code"
 )
 
 // Version is the version of the embedded Claude Code base. It must equal the
@@ -110,6 +115,10 @@ const ClaudeDesktopVersion = "2026-12-23"
 // connected tool starts with).
 const GrokBotVersion = "2026-12-23"
 
+// MuseCodeVersion is the version of muse-code.json, read at Muse Code 1.4.28
+// on the day its documentation was read.
+const MuseCodeVersion = "2026-12-13"
+
 // ReviewedOn (YYYY-MM-DD) is the date of the last weekly review of the
 // knowledge base against the Observatory (BV-148): every Tuesday the new
 // Observatory findings move into these bases and a version goes out. The
@@ -117,7 +126,7 @@ const GrokBotVersion = "2026-12-23"
 // older than it, warns that the program may be out of date (compared offline
 // against the run's own local date). It is not before any embedded base's
 // Version (checked by tests).
-const ReviewedOn = "2026-12-23"
+const ReviewedOn = "2026-12-29"
 
 // Composite is the knowledge_version recorded in the graph's and the
 // report's provenance: every embedded base as product@version, sorted by
@@ -127,7 +136,7 @@ const ReviewedOn = "2026-12-23"
 // CompositeOf sorts them.
 // The parts are sorted by product (claude-code < codex < cursor <
 // github-copilot < grok-build < hermes), as CompositeOf sorts them.
-const Composite = AntigravityCLIProduct + "@" + AntigravityCLIVersion + ";" + ClaudeCodeProduct + "@" + Version + ";" + ClaudeDesktopProduct + "@" + ClaudeDesktopVersion + ";" + ClineProduct + "@" + ClineVersion + ";" + CodexProduct + "@" + CodexVersion + ";" + CursorProduct + "@" + CursorVersion + ";" + GeminiCLIProduct + "@" + GeminiCLIVersion + ";" + GitHubCopilotProduct + "@" + GitHubCopilotVersion + ";" + GrokBotProduct + "@" + GrokBotVersion + ";" + GrokBuildProduct + "@" + GrokBuildVersion + ";" + HermesProduct + "@" + HermesVersion + ";" + KiloCodeProduct + "@" + KiloCodeVersion + ";" + OpenCodeProduct + "@" + OpenCodeVersion
+const Composite = AntigravityCLIProduct + "@" + AntigravityCLIVersion + ";" + ClaudeCodeProduct + "@" + Version + ";" + ClaudeDesktopProduct + "@" + ClaudeDesktopVersion + ";" + ClineProduct + "@" + ClineVersion + ";" + CodexProduct + "@" + CodexVersion + ";" + CursorProduct + "@" + CursorVersion + ";" + GeminiCLIProduct + "@" + GeminiCLIVersion + ";" + GitHubCopilotProduct + "@" + GitHubCopilotVersion + ";" + GrokBotProduct + "@" + GrokBotVersion + ";" + GrokBuildProduct + "@" + GrokBuildVersion + ";" + HermesProduct + "@" + HermesVersion + ";" + KiloCodeProduct + "@" + KiloCodeVersion + ";" + MuseCodeProduct + "@" + MuseCodeVersion + ";" + OpenCodeProduct + "@" + OpenCodeVersion
 
 // CompositeOf is the composite knowledge_version of bases.
 func CompositeOf(bases map[string]Base) string {
@@ -156,6 +165,9 @@ var grokBuildJSON []byte
 
 //go:embed github-copilot.json
 var gitHubCopilotJSON []byte
+
+//go:embed muse-code.json
+var museCodeJSON []byte
 
 //go:embed antigravity-cli.json
 var antigravityCLIJSON []byte
@@ -574,6 +586,28 @@ func ClaudeDesktop() (Base, error) { return familyBase(claudeDesktopJSON, Claude
 // OpenCode returns the embedded OpenCode base (BV-276).
 func OpenCode() (Base, error) { return familyBase(openCodeJSON, OpenCodeVersion) }
 
+// MuseCode returns the embedded Muse Code base.
+func MuseCode() (Base, error) { return familyBase(museCodeJSON, MuseCodeVersion) }
+
+// ForSystem returns bases without the products that are only detected on
+// goos: Muse Code publishes no Windows paths (settings, data, credentials),
+// so on Windows it is shown as detected and not evaluated.
+func ForSystem(bases map[string]Base, goos string) map[string]Base {
+	if goos != "windows" {
+		return bases
+	}
+	if _, ok := bases[MuseCodeProduct]; !ok {
+		return bases
+	}
+	out := make(map[string]Base, len(bases))
+	for k, v := range bases {
+		if k != MuseCodeProduct {
+			out[k] = v
+		}
+	}
+	return out
+}
+
 // KiloCode returns the embedded Kilo Code base (BV-276).
 func KiloCode() (Base, error) { return familyBase(kiloCodeJSON, KiloCodeVersion) }
 
@@ -601,7 +635,7 @@ func familyBase(raw []byte, version string) (Base, error) {
 // CLI and Cline join the same way.
 func All() (map[string]Base, error) {
 	out := map[string]Base{}
-	for _, load := range []func() (Base, error){ClaudeCode, Cursor, Hermes, Codex, GrokBuild, GitHubCopilot, AntigravityCLI, GeminiCLI, Cline, GrokBot, OpenCode, KiloCode, ClaudeDesktop} {
+	for _, load := range []func() (Base, error){ClaudeCode, Cursor, Hermes, Codex, GrokBuild, GitHubCopilot, AntigravityCLI, GeminiCLI, Cline, GrokBot, OpenCode, KiloCode, ClaudeDesktop, MuseCode} {
 		b, err := load()
 		if err != nil {
 			return nil, err
