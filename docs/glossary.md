@@ -34,6 +34,8 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 **Wallet folder.** The folder where a desktop crypto wallet keeps its keys: Bitcoin Core, Geth, Electrum, Solana CLI, Foundry or Hardhat's keystore, at the place each one uses by default. RosmarOps only checks that the folder exists and which agents can read it; it never opens or lists it. In the graph it is a credential identified by its path, and an agent that can read it has the finding `wallet_reachable`: red when it can also send data out without asking, yellow when it can only read (ADR 0049).
 
+**Flowise key.** The file `encryption.key` in Flowise's folder (`~/.flowise`), which decrypts every credential Flowise keeps in `database.sqlite` beside it. RosmarOps only checks that both files exist; it never opens either. When they are together, the report has the finding `flowise_key_with_data`, and the key is a credential identified by its path, of class high, so an agent that can read it has `cred_readable` or `cred_read_and_send` (ADR 0063).
+
 **Recovery phrase.** The 12 to 24 words, from the BIP-39 list, that restore a crypto wallet: whoever has them owns the wallet. RosmarOps recognises one only under a variable named `MNEMONIC`, `SEED_PHRASE` or `SEED`, and only when its checksum holds. Its preview shows no letters at all, only its number of words (`recovery phrase · 12 words`) (ADR 0049).
 
 **WIF key.** A Bitcoin private key written in Wallet Import Format: 51 or 52 base58 characters starting with 5, K or L, with a checksum. RosmarOps counts one only when its checksum holds, and calls it «wallet private key», as it does 64 hex characters under a private-key variable name (ADR 0049).

@@ -48,6 +48,17 @@ func TestDetect(t *testing.T) {
 		want  map[string]string // product → configuration folder, relative to home
 	}{
 		"nothing": {func(*testing.T, string) Env { return none }, map[string]string{}},
+		"flowise folder": {func(t *testing.T, h string) Env {
+			// Flowise is present by its folder alone, empty or not.
+			if err := os.MkdirAll(filepath.Join(h, ".flowise"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			return none
+		}, map[string]string{Flowise: ".flowise"}},
+		"flowise file, not a folder": {func(t *testing.T, h string) Env {
+			touch(t, filepath.Join(h, ".flowise"))
+			return none
+		}, map[string]string{}},
 		"codex config.toml": {func(t *testing.T, h string) Env {
 			touch(t, filepath.Join(h, ".codex", "config.toml"))
 			return none

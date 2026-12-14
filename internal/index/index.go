@@ -154,6 +154,11 @@ func GroupOf(rule string) string {
 	switch rule {
 	case rules.RuleCredReadAndSend, rules.RuleCredReadable, rules.RuleWalletReachable:
 		return GroupKeys
+	// Flowise's key beside its credentials is about keys; n8n's own group
+	// is named after n8n, and a group of its own would change the report
+	// and space-view schemas.
+	case rules.RuleFlowiseKeyWithData:
+		return GroupKeys
 	case rules.RuleForeignAgentConfigWritable, rules.RuleOwnConfigWritable:
 		return GroupAgentConfig
 	case rules.RuleForeignAgentInstructionsWritable, rules.RuleOwnInstructionsWritable, rules.RuleMCPSharedMemory:

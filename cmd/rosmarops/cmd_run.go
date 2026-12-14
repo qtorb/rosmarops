@@ -39,6 +39,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/scan/avexclusions"
 	"github.com/qtorb/rosmarops/internal/scan/configkeys"
 	"github.com/qtorb/rosmarops/internal/scan/credfiles"
+	flowisescan "github.com/qtorb/rosmarops/internal/scan/flowise"
 	"github.com/qtorb/rosmarops/internal/scan/globals"
 	"github.com/qtorb/rosmarops/internal/scan/mcp"
 	n8nscan "github.com/qtorb/rosmarops/internal/scan/n8n"
@@ -758,6 +759,13 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 					for _, e := range n8nErrs {
 						scanErrors = append(scanErrors, finding.ScanError{Scope: "n8n", Message: e.Error()})
 					}
+					// Flowise's folder: only whether its key and its
+					// database are there, from their metadata; neither is
+					// opened.
+					flowiseFolder, flowiseErrs := flowisescan.Scan(agentdirs.FlowiseDir(homeDir))
+					for _, e := range flowiseErrs {
+						scanErrors = append(scanErrors, finding.ScanError{Scope: "flowise", Message: e.Error()})
+					}
 					// Desktop wallet folders: only whether each folder
 					// exists, never anything inside it.
 					walletFolders, walletErrs := walletscan.Scan(agentdirs.Current().WalletDirs(homeDir, nil))
@@ -774,7 +782,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 					// gives at the end of the review (a pass in memory; the
 					// graph file is rewritten in the reports directory).
 					regraph = func(s state.State) bool {
-						g, graphSHA, _, factoryGraph, graphErr := writeGraph(mcpScan, listErr, settingsScan, cursorScan, hermesScan, codexScan, grokScan, copilotScan, antigravityScan, geminiScan, clineScan, instructions, skillScan, credFiles, vscodeExts, repoGraph, repoList, homeDir, s, report.DataDir(reportDir), start, intelMatcher, pkgObs, n8nResult.Folder, n8nResult.KeyAndData(), walletFolders, grokBotScan, alwaysOnScan, paperclipScan, orchScan, openCodeScans, desktopScan)
+						g, graphSHA, _, factoryGraph, graphErr := writeGraph(mcpScan, listErr, settingsScan, cursorScan, hermesScan, codexScan, grokScan, copilotScan, antigravityScan, geminiScan, clineScan, instructions, skillScan, credFiles, vscodeExts, repoGraph, repoList, homeDir, s, report.DataDir(reportDir), start, intelMatcher, pkgObs, n8nResult.Folder, n8nResult.KeyAndData(), walletFolders, flowiseFolder, grokBotScan, alwaysOnScan, paperclipScan, orchScan, openCodeScans, desktopScan)
 						if graphErr != nil {
 							slog.Warn("graph: rebuild with the answers failed", "err", graphErr)
 							return false
@@ -782,7 +790,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 						built, builtSHA, builtFactory, builtProfiles = g, graphSHA, factoryGraph.factory, factoryGraph.profiles
 						return true
 					}
-					g, graphSHA, graphPath, factoryGraph, graphErr := writeGraph(mcpScan, listErr, settingsScan, cursorScan, hermesScan, codexScan, grokScan, copilotScan, antigravityScan, geminiScan, clineScan, instructions, skillScan, credFiles, vscodeExts, repoGraph, repoList, homeDir, st, report.DataDir(reportDir), start, intelMatcher, pkgObs, n8nResult.Folder, n8nResult.KeyAndData(), walletFolders, grokBotScan, alwaysOnScan, paperclipScan, orchScan, openCodeScans, desktopScan)
+					g, graphSHA, graphPath, factoryGraph, graphErr := writeGraph(mcpScan, listErr, settingsScan, cursorScan, hermesScan, codexScan, grokScan, copilotScan, antigravityScan, geminiScan, clineScan, instructions, skillScan, credFiles, vscodeExts, repoGraph, repoList, homeDir, st, report.DataDir(reportDir), start, intelMatcher, pkgObs, n8nResult.Folder, n8nResult.KeyAndData(), walletFolders, flowiseFolder, grokBotScan, alwaysOnScan, paperclipScan, orchScan, openCodeScans, desktopScan)
 					if graphErr == nil {
 						built, builtSHA, builtSettings, builtFactory, builtProfiles = g, graphSHA, &settingsScan, factoryGraph.factory, factoryGraph.profiles
 					}
@@ -1367,6 +1375,7 @@ func writeGraph(
 	n8nFolder string,
 	n8nKeyData bool,
 	wallets []platform.WalletFolder,
+	flowise platform.FlowiseFolder,
 	grokBot platform.GrokBotScan,
 	alwaysOn platform.AlwaysOnScan,
 	paperclip platform.PaperclipScan,
@@ -1425,6 +1434,7 @@ func writeGraph(
 		N8NFolder:  n8nFolder,
 		N8NKeyData: n8nKeyData,
 		Wallets:    wallets,
+		Flowise:    flowise,
 		// BV-248: the person's answers, and Grok Bot as read.
 		Declared: declaredAnswers(st),
 		GrokBot:  grokBot,

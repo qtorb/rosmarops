@@ -50,6 +50,7 @@ var clientDisplayNames = map[string]string{
 	"claude-squad":             "Claude Squad", // BV-268: orchestrator
 	"orca":                     "Orca",         // BV-268: orchestrator
 	agentdirs.OpenBot:          "OpenBot Desktop",
+	agentdirs.Flowise:          "Flowise", // detected by its folder, not scored
 }
 
 // clientDisplayName returns the display name for a client product, never

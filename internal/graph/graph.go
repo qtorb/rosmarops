@@ -273,6 +273,13 @@ type Node struct {
 	// n8n_key_with_data from it. The key's value is never read, only its
 	// presence (invariant 3).
 	N8NKey bool `json:"-"`
+
+	// FlowiseKey, when true on a file resource node for Flowise's folder,
+	// marks that the folder holds Flowise's database and the file with the
+	// key that encrypts its credentials. In memory only, like N8NKey; the
+	// rules layer emits flowise_key_with_data from it. Neither file is
+	// opened.
+	FlowiseKey bool `json:"-"`
 }
 
 // N8NMatch marks an mcp_server node recognised as an n8n instance (BV-175).

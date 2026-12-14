@@ -338,7 +338,7 @@ func isBespokeFixRule(rule string) bool {
 	switch rule {
 	case rules.RulePackageKnownMalicious, rules.RuleProjectHookRunsRepoScript,
 		rules.RuleMCPExternalAction, rules.RuleN8NMCPBridge, rules.RuleN8NKeyWithData,
-		rules.RuleActsWithoutYou:
+		rules.RuleFlowiseKeyWithData, rules.RuleActsWithoutYou:
 		return true
 	}
 	return false
@@ -360,6 +360,8 @@ func svFixStepsText(c htmlCtx, f rules.Finding) []string {
 		return []string{c.cat.Text("finding.n8n_mcp_bridge.step1", p), c.cat.Text("finding.n8n_mcp_bridge.step2", p)}
 	case rules.RuleN8NKeyWithData:
 		return []string{c.cat.Text("finding.n8n_key_with_data.step1", p)}
+	case rules.RuleFlowiseKeyWithData:
+		return []string{c.cat.Text("finding.flowise_key_with_data.step1", p)}
 	}
 	steps, _ := svSteps(c, f, c.home)
 	return steps

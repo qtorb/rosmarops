@@ -114,6 +114,7 @@ var staticKeys = []string{
 	"findings.when.foreign_agent_config_writable", "findings.when.foreign_agent_instructions_writable",
 	"findings.when.own_config_writable", "findings.when.own_instructions_writable",
 	"findings.when.n8n_mcp_bridge", "findings.when.n8n_key_with_data",
+	"findings.when.flowise_key_with_data",
 	"findings.when.wallet_reachable",
 	"findings.when.project_hook_runs_repo_script", "findings.when.package_known_malicious",
 	"findings.when.own_task_changed", "findings.when.config_key_case_conflict",
@@ -175,11 +176,13 @@ func HTMLFindingKeys() []string {
 	ph := "finding." + rules.RuleProjectHookRunsRepoScript
 	nb := "finding." + rules.RuleN8NMCPBridge
 	nk := "finding." + rules.RuleN8NKeyWithData
+	fk := "finding." + rules.RuleFlowiseKeyWithData
 	keys := []string{
 		pk + ".title", pk + ".why", pk + ".action",
 		ph + ".title", ph + ".title.large", ph + ".what", ph + ".what.large", ph + ".impact", ph + ".fix",
 		nb + ".title", nb + ".what", nb + ".step1", nb + ".step2",
 		nk + ".title", nk + ".what", nk + ".step1",
+		fk + ".title", fk + ".what", fk + ".step1",
 	}
 	keys = append(keys, computerUseKeys...)
 	keys = append(keys, ActsKeys()...)
@@ -217,7 +220,7 @@ func CatalogKeys() []string {
 				"finding."+r+".step1", "finding."+r+".step2")
 			continue
 		}
-		if r == rules.RuleN8NKeyWithData {
+		if r == rules.RuleN8NKeyWithData || r == rules.RuleFlowiseKeyWithData {
 			// BV-175: title, what, and one step; no generic why.
 			keys = append(keys, "finding."+r+".title", "finding."+r+".what", "finding."+r+".step1")
 			continue
@@ -379,7 +382,7 @@ func RenderV2Markdown(v V2, cat catalog.Catalog, loc *time.Location) string {
 	} else if f, ok := byID[v.Today.FindingID]; ok && f.Rule == rules.RuleMCPExternalAction {
 		p := findingParams(f) // BV-117/BV-121/BV-124: title, what it means, action
 		w("**%s**\n\n%s\n\n%s\n\n", t(mcpTitleKey(f), p), mcpWhatItMeans(cat, f, p), mcpAction(cat, p))
-	} else if f, ok := byID[v.Today.FindingID]; ok && (f.Rule == rules.RuleN8NMCPBridge || f.Rule == rules.RuleN8NKeyWithData) {
+	} else if f, ok := byID[v.Today.FindingID]; ok && isStepRule(f.Rule) {
 		p := findingParams(f) // BV-175: title, what, steps
 		w("**%s**\n\n%s\n\n%s", t("finding."+f.Rule+".title", p), t("finding."+f.Rule+".what", p), n8nMarkdownSteps(t, f, p))
 	} else if f, ok := byID[v.Today.FindingID]; ok {
@@ -481,7 +484,7 @@ func RenderV2Markdown(v V2, cat catalog.Catalog, loc *time.Location) string {
 			w("#### %s\n\n%s\n\n", t("finding.part.todo", p), mcpAction(cat, p))
 			continue
 		}
-		if f.Rule == rules.RuleN8NMCPBridge || f.Rule == rules.RuleN8NKeyWithData { // BV-175: title/why/todo(steps)
+		if isStepRule(f.Rule) { // BV-175: title/why/todo(steps), and what is not known
 			w("### %s %s\n\n", severityEmoji(finding.Severity(f.Severity)), t("finding."+f.Rule+".title", p))
 			meta := []string{t("severity."+f.Severity, p), t("confidence."+f.Confidence, p)}
 			if f.Radius != "" {
@@ -490,6 +493,19 @@ func RenderV2Markdown(v V2, cat catalog.Catalog, loc *time.Location) string {
 			w("%s\n\n", strings.Join(meta, " · "))
 			w("#### %s\n\n%s\n\n", t("finding.part.why", p), t("finding."+f.Rule+".what", p))
 			w("#### %s\n\n%s", t("finding.part.todo", p), n8nMarkdownSteps(t, f, p))
+			var own []string
+			for _, a := range f.Evidence.Assumptions {
+				if !sharedAssumption[a] {
+					own = append(own, t("unknown."+a, p))
+				}
+			}
+			if len(own) > 0 {
+				w("#### %s\n\n", t("finding.part.unknown", p))
+				for _, l := range own {
+					w("- %s\n", l)
+				}
+				w("\n")
+			}
 			continue
 		}
 		if f.Rule == rules.RuleActsWithoutYou { // BV-251: the title and its detail lines
@@ -916,7 +932,7 @@ func findingParams(f rules.Finding) map[string]string {
 	if f.Rule == rules.RuleN8NMCPBridge {
 		p["server"] = untrusted.PlainText(f.Params.Server)
 	}
-	if f.Rule == rules.RuleN8NKeyWithData && len(f.Evidence.Locations) > 0 {
+	if (f.Rule == rules.RuleN8NKeyWithData || f.Rule == rules.RuleFlowiseKeyWithData) && len(f.Evidence.Locations) > 0 {
 		p["path"] = untrusted.PlainText(f.Evidence.Locations[0])
 	}
 	return p
@@ -980,7 +996,7 @@ func execVariant(f rules.Finding, key string) string {
 var serviceNames = map[string]string{
 	"supabase": "Supabase", "openai": "OpenAI", "openrouter": "OpenRouter", "anthropic": "Anthropic",
 	"github": "GitHub", "npm": "npm", "railway": "Railway", "stripe": "Stripe", "aws": "AWS", "slack": "Slack",
-	"google": "Google (Gemini)",
+	"google": "Google (Gemini)", "flowise": "Flowise",
 }
 
 // serviceName is the display name of a service; any other, unknown

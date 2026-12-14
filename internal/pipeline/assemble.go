@@ -77,6 +77,9 @@ type Input struct {
 	N8NKeyData bool
 	// Wallets are the desktop wallet folders that exist.
 	Wallets []platform.WalletFolder
+	// Flowise is Flowise's folder as found: whether its key and its
+	// database are there, never what they hold.
+	Flowise platform.FlowiseFolder
 }
 
 // Result is the assembled graph and its validated encoding.
@@ -89,7 +92,7 @@ type Result struct {
 // Assemble builds the v2 graph from in and is the one assembly `rosmarops run`
 // uses (E3). In order: the agent readers and merges, Build, the
 // untrusted-root marks, Infer, the threat-intel / MCP-catalog / n8n crosses,
-// the n8n key node, and Encode (schema and integrity validated). A graph that
+// the n8n and Flowise key nodes, and Encode (schema and integrity validated). A graph that
 // fails validation is never returned: Encode's error is returned instead.
 func Assemble(in Input) (Result, error) {
 	frag, stats, err := fragment(in)
@@ -125,6 +128,11 @@ func Assemble(in Input) (Result, error) {
 	graph.CrossN8N(&g, in.MCP.Servers, in.Now)
 	if in.N8NKeyData {
 		graph.AddN8NKeyNode(&g, in.N8NFolder, in.Now)
+	}
+	// Flowise: the same, for its folder, which the flowise_key_with_data
+	// finding stands on.
+	if in.Flowise.KeyAndData() {
+		graph.AddFlowiseKeyNode(&g, in.Flowise.Path, in.Now)
 	}
 	out, err := graph.Encode(g)
 	if err != nil {
@@ -212,6 +220,9 @@ func fragment(in Input) (graph.Fragment, graph.PermissionStats, error) {
 	// Wallet folders, credentials by path, before Infer draws the
 	// agents' reaches.
 	frag = graph.AddWallets(frag, in.Wallets, in.Salt, in.Now)
+	// The key to Flowise's credentials, a credential by its path, for the
+	// same reason.
+	frag = graph.AddFlowise(frag, in.Flowise, in.Salt, in.Now)
 	return frag, stats, nil
 }
 
