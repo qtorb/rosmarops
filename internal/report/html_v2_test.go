@@ -69,7 +69,8 @@ func TestRenderHTML_HelpAndAccessibility(t *testing.T) {
 		// rest of the page's
 		// («How to fix it», «Your space», «How your agents work» and its
 		// window, the assumptions' window, «Computer profile», Claude Code's
-		// and Grok Bot's views): eight.
+		// and Grok Bot's views): eight; and «Your home» at the end of the
+		// list: nine.
 		// BV-278: with a problem, the frontier «The detail, problem by
 		// problem» adds one more.
 		problems := strings.Count(page, `<section class="r3-p"`)
@@ -77,7 +78,7 @@ func TestRenderHTML_HelpAndAccessibility(t *testing.T) {
 		if problems > 0 {
 			frontier = 1
 		}
-		if strings.Count(page, "<h1") != 1 || !strings.Contains(page, `<header class="r3-head"><div><h1>`) || strings.Count(page, "<h2") != 3+8+frontier {
+		if strings.Count(page, "<h1") != 1 || !strings.Contains(page, `<header class="r3-head"><div><h1>`) || strings.Count(page, "<h2") != 3+9+frontier {
 			t.Errorf("%s: headings h1 %d, h2 %d (%d problems)", lang, strings.Count(page, "<h1"), strings.Count(page, "<h2"), problems)
 		}
 		// The score is the first screen's, as text: its value.

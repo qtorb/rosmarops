@@ -150,6 +150,7 @@ var staticKeys = []string{
 	"network.confirm.declined", "network.maker_unknown", "network.scan.running", "network.scan.failed",
 	"network.result.count", "network.result.incomplete", "network.result.silent", "network.result.saved",
 	"network.device.new", "network.device.router", "network.device.private_address",
+	"network.name.saved", "network.name.forgotten", "network.name.not_found", "network.name.invalid", "network.name.no_scan",
 }
 
 // mcpExternalKeys are the catalog codes of mcp_external_action (BV-117/

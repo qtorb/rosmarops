@@ -139,7 +139,7 @@ function drawHome(){
  // A block per type, side by side while they fit: on a phone, a type to
  // a line.
  var inner=R-L-2*pad,bmax=Math.max(1,Math.min(narrow?per:4,per)),blocks=[];
- H.types.forEach(function(g){var items=g.items.length>HMAX?g.items.slice(0,HMAX-1).concat([g.more]):g.items,c=Math.min(items.length,bmax);blocks.push({g:g,items:items,cols:c,w:c*cw,h:24+Math.ceil(items.length/c)*rh})});
+ H.types.forEach(function(g){var items=g.items.length>HMAX?g.items.slice(0,HMAX-1).concat([ g.more ]):g.items,c=Math.min(items.length,bmax);blocks.push({g:g,items:items,cols:c,w:c*cw,h:24+Math.ceil(items.length/c)*rh})});
  var lines=[],cur=null,gap=narrow?10:16;blocks.forEach(function(b){if(!cur||cur.w+gap+b.w>inner){cur={w:b.w,bs:[b]};lines.push(cur)}else{cur.w+=gap+b.w;cur.bs.push(b)}});
  var y=eave+16;lines.forEach(function(ln){var x=W/2-ln.w/2,h=0;ln.bs.forEach(function(b){b.x=x;b.y=y;x+=b.w+gap;h=Math.max(h,b.h)});y+=h+6});
  var floor=Math.max(y+6,eave+120),H2=floor+24;
