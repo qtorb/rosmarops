@@ -1,6 +1,6 @@
 {
   "product": "grok-bot",
-  "version": "2026-11-14",
+  "version": "2026-12-09",
   "entries": [
     {
       "id": "local_execution_default",
@@ -24,7 +24,7 @@
       "approval": "allow",
       "target_scope": "cloud_auto_review",
       "source_url": "https://docs.x.ai/grok-bot/settings-and-notifications",
-      "verified": "CTO-46 §1.4, doc 2026-11-14: Settings > General > Bot > Auto-review is on by default and governs only the cloud computer; «Bot work runs on the cloud computer» (faq). Kept in the account: declared (B2)"
+      "verified": "CTO-46 §1.4, doc 2026-11-14: Settings > General > Bot > Auto-review is on by default and governs only the cloud computer; «Bot work runs on the cloud computer» (faq). Kept in the account: declared (B2). Not verified on 2026-12-09: x.ai/changelog/bot 1.2.3 (18-11) also offers Auto-review as a per-tool value for connectors, so «governs only the cloud computer» may now be too narrow; the approval does not change. x.ai and docs.x.ai could not be read from this environment"
     },
     {
       "id": "cloud_ask_first_rules",
@@ -40,7 +40,7 @@
       "approval": "allow",
       "target_scope": "cloud_connectors",
       "source_url": "https://docs.x.ai/grok-bot/computer-and-apps",
-      "verified": "CTO-46 §1.4, doc 2026-11-14: connectors (Gmail, Calendar, Drive, Slack…) are turned on per tool in «Connect apps», none by default; their tokens stay «on Cursor's connector backend». Declared (B4)"
+      "verified": "CTO-46 §1.4, doc 2026-11-14: connectors (Gmail, Calendar, Drive, Slack…) are turned on per tool in «Connect apps», none by default; their tokens stay «on Cursor's connector backend». Declared (B4). Not verified on 2026-12-09: x.ai/changelog/bot 1.2.3 (18-11, observatory text cut at about 600 characters) gives each connector tool its own permission (Always allow, Auto-review, Needs approval or Blocked) and does not say which one is the default; x.ai and docs.x.ai could not be read from this environment"
     }
   ]
 }
