@@ -435,6 +435,7 @@ func (c htmlCtx) renderOverviewDialog() {
 	for _, a := range cols {
 		c.renderServices(a)
 		c.renderAlwaysOn(a) // BV-251
+		c.renderSurfaces(a)
 	}
 	c.w(`<p class="ovf">%s</p></dialog>`, c.t("html.ov.foot", nil))
 }
@@ -597,6 +598,7 @@ func overviewKeys() []string {
 	for _, r := range rules.AllRecipients {
 		keys = append(keys, "html.ov.recipient."+r)
 	}
+	keys = append(keys, SurfacesKeys()...)
 	sort.Strings(keys)
 	out := keys[:0]
 	for i, k := range keys {

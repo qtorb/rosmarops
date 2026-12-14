@@ -9,7 +9,7 @@ import (
 
 // MCPCatalogVersion is the version of the embedded MCP catalog (mcp_catalog.json,
 // AP-10 Anexo 1, BV-117/BV-121).
-const MCPCatalogVersion = "2026-10-30"
+const MCPCatalogVersion = "2026-12-14"
 
 //go:embed mcp_catalog.json
 var mcpCatalogJSON []byte
@@ -60,6 +60,17 @@ type MCPCatalogEntry struct {
 	VendorNote  bool     `json:"vendor_note,omitempty"`
 	DocsURL     string   `json:"docs_url,omitempty"`
 	Verified    string   `json:"verified"`
+
+	// BringsOutsideText marks a server whose tools bring the agent text that
+	// someone else wrote: web pages, searches, a browser, mail, issues or
+	// chat messages. Source is the maker's own code or documentation that
+	// says so, with the version read. It only feeds the report's «Where text
+	// reaches it from» table: it is not a finding and has no weight.
+	BringsOutsideText bool   `json:"brings_outside_text,omitempty"`
+	Source            string `json:"source,omitempty"`
+	// Archived, on an outside-text entry, marks a server its maker no longer
+	// maintains. It is still marked: it brings the same text.
+	Archived bool `json:"archived,omitempty"`
 }
 
 // MCPCatalog is the embedded catalog of known MCP servers (BV-117/BV-121).
@@ -67,6 +78,10 @@ type MCPCatalog struct {
 	Version string            `json:"version"`
 	Note    string            `json:"note"`
 	Entries []MCPCatalogEntry `json:"entries"`
+	// OutsideText are the servers that bring outside text and do not act
+	// outside the machine, so they are not entries: they have no category
+	// and never give mcp_external_action. Every one brings outside text.
+	OutsideText []MCPCatalogEntry `json:"outside_text"`
 }
 
 // LoadMCPCatalog decodes the embedded catalog, strictly (an unknown field is an
@@ -90,6 +105,25 @@ func LoadMCPCatalog() (MCPCatalog, error) {
 			return MCPCatalog{}, fmt.Errorf("mcp catalog entry %s: unknown category %q", e.ID, e.Category)
 		case len(e.RemoteURLs) == 0 && len(e.Packages) == 0 && len(e.Images) == 0 && e.URLSuffix == "":
 			return MCPCatalog{}, fmt.Errorf("mcp catalog entry %s: no way to recognise it", e.ID)
+		case seen[e.ID]:
+			return MCPCatalog{}, fmt.Errorf("duplicate mcp catalog id %q", e.ID)
+		case e.BringsOutsideText && e.Source == "":
+			return MCPCatalog{}, fmt.Errorf("mcp catalog entry %s: brings outside text without a source", e.ID)
+		case e.Archived:
+			return MCPCatalog{}, fmt.Errorf("mcp catalog entry %s: archived is for outside_text entries", e.ID)
+		}
+		seen[e.ID] = true
+	}
+	for i, e := range c.OutsideText {
+		switch {
+		case e.ID == "" || e.Service == "" || e.Verified == "" || e.Source == "":
+			return MCPCatalog{}, fmt.Errorf("mcp catalog outside_text entry %d has an empty field", i)
+		case e.Category != "" || e.Writes || e.VendorNote || len(e.SandboxURLs) > 0:
+			return MCPCatalog{}, fmt.Errorf("mcp catalog outside_text entry %s: only recognition, source and archived apply", e.ID)
+		case !e.BringsOutsideText:
+			return MCPCatalog{}, fmt.Errorf("mcp catalog outside_text entry %s: brings_outside_text must be true", e.ID)
+		case len(e.RemoteURLs) == 0 && len(e.Packages) == 0 && len(e.Images) == 0 && e.URLSuffix == "":
+			return MCPCatalog{}, fmt.Errorf("mcp catalog outside_text entry %s: no way to recognise it", e.ID)
 		case seen[e.ID]:
 			return MCPCatalog{}, fmt.Errorf("duplicate mcp catalog id %q", e.ID)
 		}

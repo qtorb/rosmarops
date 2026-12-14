@@ -38,7 +38,7 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 **WIF key.** A Bitcoin private key written in Wallet Import Format: 51 or 52 base58 characters starting with 5, K or L, with a checksum. RosmarOps counts one only when its checksum holds, and calls it «wallet private key», as it does 64 hex characters under a private-key variable name (ADR 0049).
 
-**Resource.** Something an agent can reach or change: a file, a database, an external service, another agent's configuration, instructions or executable, a git repository, an inbound channel, a schedule, or an agent's memory.
+**Resource.** Something an agent can reach or change: a file, a database, an external service, another agent's configuration, instructions or executable, a git repository, an inbound channel, a schedule, an agent's memory, or its past conversations.
 
 **Agent memory.** Files an agent writes for itself and loads in later sessions, such as Claude Code's auto memory (`~/.claude/projects/<project>/memory/`, or the folder `autoMemoryDirectory` names) or Hermes Agent's `memories` folder. RosmarOps reads only how many files there are and their size. Who can write an agent's memory counts as who can write its instructions. Claude Code writes its auto memory without asking in Manual mode, unless `autoMemoryEnabled` is false (ADR 0042).
 
@@ -157,3 +157,7 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 **Recipient.** Who receives what an agent reads: its model provider, as the agents table shows it (Anthropic, OpenAI, Amazon Bedrock, a server on this computer, a gateway you configured, …). RosmarOps reads it from the agent's settings and keeps only which kind it is, never the address ([ADR 0053](decisions/0053-codex-model-recipient.md)).
 
 **Shared memory.** One memory server, with the same store, that two agents or more load: what one saves there, the others read as context. RosmarOps recognises seven memory servers and compares only the setting that chooses the store, never opening it ([ADR 0054](decisions/0054-shared-memory-server.md)).
+
+**Context surface.** A place an agent takes text from as context: its instructions, its skills, its memory, its past conversations, connected services and outside text such as web pages. The report says, for each one, whether the agent reads it and who can write it, in «Where text reaches it from» ([ADR 0065](decisions/0065-where-text-reaches-each-agent.md)).
+
+**Past conversations.** The history an agent keeps and loads back when a session is resumed (`agent_history` in the graph). RosmarOps counts its files and their size and never opens them. Another agent that can write it counts as one that can write the agent's instructions ([ADR 0065](decisions/0065-where-text-reaches-each-agent.md)).

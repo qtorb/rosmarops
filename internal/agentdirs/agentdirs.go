@@ -468,6 +468,17 @@ func OpenCodeDir(home string, env Env) string {
 	return filepath.Join(xdgConfigAll(home, env), "opencode")
 }
 
+// OpenCodeDataDir is OpenCode's data folder, where it keeps its sessions:
+// $XDG_DATA_HOME/opencode, else <home>/.local/share/opencode, on every
+// system, Windows included (anomalyco/opencode v2.4.5,
+// packages/util/src/global-roots.ts:5,13). RosmarOps only names files in it.
+func OpenCodeDataDir(home string, env Env) string {
+	if v, ok := lookup(env)("XDG_DATA_HOME"); ok && v != "" {
+		return filepath.Join(v, "opencode")
+	}
+	return filepath.Join(home, ".local", "share", "opencode")
+}
+
 // KiloDir is Kilo Code's global configuration folder: <xdg config>/kilo
 // (Kilo-Org/kilocode v7.8.32, packages/core/src/global.ts:12,24).
 func KiloDir(home string, env Env) string {

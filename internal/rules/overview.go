@@ -175,6 +175,11 @@ type OverviewAgent struct {
 	// Hermes Agent covers only terminal commands. Set for those four only;
 	// kept in memory for the HTML report, never written to report.v2.json.
 	RunsOutsideSandbox bool `json:"-"`
+
+	// ContextSurfaces is «Where text reaches it from»: the six surfaces of
+	// text the agent takes as context and who can write each, evaluated
+	// agents only. It changes no score and no finding.
+	ContextSurfaces []ContextSurface `json:"context_surfaces,omitempty"`
 }
 
 // OverviewMemory is one agent_memory resource as the report shows it.
@@ -322,6 +327,7 @@ func overview(oi overviewInputs) []OverviewAgent {
 	if out == nil {
 		out = []OverviewAgent{}
 	}
+	contextSurfaces(oi, out)
 	return out
 }
 

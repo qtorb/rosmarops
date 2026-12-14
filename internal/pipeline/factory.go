@@ -39,9 +39,10 @@ func Factory(in Input) Input {
 	out.ClaudeDesktop = FactoryClaudeDesktop(in.ClaudeDesktop)
 	// BV-251: inbound channels and scheduled tasks are set up by the person,
 	// not defaults: taken out. The memory files stay, like the instruction
-	// files. (A Telegram or Discord token in Hermes's .env is a credential,
-	// kept: with it, Hermes turns the platform on by default.)
-	out.AlwaysOn = platform.AlwaysOnScan{Memory: in.AlwaysOn.Memory, Failed: in.AlwaysOn.Failed}
+	// files, and so do the past conversations. (A Telegram or Discord token
+	// in Hermes's .env is a credential, kept: with it, Hermes turns the
+	// platform on by default.)
+	out.AlwaysOn = platform.AlwaysOnScan{Memory: in.AlwaysOn.Memory, History: in.AlwaysOn.History, Failed: in.AlwaysOn.Failed}
 	// BV-248: Grok Bot, when the person uses it, at its factory answers.
 	// Its settings.json values are settings: they are taken out, and its app
 	// folder is kept.

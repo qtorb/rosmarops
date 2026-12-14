@@ -41,6 +41,8 @@ func TestRenderAIExport_Cut(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no findings section", lang)
 		}
+		// The tail's «Where text reaches it from» lines are not findings.
+		findings, _, _ = strings.Cut(findings, "## "+cat.Text("html.surfaces.title", nil)+"\n")
 		full := strings.Count(findings, "\n### ")
 		rest := len(v.Findings) - full
 		if rest <= 0 {

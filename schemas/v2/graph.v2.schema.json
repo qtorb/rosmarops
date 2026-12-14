@@ -260,7 +260,7 @@
       "properties": {
         "id": { "$ref": "#/definitions/id" },
         "kind": { "const": "resource" },
-        "type": { "enum": ["file", "database", "external_service", "agent_config", "agent_instructions", "agent_executable", "git_repository", "inbound_channel", "agent_schedule", "agent_memory"] },
+        "type": { "enum": ["file", "database", "external_service", "agent_config", "agent_instructions", "agent_executable", "git_repository", "inbound_channel", "agent_schedule", "agent_memory", "agent_history"] },
         "path": { "type": "string" },
         "discovered_at": { "$ref": "#/definitions/dateTime" },
         "family": {
@@ -269,7 +269,7 @@
         },
         "configures": {
           "$ref": "#/definitions/id",
-          "description": "Id of the agent this resource belongs to. Required when type is agent_config (changes the agent's permissions/settings), agent_instructions (instructions the agent obeys, e.g. CLAUDE.md, AGENTS.md, .cursor/rules) agent_executable (hook or binary the agent executes) or agent_memory (memory the agent writes and loads, BV-251); forbidden otherwise."
+          "description": "Id of the agent this resource belongs to. Required when type is agent_config (changes the agent's permissions/settings), agent_instructions (instructions the agent obeys, e.g. CLAUDE.md, AGENTS.md, .cursor/rules) agent_executable (hook or binary the agent executes) agent_memory (memory the agent writes and loads, BV-251) or agent_history (the past conversations the agent writes and loads back when a session is resumed); forbidden otherwise."
         },
         "platform": { "type": "string", "maxLength": 64, "description": "inbound_channel only (CTO-53 §5.1, BV-251): the platform the channel listens on (telegram, discord, slack, api_server, webhook…)." },
         "status": { "enum": ["configured", "enabled_in_config", "launch_flag_required", "unknown"], "description": "inbound_channel only: configured (its token or state is present), enabled_in_config (enabled in the agent's config), launch_flag_required (on only when the agent starts with a flag), unknown." },
@@ -281,12 +281,12 @@
         "task_count": { "type": "integer", "minimum": 0, "maximum": 100000, "description": "agent_schedule only: how many tasks." },
         "active_count": { "type": "integer", "minimum": 0, "maximum": 100000, "description": "agent_schedule only: how many tasks are enabled." },
         "destinations": { "type": "array", "maxItems": 64, "items": { "type": "string", "maxLength": 64 }, "description": "agent_schedule only: where the tasks deliver their output (platform names, never addresses)." },
-        "file_count": { "type": "integer", "minimum": 0, "maximum": 1000000, "description": "agent_memory only: how many files, from their metadata (never opened, BV-251)." },
-        "total_bytes": { "type": "integer", "minimum": 0, "description": "agent_memory only: their total size in bytes, from their metadata." },
+        "file_count": { "type": "integer", "minimum": 0, "maximum": 1000000, "description": "agent_memory and agent_history only: how many files, from their metadata (never opened, BV-251)." },
+        "total_bytes": { "type": "integer", "minimum": 0, "description": "agent_memory and agent_history only: their total size in bytes, from their metadata." },
         "in_repository": { "type": "boolean", "description": "agent_memory only: the memory is inside a repository, so it can be committed." }
       },
       "if": {
-        "properties": { "type": { "enum": ["agent_config", "agent_instructions", "agent_executable", "agent_memory"] } },
+        "properties": { "type": { "enum": ["agent_config", "agent_instructions", "agent_executable", "agent_memory", "agent_history"] } },
         "required": ["type"]
       },
       "then": { "required": ["configures"] },

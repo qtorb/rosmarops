@@ -23,7 +23,8 @@ import (
 //     signed: origin env_name, configured) unless config.yaml disables that
 //     platform; each with a wakes edge to the client;
 //   - an agent_schedule resource per schedule of ao, with a wakes edge;
-//   - an agent_memory resource per memory of ao, configuring the client.
+//   - an agent_memory resource per memory of ao, configuring the client;
+//   - an agent_history resource per history of ao, configuring the client.
 //
 // It is a pure function.
 func AddAlwaysOn(f Fragment, hermes platform.HermesScan, ao platform.AlwaysOnScan, discoveredAt time.Time) Fragment {
@@ -79,6 +80,18 @@ func AddAlwaysOn(f Fragment, hermes platform.HermesScan, ao platform.AlwaysOnSca
 			ID: "res_agent_memory_" + keyHash(ResourceAgentMemory, canonicalPath(m.Path), client), Kind: KindResource, Type: ResourceAgentMemory,
 			Path: m.Path, Configures: client, DiscoveredAt: seen, FileCount: &files, TotalBytes: &size, InRepository: m.InRepository,
 			AutoMemoryOff: m.AutoMemoryOff,
+		})
+	}
+	// Past conversations: like memory, from metadata only.
+	for _, h := range ao.History {
+		client := clientID(h.Product, h.ConfigDir)
+		if !clients[client] {
+			continue
+		}
+		files, size := h.Files, h.Bytes
+		b.node(Node{
+			ID: "res_agent_history_" + keyHash(ResourceAgentHistory, canonicalPath(h.Path), client), Kind: KindResource, Type: ResourceAgentHistory,
+			Path: h.Path, Configures: client, DiscoveredAt: seen, FileCount: &files, TotalBytes: &size,
 		})
 	}
 	for _, fail := range ao.Failed {
@@ -209,6 +222,18 @@ func MemoryOf(g Graph, agent string) []Node {
 	var out []Node
 	for _, n := range g.Nodes {
 		if n.Kind == KindResource && n.Type == ResourceAgentMemory && n.Configures == agent {
+			out = append(out, n)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return strings.Compare(out[i].Path, out[j].Path) < 0 })
+	return out
+}
+
+// HistoryOf are agent's agent_history resources, sorted by path.
+func HistoryOf(g Graph, agent string) []Node {
+	var out []Node
+	for _, n := range g.Nodes {
+		if n.Kind == KindResource && n.Type == ResourceAgentHistory && n.Configures == agent {
 			out = append(out, n)
 		}
 	}

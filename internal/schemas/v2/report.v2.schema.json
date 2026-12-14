@@ -1896,9 +1896,94 @@
             }
           },
           "description": "BV-251 (CTO-62 §4, decision 2): the agent's memory folders, from their metadata only (RosmarOps never opens them). Optional."
+        },
+        "context_surfaces": {
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "$ref": "#/definitions/contextSurface"
+          },
+          "description": "«Where text reaches it from» (BV-382, decision D signed 2026-12-13): the six surfaces of text the agent takes as context and who can write each, in their order. Only enums and ids. Evaluated agents only; optional. It changes no score and no finding."
         }
       },
       "description": "One detected agent (§6): an ai_client and an extension of one product are one agent."
+    },
+    "contextSurface": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "surface",
+        "reads",
+        "factory",
+        "writers",
+        "finding_ids"
+      ],
+      "properties": {
+        "surface": {
+          "enum": [
+            "instructions",
+            "skills",
+            "memory",
+            "history",
+            "services",
+            "outside"
+          ]
+        },
+        "reads": {
+          "enum": [
+            "yes",
+            "ask",
+            "no",
+            "resume",
+            "unknown"
+          ],
+          "description": "yes: without asking; ask: when you approve it; no; resume: when you resume a session (history only); unknown: cannot be known from your disk."
+        },
+        "factory": {
+          "type": "boolean",
+          "description": "reads is the agent's factory setting."
+        },
+        "writers": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "you",
+                  "you_evaluated",
+                  "agent",
+                  "internet",
+                  "service",
+                  "unknown"
+                ]
+              },
+              "agent_id": {
+                "$ref": "#/definitions/id",
+                "description": "kind agent only: the other agent that can write it."
+              },
+              "service": {
+                "type": "string",
+                "pattern": "^[a-z0-9_]{1,64}$",
+                "description": "kind service only: the MCP catalog id of the service."
+              }
+            }
+          },
+          "description": "Who can write it. you only when no other evaluated agent has a write edge to it; you_evaluated when agents RosmarOps does not evaluate are on the computer; never you from missing data. Empty when reads is no for services or outside."
+        },
+        "finding_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/findingId"
+          },
+          "description": "The existing findings this surface matches."
+        }
+      }
     },
     "overviewService": {
       "type": "object",

@@ -1,6 +1,6 @@
 {
-  "version": "2026-10-30",
-  "note": "Known MCP servers whose tools act outside the machine (AP-10 Anexo 1, BV-117/BV-121). Recognised on the mcp_server node by exact remote URL (in the url field or as an argument of a local wrapper such as npx mcp-remote <url>), by package or image in command/args, or by URL path suffix. A server is read-only (no finding, still listed) with --read-only, read_only=true in the URL, a /readonly path, or DISALLOW_WRITES in its environment. sandbox_urls never count. verified: the advisor checked each in the provider's official documentation on 2026-10-30.",
+  "version": "2026-12-14",
+  "note": "Known MCP servers whose tools act outside the machine (AP-10 Anexo 1, BV-117/BV-121). Recognised on the mcp_server node by exact remote URL (in the url field or as an argument of a local wrapper such as npx mcp-remote <url>), by package or image in command/args, or by URL path suffix. A server is read-only (no finding, still listed) with --read-only, read_only=true in the URL, a /readonly path, or DISALLOW_WRITES in its environment. sandbox_urls never count. verified: the advisor checked each in the provider's official documentation on 2026-10-30. brings_outside_text (BV-382, decision C signed 2026-12-13): the server brings the agent text someone else wrote; outside_text lists such servers that do not act outside the machine. Each carries its source. It feeds only the report's «Where text reaches it from» table: no finding, no weight.",
   "entries": [
     {
       "id": "stripe",
@@ -77,7 +77,9 @@
       "writes": true,
       "remote_urls": ["https://mcp.slack.com/mcp"],
       "docs_url": "https://mcp.slack.com/mcp",
-      "verified": "2026-10-30"
+      "verified": "2026-10-30",
+      "brings_outside_text": true,
+      "source": "slackapi/slack-mcp-plugin f3870a5 (2026-12-07), .mcp.json; read tools slack_read_channel, slack_read_thread, slack_search_*"
     },
     {
       "id": "gmail",
@@ -96,7 +98,9 @@
       "remote_urls": ["https://api.githubcopilot.com/mcp/"],
       "images": ["ghcr.io/github/github-mcp-server"],
       "docs_url": "https://api.githubcopilot.com/mcp/",
-      "verified": "2026-10-30"
+      "verified": "2026-10-30",
+      "brings_outside_text": true,
+      "source": "github/github-mcp-server v2.3.0 0f01201 (2026-12-04), README.md; default toolsets include issues and pull_requests"
     },
     {
       "id": "google_drive",
@@ -172,5 +176,22 @@
       "docs_url": "https://mcp.hubspot.com",
       "verified": "2026-10-30"
     }
+  ],
+  "outside_text": [
+    {"id": "fetch", "service": "Fetch", "packages": ["mcp-server-fetch"], "images": ["mcp/fetch"], "brings_outside_text": true, "source": "modelcontextprotocol/servers e849e7c (2026-12-05), README.md and src/fetch/README.md", "verified": "2026-12-08"},
+    {"id": "brave_search", "service": "Brave Search", "packages": ["@brave/brave-search-mcp-server"], "images": ["mcp/brave-search"], "brings_outside_text": true, "source": "brave/brave-search-mcp-server 4ec7ebb (2026-11-24), README.md", "verified": "2026-12-08"},
+    {"id": "brave_search_reference", "service": "Brave Search (MCP reference server)", "packages": ["@modelcontextprotocol/server-brave-search"], "brings_outside_text": true, "archived": true, "source": "modelcontextprotocol/servers-archived 9be4674, src/brave-search; npm marks it no longer supported", "verified": "2026-12-08"},
+    {"id": "exa", "service": "Exa", "remote_urls": ["https://mcp.exa.ai/mcp"], "packages": ["exa-mcp-server"], "brings_outside_text": true, "source": "exa-labs/exa-mcp-server 54b04a6 (2026-12-02), README.md", "verified": "2026-12-08"},
+    {"id": "tavily", "service": "Tavily", "remote_urls": ["https://mcp.tavily.com/mcp/"], "packages": ["tavily-mcp"], "brings_outside_text": true, "source": "tavily-ai/tavily-mcp a65282e (2026-11-18), README.md", "verified": "2026-12-08"},
+    {"id": "firecrawl", "service": "Firecrawl", "remote_urls": ["https://mcp.firecrawl.dev/v2/mcp"], "packages": ["firecrawl-mcp"], "images": ["ghcr.io/firecrawl/firecrawl-mcp-server"], "brings_outside_text": true, "source": "firecrawl/firecrawl-mcp-server ab5af9b (2026-12-07), README.md", "verified": "2026-12-08"},
+    {"id": "perplexity", "service": "Perplexity", "remote_urls": ["https://api.perplexity.ai/mcp"], "packages": ["@perplexity-ai/mcp-server"], "brings_outside_text": true, "source": "perplexityai/modelcontextprotocol 51c650a (2026-11-25), README.md", "verified": "2026-12-08"},
+    {"id": "playwright", "service": "Playwright MCP", "packages": ["@playwright/mcp"], "images": ["mcr.microsoft.com/playwright/mcp"], "brings_outside_text": true, "source": "microsoft/playwright-mcp 24f972d (2026-12-07), README.md", "verified": "2026-12-08"},
+    {"id": "puppeteer_reference", "service": "Puppeteer (MCP reference server)", "packages": ["@modelcontextprotocol/server-puppeteer"], "brings_outside_text": true, "archived": true, "source": "modelcontextprotocol/servers-archived 9be4674, src/puppeteer", "verified": "2026-12-08"},
+    {"id": "chrome_devtools", "service": "Chrome DevTools MCP", "packages": ["chrome-devtools-mcp"], "brings_outside_text": true, "source": "ChromeDevTools/chrome-devtools-mcp f5ca95a (2026-12-07), docs/tool-reference.md", "verified": "2026-12-08"},
+    {"id": "browserbase", "service": "Browserbase", "remote_urls": ["https://mcp.browserbase.com/mcp"], "packages": ["@browserbasehq/mcp-server-browserbase", "@browserbasehq/mcp"], "brings_outside_text": true, "source": "browserbase/mcp-server-browserbase 3e6f534 (2026-07-20), README.md; the repository and both packages are archived, the remote is still recommended", "verified": "2026-12-08"},
+    {"id": "microsoft_365_mail", "service": "Microsoft 365 Mail (Agent 365)", "url_suffix": "/servers/mcp_MailTools", "brings_outside_text": true, "source": "microsoft/mcp cb39a44 (2026-12-07), README.md; https://agent365.svc.cloud.microsoft/agents/tenants/{tenant_id}/servers/mcp_MailTools", "verified": "2026-12-08"},
+    {"id": "work_iq", "service": "Work IQ", "packages": ["@microsoft/workiq"], "brings_outside_text": true, "source": "microsoft/work-iq-mcp 206072a (2026-11-17), README.md", "verified": "2026-12-08"},
+    {"id": "github_reference", "service": "GitHub (MCP reference server)", "packages": ["@modelcontextprotocol/server-github"], "images": ["mcp/github"], "brings_outside_text": true, "archived": true, "source": "modelcontextprotocol/servers-archived 9be4674, src/github", "verified": "2026-12-08"},
+    {"id": "slack_reference", "service": "Slack (MCP reference server)", "packages": ["@modelcontextprotocol/server-slack"], "brings_outside_text": true, "archived": true, "source": "modelcontextprotocol/servers-archived 9be4674, src/slack", "verified": "2026-12-08"}
   ]
 }
