@@ -1,6 +1,6 @@
 # Scan your home network
 
-`rosmarops network scan` lists the devices on the network your computer is on: what they call themselves, their maker and model, and which ones are new since the last scan. It runs only when you type it and answer yes, and nothing it finds leaves your computer ([ADR 0064](../decisions/0064-local-network-scan-only-when-asked.md)).
+`rosmarops network scan` lists the devices on the network your computer is on: what they call themselves, their maker and model, and which ones are new since the last scan. It runs only when you type it and then press «Scan my network» (or answer yes in the console), and nothing it finds leaves your computer ([ADR 0064](../decisions/0064-local-network-scan-only-when-asked.md)).
 
 ## Run it
 
@@ -8,7 +8,7 @@
 rosmarops network scan
 ```
 
-1. RosmarOps shows what it will do and asks: «Scan my network? RosmarOps will ask the devices on this network what they are called, using the same messages your computer already uses to find printers and TVs. It doesn't try passwords or ports, sends nothing outside this network, and stops within 2 minutes. On a work network, ask whoever runs it first. Windows or macOS may ask you to allow it.» Type `y` and Enter to go on. Anything else scans nothing.
+1. RosmarOps shows what it will do and asks. On Windows this is a window with two buttons, «Scan my network» and «Not now»; neither is chosen for you, so Enter does nothing until you pick one with Tab, and closing the window or pressing Esc is «Not now». On macOS and Linux, or if the window can't open, the same text is asked in the console: «Scan my network? RosmarOps will ask the devices on this network what they are called, using the same messages your computer already uses to find printers and TVs. It doesn't try passwords or ports, sends nothing outside this network, and stops within 2 minutes. On a work network, ask whoever runs it first. Windows or macOS may ask you to allow it.» In the console, type `y` and Enter to go on. Anything else scans nothing.
 2. The first time on a network, it names the router and asks whether the network is yours, at home or one you run. Your answer is remembered for that network only, known by its router and the router's hardware address. Another router asks again.
 3. If your computer looks like it belongs to an organisation (joined to a domain, managed with MDM, or with a company DNS suffix), it also asks whether you run the network or have permission from whoever does.
 4. It asks the devices, for at most 2 minutes, and prints the list. Press Ctrl+C to stop sooner.

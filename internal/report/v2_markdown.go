@@ -145,7 +145,7 @@ var staticKeys = []string{
 	// BV-271: the team mark (rosmarops usage team on|off)
 	"console.usage_team_on", "console.usage_team_off",
 	// The local network scan (rosmarops network scan, cmd/rosmarops).
-	"network.scan.ask", "network.scan.declined", "network.no_console", "network.unsupported",
+	"network.scan.ask", "network.window.scan", "network.window.not_now", "network.scan.declined", "network.no_console", "network.unsupported",
 	"network.no_network", "network.public", "network.confirm.own", "network.confirm.organisation",
 	"network.confirm.declined", "network.maker_unknown", "network.scan.running", "network.scan.failed",
 	"network.result.count", "network.result.incomplete", "network.result.silent", "network.result.saved",

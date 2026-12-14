@@ -20,7 +20,7 @@ Signed by Albert on 13-12-2026. Built in BV-385.
 - At most 5 sends per second (a send is one mDNS query, one SSDP search, or one connection for a description), and nothing after 120 seconds.
 - Never: a listening socket, a wildcard address, a fixed local port, a port probe, a sweep of addresses, NetBIOS, IPv6, a password.
 
-**When:** only `rosmarops network scan`, typed by the person in a console. It shows the signed text and asks; anything but yes, or no console, scans nothing. There is no flag to skip the question. Nothing else imports `internal/localscan`: not `run`, `session-check`, `statusline`, the weekly task or the plugin.
+**When:** only `rosmarops network scan`, typed by the person in a console. It shows the signed text and asks. On Windows it asks in a window whose button «Scan my network» starts the scan, under the same text; «Not now», the X, Esc or ten minutes without an answer scan nothing, and no button is chosen by default. Where there is no window (macOS, Linux) or it cannot open, it asks in the console, and anything but yes scans nothing. Without a console it scans nothing. There is no flag to skip the question. Nothing else imports `internal/localscan`: not `run`, `session-check`, `statusline`, the weekly task or the plugin.
 
 **Where:**
 
@@ -43,4 +43,4 @@ Signed by Albert on 13-12-2026. Built in BV-385.
 - RosmarOps now has two ways to the network. Both are proven by trust tests.
 - The list depends on what devices announce, and many don't. The output says so: «Devices that don't announce themselves may not appear.» No sweep will be added without a new decision.
 - Windows Defender Firewall or another firewall may ask whether to let RosmarOps receive on the network. Antivirus products may also look at a program that sends multicast. Each release is checked with Defender and at least two other antivirus products ([how-to](../how-to/check-antivirus.md)).
-- The scan is console-only for now. Whether Windows should get a window with a «Scan my network» button, as the invariant's wording suggests, is open with the owner.
+- The owner decided on 14-12-2026 that Windows asks with a window and a «Scan my network» button, as the invariant says, with the console as the fallback. The window's title and body are the signed text split at its first question mark, so the window and the console always say the same.

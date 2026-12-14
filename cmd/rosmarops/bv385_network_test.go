@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/qtorb/rosmarops/internal/catalog"
+
 	"github.com/qtorb/rosmarops/internal/cli"
 	"github.com/qtorb/rosmarops/internal/localscan"
 )
@@ -28,10 +30,14 @@ func setupNetwork(t *testing.T, answers string, look localscan.Context, currentE
 		t.Fatal(err)
 	}
 	oc, ol, os_, oh, oi, oo, oa, on := networkCurrent, networkLook, networkScan, networkHomeDir, networkIn, networkOut, networkCanAsk, networkNow
+	ow := networkAskWindow
 	t.Cleanup(func() {
 		networkCurrent, networkLook, networkScan, networkHomeDir = oc, ol, os_, oh
 		networkIn, networkOut, networkCanAsk, networkNow = oi, oo, oa, on
+		networkAskWindow = ow
 	})
+	// The console unless a test shows the window: the tests never open one.
+	networkAskWindow = func(catalog.Catalog) networkWindowAnswer { return networkWindowNotShown }
 	networkCurrent = func() (localscan.Network, []localscan.Neighbour, error) { return n, nil, currentErr }
 	networkLook = func(localscan.Network) localscan.Context { return look }
 	networkScan = func(_ context.Context, n localscan.Network, _ []localscan.Neighbour) (localscan.Inventory, error) {
@@ -146,5 +152,69 @@ func TestNetworkScanOrganisationAsked(t *testing.T) {
 	scanNow(t)
 	if f.scans != 1 || !strings.Contains(f.out.String(), "looks like it belongs to an organisation") {
 		t.Fatalf("scans = %d\n%s", f.scans, f.out.String())
+	}
+}
+
+// TestNetworkScanWindow: on Windows the scan starts on the window's «Scan my
+// network», without the console's yes; «Not now», the X or Esc scan nothing
+// and ask nothing more.
+func TestNetworkScanWindow(t *testing.T) {
+	f := setupNetwork(t, "y\n", localscan.Context{}, nil)
+	networkAskWindow = func(catalog.Catalog) networkWindowAnswer { return networkWindowScan }
+	scanNow(t)
+	if f.scans != 1 || strings.Contains(f.out.String(), "Scan my network?") {
+		t.Fatalf("the window's button starts the scan, and the console does not ask again:\n%s", f.out.String())
+	}
+
+	f = setupNetwork(t, "y\ny\n", localscan.Context{}, nil)
+	networkAskWindow = func(catalog.Catalog) networkWindowAnswer { return networkWindowNotNow }
+	scanNow(t)
+	if f.scans != 0 || f.wrote("networks.json") || !strings.Contains(f.out.String(), "Nothing was scanned.") {
+		t.Fatalf("«Not now» scans nothing and asks nothing more:\n%s", f.out.String())
+	}
+}
+
+func TestNetworkWindowTexts(t *testing.T) {
+	for _, lang := range []string{"en", "es"} {
+		cat, err := catalog.Load(lang)
+		if err != nil {
+			t.Fatal(err)
+		}
+		title, body := networkWindowTexts(cat.Text("network.scan.ask", nil))
+		if title == "" || body == "" || strings.Contains(body, "[y/N]") || strings.HasSuffix(body, "\n") {
+			t.Fatalf("%s: title %q body %q", lang, title, body)
+		}
+		if lang == "en" {
+			if title != "Scan my network?" || !strings.HasPrefix(body, "RosmarOps will ask the devices") || !strings.HasSuffix(body, "Windows or macOS may ask you to allow it.") {
+				t.Fatalf("title %q body %q", title, body)
+			}
+			if got := cat.Text("network.window.scan", nil); got != "Scan my network" {
+				t.Fatalf("button %q", got)
+			}
+		}
+	}
+}
+
+func TestReadNetworkWindow(t *testing.T) {
+	for in, want := range map[string]networkWindowAnswer{
+		"":                    networkWindowNotShown,
+		"scan\n":              networkWindowNotShown,
+		"SHOWN\nscan\n":       networkWindowScan,
+		"SHOWN\nnotnow\n":     networkWindowNotNow,
+		"SHOWN\nCLIENT=1,2\n": networkWindowNotNow,
+	} {
+		if got := <-readNetworkWindow(strings.NewReader(in)); got != want {
+			t.Errorf("%q: got %v, want %v", in, got, want)
+		}
+	}
+	never := make(chan networkWindowAnswer, 1)
+	killed := false
+	got := awaitNetworkWindow(never, time.Minute, func(time.Duration) <-chan time.Time {
+		c := make(chan time.Time, 1)
+		c <- time.Time{}
+		return c
+	}, func() { killed = true; never <- networkWindowNotShown })
+	if got != networkWindowNotNow || !killed {
+		t.Fatalf("no answer in time: %v killed=%v", got, killed)
 	}
 }

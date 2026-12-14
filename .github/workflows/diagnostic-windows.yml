@@ -27,6 +27,9 @@ on:
       - "cmd/rosmarops/findingswindow*.go"
       - "cmd/rosmarops/windowscripts.go"
       - "cmd/rosmarops/usagewindow*.go"
+      - "cmd/rosmarops/networkwindow*.go"
+      - "cmd/rosmarops/cmd_network.go"
+      - "internal/localscan/**"
       - "tools/winres/**"
       - "assets/windows/**"
       - ".github/workflows/diagnostic-windows.yml"
@@ -182,6 +185,62 @@ jobs:
           name: usage-window-screenshots
           path: usage-shots/*.png
           if-no-files-found: warn
+
+  # The «Scan my network» window on a real Windows desktop: the self-test checks
+  # its layout, texts, keys and both buttons in ES and EN; the screenshots
+  # render it in ES and EN at 100 % and 150 %. It also builds a test
+  # rosmarops.exe of this commit, with the release recipe and a -test version,
+  # kept 14 days, so the owner can try the scan at home and run the antivirus
+  # check (docs/how-to/check-antivirus.md) before the release is published.
+  network-window:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.24.7"
+          cache: false
+      - name: Network window self-test
+        env:
+          ROSMAROPS_NETWORK_WINDOW_SELFTEST_RUN: "1"
+        run: go test ./cmd/rosmarops -run '^TestNetworkWindowSelfTest$' -count=1 -v
+      - name: Network window screenshots (ES/EN, 100% and 150%)
+        env:
+          ROSMAROPS_NETWORK_WINDOW_SHOT_DIR: ${{ github.workspace }}\network-shots
+        run: |
+          New-Item -ItemType Directory -Force -Path network-shots | Out-Null
+          go test ./cmd/rosmarops -run '^TestNetworkWindowScreenshots$' -count=1 -v
+      - name: Upload network window screenshots
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: network-window-screenshots
+          path: network-shots/*.png
+          if-no-files-found: warn
+      - name: Build the test rosmarops.exe
+        shell: bash
+        env:
+          VER: "0.25.0"
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          go run ./tools/winres -version "$VER"
+          mkdir -p test-exe
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-X main.version=$VER-test.$GITHUB_RUN_NUMBER" -o test-exe/rosmarops.exe ./cmd/rosmarops
+          echo "$VER-test.$GITHUB_RUN_NUMBER from $SHA" > test-exe/VERSION.txt
+          (cd test-exe && sha256sum rosmarops.exe | tee SHA256SUMS.txt)
+      - name: Upload the test rosmarops.exe
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rosmarops-test-exe
+          path: test-exe/
+          if-no-files-found: error
+          retention-days: 14
 
   # BV-149: on a real Windows build, the .exe must show the rosemary icon and a
   # Properties version. Generate the resource object, build rosmarops.exe, then
