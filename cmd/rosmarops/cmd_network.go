@@ -33,14 +33,15 @@ import (
 
 // Seams for the tests; production reads the system and scans for real.
 var (
-	networkCurrent           = localscan.Current
-	networkLook              = localscan.Look
-	networkScan              = localscan.Scan
-	networkHomeDir           = homestore.Dir
-	networkNow               = time.Now
-	networkIn      io.Reader = os.Stdin
-	networkOut     io.Writer = os.Stdout
-	networkCanAsk            = func() bool { return canAsk(os.Stdin, os.Stdout) }
+	networkCurrent             = localscan.Current
+	networkLook                = localscan.Look
+	networkScan                = localscan.Scan
+	networkHomeDir             = homestore.Dir
+	networkNow                 = time.Now
+	networkIn        io.Reader = os.Stdin
+	networkOut       io.Writer = os.Stdout
+	networkCanAsk              = func() bool { return canAsk(os.Stdin, os.Stdout) }
+	networkAskWindow           = askNetworkWindow
 )
 
 // newNetworkCmd is `rosmarops network scan` and `rosmarops network name`.
@@ -113,10 +114,20 @@ func runNetworkScan(inv cli.Invocation) error {
 		return nil
 	}
 
+	// The scan starts only when the person presses «Scan my network» under
+	// the text that says what it does (the window, on Windows), or answers
+	// yes to the same text in the console where there is no window.
 	q := yesNo{r: bufio.NewReader(networkIn), out: out, cat: cat}
-	if !q.ask("network.scan.ask", nil) {
+	switch networkAskWindow(cat) {
+	case networkWindowScan:
+	case networkWindowNotNow:
 		say("network.scan.declined", nil)
 		return nil
+	default:
+		if !q.ask("network.scan.ask", nil) {
+			say("network.scan.declined", nil)
+			return nil
+		}
 	}
 
 	dir, err := networkHomeDir()

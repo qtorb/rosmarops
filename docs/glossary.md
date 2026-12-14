@@ -48,7 +48,7 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 ## The local network
 
-**Network scan.** `rosmarops network scan`: RosmarOps asks the devices on the computer's network what they are called, with one mDNS query and one SSDP search, and reads the UPnP description each one announces in the same subnet. It runs only when the person types it and answers yes, on a network they confirmed as theirs, and keeps what it finds in `~/.rosmarops/home/` (ADR 0064).
+**Network scan.** `rosmarops network scan`: RosmarOps asks the devices on the computer's network what they are called, with one mDNS query and one SSDP search, and reads the UPnP description each one announces in the same subnet. It runs only when the person types it and then presses «Scan my network» (on Windows, in a window) or answers yes in the console, on a network they confirmed as theirs, and keeps what it finds in `~/.rosmarops/home/` (ADR 0064).
 
 **Confirmed network.** A network the person said is theirs, known by its router's address and the router's hardware address. Another router, or the same address with another hardware address, is another network and is asked again.
 

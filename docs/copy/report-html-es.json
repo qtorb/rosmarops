@@ -1,4 +1,6 @@
 {
+  "cli.cmd.network.scan.short": "Pregunta a los aparatos de esta red cómo se llaman",
+  "cli.cmd.network.short": "Escanea la red de tu casa, solo cuando lo pides",
   "cli.cmd.problems.short": "Gestionar el envío de problemas",
   "cli.cmd.problems.ask.short": "Volver a preguntar antes de enviar problemas",
   "problems.terminal.send": "¿Enviar? [s/N]",

@@ -1477,6 +1477,8 @@
   "cli.cmd.network.short": "Scan your home network, only when you ask",
   "cli.cmd.network.scan.short": "Ask the devices on this network what they are called",
   "network.scan.ask": "Scan my network? RosmarOps will ask the devices on this network what they are called, using the same messages your computer already uses to find printers and TVs. It doesn't try passwords or ports, sends nothing outside this network, and stops within 2 minutes. On a work network, ask whoever runs it first. Windows or macOS may ask you to allow it.\n[y/N] ",
+  "network.window.scan": "Scan my network",
+  "network.window.not_now": "Not now",
   "network.scan.declined": "Nothing was scanned.",
   "network.no_console": "RosmarOps only scans the network when you ask in a console and answer yes. Nothing was scanned.",
   "network.unsupported": "Scanning the network is not available on this system yet. Nothing was scanned.",
