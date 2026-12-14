@@ -48,16 +48,18 @@ Store icon, or `rosmarops run` from a terminal.
 - In the following checks, while you have not answered, it is the first
   question after the report.
 
-On Windows it is a window. It says, briefly, what is sent and what never is,
-and has two buttons:
+On Windows it is a window, «Help us improve RosmarOps». It says what is sent,
+what never is, how long it is kept and where the privacy policy is, and has
+two buttons of the same size and style, neither of them chosen in advance:
 
-- **Yes, help** turns usage statistics on and sends this check's summary. The
-  window then says thank you and closes with OK, or by itself after a minute.
-- **No, thanks** turns them off. You are not asked again.
+- **Allow statistics** turns usage statistics on and sends this check's
+  summary. The window then says thank you and closes with OK, or by itself
+  after a minute.
+- **Don't send statistics** turns them off. You are not asked again.
 
 Closing the window with the X or Esc, or leaving it unanswered for ten
-minutes, records nothing: you are asked again at the next check. Enter does
-nothing: the window has no default button.
+minutes, records nothing and sends nothing: you are asked again at the next
+check. Enter does nothing: the window has no default button.
 
 On macOS and Linux, or if the window cannot be shown, it asks in the
 terminal, with the same texts and then:
@@ -74,9 +76,10 @@ statistics line, since you are answering right then
 check, the Claude Code plugin and any run without a terminal never ask and,
 until you answer, never send.
 
-If the question's text changes, it asks again. It changed in 0.20, so if you
-answered before, you are asked once more, with the window
-([ADR 0034](decisions/0034-one-question-after-the-first-review.md)).
+The question's text changed in 0.24 ([ADR 0067](decisions/0067-usage-statistics-a-clearer-question.md)).
+If you had already answered, yes or no, your answer stands and you are not
+asked again. The state keeps your answer, the day you gave it and the version
+of the text you answered, also after you turn them off.
 
 Only a published version of RosmarOps (a version that is exactly three
 numbers, such as `0.19.0`) asks or sends. A copy built from the source code
@@ -114,7 +117,8 @@ space.
 - `internal/usage`: `Build`, the only function that decides what is sent, and
   its check against the `usage.v1` schema (`schemas/usage.v1.schema.json`, the
   same file as the server's);
-- `internal/spacenet`, `SendUsage`: the one send, to app.rosmarops.com, only
-  when the state records that you turned usage statistics on;
+- `internal/spacenet`, `SendUsage`: the one send, to app.rosmarops.com. It
+  reads the state itself before it connects, whoever calls it, and without a
+  «yes» there (with its day and text version) it opens no connection;
 - `cmd/rosmarops/cmd_usage.go`: the question, the `rosmarops usage` command
   and the files above.

@@ -10,7 +10,7 @@ import (
 
 // The usage statistics window's limits (BV-286). No window may hold the run
 // without one: a window nobody answers within usageAnswerLimit closes as if
-// the X had been pressed (nothing recorded); after «Yes, help» the window
+// the X had been pressed (nothing recorded); after «Allow statistics» the window
 // shows its thank-you, which closes by itself after 60 seconds, and
 // usageThanksLimit is that plus a margin before RosmarOps ends it.
 const (

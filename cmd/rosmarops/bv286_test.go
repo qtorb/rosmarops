@@ -179,20 +179,21 @@ func TestBV286AnsweredNoWindow(t *testing.T) {
 	}
 }
 
-// §6.7: TextVersion is 2, so an answer to the earlier text (1) is asked again,
-// once, with the window.
-func TestBV286OldAnswerAskedAgain(t *testing.T) {
-	if usageTextVersion != 2 {
-		t.Fatalf("usage.TextVersion = %d, want 2 (BV-286, owner's decision)", usageTextVersion)
-	}
-	old := &state.Usage{Enabled: true, DecidedAt: "2026-11-18T10:00:00Z", TextVersion: 1, InstallID: "3b2c1d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"}
-	order, _ := bv286Home(t, old, false, usageWindowLater)
-	seedEarlierReview(t)
-	if code := runNoArgs(); code != 0 {
-		t.Fatalf("exit %d", code)
-	}
-	if got := *order; len(got) == 0 || got[0] != "E" {
-		t.Errorf("an answer to text 1: %v, want the usage window first", got)
+// An answer to an earlier text (1 or 2) is not asked again: the question's
+// new wording (text 3) is only for people who never answered.
+func TestBV286OldAnswerNotAskedAgain(t *testing.T) {
+	for _, tv := range []int{1, 2} {
+		old := &state.Usage{Enabled: false, DecidedAt: "2026-11-18T10:00:00Z", TextVersion: tv, InstallID: "3b2c1d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"}
+		order, _ := bv286Home(t, old, false, usageWindowLater)
+		seedEarlierReview(t)
+		if code := runNoArgs(); code != 0 {
+			t.Fatalf("exit %d", code)
+		}
+		for _, w := range *order {
+			if w == "E" {
+				t.Errorf("an answer to text %d: %v, want no usage window", tv, *order)
+			}
+		}
 	}
 }
 
@@ -219,9 +220,9 @@ func TestBV286RunOrder(t *testing.T) {
 	}
 }
 
-// The four answers of the window (§2): «Yes, help» turns them on and sends
+// The four answers of the window (§2): «Allow statistics» turns them on and sends
 // this review's summary, then the window is let close (finish runs after the
-// send); «No, thanks» turns them off and sends nothing; the X, Esc or no
+// send); «Don't send statistics» turns them off and sends nothing; the X, Esc or no
 // answer (later) record nothing and send nothing; no window falls back to the
 // console question.
 func TestBV286WindowAnswers(t *testing.T) {
@@ -293,8 +294,8 @@ func TestBV286NeverOpensWindow(t *testing.T) {
 	}
 }
 
-// The console asks with the window's texts, in the brief's order: title, why,
-// body, never, check, off, and then the question.
+// The console asks with the window's texts, in order: title, body, how to
+// turn it off, and then the question.
 func TestBV286ConsoleTextOrder(t *testing.T) {
 	for _, lang := range []string{"en", "es"} {
 		cat, err := catalog.Load(lang)
@@ -304,7 +305,7 @@ func TestBV286ConsoleTextOrder(t *testing.T) {
 		var out bytes.Buffer
 		askUsage(strings.NewReader("\n"), &out, cat)
 		s, at := out.String(), -1
-		for _, k := range []string{"usage.ask.title", "usage.ask.why", "usage.ask.body", "usage.ask.never", "usage.ask.check", "usage.ask.off", "usage.ask.prompt"} {
+		for _, k := range []string{"usage.question.title", "usage.question.body", "usage.ask.off", "usage.ask.prompt"} {
 			i := strings.Index(s, cat.Text(k, nil))
 			if i <= at {
 				t.Errorf("%s: %s out of order in %q", lang, k, s)

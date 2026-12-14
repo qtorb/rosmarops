@@ -161,17 +161,24 @@ func testUsageLayout(t *testing.T, lang string) {
 	for _, p := range []struct {
 		name, above string
 		gap         int
-	}{{"WHY", "TITLE", 12}, {"BODY", "WHY", 10}, {"NEVER", "BODY", 10}, {"CHECK", "NEVER", 10}} {
+	}{{"BODY", "TITLE", 12}} {
 		got := r[p.name]
 		if got.l != 28 || got.w > 424 || got.t != r[p.above].bottom()+p.gap {
 			t.Errorf("%s at (%d, %d) %d wide, want x 28, at most 424 wide, %d px under %s", p.name, got.l, got.t, got.w, p.gap, p.above)
+		}
+	}
+	// The question has only a body: why, never and check are hidden and take
+	// no room.
+	for _, k := range []string{"WHY", "NEVER", "CHECK"} {
+		if r[k].visible {
+			t.Errorf("%s visible, want hidden", k)
 		}
 	}
 	yes, no := r["YES"], r["NO"]
 	if yes.h != 40 || no.h != 40 {
 		t.Errorf("button heights %d and %d, want 40", yes.h, no.h)
 	}
-	if yes.t != r["CHECK"].bottom()+16 || yes.bottom() != ch-28 || no.t != yes.t {
+	if yes.t != r["BODY"].bottom()+16 || yes.bottom() != ch-28 || no.t != yes.t {
 		t.Errorf("buttons at y %d/%d (bottom %d of %d), want 16 under the last paragraph and 28 from the bottom", yes.t, no.t, yes.bottom(), ch)
 	}
 	if yes.right() != 480-28 || no.right() != yes.l-12 {
@@ -182,8 +189,10 @@ func testUsageLayout(t *testing.T, lang string) {
 		yt, _ := strconv.Atoi(tw[0])
 		nt, _ := strconv.Atoi(tw[1])
 		pad, _ := strconv.Atoi(tw[3])
-		if yes.w != yt+pad || no.w != nt+pad || pad != 36 {
-			t.Errorf("button widths %d and %d, want text %d and %d plus %d", yes.w, no.w, yt, nt, pad)
+		// The two answers weigh the same: both as wide as the wider text.
+		wide := max(yt, nt) + pad
+		if yes.w != wide || no.w != wide || pad != 36 {
+			t.Errorf("button widths %d and %d, want both %d (the wider text %d or %d plus %d)", yes.w, no.w, wide, yt, nt, pad)
 		}
 	}
 	// «Segoe UI Semibold» is its own family at the regular style, so
@@ -197,11 +206,11 @@ func testUsageLayout(t *testing.T, lang string) {
 	if !strings.HasPrefix(raw["FORM"], "FixedSingle,True,CenterScreen,RosmarOps") {
 		t.Errorf("form %q", raw["FORM"])
 	}
-	// White form, ink title and «never», muted paragraphs, the cobalt primary
-	// with ink on hover, and the white secondary with ink text and a border.
+	// White form, ink title and «never», muted paragraphs, and the two answers
+	// alike: white, ink text, a 1 px border.
 	want := strings.Join([]string{
 		strconv.Itoa(argbOf(0xFFFFFF)), strconv.Itoa(argbOf(0x1B1A18)), strconv.Itoa(argbOf(0x4F4C46)), strconv.Itoa(argbOf(0x1B1A18)),
-		strconv.Itoa(argbOf(0x2346B8)), strconv.Itoa(argbOf(0xFFFFFF)), strconv.Itoa(argbOf(0x1B1A18)),
+		strconv.Itoa(argbOf(0xFFFFFF)), strconv.Itoa(argbOf(0x1B1A18)), "1",
 		strconv.Itoa(argbOf(0xFFFFFF)), strconv.Itoa(argbOf(0x1B1A18)), "1",
 	}, ",")
 	if raw["COLORS"] != want {
@@ -233,7 +242,7 @@ func testUsageKeys(t *testing.T, lang string) {
 	}
 }
 
-// «Yes, help» writes yes and shows the thank-you at (28, 28) with one primary
+// «Allow statistics» writes yes and shows the thank-you at (28, 28) with one primary
 // OK button on the right, 28 px from the edge; the question is gone.
 func testUsageYes(t *testing.T, lang string) {
 	lines := runUsageWindow(t, lang, "yes")
@@ -286,7 +295,7 @@ func testUsageYes(t *testing.T, lang string) {
 	}
 }
 
-// «No, thanks» writes no and closes.
+// «Don't send statistics» writes no and closes.
 func testUsageNo(t *testing.T, lang string) {
 	lines := runUsageWindow(t, lang, "no")
 	if lastLine(lines) != "no" {

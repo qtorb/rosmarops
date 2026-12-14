@@ -37,8 +37,8 @@ var sendUsageFn = spacenet.SendUsage
 // usageNow is the clock of the usage answer and package; tests replace it.
 var usageNow = time.Now
 
-// usageTextVersion is the version of the question's text the program shows:
-// an answer to an older one is asked again. A variable for the tests.
+// usageTextVersion is the version of the question's text the program shows,
+// recorded with the answer. A variable for the tests.
 var usageTextVersion = usage.TextVersion
 
 // firstReviewThisRun is whether this run's review is the installation's
@@ -60,9 +60,9 @@ const (
 	// usageWindowNotShown: there is no window here (macOS, Linux) or it could
 	// not be shown; the question is asked in the console instead.
 	usageWindowNotShown usageWindowAnswer = iota
-	// usageWindowYes: «Yes, help».
+	// usageWindowYes: «Allow statistics».
 	usageWindowYes
-	// usageWindowNo: «No, thanks».
+	// usageWindowNo: «Don't send statistics».
 	usageWindowNo
 	// usageWindowLater: closed with the X or Esc, or nobody answered in time:
 	// nothing is recorded and the question comes back at the next review with
@@ -191,16 +191,17 @@ func decideUsage(st *state.State, on bool, now time.Time) error {
 	return nil
 }
 
-// usageUndecided reports whether the person must be asked: no answer yet, or
-// an answer to an older text.
+// usageUndecided reports whether the person must be asked: no answer yet. An
+// answer to an older text, yes or no, stands: the person is not asked again
+// because the question's wording changed.
 func usageUndecided(u *state.Usage) bool {
-	return u == nil || u.TextVersion < usageTextVersion
+	return u == nil
 }
 
-// usageConsoleKeys are the question's texts in the console, in their order
-// (BV-286): the window's (title, why, body, never, check), then the command
-// that turns them off. The question itself (usage.ask.prompt) follows.
-var usageConsoleKeys = []string{"usage.ask.title", "usage.ask.why", "usage.ask.body", "usage.ask.never", "usage.ask.check", "usage.ask.off"}
+// usageConsoleKeys are the question's texts in the console, in their order:
+// the window's (title and body), then the command that turns them off. The
+// question itself (usage.ask.prompt) follows.
+var usageConsoleKeys = []string{"usage.question.title", "usage.question.body", "usage.ask.off"}
 
 // askUsage asks the question in a console. It returns the answer and whether
 // there is one: s, S, y or Y turns usage statistics on; n or N turns them
@@ -268,7 +269,7 @@ func afterReportUsage(reportDir, lang string, canAskNow bool) {
 		}
 		// BV-286: on Windows the question is a window; where there is none, or
 		// it could not be shown, it is asked in the console. The window stays
-		// open on its «thank you» after «Yes, help» while this review's
+		// open on its «thank you» after «Allow statistics» while this review's
 		// summary is sent; finish waits for it to close.
 		var on, answered bool
 		ans, finish := usageWindowHook(cat)
