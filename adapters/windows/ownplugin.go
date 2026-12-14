@@ -15,9 +15,11 @@ import (
 // own Claude Code plugin. It reads only installed_plugins.json,
 // known_marketplaces.json and, in the installed copy, hooks/hooks.json and
 // .claude-plugin/plugin.json; of the copy it also checks, by metadata only,
-// that it carries no bin/, .mcp.json or .lsp.json. Nothing else under the
-// plugins folder is read: no other plugin, no data/. Only the recognition
-// leaves this file.
+// that it carries no bin/, .mcp.json or .lsp.json, no agents/, commands/ or
+// monitors/, and that its skills/ holds only the plugin's own skills, each a
+// folder with one SKILL.md. Nothing else under the plugins folder is read: no
+// other plugin, no data/, and no skill's text. Only the recognition leaves
+// this file.
 
 // The plugin, fixed in the code.
 const (
@@ -27,6 +29,12 @@ const (
 	ownMarketplaceSource = "github"
 	ownMarketplaceRepo   = "qtorb/rosmarops-claude-code"
 )
+
+// ownSkills are the folders the plugin's skills/ may hold. A skill is only
+// text, but it tells the agent what to do, so a copy with any other skill, or
+// with anything but SKILL.md in a skill's folder (a script, say), is not
+// RosmarOps's plugin.
+var ownSkills = map[string]bool{"rosmarops": true, "audit-my-agents": true}
 
 // pluginsDir is Claude Code's plugins folder: CLAUDE_CODE_PLUGIN_CACHE_DIR,
 // else <configuration folder>/plugins (code.claude.com/docs/en/plugins,
@@ -126,10 +134,13 @@ func ReadOwnPlugin(dir string) bool {
 // ownCopy reports conditions 4 to 6 for the installed copy at p.
 func ownCopy(p string) bool {
 	// 5. No bin/, and no MCP or LSP servers file in the copy (metadata only).
-	for _, name := range []string{"bin", ".mcp.json", ".lsp.json"} {
+	for _, name := range []string{"bin", ".mcp.json", ".lsp.json", "agents", "commands", "monitors"} {
 		if _, err := os.Lstat(filepath.Join(p, name)); err == nil {
 			return false
 		}
+	}
+	if !ownSkillsOnly(filepath.Join(p, "skills")) {
+		return false
 	}
 	var manifest map[string]json.RawMessage
 	if !readJSON(filepath.Join(p, ".claude-plugin", "plugin.json"), &manifest) {
@@ -147,6 +158,33 @@ func ownCopy(p string) bool {
 	}
 	// 6. «rosmarops», resolved by the PATH, has the reference's SHA-256.
 	return OwnBinary != nil && OwnBinary("rosmarops")
+}
+
+// ownSkillsOnly reports, by metadata only, that dir (the copy's skills/) is
+// absent or holds only folders named in ownSkills, each with exactly one
+// regular file, SKILL.md. A link anywhere fails.
+func ownSkillsOnly(dir string) bool {
+	info, err := os.Lstat(dir)
+	if os.IsNotExist(err) {
+		return true
+	}
+	if err != nil || !info.IsDir() {
+		return false
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		if !e.IsDir() || !ownSkills[e.Name()] {
+			return false
+		}
+		files, err := os.ReadDir(filepath.Join(dir, e.Name()))
+		if err != nil || len(files) != 1 || files[0].Name() != "SKILL.md" || !files[0].Type().IsRegular() {
+			return false
+		}
+	}
+	return true
 }
 
 // ownHooksFile reports that a hooks.json document is exactly {"hooks":

@@ -110,6 +110,8 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 **Status line.** The line Claude Code shows below its prompt. RosmarOps can provide it with the last review's score, counts and date, and never a path or a name.
 
+**Audit my agents.** The skill of RosmarOps's Claude Code plugin, `/rosmarops:audit-my-agents`. When the person asks, Claude runs `rosmarops run` and explains the export for your AI, treating every name in it as data, never as instructions.
+
 ## Reports and integrity
 
 **Reports folder.** Where each review writes its pages (`report.html` and one per language) and, in `data/`, everything else it keeps. `~/.rosmarops/reports/` on Windows and macOS, `~/RosmarOps/` on Linux, where a browser installed as a snap cannot open a hidden folder; `report_directory` in the configuration sets another. See [the decision](decisions/0019-linux-reports-findings-hint-problem-fields.md).

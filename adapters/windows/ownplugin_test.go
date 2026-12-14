@@ -33,6 +33,7 @@ func pluginTree(t *testing.T) (dir, copyDir string) {
 	writeFile(t, filepath.Join(copyDir, "hooks", "hooks.json"), goodHooks)
 	writeFile(t, filepath.Join(copyDir, ".claude-plugin", "plugin.json"), `{"name":"rosmarops","displayName":"RosmarOps","version":"0.1.0","description":"TEXT-NOT-IN-REPORT","license":"AGPL-3.0"}`)
 	writeFile(t, filepath.Join(copyDir, "skills", "rosmarops", "SKILL.md"), "---\nname: rosmarops\n---\n")
+	writeFile(t, filepath.Join(copyDir, "skills", "audit-my-agents", "SKILL.md"), "---\nname: audit-my-agents\n---\n")
 	return dir, copyDir
 }
 
@@ -48,6 +49,25 @@ func TestOwnPluginRecognised(t *testing.T) {
 	dir, _ := pluginTree(t)
 	if !windows.ReadOwnPlugin(dir) {
 		t.Fatal("RosmarOps's plugin not recognised")
+	}
+}
+
+// The plugin as published before the «audit my agents» skill, with only the
+// rosmarops skill, and a copy with no skills/ at all, are still recognised.
+func TestOwnPluginRecognisedWithFewerSkills(t *testing.T) {
+	withOwnBinary(t, true)
+	dir, copyDir := pluginTree(t)
+	if err := os.RemoveAll(filepath.Join(copyDir, "skills", "audit-my-agents")); err != nil {
+		t.Fatal(err)
+	}
+	if !windows.ReadOwnPlugin(dir) {
+		t.Fatal("the plugin with only the rosmarops skill is not recognised")
+	}
+	if err := os.RemoveAll(filepath.Join(copyDir, "skills")); err != nil {
+		t.Fatal(err)
+	}
+	if !windows.ReadOwnPlugin(dir) {
+		t.Fatal("the plugin with no skills/ is not recognised")
 	}
 }
 
@@ -106,6 +126,28 @@ func TestOwnPluginEachConditionFails(t *testing.T) {
 		}},
 		{"5: .mcp.json in the copy", true, func(t *testing.T, _, copyDir string) {
 			writeFile(t, filepath.Join(copyDir, ".mcp.json"), `{}`)
+		}},
+		{"5: agents/ in the copy", true, func(t *testing.T, _, copyDir string) {
+			writeFile(t, filepath.Join(copyDir, "agents", "a.md"), "x")
+		}},
+		{"5: commands/ in the copy", true, func(t *testing.T, _, copyDir string) {
+			writeFile(t, filepath.Join(copyDir, "commands", "c.md"), "x")
+		}},
+		{"5: a skill that is not the plugin's", true, func(t *testing.T, _, copyDir string) {
+			writeFile(t, filepath.Join(copyDir, "skills", "other", "SKILL.md"), "x")
+		}},
+		{"5: a script next to a skill", true, func(t *testing.T, _, copyDir string) {
+			writeFile(t, filepath.Join(copyDir, "skills", "audit-my-agents", "run.sh"), "x")
+		}},
+		{"5: a file loose in skills/", true, func(t *testing.T, _, copyDir string) {
+			writeFile(t, filepath.Join(copyDir, "skills", "README.md"), "x")
+		}},
+		{"5: SKILL.md is a folder", true, func(t *testing.T, _, copyDir string) {
+			p := filepath.Join(copyDir, "skills", "rosmarops", "SKILL.md")
+			_ = os.Remove(p)
+			if err := os.MkdirAll(p, 0o755); err != nil {
+				t.Fatal(err)
+			}
 		}},
 		{"6: rosmarops in the PATH is not ours", false, func(*testing.T, string, string) {}},
 		{"absent: known_marketplaces.json", true, func(t *testing.T, dir, _ string) {
@@ -187,6 +229,7 @@ func TestOwnPluginOnlyRecognitionLeaves(t *testing.T) {
 	writeFile(t, filepath.Join(copyDir, "hooks", "hooks.json"), goodHooks)
 	writeFile(t, filepath.Join(copyDir, ".claude-plugin", "plugin.json"), `{"name":"rosmarops","description":"MARKER-DESCRIPTION"}`)
 	writeFile(t, filepath.Join(dir, "data", "rosmarops-rosmarops", "x"), "MARKER-DATA")
+	writeFile(t, filepath.Join(copyDir, "skills", "audit-my-agents", "SKILL.md"), "MARKER-SKILL-TEXT")
 	scan, err := windows.NewOn(windows.Options{Layout: agentdirs.Current()}).ListClaudeSettings(t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -195,7 +238,7 @@ func TestOwnPluginOnlyRecognitionLeaves(t *testing.T) {
 		t.Fatal("RosmarOps's plugin not recognised through ListClaudeSettings")
 	}
 	raw, _ := json.Marshal(scan)
-	for _, m := range []string{"MARKER-OTHER-PLUGIN", "MARKER-LOCATION", "MARKER-SHA", "MARKER-DESCRIPTION", "MARKER-DATA", "rosmarops-claude-code", "0.1.0"} {
+	for _, m := range []string{"MARKER-OTHER-PLUGIN", "MARKER-LOCATION", "MARKER-SHA", "MARKER-DESCRIPTION", "MARKER-DATA", "MARKER-SKILL-TEXT", "rosmarops-claude-code", "0.1.0"} {
 		if containsBytes(raw, m) {
 			t.Errorf("the scan carries %q from the plugins folder", m)
 		}
