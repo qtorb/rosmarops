@@ -10,7 +10,7 @@ import (
 
 // The usage statistics window's limit (BV-286). No window may hold the run
 // without one: a window nobody touches within usageAnswerLimit is closed and
-// counts as unanswered (BV-386: nothing recorded, the notice comes back).
+// counts as no answer, like the X: nothing recorded, the notice comes back.
 const usageAnswerLimit = 10 * time.Minute
 
 // usageSelfTestEnv is the usage window's self-test hook: with it set, the
@@ -60,7 +60,7 @@ func readUsageWindow(out io.Reader) <-chan usageWindowAnswer {
 }
 
 // awaitUsageWindow waits for the window's answer; with none within limit it
-// ends the window (kill) and counts it as unanswered. after is time.After in
+// ends the window (kill) and counts it as no answer. after is time.After in
 // production.
 func awaitUsageWindow(done <-chan usageWindowAnswer, limit time.Duration, after func(time.Duration) <-chan time.Time, kill func()) usageWindowAnswer {
 	select {
@@ -70,6 +70,6 @@ func awaitUsageWindow(done <-chan usageWindowAnswer, limit time.Duration, after 
 		slog.Info("usage window: untouched for 10 minutes; closing it and showing it again next time")
 		kill()
 		<-done
-		return usageWindowUnanswered
+		return usageWindowLater
 	}
 }

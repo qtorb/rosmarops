@@ -60,11 +60,6 @@ foreach ($name in 'CLAUDE_CONFIG_DIR', 'HERMES_HOME', 'CODEX_HOME', 'XDG_DATA_HO
     Remove-Item -Path "Env:$name" -ErrorAction SilentlyContinue
 }
 New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
-# A published version shows the usage statistics notice at its first review
-# with someone present, and the notice turns them on (BV-386). These runs have
-# no terminal, so they never show it; this makes it count as «Turn off» anyway,
-# so the test computer stays off.
-$env:ROSMAROPS_USAGE_NOTICE_OFF = '1'
 
 $reports = Join-Path $HomeDir '.rosmarops\reports'
 $log = Join-Path $HomeDir '.rosmarops\e2e.log'

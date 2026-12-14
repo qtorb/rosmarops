@@ -90,36 +90,25 @@ func SendProblems(ctx context.Context, consent ProblemsConsent, body []byte) (in
 	return resp.StatusCode, nil
 }
 
-// UsageConsent is proof that the state records that usage statistics may be
-// sent: the notice about them was shown and the person has not turned them
-// off. It can be obtained only from UsageConsentFromState, which reads the
-// state itself; its zero value is unusable, so SendUsage refuses without it
-// and opens no connection.
+// UsageConsent is proof that the state records that the person turned usage
+// statistics on. It can be obtained only from UsageConsentFromState,
+// which reads the state itself; its zero value is unusable, so SendUsage
+// refuses without it and opens no connection.
 type UsageConsent struct{ ok bool }
 
 // ErrNoUsageConsent is returned when a usage send is attempted while the state
-// does not record both that the notice was shown and that they are on.
-var ErrNoUsageConsent = errors.New("spacenet: usage statistics are off or their notice was not shown")
-
-// usageQuestionTextVersion is the last text version of the earlier question
-// (versions 1 and 2), which showed the same list as the notice before asking.
-// A «yes» to it stands: that question counts as the notice shown.
-const usageQuestionTextVersion = 2
+// does not record that the person turned usage statistics on.
+var ErrNoUsageConsent = errors.New("spacenet: usage statistics are not turned on")
 
 // UsageConsentFromState returns a usable UsageConsent only when the state at
-// statePath records usage.enabled == true and the notice shown: a
-// notice_shown_at, or a «yes» to the earlier question. Otherwise it returns
+// statePath records usage.enabled == true. Otherwise it returns
 // ErrNoUsageConsent and no network can happen.
 func UsageConsentFromState(statePath string) (UsageConsent, error) {
 	st, err := state.LoadState(statePath)
 	if err != nil {
 		return UsageConsent{}, err
 	}
-	u := st.Usage
-	if u == nil || !u.Enabled {
-		return UsageConsent{}, ErrNoUsageConsent
-	}
-	if u.NoticeShownAt == "" && u.TextVersion > usageQuestionTextVersion {
+	if st.Usage == nil || !st.Usage.Enabled {
 		return UsageConsent{}, ErrNoUsageConsent
 	}
 	return UsageConsent{ok: true}, nil

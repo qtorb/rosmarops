@@ -63,7 +63,7 @@ func loadUsage(t *testing.T, stPath string) *state.Usage {
 // Without a console (or with --unattended, which the caller turns into
 // canAskNow false), nothing is asked and nothing is sent.
 func TestUsageNoConsoleNoQuestionNoSend(t *testing.T) {
-	stPath, sends := usageTestHome(t, nil, "y\n")
+	stPath, sends := usageTestHome(t, nil, "ok\n")
 	afterReportUsage(t.TempDir(), "en", false)
 	if u := loadUsage(t, stPath); u != nil || *sends != 0 {
 		t.Errorf("without a console: usage %+v, %d sends", u, *sends)
@@ -143,10 +143,10 @@ func TestUsageCommand(t *testing.T) {
 	}
 	got := run("on")
 	u := loadUsage(t, stPath)
-	if !strings.HasSuffix(got, cat.Text("usage.state.on", nil)) || !strings.HasPrefix(got, cat.Text("usage.notice.title", nil)) || !u.Enabled || u.NoticeShownAt != "2026-11-18T12:00:00Z" {
+	if !strings.HasSuffix(got, cat.Text("usage.state.on", nil)) || !strings.HasPrefix(got, cat.Text("usage.notice.title", nil)) || !u.Enabled || u.DecidedAt != "2026-11-18T12:00:00Z" {
 		t.Errorf("on: %q, usage %+v", got, u)
 	}
-	if got := run("off"); got != cat.Text("usage.state.off", nil) || loadUsage(t, stPath).Enabled || loadUsage(t, stPath).NoticeShownAt != u.NoticeShownAt {
+	if got := run("off"); got != cat.Text("usage.state.off", nil) || loadUsage(t, stPath).Enabled || loadUsage(t, stPath).InstallID != u.InstallID {
 		t.Errorf("off: %q, usage %+v", got, loadUsage(t, stPath))
 	}
 }

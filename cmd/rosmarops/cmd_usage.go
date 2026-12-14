@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/qtorb/rosmarops/internal/catalog"
@@ -21,12 +23,14 @@ import (
 	"github.com/qtorb/rosmarops/internal/winpkg"
 )
 
-// Usage statistics, program side. They are on by default, after a notice
-// (BV-386): an installation that never answered sees, at its first review with
-// someone present, what is sent and how to turn it off, and only then does the
-// state record them on. A «no» or a «yes» given to the earlier question stands.
-// spacenet.SendUsage sends only under the consent read from the state, so
-// nothing is sent before the notice has been shown; every attempt is noted in
+// Usage statistics, program side. They are on by default, after a notice: an
+// installation that never answered sees, at the end of each review with
+// someone present, what is sent and how to turn it off, until the person
+// chooses «OK» (on) or «Turn off» (off). Only that choice is recorded; closing
+// the notice records nothing and sends nothing. A «no» or a «yes» given to the
+// earlier question stands. spacenet.SendUsage sends only under the consent
+// read from the state (enabled), so nothing is sent before «OK»; every attempt
+// is noted in
 // rosmarops-sends.log, and the last package sent or tried is kept as it is in
 // data/rosmarops-usage-last.json.
 
@@ -39,7 +43,7 @@ var sendUsageFn = spacenet.SendUsage
 var usageNow = time.Now
 
 // usageTextVersion is the version of the text the program shows, recorded
-// with the notice or an answer. A variable for the tests.
+// with an answer. A variable for the tests.
 var usageTextVersion = usage.TextVersion
 
 // firstReviewThisRun is whether this run's review is the installation's
@@ -62,28 +66,16 @@ const (
 	// usageWindowNotShown: there is no window here (macOS, Linux) or it could
 	// not be shown; the notice is shown in the console instead.
 	usageWindowNotShown usageWindowAnswer = iota
-	// usageWindowYes: «OK». Usage statistics stay on.
+	// usageWindowYes: «OK». Usage statistics are on.
 	usageWindowYes
 	// usageWindowNo: «Turn off». Usage statistics are off, as with
-	// `rosmarops usage off`.
+	// `rosmarops usage off`, and the notice does not come back.
 	usageWindowNo
-	// usageWindowLater: closed with the X or Esc after it showed. The person
-	// saw the notice and chose neither button, so usage statistics stay on, as
-	// with «OK».
+	// usageWindowLater: closed with the X or Esc, or left untouched for
+	// usageAnswerLimit. No answer: nothing is recorded or sent, and the notice
+	// comes back at the next review with someone present.
 	usageWindowLater
-	// usageWindowUnanswered: nobody touched it in usageAnswerLimit, so
-	// RosmarOps closed it. Nobody may have been there to read it: nothing is
-	// recorded or sent, and the notice comes back at the next review with
-	// someone present.
-	usageWindowUnanswered
 )
-
-// usageNoticeOffEnv makes the notice count as «Turn off» wherever it is shown
-// (window or console). The journeys and the realistic end-to-end run set it:
-// they run published versions, whose notice would otherwise turn usage
-// statistics on and send a test computer's reviews as a person's. It can only
-// turn them off. A person never needs it: `rosmarops usage off` does the same.
-const usageNoticeOffEnv = "ROSMAROPS_USAGE_NOTICE_OFF"
 
 // lastUsageInput is this run's review, as the usage package needs it: set by
 // runWith once the report is written, read by the after-report step. nil when
@@ -125,8 +117,7 @@ func runUsage(inv cli.Invocation) error {
 		case "on", "off":
 			on := inv.Args[0] == "on"
 			if on {
-				// Turning them on shows the notice first, so the state can
-				// record it was shown: nothing is ever sent without it.
+				// Turning them on shows what is sent first.
 				showUsageNotice(os.Stdout, cat)
 			}
 			if err := decideUsage(&st, on, usageNow()); err != nil {
@@ -194,20 +185,12 @@ func usageStateKey(u *state.Usage) string {
 	return "usage.state.off"
 }
 
-// decideUsage records the person's answer with `rosmarops usage on|off`.
-// Turning them on from off (or from no answer) draws a new install id; the
-// text version is the current one. Turning them on records the notice as
-// shown now (the caller shows it); turning them off keeps when it was shown.
+// decideUsage records the person's answer: «OK» or «Turn off» on the notice,
+// or `rosmarops usage on|off`. Turning them on from off (or from no answer)
+// draws a new install id; the text version is the current one.
 func decideUsage(st *state.State, on bool, now time.Time) error {
 	prev := st.Usage
-	at := now.UTC().Format(time.RFC3339)
-	u := state.Usage{Enabled: on, DecidedAt: at, TextVersion: usageTextVersion}
-	switch {
-	case on:
-		u.NoticeShownAt = at
-	case prev != nil:
-		u.NoticeShownAt = prev.NoticeShownAt
-	}
+	u := state.Usage{Enabled: on, DecidedAt: now.UTC().Format(time.RFC3339), TextVersion: usageTextVersion}
 	if prev != nil && prev.InstallID != "" && (prev.Enabled || !on) {
 		u.InstallID = prev.InstallID
 	} else {
@@ -222,27 +205,15 @@ func decideUsage(st *state.State, on bool, now time.Time) error {
 }
 
 // usageNeedsNotice reports whether the notice is still to be shown: the
-// state has no answer and no notice. An answer to an earlier text stands (a
-// «no» is never asked again), so the text version does not matter here.
+// state has no answer. An answer to an earlier text stands (a «no» is never
+// asked again), so the text version does not matter here.
 func usageNeedsNotice(u *state.Usage) bool {
 	return u == nil
 }
 
-// noticeUsage records that the notice was shown: usage statistics on, with a
-// new install id, unless the person chose «Turn off».
-func noticeUsage(st *state.State, on bool, now time.Time) error {
-	id, err := usage.NewInstallID()
-	if err != nil {
-		return err
-	}
-	at := now.UTC().Format(time.RFC3339)
-	st.Usage = &state.Usage{Enabled: on, DecidedAt: at, TextVersion: usageTextVersion, InstallID: id, NoticeShownAt: at}
-	return nil
-}
-
 // usageNoticeKeys are the notice's texts in the console, in their order: the
 // window's title, what is sent, and what is never sent with how to turn it
-// off. There is no question: they are on once it has been shown.
+// off. The answer (usage.notice.prompt) follows when there is one to read.
 var usageNoticeKeys = []string{"usage.notice.title", "usage.notice.body", "usage.notice.never"}
 
 // showUsageNotice prints the notice in a console.
@@ -253,8 +224,34 @@ func showUsageNotice(out io.Writer, cat catalog.Catalog) {
 	}
 }
 
+// askUsageNotice shows the notice in a console and reads the answer: «ok»
+// (any case) is «OK», «off» is «Turn off». Enter alone, anything else after a
+// second try, or the input ending is no answer: nothing is recorded, nothing
+// is sent, and the notice comes back at the next review with someone present.
+// Enter is never «OK».
+func askUsageNotice(in io.Reader, out io.Writer, cat catalog.Catalog) (on, answered bool) {
+	showUsageNotice(out, cat)
+	r := bufio.NewReader(in)
+	for try := 0; try < 2; try++ {
+		fmt.Fprint(out, cat.Text("usage.notice.prompt", nil)+" ")
+		line, err := r.ReadString('\n')
+		switch strings.ToLower(strings.TrimSpace(line)) {
+		case "":
+			return false, false
+		case "ok":
+			return true, true
+		case "off":
+			return false, true
+		}
+		if err != nil {
+			return false, false
+		}
+	}
+	return false, false
+}
+
 // usageWillAsk reports whether this review's after-report step will show the
-// usage notice: a published version, no answer and no notice yet, and
+// usage notice: a published version, no answer yet, and
 // someone at a console (never in a scheduled review). The report then shows
 // no usage line, so it does not say «at the end of the next scan» while the
 // program is about to show it now.
@@ -263,10 +260,9 @@ func usageWillAsk(u *state.Usage, unattended bool) bool {
 }
 
 // afterReportUsage is the usage step after a review's report:
-// with someone at a console and neither an answer nor a notice yet, it shows
-// the notice and records it; then, with usage statistics on, it sends this
-// review's package. Nothing is sent before the notice has been shown. It
-// never fails the run and never changes the report. A build that is not a
+// with someone at a console and no answer yet, it shows the notice and records
+// «OK» or «Turn off»; then, with usage statistics on, it sends this review's
+// package. Nothing is sent before «OK». It never fails the run and never changes the report. A build that is not a
 // published version does neither (usageBuildMaySend).
 func afterReportUsage(reportDir, lang string, canAskNow bool) {
 	if !usageBuildMaySend() {
@@ -289,32 +285,34 @@ func afterReportUsage(reportDir, lang string, canAskNow bool) {
 			return
 		}
 		// On Windows the notice is the usage window, with «OK» and «Turn off»;
-		// where there is none, or it could not be shown, it is printed in the
-		// console, where `rosmarops usage off` turns them off.
-		on := true
+		// where there is none, or it could not be shown, it is shown in the
+		// console, which reads «ok» or «off».
+		var on, answered bool
 		ans, finish := usageWindowHook(cat)
 		if finish != nil {
 			defer finish()
 		}
 		switch ans {
+		case usageWindowYes:
+			on, answered = true, true
 		case usageWindowNo:
-			on = false
-		case usageWindowUnanswered:
-			// Nobody touched it: not counted as shown, nothing recorded or sent.
+			on, answered = false, true
+		case usageWindowLater:
+			on, answered = false, false
+		default:
+			on, answered = askUsageNotice(runInput, os.Stdout, cat)
+		}
+		if !answered {
+			// Closed or left without an answer: nothing recorded, nothing sent.
 			fmt.Println(cat.Text(usageStateKey(st.Usage), nil))
 			return
-		case usageWindowNotShown:
-			showUsageNotice(os.Stdout, cat)
 		}
-		if os.Getenv(usageNoticeOffEnv) == "1" {
-			on = false
-		}
-		if err := noticeUsage(&st, on, usageNow()); err != nil {
-			slog.Warn("usage: notice", "err", err)
+		if err := decideUsage(&st, on, usageNow()); err != nil {
+			slog.Warn("usage: answer", "err", err)
 			return
 		}
 		if err := state.SaveState(stPath, st); err != nil {
-			slog.Warn("usage: save notice", "err", err)
+			slog.Warn("usage: save answer", "err", err)
 			return
 		}
 		fmt.Println(cat.Text(usageStateKey(st.Usage), nil))

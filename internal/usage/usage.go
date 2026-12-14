@@ -29,8 +29,8 @@ const (
 	// SchemaName is the package's schema field and contract name.
 	SchemaName = "usage.v1"
 	// TextVersion is the version of the usage statistics text the person saw:
-	// 3 is the notice (usage.notice.*), shown once to an installation that never
-	// answered. An answer to an earlier text (1 or 2, the question) stands as it
+	// 3 is the notice (usage.notice.*), shown to an installation that never
+	// answered until it chooses «OK» or «Turn off». An answer to an earlier text (1 or 2, the question) stands as it
 	// is: a «no» stays off and a «yes» stays on.
 	TextVersion = 3
 	// LastFileName is the copy of the last package sent or tried, in the

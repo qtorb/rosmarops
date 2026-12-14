@@ -220,28 +220,31 @@ func TestBV286RunOrder(t *testing.T) {
 	}
 }
 
-// The notice window's outcomes (BV-386): «OK» and the X or Esc leave usage
-// statistics on and send this review's summary, then the window is let
-// close; «Turn off» records them off and sends nothing; a window nobody
-// touched in 10 minutes records nothing and sends nothing; no window prints
-// the notice in the console, and then they are on and the summary is sent.
+// The notice window's outcomes: «OK» records usage statistics on and sends
+// this review's summary, then the window is let close; «Turn off» records
+// them off and sends nothing; the X, Esc or a window nobody touched in 10
+// minutes records nothing and sends nothing; with no window the console asks,
+// and «ok» there is «OK».
 func TestBV286WindowAnswers(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		ans      usageWindowAnswer
+		input    string
 		wantOn   *bool
 		wantSent int
 	}{
-		{"OK", usageWindowYes, ptrBool(true), 1},
-		{"Turn off", usageWindowNo, ptrBool(false), 0},
-		{"X or Esc", usageWindowLater, ptrBool(true), 1},
-		{"untouched", usageWindowUnanswered, nil, 0},
-		{"no window, console notice", usageWindowNotShown, ptrBool(true), 1},
+		{"OK", usageWindowYes, "", ptrBool(true), 1},
+		{"Turn off", usageWindowNo, "", ptrBool(false), 0},
+		{"X, Esc or untouched", usageWindowLater, "", nil, 0},
+		{"no window, console ok", usageWindowNotShown, "OK\n", ptrBool(true), 1},
+		{"no window, console off", usageWindowNotShown, "off\n", ptrBool(false), 0},
+		{"no window, console Enter", usageWindowNotShown, "\n", nil, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			stPath, sends := usageTestHome(t, nil, "")
-			prevHook := usageWindowHook
-			t.Cleanup(func() { usageWindowHook = prevHook })
+			prevHook, prevIn := usageWindowHook, runInput
+			t.Cleanup(func() { usageWindowHook, runInput = prevHook, prevIn })
+			runInput = strings.NewReader(tc.input)
 			finished, sentBeforeFinish := false, -1
 			usageWindowHook = func(catalog.Catalog) (usageWindowAnswer, func()) {
 				return tc.ans, func() { finished, sentBeforeFinish = true, *sends }
@@ -251,8 +254,8 @@ func TestBV286WindowAnswers(t *testing.T) {
 			switch {
 			case tc.wantOn == nil && u != nil:
 				t.Errorf("recorded %+v, want nothing", u)
-			case tc.wantOn != nil && (u == nil || u.Enabled != *tc.wantOn || u.NoticeShownAt == "" || u.TextVersion != 3):
-				t.Errorf("recorded %+v, want enabled=%v with the notice shown, text 3", u, *tc.wantOn)
+			case tc.wantOn != nil && (u == nil || u.Enabled != *tc.wantOn || u.DecidedAt == "" || u.TextVersion != 3):
+				t.Errorf("recorded %+v, want enabled=%v, decided, text 3", u, *tc.wantOn)
 			}
 			if *sends != tc.wantSent {
 				t.Errorf("%d sends, want %d", *sends, tc.wantSent)
@@ -279,7 +282,7 @@ func TestBV286NeverOpensWindow(t *testing.T) {
 		canAsk  bool
 	}{{"no console or scheduled", "0.20.0", false}, {"dev build", "0.1.0-dev", true}, {"journeys build", "0.20.0-journeys.1", true}} {
 		t.Run(tc.name, func(t *testing.T) {
-			stPath, sends := usageTestHome(t, nil, "y\n")
+			stPath, sends := usageTestHome(t, nil, "ok\n")
 			version = tc.version
 			prevHook := usageWindowHook
 			t.Cleanup(func() { usageWindowHook = prevHook })
@@ -335,8 +338,8 @@ func TestBV286ReadUsageWindow(t *testing.T) {
 	}
 }
 
-// Nobody touches it within the limit: the window is ended and it counts as
-// unanswered (BV-386), not as the X.
+// Nobody touches it within the limit: the window is ended and it counts as no
+// answer, like the X.
 func TestBV286AwaitUsageWindowTimeout(t *testing.T) {
 	done := make(chan usageWindowAnswer, 1)
 	fire := make(chan time.Time, 1)
@@ -344,7 +347,7 @@ func TestBV286AwaitUsageWindowTimeout(t *testing.T) {
 	var gotLimit time.Duration
 	after := func(d time.Duration) <-chan time.Time { gotLimit = d; fire <- time.Time{}; return fire }
 	kill := func() { killed = true; done <- usageWindowLater }
-	if got := awaitUsageWindow(done, usageAnswerLimit, after, kill); got != usageWindowUnanswered || !killed {
+	if got := awaitUsageWindow(done, usageAnswerLimit, after, kill); got != usageWindowLater || !killed {
 		t.Errorf("timeout: %v killed %v", got, killed)
 	}
 	if gotLimit != 10*time.Minute {

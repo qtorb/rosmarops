@@ -111,7 +111,7 @@ func TestUsageTeamChannel(t *testing.T) {
 		afterReportUsage(t.TempDir(), "en", false)
 		return bodies
 	}
-	on := &state.Usage{Enabled: true, DecidedAt: "2026-11-18T12:00:00Z", TextVersion: usage.TextVersion, InstallID: "3b2c1d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d", NoticeShownAt: "2026-11-18T10:00:00Z"}
+	on := &state.Usage{Enabled: true, DecidedAt: "2026-11-18T12:00:00Z", TextVersion: usage.TextVersion, InstallID: "3b2c1d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"}
 	team := send(true, on)
 	real := send(false, on)
 	if len(team) != 1 || len(real) != 1 {
@@ -127,7 +127,7 @@ func TestUsageTeamChannel(t *testing.T) {
 	if string(a) != string(b) {
 		t.Errorf("a team package differs in more than its channel:\nteam %s\nreal %s", a, b)
 	}
-	off := &state.Usage{Enabled: false, DecidedAt: "2026-11-18T12:00:00Z", TextVersion: usage.TextVersion, InstallID: on.InstallID, NoticeShownAt: "2026-11-18T10:00:00Z"}
+	off := &state.Usage{Enabled: false, DecidedAt: "2026-11-18T12:00:00Z", TextVersion: usage.TextVersion, InstallID: on.InstallID}
 	if n := len(send(true, off)); n != 0 {
 		t.Errorf("team with usage statistics off: %d sends", n)
 	}

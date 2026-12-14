@@ -145,7 +145,7 @@ var staticKeys = []string{
 	// BV-386: the usage statistics notice, in the window and the console
 	// (cmd/rosmarops). The question's texts above stay: an earlier version
 	// still asks it in the update journeys.
-	"usage.notice.title", "usage.notice.body", "usage.notice.never", "usage.notice.turn_off",
+	"usage.notice.title", "usage.notice.body", "usage.notice.never", "usage.notice.turn_off", "usage.notice.prompt",
 	// BV-271: the team mark (rosmarops usage team on|off)
 	"console.usage_team_on", "console.usage_team_off",
 }
