@@ -37,13 +37,10 @@ func usageWindowConfigFrom(cat catalog.Catalog) usageWindowConfig {
 	icon, _ := os.Executable()
 	return usageWindowConfig{
 		Title:     "RosmarOps",
-		TitleText: cat.Text("usage.ask.title", nil),
-		Why:       cat.Text("usage.ask.why", nil),
-		Body:      cat.Text("usage.ask.body", nil),
-		Never:     cat.Text("usage.ask.never", nil),
-		Check:     cat.Text("usage.ask.check", nil),
-		Yes:       cat.Text("usage.window.yes", nil),
-		No:        cat.Text("usage.window.no", nil),
+		TitleText: cat.Text("usage.question.title", nil),
+		Body:      cat.Text("usage.question.body", nil),
+		Yes:       cat.Text("usage.question.allow", nil),
+		No:        cat.Text("usage.question.deny", nil),
 		Thanks:    cat.Text("usage.window.thanks", nil),
 		OK:        cat.Text("usage.window.ok", nil),
 		Icon:      icon,
@@ -57,7 +54,7 @@ func usageWindowInput(c usageWindowConfig) string {
 
 // askUsageWindow shows the usage statistics window (BV-286) and returns the
 // person's answer, and a function the caller runs once it has recorded the
-// answer and sent this review's summary: after «Yes, help» the window stays
+// answer and sent this review's summary: after «Allow statistics» the window stays
 // on its thank-you (OK, the X, or 60 seconds), and finish waits for it to
 // close. A window that could not be shown, or that ended before it painted,
 // is usageWindowNotShown: the question is then asked in the console.

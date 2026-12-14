@@ -132,18 +132,26 @@ func TestUsageAnswerThenSend(t *testing.T) {
 	}
 }
 
-// An answer to an older text is asked again; an answer to the current
-// one is not (and, when on, a scheduled review still sends).
-func TestUsageOlderTextAsksAgain(t *testing.T) {
-	// The answer was to text 1; the program now shows text 2.
-	old := &state.Usage{Enabled: false, DecidedAt: "2026-01-01T00:00:00Z", TextVersion: 1, InstallID: "3b2c1d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"}
-	stPath, _ := usageTestHome(t, old, "y\n")
-	prev := usageTextVersion
-	usageTextVersion = 2
-	afterReportUsage(t.TempDir(), "en", true)
-	usageTextVersion = prev
-	if u := loadUsage(t, stPath); u == nil || !u.Enabled || u.TextVersion != 2 {
-		t.Errorf("older text: usage %+v", u)
+// An answer to an older text stands, yes or no: it is not asked again (and,
+// when on, a scheduled review still sends). The current text is 3.
+func TestUsageOlderTextStands(t *testing.T) {
+	if usage.TextVersion != 3 {
+		t.Fatalf("usage.TextVersion = %d, want 3 («Help us improve RosmarOps»)", usage.TextVersion)
+	}
+	for _, old := range []*state.Usage{
+		{Enabled: false, DecidedAt: "2026-01-01T00:00:00Z", TextVersion: 1, InstallID: "3b2c1d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"},
+		{Enabled: true, DecidedAt: "2026-11-23T00:00:00Z", TextVersion: 2, InstallID: "3b2c1d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"},
+	} {
+		stPath, sends := usageTestHome(t, old, "y\n")
+		afterReportUsage(t.TempDir(), "en", true)
+		u := loadUsage(t, stPath)
+		want := 0
+		if old.Enabled {
+			want = 1
+		}
+		if *u != *old || *sends != want {
+			t.Errorf("answer %+v: now %+v, %d sends, want unchanged and %d", old, u, *sends, want)
+		}
 	}
 
 	on := &state.Usage{Enabled: true, DecidedAt: "2026-11-01T00:00:00Z", TextVersion: usage.TextVersion, InstallID: "3b2c1d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"}

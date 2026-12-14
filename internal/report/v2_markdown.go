@@ -142,6 +142,7 @@ var staticKeys = []string{
 	"usage.ask.title", "usage.ask.why", "usage.ask.body", "usage.ask.never", "usage.ask.check", "usage.ask.off", "usage.ask.prompt",
 	// BV-286: the usage statistics window on Windows (cmd/rosmarops).
 	"usage.window.yes", "usage.window.no", "usage.window.thanks", "usage.window.ok",
+	"usage.question.title", "usage.question.body", "usage.question.allow", "usage.question.deny",
 	// BV-271: the team mark (rosmarops usage team on|off)
 	"console.usage_team_on", "console.usage_team_off",
 }
