@@ -183,6 +183,7 @@ Only these places receive writes (invariant 2 in [CLAUDE.md](CLAUDE.md)):
 - `~/.rosmarops/kit.dpapi` (Windows) or `~/.rosmarops/kit.key` (macOS, Linux): the kit key.
 - The reports directory, `~/.rosmarops/reports/` (`~/RosmarOps/` on Linux) unless the configuration sets another:
   - `report.html` and `report.<lang>.html`: the visual report, one page per language;
+  - `rosmarops-score.<lang>.svg`: the score image the person can share, with only the score, class, status, version and date ([ADR 0058](docs/decisions/0058-share-your-score-image.md));
   - `data/`: everything else. That is `report.md`, `report.json`, `report.v2.json`, the export for your AI, `graph.v2.json`, `index-history.json`, `findings-memory.json`, `config.accepted.json`, the run logs, `rosmarops-sends.log`, `rosmarops-problems.jsonl`, `rosmarops-usage-last.json` (the last usage summary sent or tried), `rosmarops-run.inprogress`, `statusline.txt`, the Claude Code session snapshots in `data/session/`, the sealed `rosmarops-results-*.locked.json` packages, and, on a computer a company manages with the summary on, `rosmarops-summary.json`;
   - `rosmarops-kit-<id>.json`: the exported kit file, when the person creates one.
 

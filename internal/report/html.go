@@ -1439,6 +1439,10 @@ func HTMLKeys() []string {
 		"html.today.reach",
 		"html.group.red", "html.group.yellow", "html.chip.any_project", "html.gain",
 		"html.where",
+		// The score image and the report's link to it.
+		"share.link", "share.image.title", "share.image.class", "share.image.meta",
+		"share.image.status.green", "share.image.status.yellow", "share.image.status.red",
+		"share.image.alt", "share.image.alt.no_class",
 		// BV-249 §5: the environment's tag and sentences (sheet and Markdown)
 		"env.tag", "env.container", "env.engine.unidentified", "env.container.mounts", "env.container.nomounts",
 		"env.container.dockersock", "env.wsl", "env.vm", "env.wsb",

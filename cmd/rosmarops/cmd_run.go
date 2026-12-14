@@ -1190,6 +1190,10 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 		if err != nil {
 			return "", fmt.Errorf("write report: %w", err)
 		}
+		// The score image first: the pages link it only when it is there.
+		if _, err := report.WriteShareImages(v2, time.Local, reportDir); err != nil {
+			return "", fmt.Errorf("write report: %w", err)
+		}
 		htmlPath, err := report.WriteHTMLPages(v2, lang, homeDir, time.Local, reportDir)
 		if err != nil {
 			return "", fmt.Errorf("write report: %w", err)
