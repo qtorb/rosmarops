@@ -1,5 +1,7 @@
 # 0014. Usage statistics, asked once
 
+Amended on 2026-12-15 by [ADR 0067](0067-usage-statistics-a-clearer-question.md): the question has a new wording (text 3), and an answer to an earlier text is not asked again.
+
 Date: 2026-11-18
 
 ## Context
