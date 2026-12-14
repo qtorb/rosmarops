@@ -8,7 +8,7 @@
       "approval": "allow",
       "target_scope": "workspace",
       "source_url": "https://code.visualstudio.com/docs/agents/run/security",
-      "verified": "CTO-16 Copilot §4, read 2026-11-06: \"Built-in agent tools can only read and write files within the current workspace folder\" (Scope and isolation). Read-only access to more folders only via chat.additionalReadAccessFolders."
+      "verified": "CTO-16 Copilot §4, read 2026-11-06: \"Built-in agent tools can only read and write files within the current workspace folder\" (Scope and isolation). Read-only access to more folders only via chat.additionalReadAccessFolders. Not verified on 2026-12-09: the quoted sentence is no longer in the VS Code documentation, and approvals.md:88 and agent-sandboxing.md:186 (19-11) talk about approving reads and edits outside the workspace, which suggests ask rather than this value; not confirmed in the harness code, so the value is kept"
     },
     {
       "id": "write_workspace",
@@ -24,7 +24,7 @@
       "approval": "deny",
       "target_scope": "outside_workspace",
       "source_url": "https://code.visualstudio.com/docs/agents/run/security",
-      "verified": "CTO-16 Copilot §4, read 2026-11-06: built-in agent tools cannot write outside the current workspace folder (Workspace-limited file access)."
+      "verified": "CTO-16 Copilot §4, read 2026-11-06: built-in agent tools cannot write outside the current workspace folder (Workspace-limited file access). Not verified on 2026-12-09: the quoted sentence is no longer in the VS Code documentation, and approvals.md:88 and agent-sandboxing.md:186 (19-11) talk about approving reads and edits outside the workspace, which suggests ask rather than this value; not confirmed in the harness code, so the value is kept"
     },
     {
       "id": "terminal_default_rules",

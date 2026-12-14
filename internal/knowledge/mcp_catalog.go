@@ -9,7 +9,7 @@ import (
 
 // MCPCatalogVersion is the version of the embedded MCP catalog (mcp_catalog.json,
 // AP-10 Anexo 1, BV-117/BV-121).
-const MCPCatalogVersion = "2026-10-30"
+const MCPCatalogVersion = "2026-12-09"
 
 //go:embed mcp_catalog.json
 var mcpCatalogJSON []byte
