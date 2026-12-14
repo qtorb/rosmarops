@@ -7,7 +7,7 @@ The invariants these decisions set are listed in [CLAUDE.md](../../CLAUDE.md) an
 | # | Decision | Date |
 |---|---|---|
 | 0001 | [Network only in `internal/spacenet`, only with the person's permission](0001-network-only-in-spacenet.md): HTTPS to `app.rosmarops.com` only, with recorded or per-send permission. | 2026-05-21 |
-| 0002 | [Only four write targets](0002-four-write-targets.md): `state.json`, the kit key file, `config.json` and the reports folder. | 2026-05-21 |
+| 0002 | [Only five write targets](0002-four-write-targets.md): `state.json`, the kit key file, `config.json`, the reports folder and `~/.rosmarops/home/`. | 2026-05-21 |
 | 0003 | [No secrets in outputs](0003-no-secrets-in-outputs.md): a secret shows only as its first 4 and last 4 characters; the graph keeps a salted fingerprint. | 2026-05-21 |
 | 0004 | [Fail-secure status](0004-fail-secure-status.md): one reducer sets the status; any error gives at least yellow. | 2026-05-21 |
 | 0005 | [Resource limits and forced exclusions](0005-resource-limits-and-forced-exclusions.md): hardcoded folder exclusions, file size, per-repository and global time limits, a bounded project search. | 2026-05-21 |
