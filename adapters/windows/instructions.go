@@ -103,6 +103,12 @@ func (w *WindowsPlatform) ListAgentInstructions(_ context.Context, repoRoots []s
 	copilot := instructionLister{scan: &scan, product: knowledge.GitHubCopilotProduct, configDir: copilotVSCodeUserDir(w.layout, home, env)}
 	cline := instructionLister{scan: &scan, product: knowledge.ClineProduct, configDir: agentdirs.ClineDataDir(home, env)}
 	grok := instructionLister{scan: &scan, product: knowledge.GrokBuildProduct, configDir: agentdirs.GrokHome(home, env)}
+	// Muse Code (macOS and Linux; no Windows paths are published): per
+	// repository root, the first that exists of AGENTS.md, CLAUDE.md,
+	// .agents/AGENTS.md and .claude/CLAUDE.md (its documentation, page
+	// configuration, «How Muse Code loads instruction files»). They are other
+	// agents' files, so Shared.
+	muse := instructionLister{scan: &scan, product: agentdirs.MuseCode, configDir: w.layout.MuseConfigDir(home, env), off: w.layout == agentdirs.WindowsLayout, sharedFile: true}
 
 	if override := filepath.Join(codexDir, "AGENTS.override.md"); anyExists(override) {
 		codex.file(override)
@@ -160,6 +166,13 @@ func (w *WindowsPlatform) ListAgentInstructions(_ context.Context, repoRoots []s
 		antigravityCLI.tree(filepath.Join(root, ".agents", "rules"), anyFile)
 
 		gemini.file(filepath.Join(root, "GEMINI.md"))
+
+		for _, name := range []string{"AGENTS.md", "CLAUDE.md", filepath.Join(".agents", "AGENTS.md"), filepath.Join(".claude", "CLAUDE.md")} {
+			if p := filepath.Join(root, name); !muse.off && anyExists(p) {
+				muse.file(p)
+				break
+			}
+		}
 
 		for _, c := range []struct {
 			name   string

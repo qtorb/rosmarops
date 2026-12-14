@@ -331,6 +331,9 @@ func overview(oi overviewInputs) []OverviewAgent {
 var sandboxCoversOnlyCommands = map[string]bool{
 	knowledge.ClaudeCodeProduct: true, knowledge.CodexProduct: true,
 	knowledge.CursorProduct: true, knowledge.HermesProduct: true,
+	// Muse Code: «Hooks run outside the sandbox», «MCP tools aren't
+	// sandboxed» (its documentation, page extending).
+	knowledge.MuseCodeProduct: true,
 }
 
 // runsOutsideSandbox reports, for those agents, whether any of the product's
@@ -374,6 +377,11 @@ func runsOutsideSandbox(g graph.Graph, product string) bool {
 func isCommandHook(path, product string) bool {
 	if strings.Contains(path, "#/hooks/") {
 		return true
+	}
+	if product == knowledge.MuseCodeProduct {
+		// The settings hooks block or a project's .muse/hooks.json: the format of an
+		// entry is not published, but a hook file is a hook.
+		return strings.HasSuffix(path, "#/hooks") || strings.HasSuffix(strings.ReplaceAll(path, "\\", "/"), "/.muse/hooks.json")
 	}
 	if product != knowledge.CursorProduct {
 		return false
@@ -451,6 +459,9 @@ func (oi overviewInputs) cells(v *agentView) []OverviewCell {
 	}
 	if v.node.Platform == knowledge.ClaudeDesktopProduct {
 		return oi.claudeDesktopCells(v) // BV-277
+	}
+	if v.node.Platform == knowledge.MuseCodeProduct {
+		return oi.museCells(v)
 	}
 	return []OverviewCell{
 		oi.readsCell(v), oi.writesCell(v), oi.runsCell(v), oi.sendsCell(v), oi.changesCell(v), oi.providerCell(v),

@@ -1,0 +1,96 @@
+{
+  "product": "muse-code",
+  "version": "2026-12-13",
+  "entries": [
+    {
+      "id": "read_any",
+      "type": "read_files",
+      "approval": "allow",
+      "target_scope": "any_path",
+      "source_url": "https://dev.meta.ai/docs/muse-code/permissions",
+      "verified": "Muse Code 1.4.28, permissions page «Choose an approval mode», read 2026-12-13: in any approval mode, file reads pass without approval. The file tools refuse credential files by name (changelog 1.4.4: SSH, AWS and GPG keys, keychains, browser logins, Git and GitHub CLI credentials, «even through links»); «the shell is unaffected»."
+    },
+    {
+      "id": "write_workspace",
+      "type": "write_files",
+      "approval": "allow",
+      "target_scope": "workspace",
+      "source_url": "https://dev.meta.ai/docs/muse-code/permissions",
+      "verified": "Muse Code 1.4.28, permissions page «Choose an approval mode», read 2026-12-13: in any approval mode, writes inside the workspace with write_file or edit_file pass without approval."
+    },
+    {
+      "id": "write_outside",
+      "type": "write_files",
+      "approval": "deny",
+      "target_scope": "outside_workspace",
+      "source_url": "https://dev.meta.ai/docs/muse-code/permissions",
+      "verified": "Muse Code 1.4.28, permissions page «Run inside the sandbox», read 2026-12-13: the sandbox is on by default; the workspace and a temporary folder are writable, everything else is read-only. write_file and edit_file are confined to the workspace except with --disable-sandbox («Run without guardrails»)."
+    },
+    {
+      "id": "protected_paths",
+      "type": "write_files",
+      "approval": "deny",
+      "target_scope": "sandbox_protected_paths",
+      "paths": [".git/", ".muse/", ".agents/"],
+      "source_url": "https://dev.meta.ai/docs/muse-code/permissions",
+      "verified": "Muse Code 1.4.28, permissions page «Run inside the sandbox», read 2026-12-13: inside the workspace, .git, .muse and .agents are read-only."
+    },
+    {
+      "id": "shell_sandbox",
+      "type": "execute_shell",
+      "approval": "allow",
+      "target_scope": "workspace_sandbox",
+      "source_url": "https://dev.meta.ai/docs/muse-code/permissions",
+      "verified": "Muse Code 1.4.28, permissions page «Choose an approval mode», read 2026-12-13: on-request is the default approval mode; recognised, non-dangerous commands pass without asking, inside the sandbox. Dangerous commands go to the approver (the approval judge under Auto-review, the person under Ask me)."
+    },
+    {
+      "id": "network_proxy_only",
+      "type": "network",
+      "approval": "ask",
+      "target_scope": "any_destination",
+      "source_url": "https://dev.meta.ai/docs/muse-code/permissions",
+      "verified": "Muse Code 1.4.28, permissions page «Run inside the sandbox», read 2026-12-13: --sandbox-network proxy-only is the default and sends each new destination (host, port and protocol) for approval; changelog 1.4.28: Auto-review covers network approvals."
+    },
+    {
+      "id": "web_search",
+      "type": "network",
+      "approval": "ask",
+      "target_scope": "web_search",
+      "source_url": "https://dev.meta.ai/docs/muse-code/configuration",
+      "verified": "Muse Code 1.4.28, documentation read 2026-12-13 (reading of 2026-12-13, §9; the reading does not name the page, and the key lives in the settings file the configuration page describes): web search is on by default and its queries go to Meta's search service; tools.web_search.mode: \"off\" turns it off. No separate approval is published, so it counts as the network's approval."
+    },
+    {
+      "id": "web_fetch",
+      "type": "network",
+      "approval": "ask",
+      "target_scope": "web_fetch",
+      "source_url": "https://dev.meta.ai/docs/muse-code/configuration",
+      "verified": "Muse Code 1.4.28, documentation read 2026-12-13 (reading of 2026-12-13, §9; the reading does not name the page, and the key lives in the settings file the configuration page describes): web fetch is on by default; tools.web_fetch.enabled: false turns it off. No separate approval is published, so it counts as the network's approval."
+    },
+    {
+      "id": "hooks_outside_sandbox",
+      "type": "execute_shell",
+      "approval": "allow",
+      "target_scope": "hooks",
+      "source_url": "https://dev.meta.ai/docs/muse-code/extending",
+      "verified": "Muse Code 1.4.28, extending page «Hooks», read 2026-12-13: «Hooks run outside the sandbox», without approval and with a cleaned environment; project hooks in .muse/hooks.json load with workspace trust, user hooks in the settings hooks block without a trust step."
+    },
+    {
+      "id": "mcp_outside_sandbox",
+      "type": "invoke_mcp_tool",
+      "approval": "ask",
+      "target_scope": "any_destination",
+      "source_url": "https://dev.meta.ai/docs/muse-code/extending",
+      "verified": "Muse Code 1.4.28, extending page «MCP servers», read 2026-12-13: «MCP tools aren't sandboxed»; tools their server declares read-only pass without approval (changelog 1.2.1), the rest go to the approver."
+    },
+    {
+      "id": "mode_auto_review",
+      "type": "permission_mode",
+      "approval": "allow",
+      "target_scope": "auto",
+      "source_url": "https://dev.meta.ai/docs/muse-code/permissions",
+      "verified": "Muse Code 1.4.28, permissions page «Permission profiles», read 2026-12-13: «New sessions default to Auto-review»: the approval judge, another AI model, decides the eligible approvals and falls back to asking the person when it is unavailable. Default since 1.2.1 (changelog 1.2.1, undated; before 1.4.13, which the Observatory saw on 2026-11-03)."
+    }
+  ],
+  "mitigations": []
+}

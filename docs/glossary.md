@@ -12,6 +12,8 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 **OpenBot Desktop.** CopilotKit's desktop app that runs «Bots» with the Claude Agent SDK inside its own containers. It does not start the agents installed on the computer, so in the graph it is an `orchestrator` node with no `launches` edge, and it is not in «Your orchestrators»; it is named only in its three findings: it shares usage data, its browser extension can record what you do in a browser, and you let it run commands in some folders without asking again (ADR 0048).
 
+**Muse Code.** Meta's coding agent for the terminal. RosmarOps scores it on macOS and Linux from its documentation (version 1.4.28): by default it runs in Auto-review, where another AI model decides what a person would otherwise be asked. On Windows its documentation gives no paths, so it is only detected (ADR 0066).
+
 **«Your orchestrators».** The report's card that lists, per orchestrator, the agents it can start, whether it removes their questions, how RosmarOps knows it and each agent's own score. It explains and asks for no action, so it carries the «To understand» treatment.
 
 **Subagent.** A helper agent of Claude Code, defined in a Markdown file in `~/.claude/agents/` or a project's `.claude/agents/`. RosmarOps reads only its header: which tools it may use, its permission mode, its hooks and the MCP servers it defines. One in the user's folder runs in every project without the folder-trust question.

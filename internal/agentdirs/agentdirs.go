@@ -80,6 +80,7 @@ const (
 	Hermes           = "hermes"
 	ClaudeDesktop    = "claude-desktop"
 	N8N              = "n8n" // BV-175: detected by its user folder
+	MuseCode         = "muse-code"
 )
 
 // Env reads environment variables; os.LookupEnv outside tests.
@@ -390,6 +391,14 @@ func (l Layout) Detect(home string, env Env) []Present {
 	if c := ContinueDir(home, env); isDir(c) {
 		out = append(out, Present{Continue, c, c})
 	}
+	// Muse Code: its settings.json or its data folder, both only checked
+	// for existence; the data folder holds the sessions and is never
+	// opened. On Windows only the settings file counts (see MuseConfigDir).
+	if dir := l.MuseConfigDir(home, env); exists(filepath.Join(dir, "settings.json")) {
+		out = append(out, Present{MuseCode, dir, filepath.Join(dir, "settings.json")})
+	} else if data := l.MuseDataDir(home, env); l != WindowsLayout && isDir(data) {
+		out = append(out, Present{MuseCode, dir, data})
+	}
 	// n8n (BV-175): its user folder, ~/.n8n on every OS, or $N8N_USER_FOLDER/.n8n.
 	if n8n := N8NDir(home, env); isDir(n8n) {
 		out = append(out, Present{N8N, n8n, n8n})
@@ -490,4 +499,26 @@ func (l Layout) OpenCodeManagedDir(name string, env Env) string {
 		pd = v
 	}
 	return filepath.Join(pd, name)
+}
+
+// MuseConfigDir is Muse Code's configuration folder: $XDG_CONFIG_HOME/muse,
+// else <home>/.config/muse, on macOS and Linux (its documentation, page
+// configuration, «The settings file», Muse Code 1.4.28). Its documentation
+// gives no Windows path; <home>\.config\muse is an assumption, so on Windows
+// the folder is only used to detect the agent and XDG_CONFIG_HOME is ignored.
+func (l Layout) MuseConfigDir(home string, env Env) string {
+	if l == WindowsLayout {
+		return filepath.Join(home, ".config", "muse")
+	}
+	return filepath.Join(xdgConfigAll(home, env), "muse")
+}
+
+// MuseDataDir is Muse Code's data folder: $XDG_DATA_HOME/muse, else
+// <home>/.local/share/muse (its documentation, page cloud-providers). It
+// holds the sessions: RosmarOps only checks that it exists.
+func (l Layout) MuseDataDir(home string, env Env) string {
+	if v, ok := lookup(env)("XDG_DATA_HOME"); ok && v != "" && l != WindowsLayout {
+		return filepath.Join(v, "muse")
+	}
+	return filepath.Join(home, ".local", "share", "muse")
 }
