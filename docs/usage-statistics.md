@@ -1,9 +1,8 @@
 # Usage statistics
 
-RosmarOps sends a short summary of each check to app.rosmarops.com, so we
-can see which systems, agents and findings matter most. It is on unless you
-turn it off, and nothing is sent before RosmarOps has shown you a notice about
-it once. You can turn it off at any time.
+RosmarOps can send a short summary of each check to app.rosmarops.com, so we
+can see which systems, agents and findings matter most. It is off until you
+say yes, and you can turn it off at any time.
 
 ## What is sent
 
@@ -11,8 +10,7 @@ After each check, while usage statistics are on, one summary in the format
 `usage.v1`:
 
 - `schema`: always `usage.v1`;
-- `install_id`: a random id made when the notice is shown or you turn the
-  statistics on. It is not
+- `install_id`: a random id made when you turn the statistics on. It is not
   derived from your computer, and turning them off and on again makes a new
   one;
 - `day`: the date of the check (UTC), never the time;
@@ -39,48 +37,51 @@ settings, the report, or anything you typed. Every field is a fixed value, a
 number or an id from a fixed list: there is no free text. If a value does not
 fit its list, nothing is sent.
 
-## The notice
+## When it asks
 
-Since 0.24 ([ADR 0067](decisions/0067-usage-statistics-on-after-a-notice.md)),
-if you never answered, usage statistics are on, but nothing is sent until
-RosmarOps has shown you a notice once. It comes after the report of a check
-you run yourself: a double click, the Microsoft Store icon, or
-`rosmarops run` from a terminal.
+After the report of a check you run yourself: a double click, the Microsoft
+Store icon, or `rosmarops run` from a terminal.
 
-- In the first check on a computer, it is the only window, after the problem
-  list if something failed. The offer to connect your space and the «No me
-  afecta» window start from the next check
-  ([ADR 0034](decisions/0034-one-question-after-the-first-review.md)).
-- In the following checks, while it has not been shown, it comes first after
-  the report.
+- In the first check on a computer, it is the only question, after the
+  problem list if something failed. The offer to connect your space and the
+  «No me afecta» window start from the next check.
+- In the following checks, while you have not answered, it is the first
+  question after the report.
 
-The notice says what is sent, what never is, and how to turn it off. On
-Windows it is a window with two buttons:
+On Windows it is a window. It says, briefly, what is sent and what never is,
+and has two buttons:
 
-- **OK** closes it. Usage statistics stay on, and this check's summary is sent.
-- **Turn off** turns them off. Nothing is sent, and you are not asked again.
+- **Yes, help** turns usage statistics on and sends this check's summary. The
+  window then says thank you and closes with OK, or by itself after a minute.
+- **No, thanks** turns them off. You are not asked again.
 
-Closing the window with the X or Esc counts as having seen it: they stay on.
-A window nobody touches for ten minutes is closed and not counted: nothing is
-recorded or sent, and it comes back at the next check. Enter does nothing: the
-window has no default button.
+Closing the window with the X or Esc, or leaving it unanswered for ten
+minutes, records nothing: you are asked again at the next check. Enter does
+nothing: the window has no default button.
 
-On macOS and Linux, or if the window cannot be shown, the notice is printed in
-the terminal, ending with the command that turns them off. There is no
-question: this check's summary is then sent.
+On macOS and Linux, or if the window cannot be shown, it asks in the
+terminal, with the same texts and then:
 
-When the notice comes at the end of a check, that check's report has no usage
-statistics line. A scheduled weekly check, the Claude Code plugin and any run
-without a terminal never show the notice and, until it has been shown, never
-send.
+> Send usage statistics? Type y for yes or n for no, and press Enter. Enter alone leaves it for later:
 
-If you answered the question of earlier versions, your answer stands: a «no»
-stays off and is not asked again, and a «yes» keeps sending.
+`y` (or `s`) is yes; `n` is no. Enter alone records nothing: usage statistics
+stay off and you are asked again at the next check. Anything else asks once
+more and then counts as Enter.
+
+When it asks at the end of a check, that check's report has no usage
+statistics line, since you are answering right then
+([ADR 0033](decisions/0033-enter-is-not-yes-for-usage.md)). A scheduled weekly
+check, the Claude Code plugin and any run without a terminal never ask and,
+until you answer, never send.
+
+If the question's text changes, it asks again. It changed in 0.20, so if you
+answered before, you are asked once more, with the window
+([ADR 0034](decisions/0034-one-question-after-the-first-review.md)).
 
 Only a published version of RosmarOps (a version that is exactly three
-numbers, such as `0.19.0`) shows the notice or sends. A copy built from the
-source code without a version, which says `0.1.0-dev`, and the test builds
-never show it and never send, even if usage statistics are on: test runs are never counted as
+numbers, such as `0.19.0`) asks or sends. A copy built from the source code
+without a version, which says `0.1.0-dev`, and the test builds never ask and
+never send, even if usage statistics are on: test runs are never counted as
 someone's checks ([ADR 0032](decisions/0032-only-published-versions-send-usage.md)).
 
 ## How to turn it off or on
@@ -92,7 +93,7 @@ rosmarops usage
 ```
 
 The last one prints whether usage statistics are on. The report also says it,
-in one line at the end. `rosmarops usage on` shows the notice first.
+in one line at the end.
 
 ## Where to see what was sent
 
@@ -114,7 +115,6 @@ space.
   its check against the `usage.v1` schema (`schemas/usage.v1.schema.json`, the
   same file as the server's);
 - `internal/spacenet`, `SendUsage`: the one send, to app.rosmarops.com, only
-  when the state records usage statistics on and the notice shown
-  (`notice_shown_at`, or a «yes» to the earlier question);
-- `cmd/rosmarops/cmd_usage.go`: the notice, the `rosmarops usage` command
+  when the state records that you turned usage statistics on;
+- `cmd/rosmarops/cmd_usage.go`: the question, the `rosmarops usage` command
   and the files above.
