@@ -119,7 +119,7 @@ To reproduce the released `rosmarops.exe` exactly, check out the release tag in 
 | Grok Build (ex Cursor) | `~/.cursor` and each project's `.cursor`: permissions, sandbox (including its network policy), CLI settings (including its run mode and sandbox mode), hooks, MCP servers, rules and skills; the names of the team hooks in `~/.cursor/managed/team_<id>/hooks/`, never their content |
 | Cline | Its global state and MCP settings (in `~/.cline` and in VS Code), each project's `.clinerules` and `.cline` hooks and skills, and the keys in its `secrets.json` |
 | GitHub Copilot | VS Code's user and project `settings.json` and `mcp.json`, Copilot's own `config.json` and `mcp-config.json`, and its skills (`~/.copilot/skills`, `<repo>/.github/skills`) |
-| Codex | `config.toml` in `~/.codex` (or `CODEX_HOME`) and in each project's `.codex`, its profiles, the managed `requirements.toml` on Windows, `AGENTS.md`, and the keys in its `auth.json` |
+| Codex | `config.toml` in `~/.codex` (or `CODEX_HOME`) and in each project's `.codex`, its profiles, the managed `requirements.toml` on Windows, `AGENTS.md`, and the keys in its `auth.json`. For each MCP server: its command, arguments, `env` and `http_headers`, and, for a remote server, its address (`url`), which RosmarOps keeps only in memory: the report only names its origin |
 | Grok Build CLI | `config.toml`, `managed_config.toml`, `requirements.toml`, `trusted_folders.toml`, `sandbox.toml` and `hooks/*.json` in `~/.grok` (or `GROK_HOME`); on macOS and Linux, `managed_config.toml` and `requirements.toml` in `/etc/grok`; each project's `.grok/config.toml`, `.grok/sandbox.toml` and `.grok/hooks/*.json`; and the keys in its `auth.json` and `mcp_credentials.json` |
 | Antigravity CLI | Its settings in `~/.gemini/antigravity-cli`, its MCP servers and hooks (`~/.gemini/config` and each project's `.agents`), `GEMINI.md`, `.agents/rules` and its skills |
 | Gemini CLI | `~/.gemini/settings.json`, `system-defaults.json`, `trustedFolders.json`, each project's `.gemini/settings.json`, `GEMINI.md`, its skills and the keys in its `oauth_creds.json` |
@@ -132,6 +132,22 @@ To reproduce the released `rosmarops.exe` exactly, check out the release tag in 
 | Credentials | `.env` files in your repositories, MCP `env` and `headers` blocks, agent settings and common credential files (npm, AWS, GitHub CLI, git, Railway, Supabase) |
 | Repositories | Keys in tracked files and in git history, hooks, workflows |
 | Windows | The list of scheduled tasks and Windows Defender's exclusions, to tell you when a new one appears, and whether Windows allows notifications |
+
+### MCP servers it recognises
+
+When an agent is set up to use one of these MCP servers, which act outside your computer, RosmarOps tells you whether the agent asks you first. It recognises them by their address, package or image in the agent's settings, never by connecting to them:
+
+- money: Stripe, PayPal, Square, Shopify Checkout;
+- infrastructure: Vercel, Cloudflare;
+- database: Supabase;
+- messages and email: Slack, Gmail;
+- code: GitHub;
+- documents and calendar: Google Drive, Notion, Google Calendar;
+- issue trackers: Linear, Atlassian, Asana, Sentry;
+- CRM: HubSpot;
+- home: Home Assistant's own MCP server, by its path (`/mcp_server/…`, or `/api/mcp` with port 8123, `homeassistant.local` or a `*.ui.nabu.casa` address, or `/api/mcp/assist` and `/api/mcp/homeassistant` anywhere). A bare `/api/mcp` on another address is not taken for Home Assistant: many other servers use it.
+
+A connector added in Claude or ChatGPT lives in your account with that company, not on your computer, so RosmarOps does not see it.
 
 ## What it sends, only with your permission
 

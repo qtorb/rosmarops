@@ -995,6 +995,9 @@ var MemoryUntracked = map[string]bool{
 	rules.RuleOpenBotHostCommandsAllowed: true,
 	// opencode_browser_available is re-derived each run from the profile.
 	rules.RuleOpenCodeBrowserAvailable: true,
+	// home_assistant_own_token is re-derived each run from the MCP servers,
+	// the settings and the credential files.
+	rules.RuleHomeAssistantOwnToken: true,
 }
 
 // buildIndex computes the Agent Posture Score of the run (I1–I9).

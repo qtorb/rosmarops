@@ -48,6 +48,10 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 ## Findings
 
+**Home (MCP category).** The catalog category of MCP servers that control devices in a home. Today only Home Assistant's own MCP server, recognised by its path and, for the bare `/api/mcp`, by a Home Assistant host. Its finding is `mcp_external_action`, yellow when the agent does not ask first. RosmarOps cannot see whether Home Assistant's read-only option is on, nor a connector added in Claude or ChatGPT. See [the decision](decisions/0059-home-assistant-mcp.md).
+
+**Own Home Assistant token.** A Home Assistant access token an agent holds: given to Home Assistant's MCP server, or read next to a Home Assistant address in a server's settings, the agent's settings or a `.env` file it can read. With it the agent can call Home Assistant directly, without the MCP server, and Home Assistant records what it does as the person. The finding is `home_assistant_own_token`, red. RosmarOps knows the token by its fingerprint, or only the name of the variable it comes from. See [the decision](decisions/0061-home-assistant-own-token.md).
+
 **Finding.** Something the report tells you to look at, with its evidence and severity. There are two kinds in the code:
 
 - a **v1 finding** (`finding.Finding`), from the older scanners: a new VS Code extension, a new scheduled task, a changed shell profile and similar;

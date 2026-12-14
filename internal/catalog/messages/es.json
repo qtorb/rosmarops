@@ -66,6 +66,7 @@
   "category.cloud_docs": "Documentos",
   "category.code_repo": "Código",
   "category.crm": "Clientes (CRM)",
+  "category.home": "Casa",
   "category.database": "Base de datos",
   "category.email_drafts": "Correo",
   "category.infrastructure": "Infraestructura",
@@ -223,6 +224,7 @@
   "finding.mcp_external_action.why.cloud_docs": "Con {service}, {agent} puede crear y cambiar tus documentos. Si alguien le cuela instrucciones ocultas, podría cambiarlos sin preguntarte.",
   "finding.mcp_external_action.why.code_repo": "Con {service}, {agent} puede cambiar tus repositorios de código. Si alguien le cuela instrucciones ocultas, podría cambiar código o ajustes sin preguntarte.",
   "finding.mcp_external_action.why.crm": "Con {service}, {agent} puede cambiar tus fichas de clientes. Si alguien le cuela instrucciones ocultas, podría editarlas sin preguntarte.",
+  "finding.mcp_external_action.why.home": "A través de {service}, {agent} puede controlar los dispositivos que gestiona {service}, como luces, cerraduras o puertas de garaje. Si alguien le cuela instrucciones ocultas, podría seguirlas sin preguntarte. RosmarOps no puede ver si la opción de solo lectura de {service} está activada, y no ve un conector añadido en Claude o en ChatGPT: esos viven en tu cuenta de esa empresa.",
   "finding.mcp_external_action.why.database": "Con {service}, {agent} puede cambiar o borrar datos de tu base de datos. Si alguien le cuela instrucciones ocultas, podría hacerlo sin preguntarte, y algunos cambios no se pueden deshacer.",
   "finding.mcp_external_action.why.email_drafts": "Con {service}, {agent} puede escribir borradores de correo y cambiar etiquetas en tu bandeja. No los envía, pero alguien que le cuele instrucciones ocultas podría dejarte borradores listos para que los envíes por error.",
   "finding.mcp_external_action.why.infrastructure": "Con {service}, {agent} puede cambiar lo que mantiene tus aplicaciones en marcha: despliegues, dominios y ajustes. Si alguien le cuela instrucciones ocultas, podría tirar tu web o dejarla expuesta sin preguntarte.",
@@ -1235,6 +1237,7 @@
   "unknown.orchestrator_agent_configured": "Supone que en {agent} tienes creado un agente que lo usa. {agent} guarda sus agentes en su base de datos, que RosmarOps no abre, así que no puede comprobarlo.",
   "unknown.orchestrator_settings_not_read": "Supone que {agent} lanza los agentes con su ajuste de fábrica, que les da acceso completo. {agent} guarda lo que elijas en su base de datos, que RosmarOps no abre.",
   "unknown.hermes_backend_unknown": "Hermes Agent usa un backend de terminal que RosmarOps no reconoce ({backend}). RosmarOps lo trata como si se ejecutara en tu ordenador.",
+  "unknown.mcp_exposed_entities_only": "Esta dirección solo llega a los dispositivos que expusiste a los asistentes de voz en {service}. Las puertas de garaje quedan expuestas a menos que lo cambies.",
   "html.fix.orchestrator_vulnerable_version": "Actualiza {orchestrator} a la {fixed} o posterior.",
   "html.fix.orchestrator_network_listen": "En el config.json de {orchestrator}, haz que escuche solo en este ordenador (bind: loopback).",
   "html.headline.subagent_all_tools": "El subagente {subagent} puede usar todas las herramientas de {agent}, porque no dice cuáles.",
@@ -1272,5 +1275,9 @@
   "findings.when.subagent_all_tools": "Si este subagente lo escribiste tú o confías en quien lo hizo.",
   "findings.when.subagent_permissive_mode": "Si este subagente lo escribiste tú o confías en quien lo hizo.",
   "findings.when.subagent_hook_command": "Si este subagente lo escribiste tú o confías en quien lo hizo.",
-  "findings.when.subagent_inline_mcp": "Si este subagente lo escribiste tú o confías en quien lo hizo."
+  "findings.when.subagent_inline_mcp": "Si este subagente lo escribiste tú o confías en quien lo hizo.",
+  "html.headline.home_assistant_own_token": "{agent} puede llegar a Home Assistant con su propio token.",
+  "html.meaning.home_assistant_own_token": "Con este token, {agent} puede hablar directamente con Home Assistant, sin pasar por el servidor MCP ni por nada que lo vigile. Home Assistant apunta lo que hace como si fueras tú, igual que lo que haces tú mismo.",
+  "html.meaning.home_assistant_own_token.variable": "Con este token, {agent} puede hablar directamente con Home Assistant, sin pasar por el servidor MCP ni por nada que lo vigile. Home Assistant apunta lo que hace como si fueras tú, igual que lo que haces tú mismo. El token está en la variable {variable}; RosmarOps no lee su valor.",
+  "html.fix.home_assistant_own_token": "En Home Assistant, dale al agente un usuario propio sin permisos de administrador y conéctalo con el inicio de sesión del servidor MCP, no con un token de larga duración. Después revoca este token en tu perfil de Home Assistant."
 }

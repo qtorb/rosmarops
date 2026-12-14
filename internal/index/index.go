@@ -24,8 +24,9 @@ import (
 // (BV-268, Albert 20-11), weight 0 before it. Version 7 adds
 // mcp_unpinned_launch and mcp_project_autoapprove (BV-274, Albert 21-11),
 // weight 0 before it. Version 8 adds wallet_reachable. Version 9 adds
-// mcp_shared_memory (Albert, 8 Dec 2026), weight 0 before it.
-const Version = 9
+// mcp_shared_memory (Albert, 8 Dec 2026), weight 0 before it. Version 10
+// adds home_assistant_own_token (Albert, 13 Dec 2026), weight 0 before it.
+const Version = 10
 
 // K is the constant of the formula (I3).
 const K = 80.0
@@ -152,7 +153,7 @@ var GroupOrder = []string{GroupKeys, GroupAgentConfig, GroupAgentInstructions, G
 // GroupOf is the group of a rule; "" for a rule in none.
 func GroupOf(rule string) string {
 	switch rule {
-	case rules.RuleCredReadAndSend, rules.RuleCredReadable, rules.RuleWalletReachable:
+	case rules.RuleCredReadAndSend, rules.RuleCredReadable, rules.RuleWalletReachable, rules.RuleHomeAssistantOwnToken:
 		return GroupKeys
 	case rules.RuleForeignAgentConfigWritable, rules.RuleOwnConfigWritable:
 		return GroupAgentConfig
@@ -342,6 +343,13 @@ func weightIn(version int, f rules.Finding) float64 {
 	// Version 9 adds mcp_shared_memory (Albert, 8 Dec 2026): yellow, 6, as
 	// foreign_agent_instructions_writable, since what one agent saves there
 	// the others read as context. Weight 0 before it.
+	// Version 10 adds home_assistant_own_token (Albert, 13 Dec 2026): red,
+	// 10. Weight 0 before it.
+	case rules.RuleHomeAssistantOwnToken:
+		if version < 10 {
+			return 0
+		}
+		return 10
 	case rules.RuleMCPSharedMemory:
 		if version < 9 {
 			return 0

@@ -434,6 +434,7 @@ func credentialsFromRepos(inputs []credentialInput, families map[string]string, 
 	}
 	seen := discoveredAt.UTC().Format(time.RFC3339)
 	patterns := secrets.BuiltinPatterns()
+	haSources := homeAssistantSources(inputs)
 
 	creds := make(map[string]*Node)
 	identities := make(map[string]serviceIdentity)
@@ -503,6 +504,11 @@ func credentialsFromRepos(inputs []credentialInput, families map[string]string, 
 			locations[id] = make(map[string]bool)
 		}
 		locations[id][loc] = true
+		if patternID == jwtPatternID && haSources[credentialSource(loc)] {
+			// A JWT read next to a Home Assistant address is a Home
+			// Assistant token: its access tokens are JWTs.
+			creds[id].HomeAssistant = true
+		}
 		if to == "" {
 			continue // a file at rest: no agent receives it
 		}

@@ -56,6 +56,7 @@
   "band.exposed": "Exposed",
   "band.open_gaps": "Open gaps",
   "category.calendar": "Calendar",
+  "category.home": "Home",
   "category.cloud_docs": "Documents",
   "category.code_repo": "Code",
   "category.crm": "Customers (CRM)",
@@ -71,6 +72,7 @@
   "finding.mcp_external_action.title.cloud_docs": "{agent} is set up to create and change your documents through {service} without asking you",
   "finding.mcp_external_action.title.code_repo": "{agent} is set up to change your code repositories through {service} without asking you",
   "finding.mcp_external_action.title.crm": "{agent} is set up to change your CRM records through {service} without asking you",
+  "finding.mcp_external_action.title.home": "{agent} is set up to control devices in your home through {service} without asking you",
   "finding.mcp_external_action.title.database": "{agent} is set up to change your database through {service} without asking you",
   "finding.mcp_external_action.title.email_drafts": "{agent} is set up to write email drafts and change labels through {service} without asking you",
   "finding.mcp_external_action.title.infrastructure": "{agent} is set up to change your infrastructure through {service} without asking you",
@@ -87,6 +89,7 @@
   "finding.mcp_external_action.why.cloud_docs": "Through {service}, {agent} can create and change your documents. If someone slips it hidden instructions, it could change them without asking you.",
   "finding.mcp_external_action.why.code_repo": "Through {service}, {agent} can change your code repositories. If someone slips it hidden instructions, it could change code or settings without asking you.",
   "finding.mcp_external_action.why.crm": "Through {service}, {agent} can change your customer records. If someone slips it hidden instructions, it could edit them without asking you.",
+  "finding.mcp_external_action.why.home": "Through {service}, {agent} can control the devices {service} manages, such as lights, locks or garage doors. If someone slips it hidden instructions, it could act on them without asking you. RosmarOps cannot see whether {service}'s read-only option is on, and it does not see a connector added in Claude or ChatGPT: those live in your account with that company.",
   "finding.mcp_external_action.why.database": "Through {service}, {agent} can change or delete data in your database. If someone slips it hidden instructions, it could do it without asking you, and some changes can't be undone.",
   "finding.mcp_external_action.why.email_drafts": "Through {service}, {agent} can write email drafts and change labels in your inbox. It doesn't send them, but someone who slips it hidden instructions could leave drafts ready for you to send by mistake.",
   "finding.mcp_external_action.why.infrastructure": "Through {service}, {agent} can change what keeps your apps running: deployments, domains and settings. If someone slips it hidden instructions, it could take your site down or expose it without asking you.",
@@ -584,6 +587,7 @@
   "report.space_sent": "Sent to your space on {date}.",
   "space.change_fixed": "One issue was fixed since the last check.",
   "unknown.aux_model_permits": "Hermes Agent's smart mode: another AI model decides only on commands that match a dangerous pattern; other commands run without asking. RosmarOps assumes it lets them through.",
+  "unknown.mcp_exposed_entities_only": "This address reaches only the devices you exposed to voice assistants in {service}. Garage doors are exposed unless you change it.",
   "unknown.hermes_backend_unknown": "Hermes Agent uses a terminal backend RosmarOps does not recognize ({backend}). RosmarOps treats it as running on your computer.",
   "unknown.remote_visibility_unknown": "Knows that a remote is declared, not whether it is public or whether these commits were pushed.",
   "html.agenthooks.title": "RosmarOps inside Claude Code",
@@ -1052,5 +1056,9 @@
   "html.fix.mcp_shared_memory": "Give each agent its own memory, or keep the shared one only for agents you trust with each other's work.",
   "html.headline.opencode_browser_available": "OpenCode's agent can use its built-in browser, which may hold your sign-ins.",
   "html.meaning.opencode_browser_available": "OpenCode's browser can import your sign-ins from Chrome, Edge, Firefox or Safari. RosmarOps only checked that the browser has been used and that the agent is allowed to use it. It never opens the browser's data, so it cannot tell whether sign-ins were imported.",
-  "html.fix.opencode_browser_available": "If you imported sign-ins and don't need them, remove them in OpenCode's browser, or deny the \"browser\" permission to the agent in OpenCode's settings."
+  "html.fix.opencode_browser_available": "If you imported sign-ins and don't need them, remove them in OpenCode's browser, or deny the \"browser\" permission to the agent in OpenCode's settings.",
+  "html.headline.home_assistant_own_token": "{agent} can reach Home Assistant with its own token.",
+  "html.meaning.home_assistant_own_token": "With this token, {agent} can talk to Home Assistant directly, without going through the MCP server or anything that watches it. Home Assistant records what it does as you, the same as what you do yourself.",
+  "html.meaning.home_assistant_own_token.variable": "With this token, {agent} can talk to Home Assistant directly, without going through the MCP server or anything that watches it. Home Assistant records what it does as you, the same as what you do yourself. The token is in the variable {variable}; RosmarOps does not read its value.",
+  "html.fix.home_assistant_own_token": "In Home Assistant, give the agent a user of its own without administrator rights and connect it through the MCP server's sign-in, not a long-lived token. Then revoke this token in your Home Assistant profile."
 }

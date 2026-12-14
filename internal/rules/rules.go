@@ -58,6 +58,7 @@ var AllRules = []string{
 	RuleMCPUnpinnedLaunch, RuleMCPProjectAutoApprove, RuleMCPArchivedReferenceServer,
 	RuleOpenBotUsageDataOn, RuleOpenBotBrowserLink, RuleOpenBotHostCommandsAllowed,
 	RuleWalletReachable, RuleMCPSharedMemory, RuleOpenCodeBrowserAvailable,
+	RuleHomeAssistantOwnToken,
 }
 
 // AssumeCodeLauncherRule marks a way that rests on the code launcher table
@@ -69,6 +70,11 @@ const AssumeCodeLauncherRule = graph.AssumeCodeLauncherRule
 // point 3). Same pattern as graph.AssumeAutoClassifierPermits: a premise, so
 // it lowers the finding's confidence to medium.
 const AssumeAuxModelPermits = "aux_model_permits"
+
+// AssumeMCPExposedOnly: the server's address reaches only what the person
+// exposed in the service (Home Assistant's Assist address). The finding still
+// shows: what is exposed can include garage doors and gates.
+const AssumeMCPExposedOnly = "mcp_exposed_entities_only"
 
 // AssumeHermesBackendUnknown: Hermes Agent's terminal.backend is a value
 // RosmarOps does not recognize, treated as running on the computer (BV-111,
@@ -130,7 +136,7 @@ var AllAssumptions = []string{
 	graph.AssumeUIModeChoiceUnknown, AssumeCodeLauncherRule,
 	graph.AssumeIDERunModeNotReadable, graph.AssumeThirdPartyImportsNotReadable, graph.AssumeSandboxPlatformUnknown,
 	graph.AssumeConfigFileProtectionUnknown, graph.AssumeTeamPolicyUnknown, AssumeRemoteVisibilityUnknown,
-	AssumeAuxModelPermits, AssumeHermesBackendUnknown,
+	AssumeAuxModelPermits, AssumeHermesBackendUnknown, AssumeMCPExposedOnly,
 	AssumeReviewerModelPermits, AssumeLaunchFlagsNotReadable, AssumeExecRulesNotEvaluated,
 	AssumeWindowsSandboxUnknown, AssumeCompatCellRemoteUnknown, AssumeAgentModelJudgesCommandSafety,
 	AssumeDefaultModeDependsOnVersion,
@@ -514,6 +520,12 @@ type Params struct {
 	Disposition string `json:"-"`
 	MCPID       string `json:"-"`
 	VendorNote  bool   `json:"-"`
+
+	// Variable is the name of the environment variable a token comes from
+	// (home_assistant_own_token), when the config names one instead of
+	// holding the token. A name, never a value. In memory only: the texts
+	// show it, report.v2 has no field for it.
+	Variable string `json:"-"`
 }
 
 // Evidence is what the finding rests on.
@@ -816,6 +828,13 @@ func evaluate(in Input, env map[[2]string]bool) Result {
 	res.Findings = append(res.Findings, mcpArchivedFindings(in, nodes)...)
 	// The same memory server, with the same store, in two agents or more.
 	res.Findings = append(res.Findings, sharedMemoryFindings(in, nodes)...)
+	// An agent that holds a Home Assistant token: through a server it loads,
+	// in its own settings, or in a file it reads without asking.
+	reached := make(map[[2]string][]graph.Edge, len(reaches))
+	for p, edges := range reaches {
+		reached[[2]string{p.agent, p.cred}] = edges
+	}
+	res.Findings = append(res.Findings, homeAssistantFindings(in, nodes, reached, silencedCreds)...)
 	// n8n over MCP (BV-175): one finding per (agent, n8n server). The server was
 	// marked by graph.CrossN8N; the first evidence node is the server, so the
 	// finding weighs 0 and sits outside the agent's band.

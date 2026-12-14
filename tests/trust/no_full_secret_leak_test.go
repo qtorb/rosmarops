@@ -991,3 +991,144 @@ func TestNoSecretInGraphFromMalformedCodexTOML(t *testing.T) {
 		t.Error("graph.v2.json contains the secret from the malformed config.toml")
 	}
 }
+
+// TestNoCodexRemoteMCPSecretInOutputs runs the binary over a Codex config with
+// remote MCP servers: a url with a secret path and query, and a token in
+// http_headers. RosmarOps reads the url to find the server's origin, but no
+// file it writes (state, log, reports, graph) holds the path, the query or the
+// token: only the origin reaches the graph.
+func TestNoCodexRemoteMCPSecretInOutputs(t *testing.T) {
+	s := newSandbox(t)
+	s.initHome(t, s.home)
+	codexDir := filepath.Join(s.home, ".codex")
+	mustMkdir(t, codexDir)
+	cfg := filepath.Join(codexDir, "config.toml")
+	if err := os.WriteFile(cfg, []byte(codexRemoteConfig), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range [][]string{{"baseline"}, {"run"}} {
+		out, err := s.kitRun(t, s.home, step, func(string) (string, bool) { return "", false })
+		var exitErr *exec.ExitError
+		if err != nil && !(step[0] == "run" && errors.As(err, &exitErr)) {
+			t.Fatalf("%s: %v\n%s", step[0], err, out)
+		}
+	}
+	graphJSON, err := os.ReadFile(filepath.Join(report.DefaultReportDirIn(s.home), report.DataSubdir, "graph.v2.json"))
+	if err != nil {
+		t.Fatalf("run did not complete: %v", err)
+	}
+	if !bytes.Contains(graphJSON, []byte("mcp.private.example.org")) {
+		t.Fatal("the graph lacks the private server's origin: the url was not read, the test would be vacuous")
+	}
+	forbidden := []string{codexURLPath, codexURLQuery, codexHeaderToken, codexHeaderToken[4 : len(codexHeaderToken)-4]}
+	files := 0
+	err = filepath.WalkDir(s.root, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || path == cfg || d.Type()&os.ModeSymlink != 0 {
+			return err
+		}
+		content, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		files++
+		for _, f := range forbidden {
+			if bytes.Contains(content, []byte(f)) {
+				t.Errorf("%s holds %q", path, f)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files < 5 {
+		t.Fatalf("walked %d files", files)
+	}
+}
+
+// A fake Home Assistant access token (a JWT) and a secret path, for
+// TestNoHomeAssistantTokenInOutputs.
+const (
+	haFakeToken = "eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJmYWtlSEFpc3N1ZXIifQ.HAfakeSIGNATUREfake0123456789"
+	haURLPath   = "haPATHsecret4321"
+)
+
+// TestNoHomeAssistantTokenInOutputs runs the binary over Claude Code's
+// ~/.claude.json with Home Assistant's MCP server and a token in its
+// Authorization header, and a Codex config whose server names the variable
+// its token comes from. The report finds that both agents hold their own
+// token, and no file RosmarOps writes holds the token, any middle part of it
+// or the address's path; the Codex variable's value is never read.
+func TestNoHomeAssistantTokenInOutputs(t *testing.T) {
+	s := newSandbox(t)
+	s.initHome(t, s.home)
+	claudeJSON := filepath.Join(s.home, ".claude.json")
+	cc := `{"mcpServers":{"home-assistant":{"type":"http","url":"http://homeassistant.local:8123/api/mcp/` + haURLPath +
+		`","headers":{"Authorization":"Bearer ` + haFakeToken + `"}}}}`
+	if err := os.WriteFile(claudeJSON, []byte(cc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mustMkdir(t, filepath.Join(s.home, ".claude"))
+	codexDir := filepath.Join(s.home, ".codex")
+	mustMkdir(t, codexDir)
+	codexCfg := filepath.Join(codexDir, "config.toml")
+	codex := "[mcp_servers.ha]\nurl = \"https://abcdef0123.ui.nabu.casa/api/mcp\"\nbearer_token_env_var = \"HA_TOKEN\"\n"
+	if err := os.WriteFile(codexCfg, []byte(codex), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range [][]string{{"baseline"}, {"run"}} {
+		out, err := s.kitRun(t, s.home, step, func(string) (string, bool) { return "", false })
+		var exitErr *exec.ExitError
+		if err != nil && !(step[0] == "run" && errors.As(err, &exitErr)) {
+			t.Fatalf("%s: %v\n%s", step[0], err, out)
+		}
+	}
+	rep, err := os.ReadFile(filepath.Join(report.DefaultReportDirIn(s.home), report.DataSubdir, report.V2FileName))
+	if err != nil {
+		t.Fatalf("run did not complete: %v", err)
+	}
+	var v struct {
+		Findings []struct {
+			Rule   string `json:"rule"`
+			Params struct {
+				Agent string `json:"agent"`
+			} `json:"params"`
+		} `json:"findings"`
+	}
+	if err := json.Unmarshal(rep, &v); err != nil {
+		t.Fatal(err)
+	}
+	agents := map[string]bool{}
+	for _, f := range v.Findings {
+		if f.Rule == "home_assistant_own_token" {
+			agents[f.Params.Agent] = true
+		}
+	}
+	if len(agents) != 2 {
+		t.Fatalf("home_assistant_own_token for %v, want Claude Code and Codex: the test would be vacuous", agents)
+	}
+	forbidden := []string{haFakeToken, haFakeToken[4 : len(haFakeToken)-4], haURLPath, "HAfakeSIGNATURE"}
+	files := 0
+	err = filepath.WalkDir(s.root, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || path == claudeJSON || path == codexCfg || d.Type()&os.ModeSymlink != 0 {
+			return err
+		}
+		content, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		files++
+		for _, f := range forbidden {
+			if bytes.Contains(content, []byte(f)) {
+				t.Errorf("%s holds %q", path, f)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files < 5 {
+		t.Fatalf("walked %d files", files)
+	}
+}

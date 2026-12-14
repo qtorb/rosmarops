@@ -180,20 +180,29 @@ func CodexMCPServers(scan platform.CodexScan) []platform.MCPServer {
 				// JSON clients (BV-274).
 				continue
 			}
+			transport := ""
+			if s.URL != "" && s.Command == "" {
+				// A remote server: Codex speaks streamable HTTP to its url.
+				// Servers with a command keep an empty transport, as before.
+				transport = "http"
+			}
 			out = append(out, platform.MCPServer{
-				Client:     knowledge.CodexProduct,
-				Name:       s.ID,
-				Command:    s.Command,
-				Args:       s.Args,
-				EnvKeys:    s.EnvKeys,
-				Env:        s.Env,
-				Headers:    s.Headers,
-				ConfigPath: l.Path,
-				ConfigDir:  scan.ConfigDir,
-				Pointer:    "/mcp_servers/" + s.ID,
-				LoadsMCP:   true,
-				Scope:      scope,
-				ScopePath:  l.Root,
+				Client:       knowledge.CodexProduct,
+				URL:          s.URL,
+				TokenEnvVars: s.TokenEnvVars,
+				Transport:    transport,
+				Name:         s.ID,
+				Command:      s.Command,
+				Args:         s.Args,
+				EnvKeys:      s.EnvKeys,
+				Env:          s.Env,
+				Headers:      s.Headers,
+				ConfigPath:   l.Path,
+				ConfigDir:    scan.ConfigDir,
+				Pointer:      "/mcp_servers/" + s.ID,
+				LoadsMCP:     true,
+				Scope:        scope,
+				ScopePath:    l.Root,
 			})
 		}
 	}

@@ -1,6 +1,6 @@
 {
-  "version": "2026-10-30",
-  "note": "Known MCP servers whose tools act outside the machine (AP-10 Anexo 1, BV-117/BV-121). Recognised on the mcp_server node by exact remote URL (in the url field or as an argument of a local wrapper such as npx mcp-remote <url>), by package or image in command/args, or by URL path suffix. A server is read-only (no finding, still listed) with --read-only, read_only=true in the URL, a /readonly path, or DISALLOW_WRITES in its environment. sandbox_urls never count. verified: the advisor checked each in the provider's official documentation on 2026-10-30.",
+  "version": "2026-12-12",
+  "note": "Known MCP servers whose tools act outside the machine (AP-10 Anexo 1, BV-117/BV-121). Recognised on the mcp_server node by exact remote URL (in the url field or as an argument of a local wrapper such as npx mcp-remote <url>), by package or image in command/args, by URL path suffix, or by url_signals for a self-hosted service (a path, or a path with a port or host; any one signal is enough). A server is read-only (no finding, still listed) with --read-only, read_only=true in the URL, a /readonly path, or DISALLOW_WRITES in its environment. sandbox_urls never count. verified: the advisor checked each in the provider's official documentation on 2026-10-30.",
   "entries": [
     {
       "id": "stripe",
@@ -171,6 +171,20 @@
       "vendor_note": true,
       "docs_url": "https://mcp.hubspot.com",
       "verified": "2026-10-30"
+    },
+    {
+      "id": "home_assistant",
+      "service": "Home Assistant",
+      "category": "home",
+      "writes": true,
+      "url_signals": [
+        {"path_prefix": "/mcp_server/"},
+        {"path_prefix": "/api/mcp/", "ports": ["8123"], "hosts": ["homeassistant.local"], "host_suffixes": [".ui.nabu.casa"]},
+        {"path": "/api/mcp/homeassistant"},
+        {"path": "/api/mcp/assist", "limited": "exposed_only"}
+      ],
+      "docs_url": "https://www.home-assistant.io/integrations/mcp_server/",
+      "verified": "2026-12-12"
     }
   ]
 }

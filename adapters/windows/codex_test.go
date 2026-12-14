@@ -214,3 +214,82 @@ enabled = true
 		t.Errorf("loaded servers %v, want on and explicit (off has enabled = false)", names)
 	}
 }
+
+// A [mcp_servers.<id>] without a command is a remote server: its url is read
+// (in memory only). With a command Codex runs a stdio server and refuses a url,
+// so none is read; a local bridge keeps its address in args, as before.
+func TestReadCodex_RemoteMCPServerURL(t *testing.T) {
+	home := t.TempDir()
+	codex := filepath.Join(home, ".codex")
+	writeFileCodex(t, filepath.Join(codex, "config.toml"), `[mcp_servers.remote]
+url = "https://mcp.stripe.com"
+[mcp_servers.bridge]
+command = "npx"
+args = ["-y", "mcp-remote", "https://mcp.linear.app/mcp"]
+[mcp_servers.both]
+command = "npx"
+url = "https://mcp.stripe.com"
+`)
+	scan := ReadCodex(home, envOf(map[string]string{"CODEX_HOME": codex}), nil, "")
+	user, ok := layerByKindRoot(scan, platform.CodexLayerUser, "")
+	if !ok || len(user.MCP) != 3 {
+		t.Fatalf("user MCP: %+v", user.MCP)
+	}
+	url := map[string]string{}
+	for _, s := range user.MCP {
+		url[s.ID] = s.URL
+	}
+	if url["remote"] != "https://mcp.stripe.com" || url["bridge"] != "" || url["both"] != "" {
+		t.Errorf("url %v: only the entry without a command has one", url)
+	}
+	for _, s := range graph.CodexMCPServers(scan) {
+		want := ""
+		if s.Name == "remote" {
+			want = "http"
+		}
+		if s.Transport != want || (s.Name == "bridge" && strings.Join(s.Args, " ") != "-y mcp-remote https://mcp.linear.app/mcp") {
+			t.Errorf("%s: transport %q args %v", s.Name, s.Transport, s.Args)
+		}
+	}
+}
+
+// A remote server's bearer_token_env_var and env_http_headers name the
+// variables its token comes from: only the names are kept, sorted, and the
+// variables are never read.
+func TestReadCodex_RemoteMCPTokenEnvVars(t *testing.T) {
+	home := t.TempDir()
+	codex := filepath.Join(home, ".codex")
+	writeFileCodex(t, filepath.Join(codex, "config.toml"), `[mcp_servers.ha]
+url = "https://abc.ui.nabu.casa/api/mcp"
+bearer_token_env_var = " HA_TOKEN "
+env_http_headers = { "X-Extra" = "HA_EXTRA" }
+[mcp_servers.local]
+command = "npx"
+bearer_token_env_var = "IGNORED"
+`)
+	read := map[string]bool{}
+	env := func(k string) (string, bool) {
+		read[k] = true
+		if k == "CODEX_HOME" {
+			return codex, true
+		}
+		return "", false
+	}
+	scan := ReadCodex(home, env, nil, "")
+	user, ok := layerByKindRoot(scan, platform.CodexLayerUser, "")
+	if !ok {
+		t.Fatal("no user layer")
+	}
+	vars := map[string][]string{}
+	for _, s := range user.MCP {
+		vars[s.ID] = s.TokenEnvVars
+	}
+	if strings.Join(vars["ha"], ",") != "HA_EXTRA,HA_TOKEN" || len(vars["local"]) != 0 {
+		t.Errorf("token env vars %v", vars)
+	}
+	for _, k := range []string{"HA_TOKEN", "HA_EXTRA"} {
+		if read[k] {
+			t.Errorf("read the variable %s", k)
+		}
+	}
+}

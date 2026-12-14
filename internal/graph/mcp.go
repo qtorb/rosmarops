@@ -167,6 +167,11 @@ func FromMCP(clients []ClientSource, servers []platform.MCPServer, discoveredAt 
 				DiscoveredAt: seen,
 			}
 		}
+		if vars := tokenVarNames(srv); len(vars) > 0 {
+			n := nodes[to]
+			n.TokenVars = mergeSorted(n.TokenVars, vars)
+			nodes[to] = n
+		}
 		id := edgeID(EdgeLoads, from, to)
 		e := Edge{
 			ID:        id,

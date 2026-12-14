@@ -1670,6 +1670,7 @@ var LegacyHTMLKeys = map[string]bool{
 	"finding.mcp_external_action.title.calendar":          true,
 	"finding.mcp_external_action.title.issue_tracker":     true,
 	"finding.mcp_external_action.title.crm":               true,
+	"finding.mcp_external_action.title.home":              true,
 	"finding.mcp_external_action.another_model":           true,
 	"finding.mcp_external_action.action":                  true,
 	"finding.mcp_external_action.vendor_note":             true,
