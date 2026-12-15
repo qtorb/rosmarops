@@ -231,7 +231,7 @@ func TestNetworkScanSaysWhatItCouldNotRead(t *testing.T) {
 		}}, nil
 	}
 	scanNow(t)
-	if out := f.out.String(); !strings.Contains(out, "We couldn't read with mDNS") || strings.Contains(out, "read with SSDP") {
+	if out := f.out.String(); !strings.Contains(out, "We couldn't use mDNS on this network") || strings.Contains(out, "use SSDP") {
 		t.Fatalf("output:\n%s", out)
 	}
 	ds, err := homestore.LoadDevices(f.dir)
