@@ -194,6 +194,7 @@ function homeLevel1(){var h='<div class="lvl">'+esc(t('home.level1'))+'</div>';
  if(!H.on){panel.innerHTML=h+'<h3>'+esc(t('home.off.title'))+'</h3><p>'+esc(t('home.off.body'))+'</p><p>'+esc(t('home.off.how'))+'</p>'+cmdBox('rosmarops network scan')+'<p>'+esc(t('home.off.then'))+'</p>';return}
  var ids=sorted(Object.keys(H.findings));
  h+='<h3>'+esc(t('home.level1.counts',{n:H.count,date:H.scan}))+'</h3><p class="sum">'+esc(t('home.level1.hint'))+'</p><p class="sum">'+esc(t('home.dns'))+'</p>';
+ (H.not_read||[]).forEach(function(m){h+='<p class="sum">'+esc(t('home.not_read',{method:m}))+'</p>'});
  h+='<h4>'+esc(t('home.level1.warnings'))+'</h4>'+(ids.length?'<ul class="fl">'+ids.map(findingItem).join('')+'</ul>':'<p>'+esc(t('home.level1.none'))+'</p>');
  h+='<h4>'+esc(t('home.level1.devices'))+'</h4>';H.types.forEach(function(g){h+='<p class="sum">'+esc(g.label)+'</p><ul class="fl">'+g.items.map(devItem).join('')+'</ul>'});
  panel.innerHTML=h}

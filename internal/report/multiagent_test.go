@@ -197,6 +197,9 @@ func TestRenderHTML_MultiAgentReading(t *testing.T) {
 // off here (checked: only those);
 // with the home view's Spanish texts, signed (checked: only the Spanish
 // page's home texts);
+// with the home view's «not read» text and the script line that shows it,
+// for a scan method that could not be kept on the network (checked: only
+// those);
 // before, at 7b41e35 with the changes of BV-51 and BV-54). A change to it
 // is a change to review.
 func TestRenderHTML_OneAgentUnchanged(t *testing.T) {

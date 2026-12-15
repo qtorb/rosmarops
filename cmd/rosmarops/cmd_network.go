@@ -180,6 +180,7 @@ func runNetworkScan(inv cli.Invocation) error {
 		return err
 	}
 	newKeys := devs.Merge(known.ID(), seen, networkNow())
+	devs.SetNotRead(known.ID(), result.NotRead)
 	if err := homestore.SaveDevices(dir, devs); err != nil {
 		return err
 	}
@@ -191,9 +192,24 @@ func runNetworkScan(inv cli.Invocation) error {
 	if result.Incomplete {
 		say("network.result.incomplete", nil)
 	}
+	for _, m := range result.NotRead {
+		say("network.result.not_read", map[string]string{"method": methodName(m)})
+	}
 	say("network.result.silent", nil)
 	say("network.result.saved", map[string]string{"dir": dir})
 	return nil
+}
+
+// methodName is how the console names a scan method: the protocol's own
+// name, the same in every language.
+func methodName(m string) string {
+	switch m {
+	case localscan.MethodMDNS:
+		return "mDNS"
+	case localscan.MethodSSDP:
+		return "SSDP"
+	}
+	return m
 }
 
 // gatewayMaker names the router's maker for the confirmation, or says it

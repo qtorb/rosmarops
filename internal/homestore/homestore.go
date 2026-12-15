@@ -114,6 +114,10 @@ type Inventory struct {
 	// a device first seen after it is new since the previous scan.
 	PreviousScan string   `json:"previous_scan,omitempty"`
 	Devices      []Device `json:"devices"`
+	// NotRead lists the methods of the last scan ("mdns", "ssdp") that were
+	// not used because their question could not be kept on this network's
+	// interface; empty when every method ran.
+	NotRead []string `json:"not_read,omitempty"`
 }
 
 // NewSincePrevious reports whether d appeared in the last scan and was not
@@ -170,6 +174,16 @@ func (ds *Devices) Merge(network string, seen []Device, now time.Time) map[strin
 	}
 	inv.LastScan = stamp
 	return isNew
+}
+
+// SetNotRead records which methods the network's last scan could not use.
+// Call it after Merge, which creates the network's inventory.
+func (ds *Devices) SetNotRead(network string, methods []string) {
+	for i := range ds.Inventory {
+		if ds.Inventory[i].Network == network {
+			ds.Inventory[i].NotRead = append([]string(nil), methods...)
+		}
+	}
 }
 
 // IsNew reports whether d was first seen in the scan Merge returned keys for.

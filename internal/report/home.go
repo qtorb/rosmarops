@@ -20,6 +20,8 @@ type Home struct {
 	LastScan     string
 	PreviousScan string
 	Devices      []HomeDevice
+	// NotRead are the methods the last scan could not use on this network.
+	NotRead []string
 }
 
 // HomeDevice is one device as the map shows it.
@@ -42,7 +44,7 @@ func NewHome(ns homestore.Networks, ds homestore.Devices, names homestore.Names)
 	if !ok {
 		return nil
 	}
-	h := &Home{Gateway: net.Gateway, LastScan: inv.LastScan, PreviousScan: inv.PreviousScan}
+	h := &Home{Gateway: net.Gateway, LastScan: inv.LastScan, PreviousScan: inv.PreviousScan, NotRead: inv.NotRead}
 	for _, d := range inv.Devices {
 		hd := HomeDevice{Device: d, ID: homestore.DeviceID(d), Router: d.Address == net.Gateway, New: inv.NewSincePrevious(d)}
 		if n, ok := names.Find(inv.Network, d); ok {

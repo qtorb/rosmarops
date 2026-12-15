@@ -101,6 +101,7 @@ func TestFormatIsStable(t *testing.T) {
 			Address: "192.168.1.40", MAC: "00:d0:ef:00:00:01", Manufacturer: "Maker", Names: []string{"TV"},
 			Services: []string{"_airplay._tcp"}, Model: "Model", FirstSeen: "2026-12-13T10:00:00Z", LastSeen: "2026-12-14T10:00:00Z",
 		}},
+		NotRead: []string{"ssdp"},
 	}}}
 	if err := SaveNetworks(dir, ns); err != nil {
 		t.Fatal(err)
@@ -110,7 +111,7 @@ func TestFormatIsStable(t *testing.T) {
 	}
 	want := map[string]string{
 		networksFile: `{"networks":[{"confirmed_at":"2026-12-13T10:00:00Z","gateway":"192.168.1.1","gateway_mac":"aa:bb:cc:00:00:01","responsible_at":"2026-12-13T10:00:01Z"}],"version":1}`,
-		devicesFile:  `{"inventory":[{"devices":[{"address":"192.168.1.40","first_seen":"2026-12-13T10:00:00Z","last_seen":"2026-12-14T10:00:00Z","mac":"00:d0:ef:00:00:01","manufacturer":"Maker","model":"Model","names":["TV"],"services":["_airplay._tcp"]}],"last_scan":"2026-12-14T10:00:00Z","network":"192.168.1.1|aa:bb:cc:00:00:01","previous_scan":"2026-12-13T10:00:00Z"}],"version":1}`,
+		devicesFile:  `{"inventory":[{"devices":[{"address":"192.168.1.40","first_seen":"2026-12-13T10:00:00Z","last_seen":"2026-12-14T10:00:00Z","mac":"00:d0:ef:00:00:01","manufacturer":"Maker","model":"Model","names":["TV"],"services":["_airplay._tcp"]}],"last_scan":"2026-12-14T10:00:00Z","network":"192.168.1.1|aa:bb:cc:00:00:01","not_read":["ssdp"],"previous_scan":"2026-12-13T10:00:00Z"}],"version":1}`,
 	}
 	for name, w := range want {
 		b, err := os.ReadFile(filepath.Join(dir, name))

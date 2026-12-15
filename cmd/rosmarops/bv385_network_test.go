@@ -13,6 +13,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/catalog"
 
 	"github.com/qtorb/rosmarops/internal/cli"
+	"github.com/qtorb/rosmarops/internal/homestore"
 	"github.com/qtorb/rosmarops/internal/localscan"
 )
 
@@ -216,5 +217,28 @@ func TestReadNetworkWindow(t *testing.T) {
 	}, func() { killed = true; never <- networkWindowNotShown })
 	if got != networkWindowNotNow || !killed {
 		t.Fatalf("no answer in time: %v killed=%v", got, killed)
+	}
+}
+
+// TestNetworkScanSaysWhatItCouldNotRead: a method the scan could not keep on
+// the network is named in the console and kept for «My home».
+func TestNetworkScanSaysWhatItCouldNotRead(t *testing.T) {
+	f := setupNetwork(t, "y\ny\n", localscan.Context{}, nil)
+	networkScan = func(_ context.Context, n localscan.Network, _ []localscan.Neighbour) (localscan.Inventory, error) {
+		f.scans++
+		return localscan.Inventory{Network: n, NotRead: []string{localscan.MethodMDNS}, Devices: []localscan.Device{
+			{Address: n.Gateway, MAC: n.GatewayMAC},
+		}}, nil
+	}
+	scanNow(t)
+	if out := f.out.String(); !strings.Contains(out, "We couldn't read with mDNS") || strings.Contains(out, "read with SSDP") {
+		t.Fatalf("output:\n%s", out)
+	}
+	ds, err := homestore.LoadDevices(f.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ds.Inventory) != 1 || strings.Join(ds.Inventory[0].NotRead, ",") != "mdns" {
+		t.Fatalf("kept: %+v", ds.Inventory)
 	}
 }

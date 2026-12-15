@@ -30,7 +30,7 @@ Devices that don't announce themselves may not appear. RosmarOps doesn't sweep a
 
 ## What is sent
 
-- One mDNS query to 224.0.0.251 and one SSDP search to 239.255.255.250, from your computer's own address on that network. These are the messages your computer already uses to find printers and TVs, and they never cross the router.
+- One mDNS query to 224.0.0.251 and one SSDP search to 239.255.255.250, from your computer's own address on that network. These are the messages your computer already uses to find printers and TVs, and they never cross the router. Each leaves only on that network's connection, never on a VPN or another adapter, even when Windows would route multicast there. If RosmarOps can't keep one of them on that connection, it doesn't send it, and the list says «We couldn't read with mDNS» (or SSDP): devices that only answer that one may be missing.
 - One request for the description of each device that announced one, only when its address is on the same network and private. No password, no redirect, 3 seconds and 64 KB at most.
 - At most 5 of these per second.
 

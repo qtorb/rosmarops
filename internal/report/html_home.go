@@ -22,6 +22,9 @@ type mapHomeView struct {
 	Scan  string     `json:"scan,omitempty"`
 	Count int        `json:"count"`
 	Types []mapGroup `json:"types"`
+	// NotRead names the methods the last scan could not use (mDNS, SSDP):
+	// what they would have found is missing, not absent.
+	NotRead []string `json:"not_read,omitempty"`
 	// Findings are the home's warnings: shown, never counted in a score.
 	Findings map[string]mapFinding `json:"findings"`
 	Text     map[string]string     `json:"text"`
@@ -44,7 +47,7 @@ type mapDevice struct {
 
 // homeTextKeys are the catalog codes the home view's script shows.
 var homeTextKeys = []string{
-	"home.aria", "home.dns", "home.note", "home.new", "home.more",
+	"home.aria", "home.dns", "home.note", "home.not_read", "home.new", "home.more",
 	"home.off.title", "home.off.body", "home.off.how", "home.off.then",
 	"home.level1", "home.level1.counts", "home.level1.hint", "home.level1.warnings", "home.level1.none", "home.level1.devices",
 	"home.card.why", "home.card.addr", "home.card.mac", "home.card.since", "home.card.seen", "home.card.room",
@@ -165,6 +168,7 @@ func (c htmlCtx) buildHome() *mapHomeView {
 		return m
 	}
 	m.On, m.Scan, m.Count = true, c.homeWhen(h.LastScan), len(h.Devices)
+	m.NotRead = homeMethodNames(h.NotRead)
 	byType := map[string]*mapGroup{}
 	for i, d := range sortedHomeDevices(h) {
 		kind, sign := homeType(d)
@@ -272,7 +276,25 @@ func (c htmlCtx) renderHomeList() {
 		}
 		c.w(`</ul>`)
 	}
+	for _, method := range m.NotRead {
+		c.w(`<p class="home-sub">%s</p>`, c.t("home.not_read", map[string]string{"method": method}))
+	}
 	c.w(`<p class="home-sub">%s</p></section>`, c.t("home.note", map[string]string{"date": m.Scan}))
+}
+
+// homeMethodNames are the protocols' own names of the methods a scan could
+// not use, the same in every language; an unknown one is left out.
+func homeMethodNames(methods []string) []string {
+	var out []string
+	for _, m := range methods {
+		switch m {
+		case "mdns":
+			out = append(out, "mDNS")
+		case "ssdp":
+			out = append(out, "SSDP")
+		}
+	}
+	return out
 }
 
 // homeNodeLabel is a device's label by its node id.

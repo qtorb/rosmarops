@@ -64,6 +64,7 @@ Both files carry `"version": 1`, and the reader refuses any other version.
 
 - There is one `inventory` entry per network. `network` is the ID from `networks.json`.
 - `last_scan` is the latest scan. `previous_scan` is the scan before it, and is missing after the first scan.
+- `not_read` lists the methods of the latest scan that were not used, `"mdns"` or `"ssdp"`, because their question could not be kept on this network's interface. It is missing when every method ran. «My home» says so for each one. Older files without it read as every method having run, so the format stays at version 1.
 - Each device:
   - `address`: its IPv4 address in the latest scan where it appeared.
   - `mac`: its hardware address, from the neighbour table. It is missing when the table had none. A device is the same device across scans when its `mac` matches, or, without a `mac`, when its `address` matches.
