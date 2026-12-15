@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -65,7 +66,10 @@ func TestHomeFolderTrustedNoFileNames(t *testing.T) {
 	v, _ := report.BuildV2(report.V2Input{
 		Graph: &g, GraphSHA256: strings.Repeat("0", 64), Base: base,
 		V1: report.Build("0.1.0-dev", nil, nil, 0, 0, 0, 0, nil), GeneratedAt: now, Memory: memory.File{}, Salt: salt, Home: home,
-		ClaudeSettings: &settings, Grok: grok, KnownFolders: knownfolders.Resolve(home),
+		ClaudeSettings: &settings, Grok: grok,
+		// The folders of this test's home, given: on Windows, Resolve asks
+		// Windows for the Downloads and Desktop of the account running it.
+		KnownFolders: knownfolders.New(runtime.GOOS, home, downloads, filepath.Join(home, "Desktop"), filepath.EvalSymlinks),
 	})
 	found := map[string]int{}
 	for _, f := range v.Findings {

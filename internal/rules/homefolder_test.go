@@ -1,6 +1,7 @@
 package rules_test
 
 import (
+	"path/filepath"
 	"reflect"
 	"sort"
 	"strings"
@@ -265,8 +266,8 @@ func TestHomeFolderTrustedLocations(t *testing.T) {
 		codex:  hfCodex(map[string]string{home: "trusted"}),
 	})
 	want := map[string]string{
-		"Claude Code": home + "/.claude.json", "Gemini CLI": home + "/.gemini/trustedFolders.json",
-		"Grok Build CLI": home + "/.grok/trusted_folders.toml", "Codex": home + "/.codex/config.toml",
+		"Claude Code": filepath.Join(home, ".claude.json"), "Gemini CLI": filepath.Join(home, ".gemini", "trustedFolders.json"),
+		"Grok Build CLI": filepath.Join(home, ".grok", "trusted_folders.toml"), "Codex": home + "/.codex/config.toml",
 	}
 	if len(fs) != 4 {
 		t.Fatalf("%d findings, want 4: %v", len(fs), hfFolders(fs))
@@ -277,7 +278,7 @@ func TestHomeFolderTrustedLocations(t *testing.T) {
 		}
 		for _, l := range f.Evidence.Locations {
 			for _, dir := range []string{hfDownloads + "/", hfDesktop + "/"} {
-				if strings.HasPrefix(l, dir) {
+				if strings.HasPrefix(filepath.ToSlash(l), dir) {
 					t.Errorf("%s: a location inside %s: %s", f.Params.Agent, dir, l)
 				}
 			}
