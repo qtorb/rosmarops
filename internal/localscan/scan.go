@@ -79,12 +79,13 @@ func Scan(ctx context.Context, n Network, neighbours []Neighbour) (Inventory, er
 		seen.add(nb.Addr, nb.MAC, FromNeighbours)
 	}
 
-	mdnsConn, err := listenMulticast(ctx, n.Address)
+	local := &net.UDPAddr{IP: n.Address.AsSlice()}
+	mdnsConn, err := net.ListenUDP("udp4", local)
 	if err != nil {
 		return inv, fmt.Errorf("localscan: open the mDNS socket: %w", err)
 	}
 	defer mdnsConn.Close()
-	ssdpConn, err := listenMulticast(ctx, n.Address)
+	ssdpConn, err := net.ListenUDP("udp4", local)
 	if err != nil {
 		return inv, fmt.Errorf("localscan: open the SSDP socket: %w", err)
 	}

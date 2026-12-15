@@ -145,10 +145,7 @@ func TestNoNetwork_NetworkPackagesOnlyViaSpacenet(t *testing.T) {
 
 // TestNoNetwork_NoDirectSocketCalls: no code of the module refers to a socket
 // call of syscall or golang.org/x/sys directly (internal/spacenet reaches the
-// network only through net, which opens its own sockets). The one exception is
-// setting a socket option in internal/localscan, and only the two that keep
-// its multicast question on the scanned network: the outgoing multicast
-// interface and a TTL of 1 (multicastOptions).
+// network only through net, which opens its own sockets).
 func TestNoNetwork_NoDirectSocketCalls(t *testing.T) {
 	root := repoRoot(t)
 	files := 0
@@ -185,16 +182,7 @@ func TestNoNetwork_NoDirectSocketCalls(t *testing.T) {
 			}
 			names[name] = p
 		}
-		rel, _ := filepath.Rel(root, path)
-		rel = filepath.ToSlash(rel)
 		ast.Inspect(f, func(n ast.Node) bool {
-			if call, ok := n.(*ast.CallExpr); ok {
-				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && strings.HasPrefix(sel.Sel.Name, "Setsockopt") {
-					if id, ok := sel.X.(*ast.Ident); ok && socketCalls[names[id.Name]] != nil {
-						checkSetsockopt(t, rel, names[id.Name], sel.Sel.Name, call)
-					}
-				}
-			}
 			sel, ok := n.(*ast.SelectorExpr)
 			if !ok {
 				return true
@@ -211,38 +199,6 @@ func TestNoNetwork_NoDirectSocketCalls(t *testing.T) {
 	}
 	if files < 50 {
 		t.Fatalf("walked %d Go files", files)
-	}
-}
-
-// multicastOptions are the only socket options module code may set, and only
-// in internal/localscan: the outgoing multicast interface and the multicast
-// TTL (the Winsock values are named in the package itself).
-var multicastOptions = map[string]bool{
-	"IP_MULTICAST_IF": true, "IP_MULTICAST_TTL": true,
-	"winIPMulticastIF": true, "winIPMulticastTTL": true,
-}
-
-// checkSetsockopt fails a Setsockopt call outside internal/localscan, or one
-// whose option is not a multicast option named in multicastOptions.
-func checkSetsockopt(t *testing.T, rel, pkg, fn string, call *ast.CallExpr) {
-	t.Helper()
-	if !strings.HasPrefix(rel, "internal/localscan/") {
-		t.Errorf("%s sets a socket option (%s.%s): only internal/localscan may, for its multicast scope", rel, pkg, fn)
-		return
-	}
-	if len(call.Args) < 3 {
-		t.Errorf("%s: %s.%s with %d arguments", rel, pkg, fn, len(call.Args))
-		return
-	}
-	name := ""
-	switch a := call.Args[2].(type) {
-	case *ast.Ident:
-		name = a.Name
-	case *ast.SelectorExpr:
-		name = a.Sel.Name
-	}
-	if !multicastOptions[name] {
-		t.Errorf("%s sets socket option %q: internal/localscan may set only the multicast interface and TTL", rel, name)
 	}
 }
 
