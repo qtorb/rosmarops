@@ -20,6 +20,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/hostenv"
 	"github.com/qtorb/rosmarops/internal/index"
 	"github.com/qtorb/rosmarops/internal/knowledge"
+	"github.com/qtorb/rosmarops/internal/knownfolders"
 	"github.com/qtorb/rosmarops/internal/memory"
 	"github.com/qtorb/rosmarops/internal/platform"
 	"github.com/qtorb/rosmarops/internal/rules"
@@ -506,6 +507,13 @@ type V2Input struct {
 	ClaudeSettings *platform.ClaudeSettingsScan
 	Home           string
 
+	// Gemini is the Gemini CLI scan the graph was built from, and
+	// KnownFolders the person's home, Downloads and Desktop folders: what
+	// home_folder_trusted compares the agents' trusted folders with. Both
+	// optional.
+	Gemini       platform.GeminiScan
+	KnownFolders knownfolders.Folders
+
 	// Hermes is the Hermes Agent scan the graph was built from (BV-111): the
 	// overview reads each agent's terminal.backend from it. Optional.
 	Hermes platform.HermesScan
@@ -972,6 +980,9 @@ var MemoryUntracked = map[string]bool{
 	// wallet_reachable is re-derived each run from the wallet folders
 	// that exist; it is not in the memory schema's rule enum.
 	rules.RuleWalletReachable: true,
+	// home_folder_trusted is re-derived each run from the agents' lists of
+	// trusted folders; it is not in the memory schema's rule enum.
+	rules.RuleHomeFolderTrusted: true,
 	// mcp_shared_memory is re-derived each run from the MCP servers the
 	// agents load; it is not in the memory schema's rule enum.
 	rules.RuleMCPSharedMemory: true,

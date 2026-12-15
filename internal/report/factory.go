@@ -5,6 +5,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/graph"
 	"github.com/qtorb/rosmarops/internal/hostenv"
 	"github.com/qtorb/rosmarops/internal/index"
+	"github.com/qtorb/rosmarops/internal/knownfolders"
 	"github.com/qtorb/rosmarops/internal/memory"
 	"github.com/qtorb/rosmarops/internal/pipeline"
 	"github.com/qtorb/rosmarops/internal/rules"
@@ -16,7 +17,7 @@ func evaluate(in V2Input, g graph.Graph, fams map[string]string) rules.Result {
 		Graph: g, Base: in.Base, Bases: in.bases(), RepoRoots: in.RepoRoots, Families: fams,
 		Committed: committedOf(in.V1.Findings), Rotated: in.Rotated, Fixtures: in.Fixtures,
 		Dismissed: in.Dismissed, Accepted: in.Accepted,
-		ConfigFile: in.ConfigFile, Now: in.GeneratedAt, ClaudeSettings: in.ClaudeSettings, Home: in.Home,
+		ConfigFile: in.ConfigFile, Now: in.GeneratedAt, ClaudeSettings: in.ClaudeSettings, Home: in.Home, Gemini: in.Gemini, KnownFolders: in.KnownFolders,
 		Hermes: in.Hermes, Paperclip: in.Paperclip, Orchestrators: in.Orchestrators, Codex: in.Codex, Grok: in.Grok, Cline: in.Cline, Antigravity: in.Antigravity, ClaudeDesktop: in.ClaudeDesktop, OpenCode: in.OpenCode,
 		Declared: in.Declared, GrokBot: in.GrokBot, Cursor: in.Cursor, DeclaredAt: in.DeclaredAt,
 		WSL: in.Environment != nil && in.Environment.Kind == hostenv.KindWSL,
@@ -55,6 +56,9 @@ func factoryPass(in V2Input, fams map[string]string) *factoryResult {
 	// product default: the factory pass has none, so the browser finding
 	// never changes a factory score.
 	fin.OpenCode = nil
+	// The folders an agent trusts are what the person chose, not a product
+	// default: the factory pass has none.
+	fin.KnownFolders = knownfolders.Folders{}
 	f := pipeline.Factory(pipeline.Input{Declared: in.Declared, GrokBot: in.GrokBot})
 	fin.Declared, fin.GrokBot = f.Declared, f.GrokBot
 	return passOf(fin, *in.FactoryGraph, fams)

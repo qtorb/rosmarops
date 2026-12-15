@@ -360,6 +360,10 @@ func isASCIILetter(b byte) bool {
 	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
 }
 
+// ClientID is the id of the ai_client node of a product with its
+// configuration folder.
+func ClientID(product, configDir string) string { return clientID(product, configDir) }
+
 // clientID derives an ai_client id from its natural key:
 // type + product + canonical configuration folder.
 func clientID(product, configDir string) string {

@@ -1,7 +1,9 @@
 package graph
 
 import (
+	"path"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -232,28 +234,67 @@ func geminiCapID(client, kind, path, typ, scope string) string {
 }
 
 // GeminiTrusted reports whether a repo root is a trusted folder for Gemini CLI
-// (CTO-22 Gemini §2): trust is off (everything trusted), or trustedFolders.json
-// lists the folder TRUST_FOLDER or an ancestor TRUST_PARENT. A folder not
-// listed, or DO_NOT_TRUST, is untrusted.
+// (CTO-22 Gemini §2), as Gemini CLI's isPathTrusted decides it
+// (packages/core/src/utils/trust.ts): trust is off (everything trusted), or
+// the trustedFolders.json entry that decides the folder trusts it. The
+// deciding entry is the longest one whose effective folder holds the root:
+// the entry's own path for TRUST_FOLDER and DO_NOT_TRUST, its parent for
+// TRUST_PARENT. TRUST_FOLDER and TRUST_PARENT trust the folder and every
+// folder inside it; DO_NOT_TRUST does not. No entry means untrusted.
 func GeminiTrusted(scan platform.GeminiScan, root string) bool {
 	if !scan.FolderTrustEnabled {
 		return true
 	}
-	rc := canonicalPath(root)
-	for p, v := range scan.TrustedFolders {
-		pc := canonicalPath(p)
-		switch v {
-		case "TRUST_FOLDER":
-			if pc == rc {
-				return true
-			}
-		case "TRUST_PARENT":
-			if pc == rc || within(pc, rc) {
-				return true
-			}
+	_, level := GeminiTrustEntry(scan, root)
+	return level == geminiTrustFolder || level == geminiTrustParent
+}
+
+// Gemini CLI's trust levels (trust.ts TrustLevel).
+const (
+	geminiTrustFolder = "TRUST_FOLDER"
+	geminiTrustParent = "TRUST_PARENT"
+)
+
+// GeminiTrustEntry is the trustedFolders.json entry that decides a folder, as
+// isPathTrusted picks it: among the entries whose effective folder is the
+// folder or holds it, the one with the longest path as written. It returns
+// that entry's effective folder and its level; empty when no entry applies.
+// Paths are compared in canonical form (canonicalPath). Gemini CLI also
+// resolves links on both sides; at rest the paths are taken as written.
+func GeminiTrustEntry(scan platform.GeminiScan, folder string) (effective, level string) {
+	fc := canonicalPath(folder)
+	keys := make([]string, 0, len(scan.TrustedFolders))
+	for p := range scan.TrustedFolders {
+		keys = append(keys, p)
+	}
+	sort.Strings(keys)
+	best := -1
+	for _, p := range keys {
+		v := scan.TrustedFolders[p]
+		eff := GeminiEffectiveFolder(p, v)
+		if within(eff, fc) && len(p) > best {
+			best, effective, level = len(p), eff, v
 		}
 	}
-	return false
+	return effective, level
+}
+
+// GeminiEffectiveFolder is the folder a trustedFolders.json entry speaks
+// for: the entry's parent for TRUST_PARENT, the entry itself otherwise
+// (trust.ts: path.dirname for TRUST_PARENT).
+func GeminiEffectiveFolder(p, level string) string {
+	c := strings.TrimSuffix(canonicalPath(p), "/")
+	if c == "" {
+		c = "/"
+	}
+	if level != geminiTrustParent {
+		return c
+	}
+	d := path.Dir(c)
+	if len(d) == 2 && d[1] == ':' { // "c:" is the drive root "c:/"
+		d += "/"
+	}
+	return d
 }
 
 // GeminiMCPServers converts the MCP servers of Gemini's in-force layers (the

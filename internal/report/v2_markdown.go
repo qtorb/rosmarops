@@ -115,6 +115,7 @@ var staticKeys = []string{
 	"findings.when.own_config_writable", "findings.when.own_instructions_writable",
 	"findings.when.n8n_mcp_bridge", "findings.when.n8n_key_with_data",
 	"findings.when.wallet_reachable",
+	"findings.when.home_folder_trusted",
 	"findings.when.project_hook_runs_repo_script", "findings.when.package_known_malicious",
 	"findings.when.own_task_changed", "findings.when.config_key_case_conflict",
 	"findings.when.default",
@@ -257,7 +258,9 @@ func CatalogKeys() []string {
 	keys = append(keys, "finding.cred_read_and_send.title.multi", "finding.cred_read_and_send.what.multi",
 		"finding.cred_read_and_send.why.multi", "finding.cred_readable.title.multi", "finding.cred_readable.what.multi",
 		// A wallet folder several agents reach.
-		"finding.wallet_reachable.title.multi", "finding.wallet_reachable.what.multi", "finding.wallet_reachable.why.multi")
+		"finding.wallet_reachable.title.multi", "finding.wallet_reachable.what.multi", "finding.wallet_reachable.why.multi",
+		// A personal folder several agents trust.
+		"finding.home_folder_trusted.title.multi", "finding.home_folder_trusted.what.multi", "finding.home_folder_trusted.why.multi")
 	// BV-103: a config-writable finding whose resource is an executable paints
 	// its own title (both rules) and, for the foreign rule, its own "what".
 	keys = append(keys, "finding.foreign_agent_config_writable.title.executable",
@@ -377,21 +380,21 @@ func RenderV2Markdown(v V2, cat catalog.Catalog, loc *time.Location) string {
 	// 2. If you do only one thing today.
 	w("## %s\n\n", t("section.today", nil))
 	if f, ok := byID[v.Today.FindingID]; ok && f.Rule == rules.RulePackageKnownMalicious {
-		p := findingParams(f)
+		p := mdParams(cat, f)
 		w("**%s**\n\n%s\n\n%s\n\n", t("finding.package_known_malicious.title", p),
 			t("finding.package_known_malicious.why", p), t("finding.package_known_malicious.action", p))
 	} else if f, ok := byID[v.Today.FindingID]; ok && f.Rule == rules.RuleProjectHookRunsRepoScript {
-		p := findingParams(f) // BV-107: title/what/impact/fix, .large when red
+		p := mdParams(cat, f) // BV-107: title/what/impact/fix, .large when red
 		w("**%s**\n\n%s\n\n%s\n\n", t(projectHookKey(f, "title"), p),
 			t(projectHookKey(f, "what"), p), t(projectHookKey(f, "fix"), p))
 	} else if f, ok := byID[v.Today.FindingID]; ok && f.Rule == rules.RuleMCPExternalAction {
-		p := findingParams(f) // BV-117/BV-121/BV-124: title, what it means, action
+		p := mdParams(cat, f) // BV-117/BV-121/BV-124: title, what it means, action
 		w("**%s**\n\n%s\n\n%s\n\n", t(mcpTitleKey(f), p), mcpWhatItMeans(cat, f, p), mcpAction(cat, p))
 	} else if f, ok := byID[v.Today.FindingID]; ok && (f.Rule == rules.RuleN8NMCPBridge || f.Rule == rules.RuleN8NKeyWithData) {
-		p := findingParams(f) // BV-175: title, what, steps
+		p := mdParams(cat, f) // BV-175: title, what, steps
 		w("**%s**\n\n%s\n\n%s", t("finding."+f.Rule+".title", p), t("finding."+f.Rule+".what", p), n8nMarkdownSteps(t, f, p))
 	} else if f, ok := byID[v.Today.FindingID]; ok {
-		p := findingParams(f)
+		p := mdParams(cat, f)
 		w("**%s**\n\n%s\n\n", t(execVariant(f, "finding."+f.Rule+".title"), p), t(oneOf(cat, execVariant(f, "finding."+f.Rule+".what"), p), p))
 		for _, a := range f.Actions {
 			if a.ID != v.Today.ActionID {
@@ -437,7 +440,7 @@ func RenderV2Markdown(v V2, cat catalog.Catalog, loc *time.Location) string {
 			continue
 		}
 		done[r], f = true, r.rep
-		p := findingParams(f)
+		p := mdParams(cat, f)
 		members := []rules.Finding{f}
 		// A merged row (v3 §14.2): the .multi texts where they exist, and
 		// each agent's actions and assumptions under its name.
@@ -578,7 +581,7 @@ func RenderV2Markdown(v V2, cat catalog.Catalog, loc *time.Location) string {
 		}
 		w("#### %s\n\n", t("finding.part.unknown", p))
 		for _, m := range members {
-			mp := findingParams(m)
+			mp := mdParams(cat, m)
 			var own []string
 			for _, a := range m.Evidence.Assumptions {
 				if !sharedAssumption[a] {
@@ -884,6 +887,16 @@ func cut(s string, n int) string {
 		return s
 	}
 	return string(r[:n])
+}
+
+// mdParams are findingParams with what needs the page's language:
+// home_folder_trusted's {folder} label.
+func mdParams(cat catalog.Catalog, f rules.Finding) map[string]string {
+	p := findingParams(f)
+	if IsHomeFolderRule(f.Rule) {
+		p["folder"] = folderLabel(cat, f.Params.Scope)
+	}
+	return p
 }
 
 func findingParams(f rules.Finding) map[string]string {

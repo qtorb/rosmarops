@@ -882,10 +882,10 @@ func (c htmlCtx) renderMultiRow(f rules.Finding) {
 	for _, m := range ms {
 		if a, ok := rules.BestAction(m, c.v.Findings); ok {
 			c.renderFixBox(m, a, c.t("html.fix.title.agent", map[string]string{"agent": m.Params.Agent}), c.gain(m, true))
-		} else if IsWalletRule(m.Rule) {
+		} else if isFolderRowRule(m.Rule) {
 			// Its one step, for each agent (it names the agent
-			// whose settings block the folder).
-			c.w(`<p>%s</p>`, html.EscapeString(c.cat.Text(orchestratorFixKey(m), orchestratorParams(m))))
+			// whose settings block or trust the folder).
+			c.w(`<p>%s</p>`, html.EscapeString(c.cat.Text(orchestratorFixKey(m), sentenceParams(c.cat, m))))
 		}
 	}
 	var locs []string
@@ -1127,6 +1127,9 @@ func (c htmlCtx) params(f rules.Finding) map[string]string {
 	p["family"] = familyName(f)
 	p["projects"] = listNames(c.cat, c.projects(f))
 	p["date"] = declaredDay(&c.cat, f.Params.DeclaredOn) // BV-248
+	if IsHomeFolderRule(f.Rule) {
+		p["folder"] = folderLabel(c.cat, f.Params.Scope)
+	}
 	return p
 }
 
@@ -1305,7 +1308,7 @@ func (c htmlCtx) titleText(f rules.Finding) string {
 	if f.Rule == rules.RuleActsWithoutYou { // BV-251
 		return c.cat.Text("finding.acts_without_you.title", map[string]string{"agent": f.Params.Agent})
 	}
-	if IsSentenceRule(f.Rule) || IsWalletRule(f.Rule) { // BV-264, BV-268: one signed sentence
+	if IsSentenceRule(f.Rule) || isFolderRowRule(f.Rule) { // BV-264, BV-268: one signed sentence
 		return OrchestratorTitle(c.cat, f)
 	}
 	p := c.params(f)
@@ -1328,10 +1331,10 @@ func (c htmlCtx) rowTitle(f rules.Finding) string {
 	if r == nil || len(r.agents) < 2 {
 		return c.title(f)
 	}
-	if IsWalletRule(f.Rule) { // Its sentence in the plural, the agents joined
-		p := orchestratorParams(f)
+	if isFolderRowRule(f.Rule) { // Its sentence in the plural, the agents joined
+		p := sentenceParams(c.cat, f)
 		p["agent"] = listNames(c.cat, r.agents)
-		return html.EscapeString(c.cat.Text(walletMultiKey, p))
+		return html.EscapeString(c.cat.Text(multiKey(f.Rule), p))
 	}
 	p := c.params(f)
 	p["agent"] = listNames(c.cat, r.agents)
@@ -1397,7 +1400,7 @@ func (c htmlCtx) impactText(f rules.Finding) string {
 	if f.Rule == rules.RuleN8NMCPBridge || f.Rule == rules.RuleN8NKeyWithData { // BV-175
 		return c.cat.Text("finding."+f.Rule+".what", c.params(f))
 	}
-	if f.Rule == rules.RuleComputerUseAppAllowed || IsSentenceRule(f.Rule) || IsWalletRule(f.Rule) { // BV-193, BV-264: the one signed sentence is the title; no separate impact
+	if f.Rule == rules.RuleComputerUseAppAllowed || IsSentenceRule(f.Rule) || isFolderRowRule(f.Rule) { // BV-193, BV-264: the one signed sentence is the title; no separate impact
 		return ""
 	}
 	if f.Rule == rules.RuleActsWithoutYou { // BV-251: the detail line(s)
@@ -1574,7 +1577,8 @@ func HTMLKeys() []string {
 	keys = append(keys, "html.headline.orchestrator_vulnerable_version.npm_cache")
 	keys = append(keys, orchestratorFixKeys...)
 	keys = append(keys, subagentUserFolderKey) // BV-268
-	keys = append(keys, walletMultiKey)
+	keys = append(keys, walletMultiKey, homeFolderMultiKey)
+	keys = append(keys, FolderKeys...)
 	// BV-111: the isolated-backend action also has a «how» line in the HTML.
 	keys = append(keys, "html.action.hermes_isolated_backend.how")
 	for _, g := range glossTerms {

@@ -23,6 +23,7 @@ import (
 
 	"github.com/qtorb/rosmarops/internal/graph"
 	"github.com/qtorb/rosmarops/internal/knowledge"
+	"github.com/qtorb/rosmarops/internal/knownfolders"
 	"github.com/qtorb/rosmarops/internal/platform"
 )
 
@@ -57,7 +58,7 @@ var AllRules = []string{
 	RuleSubagentAllTools, RuleSubagentPermissiveMode, RuleSubagentHookCommand, RuleSubagentInlineMCP,
 	RuleMCPUnpinnedLaunch, RuleMCPProjectAutoApprove, RuleMCPArchivedReferenceServer,
 	RuleOpenBotUsageDataOn, RuleOpenBotBrowserLink, RuleOpenBotHostCommandsAllowed,
-	RuleWalletReachable, RuleMCPSharedMemory, RuleOpenCodeBrowserAvailable,
+	RuleWalletReachable, RuleMCPSharedMemory, RuleOpenCodeBrowserAvailable, RuleHomeFolderTrusted,
 }
 
 // AssumeCodeLauncherRule marks a way that rests on the code launcher table
@@ -359,6 +360,13 @@ type Input struct {
 	// each product's answers were given (RFC 3339). Optional.
 	Cursor     platform.CursorScan
 	DeclaredAt map[string]string
+
+	// Gemini is the Gemini CLI scan: home_folder_trusted reads its
+	// trustedFolders.json and whether folder trust is on. Optional.
+	Gemini platform.GeminiScan
+	// KnownFolders are the person's home, Downloads and Desktop folders, for
+	// home_folder_trusted. Optional: without a home folder the rule is off.
+	KnownFolders knownfolders.Folders
 
 	// WSL: this review runs inside WSL (hostenv, BV-252). The reads row of an
 	// agent that does not keep its reads out of /mnt carries
@@ -816,6 +824,7 @@ func evaluate(in Input, env map[[2]string]bool) Result {
 	res.Findings = append(res.Findings, mcpArchivedFindings(in, nodes)...)
 	// The same memory server, with the same store, in two agents or more.
 	res.Findings = append(res.Findings, sharedMemoryFindings(in, nodes)...)
+	res.Findings = append(res.Findings, homeFolderFindings(in)...)
 	// n8n over MCP (BV-175): one finding per (agent, n8n server). The server was
 	// marked by graph.CrossN8N; the first evidence node is the server, so the
 	// finding weighs 0 and sits outside the agent's band.

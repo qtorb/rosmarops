@@ -26,7 +26,7 @@ func credRows(v V2) map[string]*credRow {
 	groups := map[string][]rules.Finding{}
 	out := map[string]*credRow{}
 	for _, f := range v.Findings {
-		if f.Rule != rules.RuleCredReadAndSend && f.Rule != rules.RuleCredReadable && f.Rule != rules.RuleWalletReachable {
+		if f.Rule != rules.RuleCredReadAndSend && f.Rule != rules.RuleCredReadable && f.Rule != rules.RuleWalletReachable && f.Rule != rules.RuleHomeFolderTrusted {
 			out[f.ID] = &credRow{rep: f, ids: []string{f.ID}, agents: []string{f.Params.Agent}}
 			continue
 		}
@@ -40,6 +40,10 @@ func credRows(v V2) map[string]*credRow {
 		if f.Rule == rules.RuleWalletReachable {
 			// One rule, two colours: a row per colour.
 			k += "\x00" + f.Severity
+		}
+		if f.Rule == rules.RuleHomeFolderTrusted {
+			// No credential: a row per folder.
+			k += "\x00" + f.Params.Scope
 		}
 		groups[k] = append(groups[k], f)
 	}
