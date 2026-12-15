@@ -196,3 +196,26 @@ func mustJSON(t *testing.T, v any) []byte {
 	}
 	return b
 }
+
+// TestHomeNotRead: a method the last scan could not keep on the network
+// shows in the view and the list as not read, by its protocol's name.
+func TestHomeNotRead(t *testing.T) {
+	cat, _ := catalog.Load("en")
+	ns, ds, names := sampleHome()
+	ds.Inventory[0].NotRead = []string{"ssdp", "unknown"}
+	var sb strings.Builder
+	c := htmlCtx{v: V2{Home: NewHome(ns, ds, names)}, cat: cat, sb: &sb, local: time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)}
+	if m := c.buildHome(); strings.Join(m.NotRead, ",") != "SSDP" {
+		t.Errorf("view not read: %v", m.NotRead)
+	}
+	c.renderHomeList()
+	if want := c.t("home.not_read", map[string]string{"method": "SSDP"}); !strings.Contains(sb.String(), want) {
+		t.Errorf("the list lacks %q: %s", want, sb.String())
+	}
+	if strings.Contains(sb.String(), "mDNS") {
+		t.Error("mDNS ran: it must not show as not read")
+	}
+	if _, ok := c.homeTexts()["home.not_read"]; !ok {
+		t.Error("the view's script needs home.not_read")
+	}
+}

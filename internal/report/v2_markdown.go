@@ -149,7 +149,7 @@ var staticKeys = []string{
 	"network.scan.ask", "network.window.scan", "network.window.not_now", "network.scan.declined", "network.no_console", "network.unsupported",
 	"network.no_network", "network.public", "network.confirm.own", "network.confirm.organisation",
 	"network.confirm.declined", "network.maker_unknown", "network.scan.running", "network.scan.failed",
-	"network.result.count", "network.result.incomplete", "network.result.silent", "network.result.saved",
+	"network.result.count", "network.result.incomplete", "network.result.not_read", "network.result.silent", "network.result.saved",
 	"network.device.new", "network.device.router", "network.device.private_address",
 	"network.name.saved", "network.name.forgotten", "network.name.not_found", "network.name.invalid", "network.name.no_scan",
 }

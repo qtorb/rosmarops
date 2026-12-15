@@ -16,6 +16,7 @@ and answer its questions ([Scan your home network](scan-your-home-network.md)). 
 
 - **The house:** one floor. RosmarOps doesn't know which room each device is in, so the devices are grouped by type: the router first, then computers and phones, TVs and video, speakers, printers, home automation and other devices.
 - **Each device:** its name, the halo of its worst warning (amber to review, green fine) and «new» if it appeared since the scan before. Its name is the one you gave it, or else the one it announces, its model, its maker or its address.
+- **Methods not read:** if the last scan couldn't keep its mDNS or SSDP question on your network's connection (for example with a VPN that Windows would route it through), it didn't send it. The first level and the list then say «In the last scan we couldn't use mDNS» (or SSDP): devices that only answer to that one may be missing.
 - **Above the roof:** a cloud with a question mark and the sentence «Who each device talks to needs your home's DNS». Your computer can't see where a device connects, so the map draws no line out of the house. That needs your home's DNS (such as AdGuard Home or Pi-hole), which a later level of RosmarOps Home will read.
 
 ## Three levels

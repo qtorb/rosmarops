@@ -26,7 +26,12 @@ package trust_test
 //     a description) fall within one second, or the scan lasts over 120 s;
 //   - anything at all is sent when the person says no, or does not confirm
 //     the network as theirs;
-//   - anything is written outside ~/.rosmarops/home.
+//   - anything is written outside ~/.rosmarops/home;
+//   - a single packet leaves on w0, a second adapter of its own (like a
+//     company VPN) that holds the multicast route, or the scan's two
+//     sockets do not fix their outgoing interface. A control packet sent
+//     after the scan from a socket that fixes nothing must leave on w0,
+//     which proves the route would otherwise have taken the questions there.
 //
 // Each run also has its own mount namespace with its own /etc/resolv.conf, a
 // home one or a company one, so the organisation question is asked because
@@ -70,13 +75,34 @@ for i in $(seq 10 19); do ip addr add 10.77.0.$i/24 dev v1; done
 ip addr add 203.0.113.5/32 dev v1
 ip neigh replace 10.77.0.1 lladdr 02:00:00:00:00:01 dev v0 nud permanent
 ip route add default via 10.77.0.1 dev v0
+# A second adapter, like a company VPN: w0 has its own network and the
+# multicast route, so a question that let the routing table choose would
+# leave on w0. Without IPv6 it sends nothing of its own, and its packet
+# counter moves only if the scan's questions reach it.
+ip link add w0 type veth peer name w1
+for c in w0 w1; do
+  if [ -d /proc/sys/net/ipv6/conf/$c ]; then echo 1 > /proc/sys/net/ipv6/conf/$c/disable_ipv6; fi
+done
+ip link set w0 up
+ip link set w1 up
+ip addr add 10.88.0.2/24 dev w0
+ip route add 224.0.0.0/4 dev w0
+# Packets sent on w0, from this namespace's own /proc/net/dev (/sys shows
+# the host's namespace).
+w0tx() { sed 's/:/ /' /proc/net/dev | awk '$1=="w0"{print $11}'; }
 LOCALSCAN_SCOPE_RESPONDER=1 LOCALSCAN_SCOPE_DIR=$W "$W/responder" -test.run '^TestScopeResponder$' > "$W/responder.log" 2>&1 &
 n=0
 while [ ! -f "$W/ready" ]; do sleep 0.1; n=$((n+1)); [ $n -lt 100 ] || exit 3; done
+w0tx > "$W/w0_before"
 start=$(date +%s)
 HOME="$W/home" script -qec "strace -f -qq -yy -ttt -s 0 -e trace=network -o '$W/trace' '$W/rosmarops' network scan --lang en" /dev/null < "$W/answers" > "$W/out.txt" 2>&1 || true
 end=$(date +%s)
 echo $((end-start)) > "$W/seconds"
+w0tx > "$W/w0_after"
+# The control: one multicast packet from a socket that fixes nothing does
+# leave on w0, so a counter that did not move means the scan kept to v0.
+bash -c 'echo control > /dev/udp/239.255.255.250/1900' || true
+w0tx > "$W/w0_control"
 touch "$W/done"
 wait
 `
@@ -107,6 +133,9 @@ type scopeRun struct {
 	events  []scopeEvent
 	hits    []string
 	seconds int
+	// Packets sent on the second adapter w0: before the scan, after it,
+	// and after the control packet.
+	w0 [3]int
 }
 
 type scopeEvent struct {
@@ -147,6 +176,13 @@ func runScope(t *testing.T, bin, responder, answers, resolv string) scopeRun {
 	}
 	if b, err := os.ReadFile(filepath.Join(dir, "seconds")); err == nil {
 		r.seconds, _ = strconv.Atoi(strings.TrimSpace(string(b)))
+	}
+	for i, name := range []string{"w0_before", "w0_after", "w0_control"} {
+		b, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatalf("no %s: %v", name, err)
+		}
+		r.w0[i], _ = strconv.Atoi(strings.TrimSpace(string(b)))
 	}
 	f, err := os.Open(filepath.Join(dir, "trace"))
 	if err != nil {
@@ -245,6 +281,21 @@ func TestLocalscanScope(t *testing.T) {
 				sends = append(sends, e.at)
 			}
 		}
+		scoped := map[string]int{}
+		for _, e := range r.events {
+			if e.call != "setsockopt" {
+				continue
+			}
+			for _, opt := range []string{"IP_MULTICAST_IF", "IP_MULTICAST_TTL"} {
+				if strings.Contains(e.line, opt) {
+					scoped[opt]++
+				}
+			}
+		}
+		if scoped["IP_MULTICAST_IF"] != 2 || scoped["IP_MULTICAST_TTL"] != 2 {
+			t.Errorf("the two multicast sockets must fix their interface and TTL: %v", scoped)
+		}
+		otherAdapter(t, r)
 		if multicast != 2 {
 			t.Errorf("%d multicast sends, want one mDNS query and one SSDP search", multicast)
 		}
@@ -285,6 +336,7 @@ func TestLocalscanScope(t *testing.T) {
 
 	t.Run("an organisation's computer, the person has permission", func(t *testing.T) {
 		r := runScope(t, bin, responder, "y\ny\ny\n", companyResolv)
+		otherAdapter(t, r)
 		if !strings.Contains(r.out, "belongs to an organisation") || !strings.Contains(r.out, "Devices found: 12") {
 			t.Errorf("output:\n%s", r.out)
 		}
@@ -298,6 +350,7 @@ func TestLocalscanScope(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := runScope(t, bin, responder, c.answers, c.resolv)
+			otherAdapter(t, r)
 			for _, e := range r.events {
 				if strings.Contains(e.line, "AF_INET") && !strings.Contains(e.line, "AF_NETLINK") {
 					t.Errorf("network activity without a yes: %s", e.line)
@@ -314,6 +367,19 @@ func TestLocalscanScope(t *testing.T) {
 			}
 		})
 	}
+}
+
+// otherAdapter: nothing of the scan left on the second adapter w0, and the
+// control packet did, so the check could see one.
+func otherAdapter(t *testing.T, r scopeRun) {
+	t.Helper()
+	if r.w0[1] != r.w0[0] {
+		t.Errorf("%d packets left on the other adapter during the scan", r.w0[1]-r.w0[0])
+	}
+	if r.w0[2] <= r.w0[1] {
+		t.Errorf("the control packet did not leave on the other adapter (%v): the check could not see a leak", r.w0)
+	}
+	t.Logf("other adapter: %d packets during the scan, %d from the control", r.w0[1]-r.w0[0], r.w0[2]-r.w0[1])
 }
 
 // onlyHomeWritten: the scan writes only into ~/.rosmarops/home.

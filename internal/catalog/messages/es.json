@@ -1340,6 +1340,8 @@
   "home.list.title": "Tu casa",
   "home.aria": "Mapa de los aparatos de la red de tu casa. Elige un aparato.",
   "home.dns": "Para saber con quién habla cada aparato hace falta el DNS de tu casa.",
+  "network.result.not_read": "No pudimos usar {method} en esta red: no pudimos asegurar que su consulta saliera solo por la conexión de esta red, así que no la enviamos. Puede faltar algún aparato que solo responde a {method}.",
+  "home.not_read": "En el último escaneo no pudimos usar {method}: no pudimos asegurar que su consulta saliera solo por la conexión de tu red, así que no la enviamos. Puede faltar algún aparato que solo responde a {method}.",
   "home.note": "Este mapa muestra lo que encontró tu último escaneo de la red, el {date}, tal como se guardó en este ordenador. Abrir el informe no escanea la red.",
   "home.new": "nuevo",
   "home.more": "+{n} más",

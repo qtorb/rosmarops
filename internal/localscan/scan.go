@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/netip"
 	"sort"
@@ -47,7 +48,20 @@ type Inventory struct {
 	Finished time.Time
 	// Incomplete: the scan stopped at its time limit before it finished.
 	Incomplete bool
+	// NotRead lists the methods (MethodMDNS, MethodSSDP) that were not used
+	// on this network because their question could not be kept on it.
+	NotRead []string
 }
+
+// The methods that send a multicast question, as NotRead names them.
+const (
+	MethodMDNS = "mdns"
+	MethodSSDP = "ssdp"
+)
+
+// openMulticast opens the socket of one multicast question; tests replace it
+// to see what the scan does when the outgoing interface cannot be fixed.
+var openMulticast = listenMulticast
 
 // refreshNeighbours reads the neighbour table again after the answers, which
 // often adds the devices that answered. Reading it sends nothing.
@@ -79,17 +93,23 @@ func Scan(ctx context.Context, n Network, neighbours []Neighbour) (Inventory, er
 		seen.add(nb.Addr, nb.MAC, FromNeighbours)
 	}
 
-	local := &net.UDPAddr{IP: n.Address.AsSlice()}
-	mdnsConn, err := net.ListenUDP("udp4", local)
+	// A question whose outgoing interface cannot be fixed to this network is
+	// not asked at all: the method is skipped and the inventory says so,
+	// rather than letting the system pick another adapter for it.
+	mdnsConn, err := openMulticast(ctx, n.Address)
 	if err != nil {
-		return inv, fmt.Errorf("localscan: open the mDNS socket: %w", err)
+		slog.Warn("localscan: mDNS not used on this network", "err", err)
+		inv.NotRead = append(inv.NotRead, MethodMDNS)
+	} else {
+		defer mdnsConn.Close()
 	}
-	defer mdnsConn.Close()
-	ssdpConn, err := net.ListenUDP("udp4", local)
+	ssdpConn, err := openMulticast(ctx, n.Address)
 	if err != nil {
-		return inv, fmt.Errorf("localscan: open the SSDP socket: %w", err)
+		slog.Warn("localscan: SSDP not used on this network", "err", err)
+		inv.NotRead = append(inv.NotRead, MethodSSDP)
+	} else {
+		defer ssdpConn.Close()
 	}
-	defer ssdpConn.Close()
 
 	var idb [2]byte
 	_, _ = rand.Read(idb[:])
@@ -100,50 +120,61 @@ func Scan(ctx context.Context, n Network, neighbours []Neighbour) (Inventory, er
 	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
 		deadline = d
 	}
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		receive(mdnsConn, deadline, n, func(from netip.Addr, msg []byte) {
-			a, err := parseMDNS(msg)
-			if err != nil {
-				return
-			}
-			mu.Lock()
-			defer mu.Unlock()
-			d := seen.add(from, "", FromMDNS)
-			d.addNames(a.names...)
-			d.addServices(a.services...)
-			if d.Model == "" {
-				d.Model = clean(a.model)
-			}
-		})
-	}()
-	go func() {
-		defer wg.Done()
-		receive(ssdpConn, deadline, n, func(from netip.Addr, msg []byte) {
-			a, ok := parseSSDP(msg)
-			if !ok {
-				return
-			}
-			mu.Lock()
-			defer mu.Unlock()
-			d := seen.add(from, "", FromSSDP)
-			d.addServices(a.service)
-			if _, have := locations[from]; !have && a.location != "" {
-				if t, err := upnpTarget(n, a.location); err == nil && t.Addr() == from {
-					locations[from] = a.location
+	if mdnsConn != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			receive(mdnsConn, deadline, n, func(from netip.Addr, msg []byte) {
+				a, err := parseMDNS(msg)
+				if err != nil {
+					return
 				}
-			}
-		})
-	}()
+				mu.Lock()
+				defer mu.Unlock()
+				d := seen.add(from, "", FromMDNS)
+				d.addNames(a.names...)
+				d.addServices(a.services...)
+				if d.Model == "" {
+					d.Model = clean(a.model)
+				}
+			})
+		}()
+	}
+	if ssdpConn != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			receive(ssdpConn, deadline, n, func(from netip.Addr, msg []byte) {
+				a, ok := parseSSDP(msg)
+				if !ok {
+					return
+				}
+				mu.Lock()
+				defer mu.Unlock()
+				d := seen.add(from, "", FromSSDP)
+				d.addServices(a.service)
+				if _, have := locations[from]; !have && a.location != "" {
+					if t, err := upnpTarget(n, a.location); err == nil && t.Addr() == from {
+						locations[from] = a.location
+					}
+				}
+			})
+		}()
+	}
 
-	sendErr := send(ctx, p, mdnsConn, mdnsGroup, mdnsQuery(binary.BigEndian.Uint16(idb[:])))
-	if sendErr == nil {
+	var sendErr error
+	if mdnsConn != nil {
+		sendErr = send(ctx, p, mdnsConn, mdnsGroup, mdnsQuery(binary.BigEndian.Uint16(idb[:])))
+	}
+	if sendErr == nil && ssdpConn != nil {
 		sendErr = send(ctx, p, ssdpConn, ssdpGroup, ssdpSearch)
 	}
 	if sendErr != nil {
-		_ = mdnsConn.SetReadDeadline(time.Now())
-		_ = ssdpConn.SetReadDeadline(time.Now())
+		for _, c := range []*net.UDPConn{mdnsConn, ssdpConn} {
+			if c != nil {
+				_ = c.SetReadDeadline(time.Now())
+			}
+		}
 	}
 	wg.Wait()
 	if sendErr != nil && !errors.Is(sendErr, context.DeadlineExceeded) {
@@ -190,9 +221,9 @@ func Scan(ctx context.Context, n Network, neighbours []Neighbour) (Inventory, er
 	return inv, nil
 }
 
-// send waits its turn and sends one message to a multicast group. Multicast
-// leaves with the system's default time to live of 1, so it never crosses
-// a router.
+// send waits its turn and sends one message to a multicast group. The socket
+// was opened by listenMulticast, so the message leaves only on the scanned
+// network's interface and with a time to live of 1: it never crosses a router.
 func send(ctx context.Context, p *pacer, c *net.UDPConn, group string, msg []byte) error {
 	to, err := net.ResolveUDPAddr("udp4", group)
 	if err != nil {

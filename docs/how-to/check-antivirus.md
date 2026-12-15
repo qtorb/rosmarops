@@ -16,6 +16,7 @@ Before the release, a pull request that changes the scan or its window can be ch
    - Update the definitions: `"%ProgramFiles%\Windows Defender\MpCmdRun.exe" -SignatureUpdate`.
    - Scan the file: `"%ProgramFiles%\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File <path>\rosmarops.exe -DisableRemediation`. It must report no threat.
    - Run `rosmarops network scan` on a private home network and press «Scan my network». Defender must not block or quarantine it. Windows Defender Firewall may ask whether to allow it; that is expected, and the ADR says so.
+   - With a second network adapter active as well (a VPN, or a second network card on another network), run the scan again and watch the other adapter with Wireshark or `pktmon`: neither the mDNS query (224.0.0.251, UDP 5353) nor the SSDP search (239.255.255.250, UDP 1900) may leave on it.
 2. **At least two other antivirus products.** Each on its own Windows computer or virtual machine, with its definitions up to date: for example Bitdefender, Kaspersky, ESET or Avast. Scan the file and run the same network scan; neither may flag or block it.
 3. **Record the result** in the release's checklist: the products, their definition versions, the date and the SHA-256 of what was checked. A release whose files changed after the check is checked again.
 
