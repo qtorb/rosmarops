@@ -132,6 +132,13 @@ Set-Override $accT 'GetChildCount' { param($a) 0 }
 Set-Override $accT 'GetChild' { param($a, $i) $null }
 Set-Override $accT 'GetFocused' { param($a) $null }
 Set-Override $accT 'GetSelected' { param($a) $null }
+$form = New-Object System.Windows.Forms.Form
+$form.ClientSize = New-Object System.Drawing.Size(300, 200)
+$m = [Activator]::CreateInstance($canvasT)
+$m.Size = New-Object System.Drawing.Size(200, 100)
+$m.TabStop = $true
+$form.Controls.Add($m)
+$out = New-Object System.Collections.ArrayList
 $diag = New-Object System.Collections.ArrayList
 try {
   $fn = $canvasT.GetField('F_CreateAccessibilityInstance').GetValue($null)

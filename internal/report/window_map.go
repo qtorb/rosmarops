@@ -3,8 +3,9 @@ package report
 import (
 	"errors"
 	"fmt"
+	"html"
 	"path/filepath"
-	"slices"
+	"strings"
 
 	"github.com/qtorb/rosmarops/internal/catalog"
 	"github.com/qtorb/rosmarops/internal/graph"
@@ -23,17 +24,6 @@ import (
 // ErrMapUnavailable is a review whose map cannot be drawn: its graph is
 // missing, unreadable, or not the one the review was computed from.
 var ErrMapUnavailable = errors.New("the review's graph is missing or not the one it was computed from")
-
-// guardFixable are the codes of the fix recipes RosmarOps can apply when the
-// person presses «Fix it»: a finding whose main action is one of them is
-// fixable from the window.
-var guardFixable = []string{
-	rules.ActionAskEditRule,
-	rules.ActionAskReadRule,
-	rules.ActionBlockReadsOutside,
-	rules.ActionManualDefaultMode,
-	rules.ActionSandboxReadBoundary,
-}
 
 // LoadMapGraph gives a review read back with ReadV2 the graph its map is
 // drawn from: <dataDir>/graph.v2.json, read and validated with
@@ -127,6 +117,21 @@ type WindowMap struct {
 	Lit      map[string]mapLit        `json:"lit"`
 	Layout   *mapLayout               `json:"layout,omitempty"`
 	Text     map[string]string        `json:"text"`
+	// model is the map as computed, kept to place it again for another
+	// width (Relayout); never sent.
+	model *mapModel
+}
+
+// Relayout is the map placed for a window w points wide: the same
+// elements and lines, laid out again by the same code.
+func (m WindowMap) Relayout(w float64) WindowMap {
+	if m.model == nil {
+		m.Width = w
+		return m
+	}
+	y := m.model.layout(w, m.model.Drawn)
+	m.Width, m.Layout = w, &y
+	return m
 }
 
 // WindowHome is the home view's devices, by type, and whether a network
@@ -136,21 +141,21 @@ type WindowHome struct {
 	Types []mapGroup `json:"types"`
 }
 
-// WindowLine is a line as drawn, with its colour and whether a finding on
-// it can be fixed with «Fix it».
-type WindowLine struct {
-	mapDrawn
-	Fixable bool `json:"fixable"`
-}
+// WindowLine is a line as drawn: its colour, the model's lines it stands
+// for, whether a finding on it is fixed with «Fix it» (the blue dot) and
+// whether it is fine because the person fixed it with RosmarOps.
+type WindowLine = mapDrawn
 
-// WindowFinding is a finding on the map: its colour, its title and whether
-// it can be fixed with «Fix it».
+// WindowFinding is a finding on the map: its colour, its title, its two
+// ends, whether «Fix it» fixes it, and how to fix it by hand as plain text
+// (the report's own fix, without its markup).
 type WindowFinding struct {
 	Sev     string `json:"sev"`
 	Title   string `json:"title"`
 	From    string `json:"from"`
 	To      string `json:"to,omitempty"`
 	Fixable bool   `json:"fixable"`
+	How     string `json:"how,omitempty"`
 }
 
 // BuildWindowMap is the map of a review read back with ReadV2 and given its
@@ -170,14 +175,6 @@ func BuildWindowMap(v V2, cat catalog.Catalog, homeDir string, home *Home, w flo
 	if !ok {
 		return WindowMap{Unavailable: cat.Text("map.window.unavailable", nil), Width: w}
 	}
-	fixable := map[string]bool{}
-	for _, fs := range [][]rules.Finding{v.Findings, v.Dismissed} {
-		for _, f := range fs {
-			if a, ok := rules.BestAction(f, v.Findings); ok && slices.Contains(guardFixable, a.Code) {
-				fixable[f.ID] = true
-			}
-		}
-	}
 	out := WindowMap{
 		Available: true, Width: w, View: m.View,
 		Agents: m.Agents, Groups: m.Groups, Outside: m.Outside,
@@ -188,7 +185,7 @@ func BuildWindowMap(v V2, cat catalog.Catalog, homeDir string, home *Home, w flo
 		out.Home = &WindowHome{On: m.Home.On, Types: m.Home.Types}
 	}
 	add := func(id string, f mapFinding) {
-		out.Findings[id] = WindowFinding{Sev: f.Sev, Title: f.Title, From: f.From, To: f.To, Fixable: fixable[id]}
+		out.Findings[id] = WindowFinding{Sev: f.Sev, Title: f.Title, From: f.From, To: f.To, Fixable: f.Guard, How: plainText(f.Fix)}
 	}
 	for id, f := range m.Findings {
 		add(id, f)
@@ -198,20 +195,43 @@ func BuildWindowMap(v V2, cat catalog.Catalog, homeDir string, home *Home, w flo
 			add(id, f)
 		}
 	}
-	findingsOf := map[string][]string{}
-	for _, l := range m.Lines {
-		findingsOf[l.ID] = l.Findings
-	}
-	for _, d := range m.Drawn {
-		wl := WindowLine{mapDrawn: d}
-		for _, l := range d.Lines {
-			for _, f := range findingsOf[l] {
-				wl.Fixable = wl.Fixable || fixable[f]
+	out.Lines = append(out.Lines, m.Drawn...)
+	out.model = &m
+	return out.Relayout(w)
+}
+
+// plainText is an HTML fragment of the report as plain text: a line break
+// for each paragraph, item, heading or block, the tags dropped and the
+// entities read. Only for the report's own fragments, whose text comes
+// from the catalog and the configuration, escaped.
+func plainText(frag string) string {
+	var b strings.Builder
+	in := false
+	var tag strings.Builder
+	for _, r := range frag {
+		switch {
+		case r == '<':
+			in = true
+			tag.Reset()
+		case r == '>' && in:
+			in = false
+			name := strings.ToLower(strings.TrimLeft(strings.Fields(tag.String()+" ")[0], "/"))
+			switch name {
+			case "p", "li", "pre", "h3", "h4", "div", "br", "ol", "ul", "summary", "details":
+				b.WriteByte('\n')
 			}
+		case in:
+			tag.WriteRune(r)
+		default:
+			b.WriteRune(r)
 		}
-		out.Lines = append(out.Lines, wl)
 	}
-	y := m.layout(w, m.Drawn)
-	out.Layout = &y
-	return out
+	lines := strings.Split(html.UnescapeString(b.String()), "\n")
+	out := lines[:0]
+	for _, l := range lines {
+		if l = strings.TrimSpace(l); l != "" {
+			out = append(out, l)
+		}
+	}
+	return strings.Join(out, "\n")
 }

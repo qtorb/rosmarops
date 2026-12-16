@@ -1083,11 +1083,15 @@ func (c htmlCtx) guardFixes(f rules.Finding, a rules.Action) bool {
 	return err == nil && plan.Recipe == a.Code
 }
 
-// guardFixable reports whether `rosmarops fix` fixes finding f with one
-// click: its main action is a recipe Guard plans for it.
+// guardFixable reports whether `rosmarops fix` and «Fix it» fix finding f
+// with one click: Guard has a plan for it in this home folder, the same
+// test the findings window and the command use.
 func (c htmlCtx) guardFixable(f rules.Finding) bool {
-	a, ok := rules.BestAction(f, c.v.Findings)
-	return ok && c.guardFixes(f, a)
+	if c.home == "" {
+		return false
+	}
+	_, err := guard.PlanFor(f, c.home, os.Getenv)
+	return err == nil
 }
 
 // howOnlyActions are the actions with nothing to paste (BV-229 §2): their
