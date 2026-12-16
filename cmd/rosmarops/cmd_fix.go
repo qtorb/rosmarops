@@ -216,11 +216,38 @@ func newFixOffer(cat catalog.Catalog, v report.V2, home string) *fixOffer {
 	return o
 }
 
-// fixReply is the window's answer to a «fix» or «undo» line: the text to show
-// and whether Undo is offered next.
+// fixReply is the window's answer to a «fix» or «undo» line: the text to show,
+// whether Undo is offered next, and which outcome it was (State), so the map
+// window knows how to draw the line and where the focus goes: "done",
+// "undone", the refusal's text key without "guard." («fix.refused.managed»,
+// «undo.refused», …), or "" when nothing could be done for another reason.
 type fixReply struct {
-	Text string `json:"text"`
-	Undo bool   `json:"undo"`
+	Text  string `json:"text"`
+	Undo  bool   `json:"undo"`
+	State string `json:"state,omitempty"`
+}
+
+// refusalState is the reply state of a refusal: the key of its text without
+// "guard."; "" for any other error.
+func refusalState(err error) string {
+	for _, r := range []struct {
+		err   error
+		state string
+	}{
+		{guard.ErrChanged, "fix.refused.changed"},
+		{guard.ErrManaged, "fix.refused.managed"},
+		{guard.ErrOutsideHome, "fix.refused.outside_home"},
+		{guard.ErrLocked, "fix.refused.locked"},
+		{guard.ErrNoRecord, "undo.nothing"},
+		{guard.ErrLink, "fix.refused.link"},
+		{guard.ErrFormat, "fix.refused.format"},
+		{guard.ErrUndoChanged, "undo.refused"},
+	} {
+		if errors.Is(err, r.err) {
+			return r.state
+		}
+	}
+	return ""
 }
 
 // handle runs one «fix <id>» or «undo <id>» line from the window, after the
@@ -240,11 +267,14 @@ func (o *fixOffer) handle(line string) (fixReply, bool) {
 		slog.Info("guard: log pruning failed", "err", err)
 	}
 	if op == "undo" {
-		text, err := undoFix(o.cat, p, now)
-		if err != nil {
-			slog.Info("guard: undo failed", "finding", id, "err", err)
+		if err := guard.Undo(p, now); err != nil {
+			text, _ := guardRefusal(o.cat, p, err)
+			if text == "" {
+				slog.Info("guard: undo failed", "finding", id, "err", err)
+			}
+			return fixReply{Text: text, State: refusalState(err)}, true
 		}
-		return fixReply{Text: text}, true
+		return fixReply{Text: o.cat.Text("guard.fix.undone", nil), State: "undone"}, true
 	}
 	pp, err := guard.Prepare(p)
 	if err != nil {
@@ -252,14 +282,16 @@ func (o *fixOffer) handle(line string) (fixReply, bool) {
 		if text == "" {
 			slog.Info("guard: fix not applied", "finding", id, "err", err)
 		}
-		return fixReply{Text: text}, true
+		return fixReply{Text: text, State: refusalState(err)}, true
 	}
-	text, err := commitFix(o.cat, pp, now)
-	if err != nil {
-		slog.Info("guard: fix not applied", "finding", id, "err", err)
-		return fixReply{Text: text}, true
+	if err := pp.Commit(now); err != nil {
+		text, _ := guardRefusal(o.cat, p, err)
+		if text == "" {
+			slog.Info("guard: fix not applied", "finding", id, "err", err)
+		}
+		return fixReply{Text: text, State: refusalState(err)}, true
 	}
-	return fixReply{Text: text, Undo: guard.HasFix(p.Home, id, p.Path)}, true
+	return fixReply{Text: o.cat.Text("guard.fix.done", fixParams(o.cat, p)), Undo: guard.HasFix(p.Home, id, p.Path), State: "done"}, true
 }
 
 // confirm are the texts of the window's question before a fix of finding id;

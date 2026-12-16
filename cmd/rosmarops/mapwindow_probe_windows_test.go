@@ -57,7 +57,10 @@ class ROProbeMap : System.Windows.Forms.Control {
     $this.Acc = $a
     return $a
   }
-  [void] Poke([int] $i) { $this.AccessibilityNotifyClients([System.Windows.Forms.AccessibleEvents]::Focus, $i) }
+  [void] Poke([int] $i) {
+    $mi = [System.Windows.Forms.Control].GetMethod('AccessibilityNotifyClients', [System.Reflection.BindingFlags]'NonPublic,Instance', $null, [type[]]@([System.Windows.Forms.AccessibleEvents], [int]), $null)
+    [void]$mi.Invoke($this, @([System.Windows.Forms.AccessibleEvents]::Focus, $i))
+  }
 }
 '@
 Add-Type -ReferencedAssemblies Accessibility -TypeDefinition @'
