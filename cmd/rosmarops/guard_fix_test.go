@@ -36,7 +36,7 @@ func TestFixOfferHandle(t *testing.T) {
 
 	title, body, ok := o.confirm("f_1")
 	if !ok || title != "Fix this in Claude Code?" ||
-		body != "RosmarOps will change one setting in ~/.claude/settings.json so that Claude Code will ask you before every change it makes (manual mode). Nothing else in the file changes, and you can undo it from here." {
+		body != "RosmarOps will change one setting in "+filepath.Join("~", ".claude", "settings.json")+" so that Claude Code will ask you before every change it makes (manual mode). Nothing else in the file changes, and you can undo it from here." {
 		t.Fatalf("confirm = %q, %q, %v", title, body, ok)
 	}
 	if _, _, ok := o.confirm("f_2"); ok {
