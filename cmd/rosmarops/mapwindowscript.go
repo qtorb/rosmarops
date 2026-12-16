@@ -194,8 +194,8 @@ $allInst = [System.Reflection.BindingFlags]'Public,NonPublic,Instance'
 $OP = [System.Reflection.Emit.OpCodes]
 function Emit-Override($tb, [type]$base, [string]$name, [type[]]$params) {
   $bm = $base.GetMethod($name, $allInst, $null, $params, $null)
-  $ft = [System.Linq.Expressions.Expression]::GetFuncType([type[]](@([object]) + $params + @($bm.ReturnType)))
   if ($bm.ReturnType -eq [void]) { $ft = [System.Linq.Expressions.Expression]::GetActionType([type[]](@([object]) + $params)) }
+  else { $ft = [System.Linq.Expressions.Expression]::GetFuncType([type[]](@([object]) + $params + @($bm.ReturnType))) }
   $fld = $tb.DefineField('F_' + $name, $ft, [System.Reflection.FieldAttributes]'Public,Static')
   $vis = 'Public'
   if ($bm.IsFamily) { $vis = 'Family' } elseif ($bm.IsFamilyOrAssembly) { $vis = 'Family' }
