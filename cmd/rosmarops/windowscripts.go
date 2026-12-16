@@ -460,8 +460,27 @@ function Add-Row($card) {
   $rtb.Add_Enter({ try { $list.Focus() } catch { } })
   $row.Controls.Add($rtb)
 
+  # Guard: "Fix it" under the open detail, only on a finding with a fix recipe
+  # and only from "rosmarops findings"; then the result and "Undo".
+  $fixBtn = $null; $fixMsg = $null
+  if ($card.fix) {
+    $fixMsg = New-Object System.Windows.Forms.Label
+    $fixMsg.AutoSize = $true; $fixMsg.Font = $fDetail; $fixMsg.ForeColor = $cInk; $fixMsg.BackColor = $cWhite
+    $fixMsg.Visible = $false; $fixMsg.Anchor = $aTL
+    $row.Controls.Add($fixMsg)
+    $fixBtn = New-Object System.Windows.Forms.Button
+    $fixBtn.Text = $cfg.fix_button; $fixBtn.Font = $fChoice
+    $fixBtn.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
+    $fixBtn.FlatAppearance.BorderSize = 1; $fixBtn.FlatAppearance.BorderColor = $cChBdr
+    $fixBtn.BackColor = $cWhite; $fixBtn.ForeColor = $cInk; $fixBtn.AutoSize = $false
+    $fixBtn.Cursor = [System.Windows.Forms.Cursors]::Hand; $fixBtn.Visible = $false; $fixBtn.Anchor = $aTL
+    $fixBtn.Add_Click({ Fix-Click $this.Parent })
+    $row.Controls.Add($fixBtn)
+  }
+
   $state = @{ card = $card; open = $false; built = $false; row = $row; btnR = $btnR; btnA = $btnA; btnD = $btnD; title = $title;
-    subStatus = $subStatus; subAgent = $subAgent; icon = $icon; pill = $pill; rtb = $rtb; subtop = $rowSubTop; baseh = $baseH; dettop = $detTop }
+    subStatus = $subStatus; subAgent = $subAgent; icon = $icon; pill = $pill; rtb = $rtb; subtop = $rowSubTop; baseh = $baseH; dettop = $detTop;
+    fixBtn = $fixBtn; fixMsg = $fixMsg; fixMode = 'fix' }
   $row.Tag = $state
   $icon.Tag = $state
   Set-Choice $state
@@ -513,11 +532,101 @@ function Open-Detail($row) {
   $st.open = $true
   $st.icon.Invalidate()
   $row.Height = $y + $st.rtb.Height + (Px 12)
+  if ($st.fixBtn) { Place-Fix $row }
+}
+
+# Guard: lays out, under the detail, the result of the last fix or undo (if
+# any) and the "Fix it" or "Undo" button.
+function Place-Fix($row) {
+  $st = $row.Tag
+  $y = $st.rtb.Top + $st.rtb.Height + (Px 10)
+  if ($st.fixMsg.Text) {
+    $st.fixMsg.MaximumSize = New-Object System.Drawing.Size($st.rtb.Width, 0)
+    $st.fixMsg.BackColor = $row.BackColor
+    $st.fixMsg.Location = New-Object System.Drawing.Point($st.rtb.Left, $y)
+    $st.fixMsg.Visible = $true
+    $y = $st.fixMsg.Bottom + (Px 8)
+  } else { $st.fixMsg.Visible = $false }
+  $m = [System.Windows.Forms.TextRenderer]::MeasureText($st.fixBtn.Text, $fChoice)
+  $st.fixBtn.Size = New-Object System.Drawing.Size(($m.Width + (Px 28)), $chH)
+  $st.fixBtn.Location = New-Object System.Drawing.Point($st.rtb.Left, $y)
+  $st.fixBtn.Visible = $true
+  $row.Height = $st.fixBtn.Bottom + (Px 12)
+}
+
+# Guard: the question before a fix, with its own two buttons. True on "Fix it".
+function Confirm-Fix($card) {
+  $d = New-Object System.Windows.Forms.Form
+  $d.Text = 'RosmarOps'; $d.BackColor = $cWhite
+  $d.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedDialog
+  $d.MaximizeBox = $false; $d.MinimizeBox = $false; $d.ShowInTaskbar = $false; $d.TopMost = $true
+  $d.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::None
+  $d.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterParent
+  $w = Px 460
+  $t = New-Object System.Windows.Forms.Label
+  $t.AutoSize = $true; $t.MaximumSize = New-Object System.Drawing.Size($w, 0)
+  $t.Font = $fRow; $t.ForeColor = $cInk; $t.Text = $card.fix_title
+  $t.Location = New-Object System.Drawing.Point((Px 24), (Px 24))
+  $d.Controls.Add($t)
+  $b = New-Object System.Windows.Forms.Label
+  $b.AutoSize = $true; $b.MaximumSize = New-Object System.Drawing.Size($w, 0)
+  $b.Font = $fBody; $b.ForeColor = $cMuted; $b.Text = $card.fix_body
+  $b.Location = New-Object System.Drawing.Point((Px 24), ($t.Bottom + (Px 12)))
+  $d.Controls.Add($b)
+  $yes = New-Object System.Windows.Forms.Button
+  $yes.Text = $cfg.fix_yes; $yes.Font = $fBtnP; $yes.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
+  $yes.FlatAppearance.BorderSize = 0; $yes.BackColor = $cCobalt; $yes.ForeColor = $cWhite
+  $yes.DialogResult = [System.Windows.Forms.DialogResult]::Yes
+  $no = New-Object System.Windows.Forms.Button
+  $no.Text = $cfg.fix_no; $no.Font = $fBtnS; $no.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
+  $no.FlatAppearance.BorderSize = 1; $no.BackColor = $cWhite; $no.ForeColor = $cInk
+  $no.DialogResult = [System.Windows.Forms.DialogResult]::No
+  foreach ($x in @($yes, $no)) {
+    $m = [System.Windows.Forms.TextRenderer]::MeasureText($x.Text, $x.Font)
+    $x.Size = New-Object System.Drawing.Size(($m.Width + (Px 36)), (Px 40))
+    $d.Controls.Add($x)
+  }
+  $by = $b.Bottom + (Px 24)
+  $cw = $w + (Px 48)
+  $yes.Location = New-Object System.Drawing.Point(($cw - (Px 24) - $yes.Width), $by)
+  $no.Location = New-Object System.Drawing.Point(($yes.Left - (Px 12) - $no.Width), $by)
+  $d.ClientSize = New-Object System.Drawing.Size($cw, ($by + (Px 40) + (Px 24)))
+  $d.AcceptButton = $yes; $d.CancelButton = $no
+  $r = $d.ShowDialog($form)
+  $d.Dispose()
+  return ($r -eq [System.Windows.Forms.DialogResult]::Yes)
+}
+
+# Guard: sends "fix <id>" or "undo <id>" to RosmarOps and reads its answer, one
+# base64 JSON line: the text to show and whether "Undo" comes next.
+function Send-Fix($op, $id) {
+  [Console]::Out.WriteLine($op + ' ' + $id); [Console]::Out.Flush()
+  $line = [Console]::In.ReadLine()
+  if (-not $line) { return $null }
+  return ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($line.Trim())) | ConvertFrom-Json)
+}
+
+function Fix-Click($row) {
+  $st = $row.Tag
+  if ($st.fixMode -eq 'undo') {
+    $ans = Send-Fix 'undo' $st.card.id
+    if ($ans -eq $null) { return }
+    $st.fixMsg.Text = [string]$ans.text
+    $st.fixMode = 'fix'; $st.fixBtn.Text = $cfg.fix_button
+  } else {
+    if (-not (Confirm-Fix $st.card)) { return }
+    $ans = Send-Fix 'fix' $st.card.id
+    if ($ans -eq $null) { return }
+    $st.fixMsg.Text = [string]$ans.text
+    if ($ans.undo) { $st.fixMode = 'undo'; $st.fixBtn.Text = $cfg.undo }
+  }
+  Place-Fix $row
 }
 
 function Close-Detail($row) {
   $st = $row.Tag
   $st.rtb.Visible = $false
+  if ($st.fixBtn) { $st.fixBtn.Visible = $false; $st.fixMsg.Visible = $false }
   $st.open = $false
   $st.icon.Invalidate()
   $row.Height = $st.baseh

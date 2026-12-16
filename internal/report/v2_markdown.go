@@ -152,6 +152,13 @@ var staticKeys = []string{
 	"network.result.count", "network.result.incomplete", "network.result.not_read", "network.result.silent", "network.result.saved",
 	"network.device.new", "network.device.router", "network.device.private_address",
 	"network.name.saved", "network.name.forgotten", "network.name.not_found", "network.name.invalid", "network.name.no_scan",
+	// Guard: fix with one click (rosmarops fix, and the findings window).
+	"guard.fix.button", "guard.fix.confirm.title", "guard.fix.confirm.body", "guard.fix.confirm.yes", "guard.fix.confirm.no",
+	"guard.fix.done", "guard.fix.undo", "guard.fix.undone", "guard.fix.refused.changed", "guard.fix.refused.managed",
+	"guard.fix.refused.link", "guard.fix.refused.format", "guard.undo.refused", "guard.console.prompt", "guard.html.console",
+	"guard.cli.help", "guard.cli.no_recipe", "guard.undo.nothing", "guard.fix.refused.locked", "guard.fix.refused.outside_home",
+	"guard.recipe.ask_edit_rule", "guard.recipe.ask_read_rule", "guard.recipe.block_reads_outside",
+	"guard.recipe.manual_default_mode", "guard.recipe.sandbox_read_boundary_workspace",
 }
 
 // mcpExternalKeys are the catalog codes of mcp_external_action (BV-117/

@@ -19,7 +19,7 @@ It tells you, with evidence:
 - which agents can rewrite another agent's configuration or instructions;
 - which keys are saved in git.
 
-You get a visual report with a score per agent, the first thing to do with the exact setting to change, and a table of how each agent works: who decides what it does (nobody, another AI model, or you) and how far it reaches. It reads only and never changes anything.
+You get a visual report with a score per agent, the first thing to do with the exact setting to change, and a table of how each agent works: who decides what it does (nobody, another AI model, or you) and how far it reaches. It reads your configuration and never changes anything on its own: it only changes an agent setting when you press «Fix it», and you can undo it.
 
 How each agent behaves out of the box, version by version, is tracked in the [RosmarOps Observatory](https://rosmarops.com/observatory/). How findings and scores are worked out: [Methodology](https://rosmarops.com/methodology/).
 

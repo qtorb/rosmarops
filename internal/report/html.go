@@ -15,6 +15,7 @@ import (
 
 	"github.com/qtorb/rosmarops/internal/catalog"
 	"github.com/qtorb/rosmarops/internal/graph"
+	"github.com/qtorb/rosmarops/internal/guard"
 	"github.com/qtorb/rosmarops/internal/index"
 	"github.com/qtorb/rosmarops/internal/knowledge"
 	"github.com/qtorb/rosmarops/internal/memory"
@@ -1052,7 +1053,24 @@ func (c htmlCtx) renderFixBox(f rules.Finding, a rules.Action, title, gain strin
 	}
 	c.w(`<details class="manual"><summary><span class="chev" aria-hidden="true">›</span>%s</summary><ol><li>%s</li><li>%s<pre>%s</pre></li><li>%s</li></ol></details>`,
 		c.t("html.fix.manual", p), c.manualOpen(mp), c.t(add, p), html.EscapeString(untrusted.VisiblePaste(a.Value)), c.t("html.fix.manual.save", p))
+	c.renderGuardConsole(f, a)
 	c.w(`<div class="after">%s<span>%s</span></div></details>`, icon("green", "var(--grnfill)", 22), c.t(after, p))
+}
+
+// renderGuardConsole is, under the fix box of an action that `rosmarops fix`
+// applies with one click, the command to run (guard.html.console). The
+// report itself never changes anything: a click in a page on disk cannot run
+// the program without a local server or a URL handler, so it only shows the
+// command and points to RosmarOps's own window.
+func (c htmlCtx) renderGuardConsole(f rules.Finding, a rules.Action) {
+	if !guard.IsRecipe(a.Code) || c.home == "" {
+		return
+	}
+	plan, err := guard.PlanFor(f, c.home, os.Getenv)
+	if err != nil || plan.Recipe != a.Code {
+		return
+	}
+	c.w(`<p class="how">%s</p>`, c.t("guard.html.console", map[string]string{"id": f.ID}))
 }
 
 // howOnlyActions are the actions with nothing to paste (BV-229 §2): their
@@ -1729,3 +1747,7 @@ func WriteHTMLPages(v V2, runLang, home string, loc *time.Location, dir string) 
 
 // LangFileName is the fixed-name page of lang, report.<lang>.html.
 func LangFileName(lang string) string { return "report." + lang + ".html" }
+
+// ListNames joins names as the report does: ", " and html.list.and before
+// the last.
+func ListNames(cat catalog.Catalog, names []string) string { return listNames(cat, names) }

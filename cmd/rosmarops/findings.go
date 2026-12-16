@@ -62,6 +62,11 @@ func offerDismissAfterReport(lang, cfgPath, stPath string, onlyIfNew bool, now t
 	if !ok {
 		return
 	}
+	// «Fix it» only from `rosmarops findings`: never in the window a review
+	// opens by itself after a double click.
+	if !onlyIfNew {
+		defer offerFixInWindow(o.fix)()
+	}
 	choice, saved := dismissUIHook(o.cards, o.cat, o.windowMap)
 	if !saved {
 		return // «Not now» or closed: nothing changes
@@ -90,6 +95,7 @@ type dismissOffer struct {
 	cards     []report.FindingCard
 	v         report.V2
 	home      string
+	fix       *fixOffer // the findings with a fix recipe
 }
 
 // windowMapWidth is the width the findings window places its map for: the
@@ -151,7 +157,7 @@ func loadDismissOffer(lang, cfgPath string, onlyIfNew bool) (dismissOffer, bool)
 	if onlyIfNew && !anyNewCard(cards) {
 		return dismissOffer{}, false // after a review, only when something is new (BV-184 point 3)
 	}
-	return dismissOffer{cat: cat, cfg: cfg, reportDir: reportDir, cards: cards, v: v, home: home}, true
+	return dismissOffer{cat: cat, cfg: cfg, reportDir: reportDir, cards: cards, v: v, home: home, fix: newFixOffer(cat, v, home)}, true
 }
 
 // saveFindingChoice writes the lists after the person saved (BV-236 §5,

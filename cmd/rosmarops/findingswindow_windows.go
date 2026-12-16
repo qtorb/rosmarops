@@ -39,6 +39,11 @@ type dismissCard struct {
 	// apply».
 	Rotatable   bool   `json:"rotatable"`
 	WhenRotated string `json:"when_rotated"`
+	// Fix offers «Fix it» in the open detail (only from `rosmarops
+	// findings`), with the question the window asks before it.
+	Fix      bool   `json:"fix"`
+	FixTitle string `json:"fix_title"`
+	FixBody  string `json:"fix_body"`
 }
 
 // dismissWindowConfig is everything the window draws, all text from the
@@ -68,8 +73,13 @@ type dismissWindowConfig struct {
 	TallyNone   string `json:"tally_none"`
 	// BV-314: the keys changed, added to the tally only when a row offers
 	// «Ya la he cambiado».
-	TallyROne    string        `json:"tally_r_one"`
-	TallyROther  string        `json:"tally_r_other"`
+	TallyROne   string `json:"tally_r_one"`
+	TallyROther string `json:"tally_r_other"`
+	// Guard: «Fix it», the question's two buttons and «Undo».
+	FixButton    string        `json:"fix_button"`
+	FixYes       string        `json:"fix_yes"`
+	FixNo        string        `json:"fix_no"`
+	Undo         string        `json:"undo"`
 	No           string        `json:"no"`
 	Save         string        `json:"save"`
 	Cards        []dismissCard `json:"cards"`
@@ -94,6 +104,16 @@ func withMap(c dismissWindowConfig, mapOf func() report.WindowMap) dismissWindow
 
 // dismissEncProbe is the fixed probe string (a middle dot, an á and an ñ).
 const dismissEncProbe = "·áñ"
+
+// windowFix is the «Fix it» offer of the findings window being shown, or nil.
+var windowFix *fixOffer
+
+// offerFixInWindow makes the next findings window offer «Fix it» with o, and
+// returns the function that takes the offer back.
+func offerFixInWindow(o *fixOffer) func() {
+	windowFix = o
+	return func() { windowFix = nil }
+}
 
 // dismissWindowConfigFrom builds the window config from the finding cards and
 // the catalog. The per-card «open since» subtitle is resolved here (with the
@@ -125,6 +145,10 @@ func dismissWindowConfigFrom(cat catalog.Catalog, cards []report.FindingCard) di
 		TallyROne:    cat.Text("findings.tally.rotated.one", nil),
 		TallyROther:  cat.Text("findings.tally.rotated.other", nil),
 		No:           cat.Text("findings.no", nil),
+		FixButton:    cat.Text("guard.fix.button", nil),
+		FixYes:       cat.Text("guard.fix.confirm.yes", nil),
+		FixNo:        cat.Text("guard.fix.confirm.no", nil),
+		Undo:         cat.Text("guard.fix.undo", nil),
 		Save:         cat.Text("findings.save", nil),
 		Icon:         icon,
 		EncProbe:     dismissEncProbe,
@@ -134,12 +158,14 @@ func dismissWindowConfigFrom(cat catalog.Catalog, cards []report.FindingCard) di
 		if !c.New && c.Since != "" {
 			sub = cat.Text("findings.sub.since", map[string]string{"date": c.Since})
 		}
-		out.Cards = append(out.Cards, dismissCard{
+		card := dismissCard{
 			ID: c.ID, Sev: c.Severity, Title: c.Title, What: c.WhatItMeans, When: c.WhenApplies,
 			New: c.New, Since: sub, Agent: c.Agent, Group: c.Group,
 			State:     cardState(c.Group),
 			Rotatable: c.CredID != "", WhenRotated: c.WhenRotated,
-		})
+		}
+		card.FixTitle, card.FixBody, card.Fix = windowFix.confirm(c.ID)
+		out.Cards = append(out.Cards, card)
 	}
 	return out
 }
@@ -167,8 +193,26 @@ func dismissWindowInput(c dismissWindowConfig) string {
 // possibly empty); or "cancel" (or a closed stream) for «Not now». It returns
 // the lists and whether saved.
 func driveDismissWindow(out io.Reader) (findingChoice, bool) {
+	return driveDismissWindowFix(out, nil, nil)
+}
+
+// driveDismissWindowFix is driveDismissWindow that also answers the window's
+// «fix <id>» and «undo <id>» lines, sent after the person confirmed in it,
+// with one base64 JSON line on reply.
+func driveDismissWindowFix(out io.Reader, fix *fixOffer, reply io.Writer) (findingChoice, bool) {
 	r := bufio.NewReader(out)
 	first, _ := r.ReadString('\n')
+	for fix != nil && reply != nil {
+		ans, ok := fix.handle(strings.TrimRight(first, "\r\n"))
+		if !ok {
+			break
+		}
+		b, _ := json.Marshal(ans)
+		if _, err := io.WriteString(reply, base64.StdEncoding.EncodeToString(b)+"\n"); err != nil {
+			return findingChoice{}, false
+		}
+		first, _ = r.ReadString('\n')
+	}
 	noteSelfTestShown(first, "findings", findingsSelfTestEnv)
 	if strings.TrimRight(first, "\r\n") != "save" {
 		return findingChoice{}, false
@@ -227,8 +271,9 @@ func showDismiss(cards []report.FindingCard, cat catalog.Catalog, mapOf func() r
 		saved bool
 	}
 	done := make(chan res, 1)
+	fix := windowFix
 	go func() {
-		ids, saved := driveDismissWindow(stdout)
+		ids, saved := driveDismissWindowFix(stdout, fix, stdin)
 		done <- res{ids, saved}
 	}()
 	var out res

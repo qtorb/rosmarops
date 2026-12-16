@@ -6,6 +6,7 @@ Amended: 2026-11-14
 Amended: 2026-11-18 (company mode)
 Amended: 2026-11-19 (the default reports folder on Linux)
 Amended: 2026-12-14 (the data folder of the home part)
+Amended: 2026-12-16 (the Guard folder and the settings file a fix names, [ADR 0070](0070-fix-with-one-click.md))
 
 ## Context
 
