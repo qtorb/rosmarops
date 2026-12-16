@@ -9,17 +9,20 @@ package trust_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/qtorb/rosmarops/internal/catalog"
 	"github.com/qtorb/rosmarops/internal/report"
+	"github.com/qtorb/rosmarops/internal/state"
 )
 
 func TestNoWritesOutOfScope(t *testing.T) {
@@ -191,4 +194,53 @@ func runFindingsInPTY(t *testing.T, s *sandbox, input string) string {
 	case <-time.After(10 * time.Second):
 	}
 	return buf.String()
+}
+
+// The map window remembers that the person closed «How to read the map»: the
+// only write it adds is ui.map_intro_seen in ~/.rosmarops/state.json, and
+// nothing else in that file changes.
+func TestMapIntroWritesOnlyItsField(t *testing.T) {
+	s := newSandbox(t)
+	s.runAll(t, nil)
+	statePath := filepath.Join(s.home, ".rosmarops", "state.json")
+	raw0, err := os.ReadFile(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := snapshot(t, s.root)
+	if err := state.MarkMapIntroSeen(statePath); err != nil {
+		t.Fatal(err)
+	}
+	after := snapshot(t, s.root)
+	for _, change := range changedPaths(before, after) {
+		if _, path, _ := strings.Cut(change, ": "); path != statePath {
+			t.Errorf("the map intro wrote %s", change)
+		}
+	}
+	raw1, err := os.ReadFile(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m0, m1 map[string]any
+	if err := json.Unmarshal(raw0, &m0); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw1, &m1); err != nil {
+		t.Fatal(err)
+	}
+	if ui, _ := m1["ui"].(map[string]any); len(ui) != 1 || ui["map_intro_seen"] != true {
+		t.Errorf("ui = %v, want only map_intro_seen: true", m1["ui"])
+	}
+	delete(m1, "ui")
+	if !reflect.DeepEqual(m0, m1) {
+		t.Errorf("the map intro changed more of state.json than ui:\nbefore %s\nafter  %s", raw0, raw1)
+	}
+	// Already recorded: nothing is written again.
+	before = snapshot(t, s.root)
+	if err := state.MarkMapIntroSeen(statePath); err != nil {
+		t.Fatal(err)
+	}
+	if ch := changedPaths(before, snapshot(t, s.root)); len(ch) != 0 {
+		t.Errorf("recording it again wrote %v", ch)
+	}
 }

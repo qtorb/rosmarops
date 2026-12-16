@@ -125,6 +125,41 @@ jobs:
         with:
           go-version: "1.24.7"
           cache: false
+      # The map window is 1200 x 760 points, 1800 x 1140 pixels at 150 %: the
+      # runner's screen is made large enough to show it whole, so the
+      # screenshots grab what a person sees. Test setup only.
+      - name: Screen large enough for the map window at 150 %
+        shell: powershell
+        run: |
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class ROScreen {
+            [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Ansi)]
+            public struct DEVMODE {
+              [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+              public short dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra;
+              public int dmFields, dmPositionX, dmPositionY, dmDisplayOrientation, dmDisplayFixedOutput;
+              public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
+              [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+              public short dmLogPixels;
+              public int dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency;
+              public int dmICMMethod, dmICMIntent, dmMediaType, dmDitherType, dmReserved1, dmReserved2, dmPanningWidth, dmPanningHeight;
+            }
+            [DllImport("user32.dll")] static extern bool EnumDisplaySettings(string dev, int mode, ref DEVMODE dm);
+            [DllImport("user32.dll")] static extern int ChangeDisplaySettings(ref DEVMODE dm, int flags);
+            public static string Set(int w, int h) {
+              DEVMODE dm = new DEVMODE(); dm.dmSize = (short)Marshal.SizeOf(typeof(DEVMODE));
+              if (!EnumDisplaySettings(null, -1, ref dm)) return "enum failed";
+              string before = dm.dmPelsWidth + "x" + dm.dmPelsHeight;
+              dm.dmPelsWidth = w; dm.dmPelsHeight = h; dm.dmFields = 0x80000 | 0x100000;
+              return before + " -> " + ChangeDisplaySettings(ref dm, 1);
+            }
+          }
+          '@
+          [ROScreen]::Set(2560, 1600)
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
       - name: Findings window self-test
         env:
           ROSMAROPS_FINDINGS_WINDOW_SELFTEST_RUN: "1"

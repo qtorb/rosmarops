@@ -294,9 +294,10 @@ func (o *fixOffer) handle(line string) (fixReply, bool) {
 	return fixReply{Text: o.cat.Text("guard.fix.done", fixParams(o.cat, p)), Undo: guard.HasFix(p.Home, id, p.Path), State: "done"}, true
 }
 
-// confirm are the texts of the window's question before a fix of finding id;
-// ok is false when the finding has no fix.
-func (o *fixOffer) confirm(id string) (title, body string, ok bool) {
+// confirm is what the window says before a fix of finding id, which file
+// changes and what, and that file as the text names it; ok is false when
+// the finding has no fix.
+func (o *fixOffer) confirm(id string) (body, file string, ok bool) {
 	if o == nil {
 		return "", "", false
 	}
@@ -305,5 +306,5 @@ func (o *fixOffer) confirm(id string) (title, body string, ok bool) {
 		return "", "", false
 	}
 	params := fixParams(o.cat, p)
-	return o.cat.Text("guard.fix.confirm.title", params), o.cat.Text("guard.fix.confirm.body", params), true
+	return o.cat.Text("guard.fix.confirm.body", params), params["file"], true
 }

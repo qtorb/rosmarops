@@ -226,3 +226,43 @@ func listDir(t *testing.T, dir string) []string {
 	}
 	return out
 }
+
+// Each drawn line carries the findings of the lines it stands for, and a
+// line with none of its own says what it means, so the window's panel can
+// list them without the page's model.
+func TestWindowMapLineFindings(t *testing.T) {
+	dir, _ := savedReview(t)
+	back, err := report.ReadV2(dir, nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := back.LoadMapGraph(dir); err != nil {
+		t.Fatal(err)
+	}
+	cat, _ := catalog.Load("en")
+	wm := report.BuildWindowMap(back, cat, "/h", nil, 704)
+	seen := map[string]bool{}
+	for _, l := range wm.Lines {
+		fs, ok := wm.LineFindings[l.ID]
+		if !ok {
+			t.Errorf("line %s has no findings entry", l.ID)
+		}
+		for _, id := range fs {
+			f, ok := wm.Findings[id]
+			if !ok {
+				t.Errorf("line %s: finding %s not on the map", l.ID, id)
+				continue
+			}
+			if wm.Vis[f.From] != l.From || wm.Vis[f.To] != l.To {
+				t.Errorf("line %s (%s→%s): finding %s is %s→%s", l.ID, l.From, l.To, id, f.From, f.To)
+			}
+			seen[id] = true
+		}
+		if len(fs) == 0 && wm.LineText[l.ID] == "" {
+			t.Errorf("line %s has neither a finding nor a text", l.ID)
+		}
+	}
+	if len(seen) == 0 {
+		t.Error("no finding on any line: the test no longer tests it")
+	}
+}

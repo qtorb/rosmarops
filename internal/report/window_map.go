@@ -117,6 +117,10 @@ type WindowMap struct {
 	Lit      map[string]mapLit        `json:"lit"`
 	Layout   *mapLayout               `json:"layout,omitempty"`
 	Text     map[string]string        `json:"text"`
+	// LineFindings are, for each drawn line, the findings on the lines it
+	// stands for, and LineText what a drawn line with no finding means.
+	LineFindings map[string][]string `json:"line_findings"`
+	LineText     map[string]string   `json:"line_text"`
 	// model is the map as computed, kept to place it again for another
 	// width (Relayout); never sent.
 	model *mapModel
@@ -196,6 +200,22 @@ func BuildWindowMap(v V2, cat catalog.Catalog, homeDir string, home *Home, w flo
 		}
 	}
 	out.Lines = append(out.Lines, m.Drawn...)
+	out.LineFindings, out.LineText = map[string][]string{}, map[string]string{}
+	byID := make(map[string]mapLine, len(m.Lines))
+	for _, l := range m.Lines {
+		byID[l.ID] = l
+	}
+	for _, d := range m.Drawn {
+		fs := []string{}
+		for _, id := range d.Lines {
+			l := byID[id]
+			fs = append(fs, l.Findings...)
+			if out.LineText[d.ID] == "" && l.Text != "" {
+				out.LineText[d.ID] = l.Text
+			}
+		}
+		out.LineFindings[d.ID] = fs
+	}
 	out.model = &m
 	return out.Relayout(w)
 }

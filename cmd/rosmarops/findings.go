@@ -67,6 +67,9 @@ func offerDismissAfterReport(lang, cfgPath, stPath string, onlyIfNew bool, now t
 	if !onlyIfNew {
 		defer offerFixInWindow(o.fix)()
 	}
+	// The map window shows «How to read the map» the first time it opens,
+	// and records here that it was seen.
+	defer offerIntroInWindow(stPath)()
 	choice, saved := dismissUIHook(o.cards, o.cat, o.windowMap)
 	if !saved {
 		return // «Not now» or closed: nothing changes
@@ -98,9 +101,11 @@ type dismissOffer struct {
 	fix       *fixOffer // the findings with a fix recipe
 }
 
-// windowMapWidth is the width the findings window places its map for: the
-// width of its list today.
-const windowMapWidth = 704
+// windowMapWidth is the width the findings window first places its map for:
+// the map's room in a window of 1200 points with its panel of 360. The
+// window asks for it again for its real width when it opens and whenever
+// the person resizes it.
+const windowMapWidth = 790
 
 // windowMap is the last review's map for the window (report.BuildWindowMap):
 // drawn from the review's own graph, read back from the reports' data folder

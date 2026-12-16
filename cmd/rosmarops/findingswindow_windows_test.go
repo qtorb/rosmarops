@@ -435,9 +435,9 @@ func TestDismissWindowCarriesTheMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := withMap(dismissWindowConfigFrom(cat, sampleDismissCards(cat)), func() report.WindowMap {
+	cfg, _ := withMap(dismissWindowConfigFrom(cat, sampleDismissCards(cat)), func() report.WindowMap {
 		return report.WindowMap{Unavailable: "x", Width: windowMapWidth}
-	})
+	}, true)
 	raw, err := base64.StdEncoding.DecodeString(dismissWindowInput(cfg))
 	if err != nil {
 		t.Fatal(err)
@@ -451,7 +451,7 @@ func TestDismissWindowCarriesTheMap(t *testing.T) {
 	if back.Map == nil || back.Map.Unavailable != "x" || back.Map.Width != windowMapWidth {
 		t.Errorf("map: %+v", back.Map)
 	}
-	if c := withMap(dismissWindowConfigFrom(cat, nil), nil); c.Map != nil {
+	if c, _ := withMap(dismissWindowConfigFrom(cat, nil), nil, true); c.Map != nil {
 		t.Error("a map with none asked for")
 	}
 }

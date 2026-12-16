@@ -42,3 +42,6 @@ func showDismiss(cards []report.FindingCard, cat catalog.Catalog, _ func() repor
 // offerFixInWindow does nothing here: «Fix it» on macOS and Linux is
 // `rosmarops fix <id>` in the console.
 func offerFixInWindow(*fixOffer) func() { return func() {} }
+
+// offerIntroInWindow does nothing here: there is no map window.
+func offerIntroInWindow(string) func() { return func() {} }

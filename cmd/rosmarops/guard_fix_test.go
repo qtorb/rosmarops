@@ -34,10 +34,10 @@ func TestFixOfferHandle(t *testing.T) {
 	}
 	o := &fixOffer{cat: cat, plans: map[string]guard.Plan{"f_1": p}, now: time.Now}
 
-	title, body, ok := o.confirm("f_1")
-	if !ok || title != "Fix this in Claude Code?" ||
-		body != "RosmarOps will change one setting in "+filepath.Join("~", ".claude", "settings.json")+" so that Claude Code will ask you before every change it makes (manual mode). Nothing else in the file changes, and you can undo it from here." {
-		t.Fatalf("confirm = %q, %q, %v", title, body, ok)
+	body, file, ok := o.confirm("f_1")
+	if !ok || file != filepath.Join("~", ".claude", "settings.json") ||
+		body != "RosmarOps will change one setting in "+file+" so that Claude Code will ask you before every change it makes (manual mode). Nothing else in the file changes, and you can undo it from here." {
+		t.Fatalf("confirm = %q, %q, %v", body, file, ok)
 	}
 	if _, _, ok := o.confirm("f_2"); ok {
 		t.Fatal("a finding without a recipe offers a fix")

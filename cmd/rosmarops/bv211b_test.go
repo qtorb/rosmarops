@@ -66,6 +66,7 @@ func TestBV211bCommandLineSmall(t *testing.T) {
 func TestWindowScriptsKeepTheBootstrapInput(t *testing.T) {
 	scripts := map[string]string{
 		"dismissWindowScript": dismissWindowScript,
+		"mapWindowScript":     mapWindowScript,
 		"connectWindowScript": connectWindowScript,
 		"problemWindowScript": problemWindowScript,
 		"problemBoxScript":    problemBoxScript,
@@ -84,6 +85,7 @@ func TestWindowScriptsKeepTheBootstrapInput(t *testing.T) {
 func TestBV211bScriptsAsciiNoSentinel(t *testing.T) {
 	scripts := map[string]string{
 		"dismissWindowScript": dismissWindowScript,
+		"mapWindowScript":     mapWindowScript,
 		"connectWindowScript": connectWindowScript,
 		"problemWindowScript": problemWindowScript,
 		"problemBoxScript":    problemBoxScript,
