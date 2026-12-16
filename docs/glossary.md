@@ -156,7 +156,9 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 **Map layout.** Where every element, folder window and line of the map goes for one width, computed by the program, not the page. The report's page carries one for each of 13 widths and draws the closest one, scaled; RosmarOps's window gets one for its own width. See [the decision](decisions/0071-one-map-for-the-report-and-the-window.md).
 
-**Fixable.** On the map the window receives, a finding whose main action is one of the fix recipes, so «Fix it» can apply it; a line is fixable when a finding on it is. See [the decision](decisions/0071-one-map-for-the-report-and-the-window.md).
+**Fixable.** On the map the window receives, a finding whose main action is one of the fix recipes, so «Fix it» can apply it; a line is fixable when a finding on it is. The window marks a fixable line with a blue dot and counts them («{n} fixable»), only when it can fix them (`rosmarops findings`). The report marks it too and shows the command. See [the decision](decisions/0071-one-map-for-the-report-and-the-window.md).
+
+**Fixed (by you).** A finding the person fixed with «Fix it»: its line is drawn green and dotted and labelled «Fixed by you», in the window after the fix and in the report while the fix log shows it applied and not undone. Not the same as *Fixed (resolved)*, which a later review decides. See [how to fix a finding with one click](how-to/fix-a-finding-with-one-click.md).
 
 **Fix it (Guard).** The one case where RosmarOps changes an agent's settings: the person presses «Fix it» on a finding in the findings window, or answers `y` to `rosmarops fix <id>`, and RosmarOps changes the one setting the finding's fix recipe names. Never from a review, the hooks, the plugin or the HTML report. See [the decision](decisions/0070-fix-with-one-click.md) and [how to use it](how-to/fix-a-finding-with-one-click.md).
 

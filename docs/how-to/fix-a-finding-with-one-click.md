@@ -18,10 +18,17 @@ A finding can be fixed this way when its recommended fix is one of these, in you
 
 ## In the findings window (Windows)
 
-1. Run `rosmarops findings`, or answer the window after a review.
-2. Open a finding. If it can be fixed, it has a «Fix it» button.
-3. RosmarOps asks «Fix this in {agent}?» and says which file changes and what for. Press «Fix it» to go on, or «Cancel».
-4. It says «Done. {agent} uses the new setting the next time you open it.», and offers «Undo».
+The findings window is a map: each line goes from an agent to something it can reach, coloured by how urgent it is, and the panel on the right explains what you choose.
+
+1. Run `rosmarops findings`. The window a review opens by itself shows the same map, but without «Fix it» and without blue dots; run `rosmarops findings` to fix.
+2. A line with a blue dot has a finding RosmarOps can fix («Blue dot: RosmarOps can fix it with one click»). The count at the top of the map says how many («{n} fixable»). The keyboard starts on the first of these lines; the arrows move between lines and elements, Enter chooses, Esc clears the choice.
+3. Choose the line or the finding. The panel shows «Now» and «After the fix», and says which file changes and what: «RosmarOps will change one setting in {file} so that {agent} will {change}. Nothing else in the file changes, and you can undo it from here.»
+4. Press «Fix it». The window asks nothing else: the panel already said what changes. It shows «Done. {agent} uses the new setting the next time you open it.», the line turns green and dotted («Green dotted: fixed»), the finding is marked «Fixed by you», and «Undo» is offered.
+5. «Lo asumo» and «Descartar» (and «Ya la he cambiado» for a key saved in git) are kept only when you press «Save»; «Fix it» and «Undo» act at once.
+
+The first time the window opens it shows «How to read the map» pointing at a real line; «Got it» closes it, and RosmarOps records in `state.json` (`ui.map_intro_seen`) that you saw it, so it does not open by itself again. The legend's «How to read the map» link opens it again. Only fixes made in that window show as «Fixed by you» there.
+
+The console still asks before a fix, as below.
 
 ## In the console
 
