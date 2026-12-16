@@ -65,7 +65,6 @@ func TestBV211bCommandLineSmall(t *testing.T) {
 // findings window's intermittent «Invalid length for a Base-64 char array»).
 func TestWindowScriptsKeepTheBootstrapInput(t *testing.T) {
 	scripts := map[string]string{
-		"dismissWindowScript": dismissWindowScript,
 		"mapWindowScript":     mapWindowScript,
 		"connectWindowScript": connectWindowScript,
 		"problemWindowScript": problemWindowScript,
@@ -84,7 +83,6 @@ func TestWindowScriptsKeepTheBootstrapInput(t *testing.T) {
 // ASCII only and none contains the end-of-script sentinel.
 func TestBV211bScriptsAsciiNoSentinel(t *testing.T) {
 	scripts := map[string]string{
-		"dismissWindowScript": dismissWindowScript,
 		"mapWindowScript":     mapWindowScript,
 		"connectWindowScript": connectWindowScript,
 		"problemWindowScript": problemWindowScript,

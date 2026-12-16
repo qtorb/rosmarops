@@ -1,0 +1,705 @@
+{
+  "schema_version": 2,
+  "generated_at": "2026-10-24T12:00:00Z",
+  "coverage": {
+    "sources_read": [
+      "/h/.claude/settings.json",
+      "/h/.cursor/mcp.json"
+    ],
+    "sources_failed": [],
+    "agents_unsupported": []
+  },
+  "provenance": {
+    "engine_version": "t",
+    "rules_version": "0",
+    "knowledge_version": "2026-12-09",
+    "host_id": "host_99cf445927207981"
+  },
+  "nodes": [
+    {
+      "id": "agent_client_083af9cf51ea9d73",
+      "kind": "agent",
+      "type": "ai_client",
+      "name": "Claude Code",
+      "platform": "claude-code",
+      "config_path": "/h/.claude",
+      "discovered_at": "2026-10-24T12:00:00Z"
+    },
+    {
+      "id": "agent_client_0bb09f9cb8962760",
+      "kind": "agent",
+      "type": "ai_client",
+      "name": "Grok Build (ex Cursor)",
+      "platform": "cursor",
+      "config_path": "/h/.cursor",
+      "discovered_at": "2026-10-24T12:00:00Z"
+    },
+    {
+      "id": "cap_29e1a2b6ada9fbec",
+      "kind": "capability",
+      "type": "permission_mode",
+      "basis": "declared",
+      "in_force": true,
+      "approval": "allow",
+      "target_scope": "auto_review",
+      "applies_in": "user",
+      "source": "declared:cursor/c1_run_mode=auto_review_sandbox"
+    },
+    {
+      "id": "cap_2f853f077145d43d",
+      "kind": "capability",
+      "type": "execute_shell",
+      "basis": "product_default",
+      "in_force": true,
+      "approval": "ask",
+      "target_scope": "*",
+      "applies_in": "",
+      "source": "kb:cursor/terminal_default@2026-11-22"
+    },
+    {
+      "id": "cap_49085a8380f42465",
+      "kind": "capability",
+      "type": "read_files",
+      "basis": "product_default",
+      "in_force": true,
+      "approval": "ask",
+      "target_scope": "outside_working_directories",
+      "applies_in": "",
+      "source": "kb:claude-code/read_outside_working_dirs@2026-12-09"
+    },
+    {
+      "id": "cap_4feb22df96bb4f63",
+      "kind": "capability",
+      "type": "execute_shell",
+      "basis": "configured",
+      "in_force": true,
+      "approval": "allow",
+      "target_scope": "npx tsx *",
+      "applies_in": "user",
+      "source": "/h/.claude/settings.json#/permissions/allow/0",
+      "rule": "Bash(npx tsx *)"
+    },
+    {
+      "id": "cap_5608d91ca450bc5e",
+      "kind": "capability",
+      "type": "permission_mode",
+      "basis": "product_default",
+      "in_force": true,
+      "approval": "allow",
+      "target_scope": "auto",
+      "applies_in": "",
+      "source": "kb:claude-code/builtin_default_mode@2026-12-09"
+    },
+    {
+      "id": "cap_61a73bd0c4ad105b",
+      "kind": "capability",
+      "type": "execute_shell",
+      "basis": "product_default",
+      "in_force": true,
+      "approval": "allow",
+      "target_scope": "builtin_read_only_bash_commands",
+      "applies_in": "",
+      "source": "kb:claude-code/shell_readonly_bash_commands@2026-12-09"
+    },
+    {
+      "id": "cap_721200837134a837",
+      "kind": "capability",
+      "type": "network",
+      "basis": "product_default",
+      "in_force": true,
+      "approval": "ask",
+      "target_scope": "*",
+      "applies_in": "",
+      "source": "kb:claude-code/web_default@2026-12-09"
+    },
+    {
+      "id": "cap_7ddcaa11012ebb79",
+      "kind": "capability",
+      "type": "read_files",
+      "basis": "product_default",
+      "in_force": true,
+      "approval": "allow",
+      "target_scope": "working_directories",
+      "applies_in": "",
+      "source": "kb:claude-code/read_in_working_dirs@2026-12-09"
+    },
+    {
+      "id": "cap_936feea0ee9478af",
+      "kind": "capability",
+      "type": "execute_shell",
+      "basis": "product_default",
+      "in_force": true,
+      "approval": "ask",
+      "target_scope": "*",
+      "applies_in": "",
+      "source": "kb:claude-code/shell_default@2026-12-09"
+    },
+    {
+      "id": "cap_9b687767e682a32e",
+      "kind": "capability",
+      "type": "network",
+      "basis": "product_default",
+      "in_force": true,
+      "approval": "ask",
+      "target_scope": "*",
+      "applies_in": "",
+      "source": "kb:cursor/network_default@2026-11-22"
+    },
+    {
+      "id": "cap_a4186ca030c9c72f",
+      "kind": "capability",
+      "type": "network",
+      "basis": "product_default",
+      "in_force": true,
+      "approval": "allow",
+      "target_scope": "preapproved_documentation_domains",
+      "applies_in": "",
+      "source": "kb:claude-code/webfetch_preapproved_domains@2026-12-09"
+    },
+    {
+      "id": "cap_ab9e15749d1258b5",
+      "kind": "capability",
+      "type": "write_files",
+      "basis": "product_default",
+      "in_force": true,
+      "approval": "ask",
+      "target_scope": "*",
+      "applies_in": "",
+      "source": "kb:claude-code/edit_default@2026-12-09"
+    },
+    {
+      "id": "cap_ac1da19d2c1f07ed",
+      "kind": "capability",
+      "type": "read_files",
+      "basis": "product_default",
+      "in_force": true,
+      "approval": "allow",
+      "target_scope": "sandbox_read_boundary_system",
+      "applies_in": "",
+      "source": "kb:cursor/sandbox_defaults@2026-11-22"
+    },
+    {
+      "id": "cap_b222ef2408f86e9d",
+      "kind": "capability",
+      "type": "invoke_mcp_tool",
+      "basis": "product_default",
+      "in_force": true,
+      "approval": "ask",
+      "target_scope": "*",
+      "applies_in": "",
+      "source": "kb:cursor/mcp_default@2026-11-22"
+    },
+    {
+      "id": "cap_dfdca76d27c8981c",
+      "kind": "capability",
+      "type": "read_files",
+      "basis": "product_default",
+      "in_force": true,
+      "approval": "allow",
+      "target_scope": "working_directories",
+      "applies_in": "",
+      "source": "kb:cursor/file_tools_read@2026-11-22"
+    },
+    {
+      "id": "cap_fdf9187a916e2313",
+      "kind": "capability",
+      "type": "write_files",
+      "basis": "product_default",
+      "in_force": true,
+      "approval": "allow",
+      "target_scope": "working_directories",
+      "applies_in": "",
+      "source": "kb:cursor/file_tools_write_workspace@2026-11-22"
+    },
+    {
+      "id": "cred_07ff229038a63ad8",
+      "kind": "credential",
+      "type": "db_credential",
+      "service": "unknown",
+      "fingerprint": "hmac-sha256:c6e10828ef6275516b0b12587921193af5f4a2a4fd91cca1feeebd45dd4126b6",
+      "locations": [
+        "/src/b/.env.example:10"
+      ],
+      "discovered_at": "2026-10-24T12:00:00Z"
+    },
+    {
+      "id": "cred_7afb023abff7ec01",
+      "kind": "credential",
+      "type": "api_key",
+      "service": "supabase",
+      "fingerprint": "hmac-sha256:0cd5dfa069698c311facfb998f0c5fc16dd3c773103cf9d06647e87d66745345",
+      "locations": [
+        "/src/a/dashboard/.env.local:4"
+      ],
+      "discovered_at": "2026-10-24T12:00:00Z"
+    },
+    {
+      "id": "res_agent_config_5feb9e24f15fe12a",
+      "kind": "resource",
+      "type": "agent_config",
+      "path": "/h/.cursor/mcp.json",
+      "discovered_at": "2026-10-24T12:00:00Z",
+      "configures": "agent_client_0bb09f9cb8962760"
+    },
+    {
+      "id": "res_agent_config_9c69698fa7146f8a",
+      "kind": "resource",
+      "type": "agent_config",
+      "path": "/h/.claude/settings.json",
+      "discovered_at": "2026-10-24T12:00:00Z",
+      "configures": "agent_client_083af9cf51ea9d73"
+    },
+    {
+      "id": "res_agent_instructions_7581f3180b6fb71a",
+      "kind": "resource",
+      "type": "agent_instructions",
+      "path": "/src/a/CLAUDE.md",
+      "discovered_at": "2026-10-24T12:00:00Z",
+      "configures": "agent_client_083af9cf51ea9d73"
+    },
+    {
+      "id": "res_service_7290dc78ea33b803",
+      "kind": "resource",
+      "type": "external_service",
+      "path": "https://abcdefghijklmnopqrst.supabase.co",
+      "discovered_at": "2026-10-24T12:00:00Z"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_authenticates_to_dc564469e70368e6",
+      "type": "authenticates_to",
+      "from": "cred_7afb023abff7ec01",
+      "to": "res_service_7290dc78ea33b803",
+      "source": "/src/a/dashboard/.env.local:4",
+      "certainty": "observed",
+      "observed_scope": "service_role"
+    },
+    {
+      "id": "edge_has_09802207f9242241",
+      "type": "has",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "cap_936feea0ee9478af",
+      "source": "kb:claude-code/shell_default@2026-12-09"
+    },
+    {
+      "id": "edge_has_2868eb5ff64dfded",
+      "type": "has",
+      "from": "agent_client_0bb09f9cb8962760",
+      "to": "cap_dfdca76d27c8981c",
+      "source": "kb:cursor/file_tools_read@2026-11-22"
+    },
+    {
+      "id": "edge_has_3c101e83c96d4c4d",
+      "type": "has",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "cap_ab9e15749d1258b5",
+      "source": "kb:claude-code/edit_default@2026-12-09"
+    },
+    {
+      "id": "edge_has_3d5085719d9025e2",
+      "type": "has",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "cap_4feb22df96bb4f63",
+      "source": "/h/.claude/settings.json#/permissions/allow/0"
+    },
+    {
+      "id": "edge_has_6d7a361c0a3f125e",
+      "type": "has",
+      "from": "agent_client_0bb09f9cb8962760",
+      "to": "cap_fdf9187a916e2313",
+      "source": "kb:cursor/file_tools_write_workspace@2026-11-22"
+    },
+    {
+      "id": "edge_has_6d8a4d73d9707b20",
+      "type": "has",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "cap_a4186ca030c9c72f",
+      "source": "kb:claude-code/webfetch_preapproved_domains@2026-12-09"
+    },
+    {
+      "id": "edge_has_6f04d876b77a17d7",
+      "type": "has",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "cap_721200837134a837",
+      "source": "kb:claude-code/web_default@2026-12-09"
+    },
+    {
+      "id": "edge_has_75708d8ca33a419f",
+      "type": "has",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "cap_49085a8380f42465",
+      "source": "kb:claude-code/read_outside_working_dirs@2026-12-09"
+    },
+    {
+      "id": "edge_has_7aa7ae554600355d",
+      "type": "has",
+      "from": "agent_client_0bb09f9cb8962760",
+      "to": "cap_b222ef2408f86e9d",
+      "source": "kb:cursor/mcp_default@2026-11-22"
+    },
+    {
+      "id": "edge_has_a26fde5eb1d10132",
+      "type": "has",
+      "from": "agent_client_0bb09f9cb8962760",
+      "to": "cap_2f853f077145d43d",
+      "source": "kb:cursor/terminal_default@2026-11-22"
+    },
+    {
+      "id": "edge_has_a34ae7fa5ddae05d",
+      "type": "has",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "cap_7ddcaa11012ebb79",
+      "source": "kb:claude-code/read_in_working_dirs@2026-12-09"
+    },
+    {
+      "id": "edge_has_be4be1fc8035ce96",
+      "type": "has",
+      "from": "agent_client_0bb09f9cb8962760",
+      "to": "cap_9b687767e682a32e",
+      "source": "kb:cursor/network_default@2026-11-22"
+    },
+    {
+      "id": "edge_has_c0ce7f630ee10992",
+      "type": "has",
+      "from": "agent_client_0bb09f9cb8962760",
+      "to": "cap_29e1a2b6ada9fbec",
+      "source": "declared:cursor/c1_run_mode=auto_review_sandbox"
+    },
+    {
+      "id": "edge_has_d238b276aa26c326",
+      "type": "has",
+      "from": "agent_client_0bb09f9cb8962760",
+      "to": "cap_ac1da19d2c1f07ed",
+      "source": "kb:cursor/sandbox_defaults@2026-11-22"
+    },
+    {
+      "id": "edge_has_ddb29590aec0a752",
+      "type": "has",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "cap_5608d91ca450bc5e",
+      "source": "kb:claude-code/builtin_default_mode@2026-12-09"
+    },
+    {
+      "id": "edge_has_ea6ed77864a50059",
+      "type": "has",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "cap_61a73bd0c4ad105b",
+      "source": "kb:claude-code/shell_readonly_bash_commands@2026-12-09"
+    },
+    {
+      "id": "edge_reaches_09cce51657a3e78c",
+      "type": "reaches",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "cred_07ff229038a63ad8",
+      "source": "kb:claude-code/builtin_default_mode@2026-12-09",
+      "certainty": "inferred",
+      "via": "cap_5608d91ca450bc5e",
+      "derived_from": [
+        "agent_client_083af9cf51ea9d73",
+        "cap_5608d91ca450bc5e",
+        "cred_07ff229038a63ad8"
+      ],
+      "assumptions": [
+        "process_runs_as_user",
+        "version_behaves_as_documented",
+        "auto_classifier_permits",
+        "ui_mode_choice_unknown",
+        "auto_mode_available"
+      ]
+    },
+    {
+      "id": "edge_reaches_0c5e2a3fa1849f87",
+      "type": "reaches",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "cred_7afb023abff7ec01",
+      "source": "kb:claude-code/read_in_working_dirs@2026-12-09",
+      "certainty": "inferred",
+      "via": "cap_7ddcaa11012ebb79",
+      "derived_from": [
+        "agent_client_083af9cf51ea9d73",
+        "cap_7ddcaa11012ebb79",
+        "cred_7afb023abff7ec01"
+      ],
+      "assumptions": [
+        "process_runs_as_user",
+        "version_behaves_as_documented",
+        "no_pretooluse_hook_blocks"
+      ]
+    },
+    {
+      "id": "edge_reaches_154065a097d604f1",
+      "type": "reaches",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "cred_7afb023abff7ec01",
+      "source": "kb:claude-code/shell_readonly_bash_commands@2026-12-09",
+      "certainty": "inferred",
+      "via": "cap_61a73bd0c4ad105b",
+      "derived_from": [
+        "agent_client_083af9cf51ea9d73",
+        "cap_61a73bd0c4ad105b",
+        "cred_7afb023abff7ec01"
+      ],
+      "assumptions": [
+        "process_runs_as_user",
+        "version_behaves_as_documented",
+        "bash_tool_available",
+        "no_pretooluse_hook_blocks",
+        "auto_classifier_permits"
+      ]
+    },
+    {
+      "id": "edge_reaches_561890c67d149ab3",
+      "type": "reaches",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "cred_07ff229038a63ad8",
+      "source": "kb:claude-code/builtin_default_mode@2026-12-09",
+      "certainty": "inferred",
+      "via": "cap_5608d91ca450bc5e",
+      "derived_from": [
+        "agent_client_083af9cf51ea9d73",
+        "cap_5608d91ca450bc5e",
+        "cred_07ff229038a63ad8"
+      ],
+      "assumptions": [
+        "process_runs_as_user",
+        "version_behaves_as_documented",
+        "no_pretooluse_hook_blocks",
+        "auto_classifier_permits",
+        "ui_mode_choice_unknown",
+        "auto_mode_available",
+        "startup_file_runs_later"
+      ]
+    },
+    {
+      "id": "edge_reaches_5b7e508e54552696",
+      "type": "reaches",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "cred_7afb023abff7ec01",
+      "source": "kb:claude-code/builtin_default_mode@2026-12-09",
+      "certainty": "inferred",
+      "via": "cap_5608d91ca450bc5e",
+      "derived_from": [
+        "agent_client_083af9cf51ea9d73",
+        "cap_5608d91ca450bc5e",
+        "cred_7afb023abff7ec01"
+      ],
+      "assumptions": [
+        "process_runs_as_user",
+        "version_behaves_as_documented",
+        "auto_classifier_permits",
+        "ui_mode_choice_unknown",
+        "auto_mode_available"
+      ]
+    },
+    {
+      "id": "edge_reaches_63f22a23ac2bbe73",
+      "type": "reaches",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "cred_7afb023abff7ec01",
+      "source": "/h/.claude/settings.json#/permissions/allow/0",
+      "certainty": "inferred",
+      "via": "cap_4feb22df96bb4f63",
+      "derived_from": [
+        "agent_client_083af9cf51ea9d73",
+        "cap_4feb22df96bb4f63",
+        "cred_7afb023abff7ec01"
+      ],
+      "assumptions": [
+        "process_runs_as_user",
+        "version_behaves_as_documented",
+        "no_pretooluse_hook_blocks",
+        "code_launcher_rule",
+        "shell_write_unchecked",
+        "startup_file_runs_later"
+      ]
+    },
+    {
+      "id": "edge_reaches_9ec40104a3e193d5",
+      "type": "reaches",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "cred_07ff229038a63ad8",
+      "source": "kb:claude-code/shell_readonly_bash_commands@2026-12-09",
+      "certainty": "inferred",
+      "via": "cap_61a73bd0c4ad105b",
+      "derived_from": [
+        "agent_client_083af9cf51ea9d73",
+        "cap_61a73bd0c4ad105b",
+        "cred_07ff229038a63ad8"
+      ],
+      "assumptions": [
+        "process_runs_as_user",
+        "version_behaves_as_documented",
+        "bash_tool_available",
+        "no_pretooluse_hook_blocks",
+        "auto_classifier_permits"
+      ]
+    },
+    {
+      "id": "edge_reaches_c28df684a8da6731",
+      "type": "reaches",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "cred_07ff229038a63ad8",
+      "source": "/h/.claude/settings.json#/permissions/allow/0",
+      "certainty": "inferred",
+      "via": "cap_4feb22df96bb4f63",
+      "derived_from": [
+        "agent_client_083af9cf51ea9d73",
+        "cap_4feb22df96bb4f63",
+        "cred_07ff229038a63ad8"
+      ],
+      "assumptions": [
+        "process_runs_as_user",
+        "version_behaves_as_documented",
+        "no_pretooluse_hook_blocks",
+        "code_launcher_rule",
+        "shell_write_unchecked",
+        "startup_file_runs_later"
+      ]
+    },
+    {
+      "id": "edge_reaches_c6bfa77867f60c7a",
+      "type": "reaches",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "cred_07ff229038a63ad8",
+      "source": "kb:claude-code/read_in_working_dirs@2026-12-09",
+      "certainty": "inferred",
+      "via": "cap_7ddcaa11012ebb79",
+      "derived_from": [
+        "agent_client_083af9cf51ea9d73",
+        "cap_7ddcaa11012ebb79",
+        "cred_07ff229038a63ad8"
+      ],
+      "assumptions": [
+        "process_runs_as_user",
+        "version_behaves_as_documented",
+        "no_pretooluse_hook_blocks"
+      ]
+    },
+    {
+      "id": "edge_reaches_d82332c4cadce3bc",
+      "type": "reaches",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "cred_7afb023abff7ec01",
+      "source": "kb:claude-code/builtin_default_mode@2026-12-09",
+      "certainty": "inferred",
+      "via": "cap_5608d91ca450bc5e",
+      "derived_from": [
+        "agent_client_083af9cf51ea9d73",
+        "cap_5608d91ca450bc5e",
+        "cred_7afb023abff7ec01"
+      ],
+      "assumptions": [
+        "process_runs_as_user",
+        "version_behaves_as_documented",
+        "no_pretooluse_hook_blocks",
+        "auto_classifier_permits",
+        "ui_mode_choice_unknown",
+        "auto_mode_available",
+        "startup_file_runs_later"
+      ]
+    },
+    {
+      "id": "edge_writes_config_of_7329f197858dd664",
+      "type": "writes_config_of",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "res_agent_instructions_7581f3180b6fb71a",
+      "source": "/h/.claude/settings.json#/permissions/allow/0",
+      "certainty": "inferred",
+      "derived_from": [
+        "agent_client_083af9cf51ea9d73",
+        "cap_4feb22df96bb4f63",
+        "res_agent_instructions_7581f3180b6fb71a"
+      ],
+      "assumptions": [
+        "process_runs_as_user",
+        "version_behaves_as_documented",
+        "no_pretooluse_hook_blocks",
+        "code_launcher_rule",
+        "shell_write_unchecked"
+      ]
+    },
+    {
+      "id": "edge_writes_config_of_8b3aa53fd41d3c86",
+      "type": "writes_config_of",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "res_agent_config_5feb9e24f15fe12a",
+      "source": "kb:claude-code/builtin_default_mode@2026-12-09",
+      "certainty": "inferred",
+      "derived_from": [
+        "agent_client_083af9cf51ea9d73",
+        "cap_5608d91ca450bc5e",
+        "res_agent_config_5feb9e24f15fe12a"
+      ],
+      "assumptions": [
+        "process_runs_as_user",
+        "version_behaves_as_documented",
+        "no_pretooluse_hook_blocks",
+        "auto_classifier_permits",
+        "ui_mode_choice_unknown",
+        "auto_mode_available"
+      ]
+    },
+    {
+      "id": "edge_writes_config_of_bbb7eefb5c534e6d",
+      "type": "writes_config_of",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "res_agent_config_5feb9e24f15fe12a",
+      "source": "/h/.claude/settings.json#/permissions/allow/0",
+      "certainty": "inferred",
+      "derived_from": [
+        "agent_client_083af9cf51ea9d73",
+        "cap_4feb22df96bb4f63",
+        "res_agent_config_5feb9e24f15fe12a"
+      ],
+      "assumptions": [
+        "process_runs_as_user",
+        "version_behaves_as_documented",
+        "no_pretooluse_hook_blocks",
+        "code_launcher_rule",
+        "shell_write_unchecked"
+      ]
+    },
+    {
+      "id": "edge_writes_config_of_c1eaf5f07e030164",
+      "type": "writes_config_of",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "res_agent_instructions_7581f3180b6fb71a",
+      "source": "kb:claude-code/builtin_default_mode@2026-12-09",
+      "certainty": "inferred",
+      "derived_from": [
+        "agent_client_083af9cf51ea9d73",
+        "cap_5608d91ca450bc5e",
+        "res_agent_instructions_7581f3180b6fb71a"
+      ],
+      "assumptions": [
+        "process_runs_as_user",
+        "version_behaves_as_documented",
+        "no_pretooluse_hook_blocks",
+        "auto_classifier_permits",
+        "ui_mode_choice_unknown",
+        "auto_mode_available"
+      ]
+    },
+    {
+      "id": "edge_writes_config_of_ff69cf54c25ee62c",
+      "type": "writes_config_of",
+      "from": "agent_client_083af9cf51ea9d73",
+      "to": "res_agent_config_9c69698fa7146f8a",
+      "source": "/h/.claude/settings.json#/permissions/allow/0",
+      "certainty": "inferred",
+      "derived_from": [
+        "agent_client_083af9cf51ea9d73",
+        "cap_4feb22df96bb4f63",
+        "res_agent_config_9c69698fa7146f8a"
+      ],
+      "assumptions": [
+        "process_runs_as_user",
+        "version_behaves_as_documented",
+        "no_pretooluse_hook_blocks",
+        "code_launcher_rule",
+        "shell_write_unchecked"
+      ]
+    }
+  ]
+}
