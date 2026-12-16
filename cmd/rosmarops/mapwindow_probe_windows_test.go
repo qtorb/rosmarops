@@ -65,11 +65,26 @@ function Set-Override([type]$t, [string]$name, [scriptblock]$sb) {
   $f.SetValue($null, [System.Management.Automation.LanguagePrimitives]::ConvertTo($sb, $f.FieldType))
 }
 $AOT = [System.Windows.Forms.AccessibleObject]
+$CAOT = [System.Windows.Forms.Control+ControlAccessibleObject]
+$accMembers = 'get_Name', 'get_Description', 'get_Role', 'get_State', 'get_Bounds', 'get_Parent', 'GetChildCount', 'GetFocused', 'GetSelected'
+# The map itself: Windows Forms keeps a control's accessible object only when
+# it is a ControlAccessibleObject.
+$tb = $mb.DefineType('ROProbeRoot', [System.Reflection.TypeAttributes]'Public,Class', $CAOT)
+$ctor = $tb.DefineConstructor([System.Reflection.MethodAttributes]'Public', [System.Reflection.CallingConventions]::Standard, [type[]]@([System.Windows.Forms.Control]))
+$il = $ctor.GetILGenerator()
+$il.Emit([System.Reflection.Emit.OpCodes]::Ldarg_0)
+$il.Emit([System.Reflection.Emit.OpCodes]::Ldarg_1)
+$il.Emit([System.Reflection.Emit.OpCodes]::Call, $CAOT.GetConstructor([type[]]@([System.Windows.Forms.Control])))
+$il.Emit([System.Reflection.Emit.OpCodes]::Ret)
+foreach ($n in $accMembers) { Emit-Override $tb $CAOT $n ([type[]]@()) }
+Emit-Override $tb $CAOT 'GetChild' ([type[]]@([int]))
+$rootT = $tb.CreateType()
+# Each element and line of the map.
 $tb = $mb.DefineType('ROProbeAcc', [System.Reflection.TypeAttributes]'Public,Class', $AOT)
 [void]$tb.DefineField('Owner', [System.Windows.Forms.Control], [System.Reflection.FieldAttributes]'Public')
 [void]$tb.DefineField('Index', [int], [System.Reflection.FieldAttributes]'Public')
 [void]$tb.DefineField('Up', $AOT, [System.Reflection.FieldAttributes]'Public')
-foreach ($n in 'get_Name', 'get_Description', 'get_Role', 'get_State', 'get_Bounds', 'get_Parent', 'GetChildCount', 'GetFocused', 'GetSelected') { Emit-Override $tb $AOT $n ([type[]]@()) }
+foreach ($n in $accMembers) { Emit-Override $tb $AOT $n ([type[]]@()) }
 Emit-Override $tb $AOT 'GetChild' ([type[]]@([int]))
 $accT = $tb.CreateType()
 $tb = $mb.DefineType('ROProbeCanvas', [System.Reflection.TypeAttributes]'Public,Class', [System.Windows.Forms.Panel])
@@ -87,31 +102,36 @@ $script:root = $null
 $script:kids = @()
 Set-Override $canvasT 'CreateAccessibilityInstance' {
   param($c)
-  $r = [Activator]::CreateInstance($accT); $r.Owner = $c; $r.Index = -1
+  $r = New-Object -TypeName $rootT.FullName -ArgumentList $c
   $script:kids = @(0, 1 | ForEach-Object { $k = [Activator]::CreateInstance($accT); $k.Owner = $c; $k.Index = $_; $k.Up = $r; $k })
   $script:root = $r
   return $r
 }
-Set-Override $accT 'get_Name' { param($a) if ($a.Index -lt 0) { 'probe map' } else { $names[$a.Index] } }
-Set-Override $accT 'get_Description' { param($a) if ($a.Index -lt 0) { '' } else { 'desc ' + $names[$a.Index] } }
-Set-Override $accT 'get_Role' { param($a) if ($a.Index -lt 0) { [System.Windows.Forms.AccessibleRole]::Grouping } else { [System.Windows.Forms.AccessibleRole]::PushButton } }
+# The root's members.
+Set-Override $rootT 'get_Name' { param($a) 'probe map' }
+Set-Override $rootT 'get_Description' { param($a) '' }
+Set-Override $rootT 'get_Role' { param($a) [System.Windows.Forms.AccessibleRole]::Grouping }
+Set-Override $rootT 'get_State' { param($a) [System.Windows.Forms.AccessibleStates]::Focusable }
+Set-Override $rootT 'get_Bounds' { param($a) $a.Owner.RectangleToScreen($a.Owner.ClientRectangle) }
+Set-Override $rootT 'get_Parent' { param($a) $a.Owner.Parent.AccessibilityObject }
+Set-Override $rootT 'GetChildCount' { param($a) 2 }
+Set-Override $rootT 'GetChild' { param($a, $i) if ($i -ge 0 -and $i -lt 2) { $script:kids[$i] } else { $null } }
+Set-Override $rootT 'GetFocused' { param($a) $script:kids[1] }
+Set-Override $rootT 'GetSelected' { param($a) $script:kids[1] }
+# The children's.
+Set-Override $accT 'get_Name' { param($a) $names[$a.Index] }
+Set-Override $accT 'get_Description' { param($a) 'desc ' + $names[$a.Index] }
+Set-Override $accT 'get_Role' { param($a) [System.Windows.Forms.AccessibleRole]::PushButton }
 Set-Override $accT 'get_State' { param($a)
   $s = [System.Windows.Forms.AccessibleStates]::Focusable -bor [System.Windows.Forms.AccessibleStates]::Selectable
-  if ($a.Index -eq 1) { $s = $s -bor [System.Windows.Forms.AccessibleStates]::Selected }
+  if ($a.Index -eq 1) { $s = $s -bor [System.Windows.Forms.AccessibleStates]::Selected -bor [System.Windows.Forms.AccessibleStates]::Focused }
   $s }
-Set-Override $accT 'get_Bounds' { param($a) if ($a.Index -lt 0) { $a.Owner.RectangleToScreen($a.Owner.ClientRectangle) } else { $a.Owner.RectangleToScreen([System.Drawing.Rectangle]::new(10 + 30 * $a.Index, 10, 20, 20)) } }
-Set-Override $accT 'get_Parent' { param($a) if ($a.Index -lt 0) { $a.Owner.Parent.AccessibilityObject } else { $a.Up } }
-Set-Override $accT 'GetChildCount' { param($a) if ($a.Index -lt 0) { 2 } else { 0 } }
-Set-Override $accT 'GetChild' { param($a, $i) if ($a.Index -lt 0 -and $i -ge 0 -and $i -lt 2) { $script:kids[$i] } else { $null } }
-Set-Override $accT 'GetFocused' { param($a) $script:kids[1] }
-Set-Override $accT 'GetSelected' { param($a) $script:kids[1] }
-$form = New-Object System.Windows.Forms.Form
-$form.ClientSize = New-Object System.Drawing.Size(300, 200)
-$m = [Activator]::CreateInstance($canvasT)
-$m.Size = New-Object System.Drawing.Size(200, 100)
-$m.TabStop = $true
-$form.Controls.Add($m)
-$out = New-Object System.Collections.ArrayList
+Set-Override $accT 'get_Bounds' { param($a) $a.Owner.RectangleToScreen([System.Drawing.Rectangle]::new(10 + 30 * $a.Index, 10, 20, 20)) }
+Set-Override $accT 'get_Parent' { param($a) $a.Up }
+Set-Override $accT 'GetChildCount' { param($a) 0 }
+Set-Override $accT 'GetChild' { param($a, $i) $null }
+Set-Override $accT 'GetFocused' { param($a) $null }
+Set-Override $accT 'GetSelected' { param($a) $null }
 $diag = New-Object System.Collections.ArrayList
 try {
   $fn = $canvasT.GetField('F_CreateAccessibilityInstance').GetValue($null)
