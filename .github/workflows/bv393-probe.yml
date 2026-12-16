@@ -28,6 +28,15 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path map-shots | Out-Null
           go test ./cmd/rosmarops -run '^TestMapProbeScreenshots$' -count=1 -v
+      - name: Screenshots as base64 in the log
+        if: always()
+        run: |
+          Get-ChildItem map-shots -Filter *.png | ForEach-Object {
+            Write-Output ("PNGBEGIN " + $_.Name)
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
+            for ($i = 0; $i -lt $b.Length; $i += 4000) { Write-Output ("PNG " + $b.Substring($i, [Math]::Min(4000, $b.Length - $i))) }
+            Write-Output ("PNGEND " + $_.Name)
+          }
       - name: Upload
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

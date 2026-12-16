@@ -101,40 +101,58 @@ func TestMapProbeScreenshots(t *testing.T) {
 	}
 }
 
-const mapProbeUIA = `param($pidW)
+const mapProbeUIA = `param($pidW, $agentName)
 $ErrorActionPreference = 'Continue'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
+Add-Type -ReferencedAssemblies Accessibility -TypeDefinition @"
+using System; using System.Runtime.InteropServices; using Accessibility;
+public static class Msaa {
+  [DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr hwnd, uint id, ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object obj);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  public static string Info(IntPtr h) {
+    Guid g = new Guid("618736E0-3C3D-11CF-810C-00AA00389B71"); object o;
+    int hr = AccessibleObjectFromWindow(h, 0xFFFFFFFC, ref g, out o);
+    if (hr != 0 || o == null) return "hr=" + hr;
+    IAccessible a = (IAccessible)o;
+    return "name=" + a.get_accName(0) + "|role=" + a.get_accRole(0) + "|desc=" + a.get_accDescription(0);
+  }
+}
+"@
 $AE = [System.Windows.Automation.AutomationElement]
 $TS = [System.Windows.Automation.TreeScope]
 $cond = New-Object System.Windows.Automation.PropertyCondition($AE::ProcessIdProperty, [int]$pidW)
 $win = $null
 for ($i = 0; $i -lt 50 -and $win -eq $null; $i++) { $win = $AE::RootElement.FindFirst($TS::Children, $cond); if ($win -eq $null) { Start-Sleep -Milliseconds 200 } }
 if ($win -eq $null) { 'NOWINDOW'; exit 1 }
-'WINDOW=' + $win.Current.Name
+'WINDOW=' + $win.Current.Name + '|' + $win.Current.ControlType.ProgrammaticName + '|fw=' + $win.Current.FrameworkId
 foreach ($e in $win.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
   $c = $e.Current
-  'UIA=' + $c.ControlType.ProgrammaticName + '|' + $c.Name + '|help=' + $c.HelpText + '|focusable=' + $c.IsKeyboardFocusable + '|id=' + $c.AutomationId
+  'UIA=' + $c.ControlType.ProgrammaticName + '|' + $c.Name + '|help=' + $c.HelpText + '|focusable=' + $c.IsKeyboardFocusable + '|class=' + $c.ClassName + '|fw=' + $c.FrameworkId
+  'MSAA=' + [Msaa]::Info([IntPtr]$c.NativeWindowHandle)
 }
+function Focused { try { $f = $AE::FocusedElement.Current; return $f.ControlType.ProgrammaticName + '|' + $f.Name } catch { return 'ERR' } }
+function Front { [void][Msaa]::SetForegroundWindow([IntPtr]$win.Current.NativeWindowHandle); try { $win.SetFocus() } catch { } ; Start-Sleep -Milliseconds 300 }
+$first = $win.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, $agentName)))
+function Start-Map { Front; try { $first.SetFocus() } catch { 'SETFOCUS_ERR=' + $_.Exception.Message }; Start-Sleep -Milliseconds 300 }
+function Keys($tag) {
+  Start-Map
+  $tag + 'FOCUS0=' + (Focused)
+  for ($i = 1; $i -le 6; $i++) { [System.Windows.Forms.SendKeys]::SendWait('{TAB}'); Start-Sleep -Milliseconds 250; $tag + 'TAB' + $i + '=' + (Focused) }
+  Start-Map
+  for ($i = 1; $i -le 5; $i++) { [System.Windows.Forms.SendKeys]::SendWait('{RIGHT}'); Start-Sleep -Milliseconds 250; $tag + 'RIGHT' + $i + '=' + (Focused) }
+  for ($i = 1; $i -le 2; $i++) { [System.Windows.Forms.SendKeys]::SendWait('{LEFT}'); Start-Sleep -Milliseconds 250; $tag + 'LEFT' + $i + '=' + (Focused) }
+  [System.Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep -Milliseconds 300
+  $tag + 'AFTERSPACE=' + (Focused)
+}
+Keys 'A_'
 $nar = Join-Path $env:WINDIR 'System32\Narrator.exe'
 'NARRATOR_EXISTS=' + (Test-Path $nar)
 if (Test-Path $nar) {
-  try { $np = Start-Process $nar -PassThru; Start-Sleep -Seconds 6; 'NARRATOR_RUNNING=' + (-not $np.HasExited) } catch { 'NARRATOR_ERR=' + $_.Exception.Message }
+  try { Start-Process $nar; Start-Sleep -Seconds 8; 'NARRATOR_PROCS=' + (@(Get-Process Narrator -ErrorAction SilentlyContinue).Count) } catch { 'NARRATOR_ERR=' + $_.Exception.Message }
+  'AFTER_NARRATOR_FOCUS=' + (Focused)
+  Keys 'N_'
+  Get-Process Narrator -ErrorAction SilentlyContinue | ForEach-Object { 'NARRATOR_STOP=' + $_.Id; Stop-Process -Id $_.Id -Force }
 }
-$agentName = $args[0]
-$first = $win.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, 'mapBox')))
-try { $first.SetFocus() } catch { 'SETFOCUS_ERR=' + $_.Exception.Message }
-Start-Sleep -Milliseconds 300
-function Focused { try { $f = $AE::FocusedElement.Current; return $f.ControlType.ProgrammaticName + '|' + $f.Name } catch { return 'ERR' } }
-'FOCUS0=' + (Focused)
-for ($i = 1; $i -le 6; $i++) { [System.Windows.Forms.SendKeys]::SendWait('{TAB}'); Start-Sleep -Milliseconds 250; 'TAB' + $i + '=' + (Focused) }
-try { $first.SetFocus() } catch { }
-Start-Sleep -Milliseconds 300
-for ($i = 1; $i -le 5; $i++) { [System.Windows.Forms.SendKeys]::SendWait('{RIGHT}'); Start-Sleep -Milliseconds 250; 'RIGHT' + $i + '=' + (Focused) }
-for ($i = 1; $i -le 2; $i++) { [System.Windows.Forms.SendKeys]::SendWait('{LEFT}'); Start-Sleep -Milliseconds 250; 'LEFT' + $i + '=' + (Focused) }
-[System.Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep -Milliseconds 300
-$sel = $win.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, 'mapSelected')))
-if ($sel -ne $null) { 'SELECTED=' + $sel.Current.Name } else { 'SELECTED=none' }
-Get-Process Narrator -ErrorAction SilentlyContinue | ForEach-Object { 'NARRATOR_STOP=' + $_.Id; Stop-Process -Id $_.Id -Force }
 `
 
 func TestMapProbeUIA(t *testing.T) {
@@ -155,7 +173,7 @@ func TestMapProbeUIA(t *testing.T) {
 				l := sc.Text()
 				t.Log(lang + " window: " + l)
 				if strings.HasPrefix(l, "MAPREADY ") {
-					ready <- strings.TrimPrefix(l, "MAPREADY ")
+					ready <- strings.Fields(l)[1]
 				}
 			}
 		}()
@@ -168,7 +186,7 @@ func TestMapProbeUIA(t *testing.T) {
 		if _, err := strconv.Atoi(pid); err != nil {
 			t.Fatalf("pid %q", pid)
 		}
-		out, err := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-STA", "-File", harness, pid).CombinedOutput()
+		out, err := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-STA", "-File", harness, pid, "Claude Code").CombinedOutput()
 		t.Logf("%s UIA:\n%s", lang, out)
 		if err != nil {
 			t.Errorf("%s harness: %v", lang, err)

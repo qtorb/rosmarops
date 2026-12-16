@@ -776,7 +776,8 @@ if ($mapProbe) {
     $lc = New-Object System.Windows.Forms.Button
     $lc.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat; $lc.FlatAppearance.BorderSize = 0
     $lc.BackColor = $cWhite; $lc.Location = New-Object System.Drawing.Point(0, 0); $lc.Size = New-Object System.Drawing.Size($W, $H)
-    $lc.Region = $rg; $lc.Text = ''; $lc.Name = 'mapLine' + $ls.sev
+    $lc.Region = $rg; $lc.Name = 'mapLine' + $ls.sev
+    if ($ls.sev -eq 'red') { $lc.Text = $ls.n } else { $lc.Text = '' }
     $lc.AccessibleName = $ls.n
     $lc.AccessibleDescription = $mp.('sev_' + $ls.sev)
     $lc.Tag = @{ path = $p; sev = $ls.sev }
@@ -831,7 +832,7 @@ if ($mapProbe) {
       [void]$target.Focus()
       if ($mapFocus -eq 'line') { Select-MapItem $lines[0] }
       $form.Refresh(); [System.Windows.Forms.Application]::DoEvents()
-      [Console]::Out.WriteLine('MAPREADY ' + $PID); [Console]::Out.Flush()
+      [Console]::Out.WriteLine('MAPREADY ' + $PID + ' ps=' + $PSVersionTable.PSVersion + ' clr=' + [Environment]::Version); [Console]::Out.Flush()
       if ($shot) { Start-Sleep -Milliseconds 300; Capture-Form $shot; $form.Close() }
     } catch {
       [Console]::Out.WriteLine('MAPERR=' + ($_.Exception.Message -replace '\s+', ' ')); [Console]::Out.Flush()
