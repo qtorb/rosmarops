@@ -67,6 +67,7 @@ func newRootCmd() *cli.Command {
 			newBaselineCmd(),     // cmd_baseline.go — skips integrity check
 			newStatusCmd(),       // cmd_status.go
 			newFindingsCmd(),     // cmd_findings.go — «No me afecta» (BV-184)
+			newFixCmd(),          // cmd_fix.go — a fix recipe, only when the person asks
 			newProblemsCmd(),     // cmd_problems_cli.go — «problems ask» (BV-210, CTO-32 C4)
 			newUsageCmd(),        // cmd_usage.go — usage statistics on/off
 			newAllowCmd(),        // stub → M4

@@ -4,6 +4,8 @@ package main
 
 import (
 	"bufio"
+	"encoding/base64"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,7 +15,9 @@ import (
 	"time"
 
 	"github.com/qtorb/rosmarops/internal/catalog"
+	"github.com/qtorb/rosmarops/internal/guard"
 	"github.com/qtorb/rosmarops/internal/report"
+	"github.com/qtorb/rosmarops/internal/rules"
 )
 
 // sampleDismissCards are the shared test set (BV-184, BV-236 §5): seven
@@ -376,5 +380,50 @@ func TestDismissDriverSelfTestShown(t *testing.T) {
 	}
 	if !strings.Contains(log.String(), "window self-test: shown") || !strings.Contains(log.String(), "window=findings") {
 		t.Fatalf("log has no self-test line for the findings window:\n%s", log)
+	}
+}
+
+// Guard: the driver answers the window's «fix» and «undo» lines with one base64
+// JSON line each, and then reads the window's last answer as before.
+func TestDismissDriverFixLines(t *testing.T) {
+	cat, err := catalog.Load("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := t.TempDir()
+	path := filepath.Join(home, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	o := &fixOffer{cat: cat, now: time.Now, plans: map[string]guard.Plan{"f_1": {
+		FindingID: "f_1", Recipe: rules.ActionBlockReadsOutside, Agent: "Claude Code", Home: home, Path: path,
+		Change: guard.Change{Key: "permissions.blockReadsOutsideWorkingDirectories", Value: true},
+	}}}
+	var reply strings.Builder
+	ch, saved := driveDismissWindowFix(strings.NewReader("fix f_1\r\nundo f_1\r\ncancel\r\n"), o, &reply)
+	if saved || len(ch.Dismissed) != 0 {
+		t.Fatalf("cancel after a fix: %+v saved=%v", ch, saved)
+	}
+	lines := strings.Fields(reply.String())
+	if len(lines) != 2 {
+		t.Fatalf("replies: %q", reply.String())
+	}
+	var got []fixReply
+	for _, l := range lines {
+		raw, err := base64.StdEncoding.DecodeString(l)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var r fixReply
+		if err := json.Unmarshal(raw, &r); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, r)
+	}
+	if !got[0].Undo || got[0].Text != cat.Text("guard.fix.done", map[string]string{"agent": "Claude Code"}) || got[1].Text != cat.Text("guard.fix.undone", nil) {
+		t.Fatalf("replies: %+v", got)
 	}
 }

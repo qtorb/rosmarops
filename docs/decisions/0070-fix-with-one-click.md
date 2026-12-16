@@ -1,0 +1,47 @@
+# 0070. Fix with one click (Guard v1)
+
+Date: 2026-12-16
+
+## Context
+
+Until now RosmarOps never changed the person's files: the report said what to change, and the person, or their own agent with their approval, made the change ([ADR 0002](0002-four-write-targets.md)). For five findings the change is one setting in one file the agent reads, and the report already knows the file, the key and the value: the actions `ask_edit_rule`, `ask_read_rule`, `block_reads_outside`, `manual_default_mode` and `sandbox_read_boundary_workspace` (`internal/rules/actions.go`). The owner signed Guard v1 on 2026-12-16: RosmarOps may apply those five changes itself, only when the person asks for it at that moment, and record enough to undo them.
+
+## Decision
+
+Signed by the owner on 2026-12-16 (Guard v1 and its texts). Invariant 2 in [CLAUDE.md](../../CLAUDE.md) now has six write targets and a «Fix with one click» rule.
+
+**What it writes.** Five recipes, fixed in `internal/guard/recipes.go`, each with a stable code. Only the user's own file; projects are not in v1.
+
+| Recipe | Agent | File | Key | Value |
+|---|---|---|---|---|
+| `ask_edit_rule` | Claude Code | `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR/settings.json`) | `permissions.ask` | adds `Edit(//path)` for each path of the finding |
+| `ask_read_rule` | Claude Code | same | `permissions.ask` | adds `Read(//path)` for each path of the finding |
+| `block_reads_outside` | Claude Code | same | `permissions.blockReadsOutsideWorkingDirectories` | `true` |
+| `manual_default_mode` | Claude Code | same | `permissions.defaultMode` | `"default"` |
+| `sandbox_read_boundary_workspace` | Grok Build (ex Cursor) | `~/.cursor/sandbox.json` | `readBoundary` | `"workspace"` |
+
+A finding gets a recipe only when its best action is one of these and names exactly that file. The value comes from the code, never from the report.
+
+**When.** Only when the person presses «Fix it» on that finding in RosmarOps's own findings window (`rosmarops findings`, Windows), or runs `rosmarops fix <id>` in a console and answers `y`. Both first show which file changes and what it adds or changes. Never from `run`, `session-check`, `statusline`, the weekly task, the Claude Code plugin or the HTML report: the HTML only shows the command (`guard.html.console`). Without a console, `rosmarops fix` writes nothing.
+
+**How the JSON is written.** Only the bytes of the one key or list change; every other byte of the file stays as it was: key order, indentation (spaces or tabs), line endings (LF or CRLF), a UTF-8 byte order mark, and the one-line or multi-line layout of the object. After the edit the file is decoded again and compared with the original: anything else that differs is a refusal. A file with comments or trailing commas (JSONC), a duplicate key, or a key of an unexpected type is refused: RosmarOps cannot write it back without losing part of it.
+
+**Refusals, each with its own text and no write.** The file changed between the question and the answer (or between the check and the rename); the file is a managed or company file (Claude Code's `managed-settings.json`, `managed-settings.d/`, `managed-mcp.json`), is owned by another account, or lies outside the person's home; the file is a symbolic link, junction or other reparse point; the file cannot be written back without loss.
+
+**The log, `~/.rosmarops/guard/log.jsonl`.** One line per fix or undo, written before the rename: the time, the finding and recipe codes, the file's path, the key, its previous value (or that it did not exist) or the list entries added, and the SHA-256 of the file before and after, plus the SHA-256 of the key's new value. Never any other part of the file: a recipe only replaces a value that is `true`/`false` or a short word, so no secret can reach the log. Lines older than 400 days are deleted each time the command runs.
+
+**Atomic write.** A new file in the same folder (`.settings.json.rosmarops-*`), written and synced, then renamed over the original. The file is read again just before: if it changed, nothing is written.
+
+**Undo.** `rosmarops fix <id> --undo`, or «Undo» in the window after a fix. It puts back the previous value, removes the list entries the fix added, or removes the key (and the `permissions` object if the fix created it), only if the key still holds exactly the value the fix set. Otherwise it writes nothing and shows «Nothing was undone: this setting changed after the fix.» Undo is logged the same way.
+
+**What it never touches.** Any key other than the recipe's, any other file, a key, token, password or other secret (they are never written, moved or deleted), and nothing of this leaves the computer.
+
+**Proof.** `tests/trust/guard_fix_scope_test.go` runs the real program in a sandbox with a fake key in the settings' `env`: answering no writes nothing; answering yes changes only the settings file and `~/.rosmarops/guard/`, through a rename seen under strace; the log has no secret and no other part of the file; Undo restores the file byte for byte; a refused Undo, a file changed while the question was shown, JSONC, a link and a managed file write nothing. `TestGuardNeverFromReview` checks that a review never creates the Guard folder nor changes the settings, and `no_writes_out_of_scope_test.go` still proves that `run`, `session-check` and `statusline` write only to the five earlier targets.
+
+## Consequences
+
+- «It never changes your files» in [docs/trust-model.md](../trust-model.md) now has one exception, the person's own «Fix it».
+- A new recipe needs the owner's sign-off and its text in the catalog.
+- Project settings files are not written in v1; the rule in CLAUDE.md already says how a later version may (a project's personal file unless the person chooses the shared one).
+- Windows may refuse the rename while another program holds the file open; the fix then fails with a technical error and writes nothing.
+- See [how to fix a finding with one click](../how-to/fix-a-finding-with-one-click.md).
