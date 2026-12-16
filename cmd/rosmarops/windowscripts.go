@@ -741,7 +741,7 @@ if ($mapProbe) {
   $selL.TabStop = $false
   $mapHost.Controls.Add($selL)
   $boxSpec = @(
-    @{ n = $mp.agent; sev = 'red'; x = [int](($W - $bw) / 2); y = $H - $bh - (Px 40) },
+    @{ n = $mp.agent; sev = 'red'; x = [int](($W - $bw) / 2); y = $H - $bh - (Px 34) },
     @{ n = $mp.file; sev = 'red'; x = (Px 40); y = $top },
     @{ n = $mp.service; sev = 'ok'; x = $W - $bw - (Px 40); y = $top }
   )
@@ -768,7 +768,8 @@ if ($mapProbe) {
     $x1 = $agent.x + $bw / 2; $y1 = $agent.y
     $x2 = $ls.to.x + $bw / 2; $y2 = $ls.to.y + $bh
     $p = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $p.AddBezier([single]$x1, [single]$y1, [single]$x1, [single]($y1 - (Px 90)), [single]$x2, [single]($y2 + (Px 90)), [single]$x2, [single]$y2)
+    $k = [math]::Min((Px 90), [math]::Max(0, ($y1 - $y2) / 2))
+    $p.AddBezier([single]$x1, [single]$y1, [single]$x1, [single]($y1 - $k), [single]$x2, [single]($y2 + $k), [single]$x2, [single]$y2)
     $wide = $p.Clone()
     $wide.Widen((New-Object System.Drawing.Pen([System.Drawing.Color]::Black, [single](Px 16))))
     $rg = New-Object System.Drawing.Region($wide)
