@@ -42,14 +42,19 @@ rosmarops fix <finding id> --undo
 - Only that one key or list in that one file. Every other byte of the file stays as it was: the order of the keys, the indentation, the line endings.
 - Never a key, token or password, and never another file. Your `env` block, your hooks and your other rules are not read into the log nor changed.
 - Before writing, it records the previous value of that key (or that it did not exist) in `~/.rosmarops/guard/log.jsonl`, with the time, the finding, the file and its SHA-256 before and after. The log is kept 400 days. Nothing of it leaves your computer.
-- It writes a new file next to the old one and then replaces it, so the file is never half written.
+- It writes a new file next to the old one and then replaces it, so the file is never half written. The new file is created with the old one's permissions, so the keys in it are never readable by anyone else, not even for an instant.
+- On Windows, the fixed file keeps the original's access list, protected, and stops inheriting permissions from its folder. Who can open it stays the same. «Undo» puts the key back, not the inheritance.
 
 ## When it does not change anything
 
 | What you see | Why |
 |---|---|
 | «Nothing was changed: {file} changed while you were reading. Check it again.» | The file changed between the question and your answer. Run it again. |
-| «Your organisation manages this setting, so RosmarOps does not change it. Ask whoever manages your computer.» | The file is managed (for example Claude Code's `managed-settings.json`), belongs to another account, or is outside your home. |
+| «Your organisation manages this setting, so RosmarOps does not change it. Ask whoever manages your computer.» | The file is managed (for example Claude Code's `managed-settings.json`) or belongs to another account. |
+| «{file} is outside your user folder, so RosmarOps does not change it. You can fix it by hand.» | The file is outside your home, for example because `CLAUDE_CONFIG_DIR` points elsewhere. |
+| «Nothing was changed: another program has {file} open. Close {agent} and try again.» | On Windows, another program holds the file open, so it cannot be read or replaced. |
 | «{file} is a link to another file, so RosmarOps does not change it. You can fix it by hand.» | The file is a symbolic link, junction or other reparse point. |
 | «RosmarOps cannot change {file} without losing part of it, such as its comments. You can fix it by hand.» | The file has comments or trailing commas, a key twice, or the key holds something unexpected. |
 | «Nothing was undone: this setting changed after the fix.» | You, or something else, changed the key after the fix; Undo would overwrite that, so it does nothing. |
+| «There is nothing to undo for {id}.» | There is no fix of that finding in the log. |
+| «RosmarOps has no one-click fix for {id}. The report shows how to fix it by hand.» | The finding has no fix recipe, or it is not in the last review. |

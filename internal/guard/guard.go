@@ -33,8 +33,14 @@ var (
 	// ErrChanged is a file that changed between the reading and the writing.
 	ErrChanged = errors.New("guard: the file changed while it was being read")
 	// ErrManaged is a managed, company or system settings file, or one
-	// outside the person's own folder or owned by another account.
+	// owned by another account.
 	ErrManaged = errors.New("guard: managed or system settings")
+	// ErrOutsideHome is a settings file outside the person's own folder, such
+	// as an agent's configuration folder moved elsewhere.
+	ErrOutsideHome = errors.New("guard: the file is outside the user folder")
+	// ErrLocked is a file another program holds open, so it cannot be read
+	// or replaced (Windows).
+	ErrLocked = errors.New("guard: another program has the file open")
 	// ErrLink is a file that is a symbolic link, junction or other reparse
 	// point.
 	ErrLink = errors.New("guard: the file is a link")
@@ -144,7 +150,7 @@ func (pp *Prepared) Commit(now time.Time) error {
 func (pp *Prepared) unchanged() error {
 	src, exists, _, err := readSettings(pp.Plan.Path)
 	if err != nil {
-		if errors.Is(err, ErrLink) || errors.Is(err, ErrManaged) {
+		if errors.Is(err, ErrLink) || errors.Is(err, ErrManaged) || errors.Is(err, ErrLocked) {
 			return err
 		}
 		return ErrChanged
@@ -179,6 +185,9 @@ func Undo(p Plan, now time.Time) error {
 	sum := sha256Hex(src)
 	same := func() error {
 		b, ok, _, err := readSettings(p.Path)
+		if errors.Is(err, ErrLocked) {
+			return err
+		}
 		if err != nil || !ok || sha256Hex(b) != sum {
 			return ErrChanged
 		}
@@ -223,6 +232,9 @@ func readSettings(path string) ([]byte, bool, fs.FileMode, error) {
 		return nil, false, 0, ErrFormat
 	}
 	b, err := os.ReadFile(path)
+	if isLocked(err) {
+		return nil, false, 0, ErrLocked
+	}
 	if err != nil {
 		return nil, false, 0, fmt.Errorf("guard: %w", err)
 	}
@@ -264,6 +276,9 @@ func writeAtomic(path string, content []byte, mode fs.FileMode, exists bool, che
 		}
 	}
 	if err := os.Rename(name, path); err != nil {
+		if isLocked(err) || replaceDenied(err) {
+			return ErrLocked
+		}
 		return fmt.Errorf("guard: %w", err)
 	}
 	ok = true
@@ -296,7 +311,7 @@ func checkPath(path, home string) error {
 		return ErrManaged
 	}
 	if !under(realDir, realHome) {
-		return ErrManaged
+		return ErrOutsideHome
 	}
 	return nil
 }

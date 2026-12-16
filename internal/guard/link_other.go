@@ -19,3 +19,11 @@ func ownedByOther(fi fs.FileInfo) error {
 	}
 	return nil
 }
+
+// isLocked reports a file another program holds open. Only Windows locks
+// files that way.
+func isLocked(error) bool { return false }
+
+// replaceDenied reports a refusal to replace a file that is in use; only on
+// Windows.
+func replaceDenied(error) bool { return false }

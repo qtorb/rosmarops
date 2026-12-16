@@ -24,7 +24,7 @@ import (
 // writes an agent's settings, and only when the person runs it.
 func newFixCmd() *cli.Command {
 	return &cli.Command{
-		Name: "fix", Short: "guard.fix.button", Args: 1,
+		Name: "fix", Short: "guard.fix.button", Long: "guard.cli.help", Args: 1,
 		Flags: []cli.Flag{
 			{Name: "lang", Default: systemLang(), Usage: "cli.flag.lang"},
 			{Name: "undo", Bool: true, Usage: "guard.fix.undo"},
@@ -43,13 +43,22 @@ func runFix(inv cli.Invocation) error {
 	if err != nil {
 		return fmt.Errorf("resolve home: %w", err)
 	}
-	f, err := lastReviewFinding(inv.Args[0])
+	id := inv.Args[0]
+	f, err := lastReviewFinding(id)
+	if errors.Is(err, errNotInReview) {
+		fmt.Fprintln(os.Stdout, cat.Text("guard.cli.no_recipe", map[string]string{"id": id}))
+		return nil
+	}
 	if err != nil {
 		return err
 	}
 	p, err := guard.PlanFor(f, home, os.Getenv)
+	if errors.Is(err, guard.ErrNoFix) {
+		fmt.Fprintln(os.Stdout, cat.Text("guard.cli.no_recipe", map[string]string{"id": id}))
+		return nil
+	}
 	if err != nil {
-		return fmt.Errorf("finding %s: %w", inv.Args[0], err)
+		return fmt.Errorf("finding %s: %w", id, err)
 	}
 	now := time.Now()
 	if err := guard.Prune(home, now); err != nil {
@@ -116,7 +125,7 @@ func fixParams(cat catalog.Catalog, p guard.Plan) map[string]string {
 		home = p.Home
 	}
 	change := cat.Text("guard.recipe."+p.Recipe, map[string]string{"target": report.ListNames(cat, p.Targets)})
-	return map[string]string{"agent": p.Agent, "file": guard.DisplayFile(p.Path, home), "change": change}
+	return map[string]string{"agent": p.Agent, "file": guard.DisplayFile(p.Path, home), "change": change, "id": p.FindingID}
 }
 
 // guardRefusal is the text of a refusal; false for any other error.
@@ -128,6 +137,9 @@ func guardRefusal(cat catalog.Catalog, p guard.Plan, err error) (string, bool) {
 	}{
 		{guard.ErrChanged, "guard.fix.refused.changed"},
 		{guard.ErrManaged, "guard.fix.refused.managed"},
+		{guard.ErrOutsideHome, "guard.fix.refused.outside_home"},
+		{guard.ErrLocked, "guard.fix.refused.locked"},
+		{guard.ErrNoRecord, "guard.undo.nothing"},
 		{guard.ErrLink, "guard.fix.refused.link"},
 		{guard.ErrFormat, "guard.fix.refused.format"},
 		{guard.ErrUndoChanged, "guard.undo.refused"},
@@ -167,8 +179,12 @@ func lastReviewFinding(id string) (rules.Finding, error) {
 			}
 		}
 	}
-	return rules.Finding{}, fmt.Errorf("finding %s: not in the last review", id)
+	return rules.Finding{}, fmt.Errorf("finding %s: %w", id, errNotInReview)
 }
+
+// errNotInReview is a finding id that is not in the last review: there is
+// nothing RosmarOps can fix for it.
+var errNotInReview = errors.New("not in the last review")
 
 // fixable reports whether the window offers «Fix it» on a finding, and with
 // which plan.

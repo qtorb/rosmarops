@@ -243,9 +243,23 @@ func TestGuardFixScope(t *testing.T) {
 
 	t.Run("an unknown finding writes nothing", func(t *testing.T) {
 		before := snapshot(t, g.root)
-		g.fix(t, nil, "", nil, "f_0000000000000000")
+		out := g.fix(t, nil, "", nil, "f_0000000000000000")
+		if want := g.cat.Text("guard.cli.no_recipe", map[string]string{"id": "f_0000000000000000"}); !strings.Contains(out, want) {
+			t.Errorf("no text %q:\n%s", want, out)
+		}
 		if changes := changedPaths(before, snapshot(t, g.root)); len(changes) > 0 {
 			t.Errorf("an unknown finding wrote:\n%s", strings.Join(changes, "\n"))
+		}
+	})
+
+	t.Run("undo before any fix writes nothing", func(t *testing.T) {
+		before := snapshot(t, g.root)
+		out := g.fix(t, nil, "", nil, "--undo", id)
+		if want := g.cat.Text("guard.undo.nothing", map[string]string{"id": id}); !strings.Contains(out, want) {
+			t.Errorf("no text %q:\n%s", want, out)
+		}
+		if changes := changedPaths(before, snapshot(t, g.root)); len(changes) > 0 {
+			t.Errorf("an undo with nothing to undo wrote:\n%s", strings.Join(changes, "\n"))
 		}
 	})
 
@@ -385,8 +399,9 @@ func TestGuardFixScope(t *testing.T) {
 		})
 		before := snapshot(t, g.root)
 		out := g.fix(t, env, "", nil, f.ID)
-		if !strings.Contains(out, g.cat.Text("guard.fix.refused.managed", nil)) {
-			t.Errorf("no refusal text:\n%s", out)
+		want := g.cat.Text("guard.fix.refused.outside_home", map[string]string{"file": guard.DisplayFile(sysSettings, g.home)})
+		if !strings.Contains(out, want) {
+			t.Errorf("no refusal text %q:\n%s", want, out)
 		}
 		if changes := changedPaths(before, snapshot(t, g.root)); len(changes) > 0 {
 			t.Errorf("a refusal wrote:\n%s", strings.Join(changes, "\n"))

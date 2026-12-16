@@ -174,7 +174,7 @@ func TestRefusalsWriteNothing(t *testing.T) {
 		p := plan(h)
 		p.Path = filepath.Join(sys, "settings.json")
 		write(t, p.Path, "{}")
-		if _, err := Prepare(p); !errors.Is(err, ErrManaged) {
+		if _, err := Prepare(p); !errors.Is(err, ErrOutsideHome) {
 			t.Fatalf("err = %v", err)
 		}
 		assertUntouched(t, h, p.Path, "{}")
