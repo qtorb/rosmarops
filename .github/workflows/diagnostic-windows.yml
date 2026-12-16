@@ -27,6 +27,7 @@ on:
       - "cmd/rosmarops/findingswindow*.go"
       - "cmd/rosmarops/mapwindow*.go"
       - "cmd/rosmarops/testdata/mapreview/**"
+      - ".gitattributes"
       - "cmd/rosmarops/windowscripts.go"
       - "cmd/rosmarops/usagewindow*.go"
       - "cmd/rosmarops/networkwindow*.go"
