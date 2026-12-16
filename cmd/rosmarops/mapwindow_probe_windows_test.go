@@ -48,20 +48,6 @@ class ROProbeAcc : System.Windows.Forms.AccessibleObject {
   [int] GetChildCount() { return $this.Kids.Count }
   [System.Windows.Forms.AccessibleObject] GetChild([int] $i) { return $this.Kids[$i] }
 }
-class ROProbeMap : System.Windows.Forms.Control {
-  [ROProbeAcc] $Acc
-  [System.Windows.Forms.AccessibleObject] CreateAccessibilityInstance() {
-    $a = [ROProbeAcc]::new($this)
-    [void]$a.Kids.Add([ROProbeChild]::new($a, 'agent one', $false))
-    [void]$a.Kids.Add([ROProbeChild]::new($a, 'line one', $true))
-    $this.Acc = $a
-    return $a
-  }
-  [void] Poke([int] $i) {
-    $mi = [System.Windows.Forms.Control].GetMethod('AccessibilityNotifyClients', [System.Reflection.BindingFlags]'NonPublic,Instance', $null, [type[]]@([System.Windows.Forms.AccessibleEvents], [int]), $null)
-    [void]$mi.Invoke($this, @([System.Windows.Forms.AccessibleEvents]::Focus, $i))
-  }
-}
 '@
 Add-Type -ReferencedAssemblies Accessibility -TypeDefinition @'
 using System;
@@ -83,9 +69,42 @@ public static class ROProbeMsaa {
   }
 }
 '@
+# The control type, emitted in memory (no compiler, no file): a Panel whose
+# protected CreateAccessibilityInstance calls a factory, and a public Notify
+# that raises its protected AccessibilityNotifyClients.
+$F = [System.Windows.Forms.Control]
+$AO = [System.Windows.Forms.AccessibleObject]
+$facT = [Func[System.Windows.Forms.Control, System.Windows.Forms.AccessibleObject]]
+$ab = [AppDomain]::CurrentDomain.DefineDynamicAssembly((New-Object System.Reflection.AssemblyName 'ROMapProbe'), [System.Reflection.Emit.AssemblyBuilderAccess]::Run)
+$mb = $ab.DefineDynamicModule('ROMapProbe')
+$tb = $mb.DefineType('ROProbeCanvas', [System.Reflection.TypeAttributes]'Public,Class', [System.Windows.Forms.Panel])
+$fld = $tb.DefineField('Factory', $facT, [System.Reflection.FieldAttributes]'Public,Static')
+$baseM = $F.GetMethod('CreateAccessibilityInstance', [System.Reflection.BindingFlags]'NonPublic,Instance')
+$cm = $tb.DefineMethod('CreateAccessibilityInstance', [System.Reflection.MethodAttributes]'Family,Virtual,HideBySig', $AO, [type[]]@())
+$il = $cm.GetILGenerator()
+$il.Emit([System.Reflection.Emit.OpCodes]::Ldsfld, $fld)
+$il.Emit([System.Reflection.Emit.OpCodes]::Ldarg_0)
+$il.Emit([System.Reflection.Emit.OpCodes]::Callvirt, $facT.GetMethod('Invoke'))
+$il.Emit([System.Reflection.Emit.OpCodes]::Ret)
+$tb.DefineMethodOverride($cm, $baseM)
+$nm = $tb.DefineMethod('Notify', [System.Reflection.MethodAttributes]'Public,HideBySig', [void], [type[]]@([System.Windows.Forms.AccessibleEvents], [int]))
+$il = $nm.GetILGenerator()
+$il.Emit([System.Reflection.Emit.OpCodes]::Ldarg_0)
+$il.Emit([System.Reflection.Emit.OpCodes]::Ldarg_1)
+$il.Emit([System.Reflection.Emit.OpCodes]::Ldarg_2)
+$il.Emit([System.Reflection.Emit.OpCodes]::Call, $F.GetMethod('AccessibilityNotifyClients', [System.Reflection.BindingFlags]'NonPublic,Instance', $null, [type[]]@([System.Windows.Forms.AccessibleEvents], [int]), $null))
+$il.Emit([System.Reflection.Emit.OpCodes]::Ret)
+$canvasT = $tb.CreateType()
+$canvasT.GetField('Factory').SetValue($null, [Func[System.Windows.Forms.Control, System.Windows.Forms.AccessibleObject]]{
+  param($c)
+  $a = [ROProbeAcc]::new($c)
+  [void]$a.Kids.Add([ROProbeChild]::new($a, 'agent one', $false))
+  [void]$a.Kids.Add([ROProbeChild]::new($a, 'line one', $true))
+  return $a
+})
 $form = New-Object System.Windows.Forms.Form
 $form.ClientSize = New-Object System.Drawing.Size(300, 200)
-$m = [ROProbeMap]::new()
+$m = [Activator]::CreateInstance($canvasT)
 $m.Size = New-Object System.Drawing.Size(200, 100)
 $m.TabStop = $true
 $form.Controls.Add($m)
@@ -93,7 +112,7 @@ $out = New-Object System.Collections.ArrayList
 $form.Add_Shown({
   try {
     [void]$m.Focus()
-    $m.Poke(1)
+    $m.Notify([System.Windows.Forms.AccessibleEvents]::Focus, 1)
     [void]$out.Add('MSAA ' + [ROProbeMsaa]::Read($m.Handle))
     $mo = $m.AccessibilityObject.GetChild(1)
     [void]$out.Add('MANAGED ' + $mo.Name + '/' + [int]$mo.State)
