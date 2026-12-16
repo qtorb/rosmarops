@@ -75,7 +75,7 @@ func bv286Home(t *testing.T, usage *state.Usage, withProblem bool, window usageW
 		in      io.Reader
 		version string
 		connect func(spacePaths, catalog.Catalog) connectResult
-		dismiss func([]report.FindingCard, catalog.Catalog) (findingChoice, bool)
+		dismiss func([]report.FindingCard, catalog.Catalog, func() report.WindowMap) (findingChoice, bool)
 		problem func(problemAsk) (problemAnswer, bool)
 		usage   func(catalog.Catalog) (usageWindowAnswer, func())
 	}{systemLang, detectProjects, pickFolder, openReportFile, closeDelay, sendUsageFn, runCanAsk, runInput, version, connectOfferHook, dismissUIHook, problemUIHook, usageWindowHook}
@@ -101,7 +101,7 @@ func bv286Home(t *testing.T, usage *state.Usage, withProblem bool, window usageW
 		order = append(order, "C")
 		return connectDeclined
 	}
-	dismissUIHook = func([]report.FindingCard, catalog.Catalog) (findingChoice, bool) {
+	dismissUIHook = func([]report.FindingCard, catalog.Catalog, func() report.WindowMap) (findingChoice, bool) {
 		order = append(order, "F")
 		return findingChoice{}, false
 	}

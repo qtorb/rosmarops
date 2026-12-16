@@ -146,7 +146,7 @@ func TestBV236_OfferWritesAccepted(t *testing.T) {
 	cfgPath, stPath, _ := bv184CmdSetup(t)
 	var id string
 	prev := dismissUIHook
-	dismissUIHook = func(cards []report.FindingCard, _ catalog.Catalog) (findingChoice, bool) {
+	dismissUIHook = func(cards []report.FindingCard, _ catalog.Catalog, _ func() report.WindowMap) (findingChoice, bool) {
 		id = cards[0].ID
 		return findingChoice{Accepted: []string{id}}, true
 	}

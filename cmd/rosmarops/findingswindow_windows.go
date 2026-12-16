@@ -78,6 +78,18 @@ type dismissWindowConfig struct {
 	// EncProbe is a fixed string with non-ASCII characters used only by the
 	// self-test to check the UTF-8 pipeline end to end.
 	EncProbe string `json:"enc_probe"`
+	// Map is the last review's map, placed for the window, the same the
+	// report draws (report.BuildWindowMap). The window does not draw it yet.
+	Map *report.WindowMap `json:"map,omitempty"`
+}
+
+// withMap adds the map to the window's configuration.
+func withMap(c dismissWindowConfig, mapOf func() report.WindowMap) dismissWindowConfig {
+	if mapOf != nil {
+		m := mapOf()
+		c.Map = &m
+	}
+	return c
 }
 
 // dismissEncProbe is the fixed probe string (a middle dot, an á and an ñ).
@@ -170,7 +182,7 @@ func driveDismissWindow(out io.Reader) (findingChoice, bool) {
 // showDismiss shows the findings window on Windows and returns both lists the
 // person left chosen and whether they saved. Any failure to show the window is
 // logged and treated as «Not now».
-func showDismiss(cards []report.FindingCard, cat catalog.Catalog) (findingChoice, bool) {
+func showDismiss(cards []report.FindingCard, cat catalog.Catalog, mapOf func() report.WindowMap) (findingChoice, bool) {
 	ps := winpath.PowerShellExe()
 	if ps == "" {
 		ps = "powershell"
@@ -205,7 +217,7 @@ func showDismiss(cards []report.FindingCard, cat catalog.Catalog) (findingChoice
 		recordWindowFailure()
 		return findingChoice{}, false
 	}
-	if _, err := stdin.Write([]byte(dismissWindowInput(dismissWindowConfigFrom(cat, cards)) + "\n")); err != nil {
+	if _, err := stdin.Write([]byte(dismissWindowInput(withMap(dismissWindowConfigFrom(cat, cards), mapOf)) + "\n")); err != nil {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 		return findingChoice{}, false

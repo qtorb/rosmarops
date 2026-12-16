@@ -1139,6 +1139,7 @@
   "map.tab.aria": "Which map",
   "map.tab.computer": "My computer",
   "map.tab.home": "My home",
+  "map.window.unavailable": "The map is not available for this check. Run RosmarOps again.",
   "home.list.title": "Your home",
   "home.aria": "Map of the devices on your home network. Choose a device.",
   "home.dns": "Who each device talks to needs your home's DNS.",

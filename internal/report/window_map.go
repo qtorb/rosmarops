@@ -1,0 +1,217 @@
+package report
+
+import (
+	"errors"
+	"fmt"
+	"path/filepath"
+	"slices"
+
+	"github.com/qtorb/rosmarops/internal/catalog"
+	"github.com/qtorb/rosmarops/internal/graph"
+	"github.com/qtorb/rosmarops/internal/hash"
+	"github.com/qtorb/rosmarops/internal/index"
+	"github.com/qtorb/rosmarops/internal/rules"
+)
+
+// The map for RosmarOps's own window. The window draws the same map as the
+// report's page, computed by the same code (buildMap and its layout): it
+// reads the last review back from the reports' data folder, the graph it was
+// computed from, and the home's scan, and receives the result on its
+// standard input, like the rest of its configuration. Nothing of it is
+// written to disk.
+
+// ErrMapUnavailable is a review whose map cannot be drawn: its graph is
+// missing, unreadable, or not the one the review was computed from.
+var ErrMapUnavailable = errors.New("the review's graph is missing or not the one it was computed from")
+
+// guardFixable are the codes of the fix recipes RosmarOps can apply when the
+// person presses «Fix it»: a finding whose main action is one of them is
+// fixable from the window.
+var guardFixable = []string{
+	rules.ActionAskEditRule,
+	rules.ActionAskReadRule,
+	rules.ActionBlockReadsOutside,
+	rules.ActionManualDefaultMode,
+	rules.ActionSandboxReadBoundary,
+}
+
+// LoadMapGraph gives a review read back with ReadV2 the graph its map is
+// drawn from: <dataDir>/graph.v2.json, read and validated with
+// graph.LoadGraph, only when its SHA-256 is the one the review records
+// (provenance.graph_sha256). Otherwise the review keeps no map and the error
+// wraps ErrMapUnavailable. It only reads.
+func (v *V2) LoadMapGraph(dataDir string) error {
+	if v.Provenance.GraphSHA256 == nil || *v.Provenance.GraphSHA256 == "" {
+		return fmt.Errorf("%w: the review records no graph", ErrMapUnavailable)
+	}
+	want := *v.Provenance.GraphSHA256
+	path := filepath.Join(dataDir, graph.FileName)
+	before, err := hash.File(path)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrMapUnavailable, err)
+	}
+	if before != want {
+		return fmt.Errorf("%w: graph %s is not the review's", ErrMapUnavailable, before)
+	}
+	g, err := graph.LoadGraph(path)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrMapUnavailable, err)
+	}
+	// The file read must be the one hashed: a graph replaced in between
+	// (a review running now) is not this review's.
+	if after, err := hash.File(path); err != nil || after != want {
+		return fmt.Errorf("%w: the graph changed while it was read", ErrMapUnavailable)
+	}
+	v.mapNodes = make(map[string]graph.Node, len(g.Nodes))
+	for _, n := range g.Nodes {
+		v.mapNodes[n.ID] = n
+	}
+	v.mapServices = mcpServicesOf(*v, v.mapNodes)
+	return nil
+}
+
+// mcpCatalogService is the catalog service of an MCP server, as the map names it.
+type mcpCatalogService struct{ Service, Category string }
+
+// mcpServicesOf are the catalog services of the review's MCP servers, by
+// server node, for a graph read back from its file, which does not keep the
+// catalog match (graph.Node.ExternalAction): each mcp_external_action
+// finding names its server among its evidence nodes and its service in its
+// parameters, and the agent's services list gives the category. A catalog
+// server with no such finding (read-only, denied, or asked before use) only
+// appears on the map through the agents' services list, which already names
+// it, so it is not needed here.
+func mcpServicesOf(v V2, nodes map[string]graph.Node) map[string]mcpCatalogService {
+	category := map[string]string{}
+	for _, a := range v.AgentsOverview {
+		for _, s := range a.Services {
+			if s.FindingID != nil {
+				category[*s.FindingID] = s.Category
+			}
+		}
+	}
+	out := map[string]mcpCatalogService{}
+	for _, fs := range [][]rules.Finding{v.Findings, v.Dismissed} {
+		for _, f := range fs {
+			if f.Rule != rules.RuleMCPExternalAction || f.Params.Service == "" {
+				continue
+			}
+			for _, id := range f.Evidence.Nodes {
+				if n, ok := nodes[id]; ok && n.Kind == graph.KindAgent && n.Type == graph.AgentMCPServer {
+					out[id] = mcpCatalogService{Service: f.Params.Service, Category: category[f.ID]}
+				}
+			}
+		}
+	}
+	return out
+}
+
+// WindowMap is the map as RosmarOps's window receives it, on its standard
+// input. Available is false when the review's graph could not be used: the
+// window then draws no map and shows Unavailable. Everything a person reads
+// in it comes translated from the catalog or is the configuration's own name,
+// as plain text; the findings' detail stays in the window's own list.
+type WindowMap struct {
+	Available   bool   `json:"available"`
+	Unavailable string `json:"unavailable,omitempty"`
+	// Width is the width the map is placed for, the window's.
+	Width    float64                  `json:"width"`
+	View     string                   `json:"view,omitempty"`
+	Agents   []mapNode                `json:"agents"`
+	Groups   []mapGroup               `json:"groups"`
+	Outside  []mapNode                `json:"outside"`
+	Home     *WindowHome              `json:"home,omitempty"`
+	Vis      map[string]string        `json:"vis"`
+	Lines    []WindowLine             `json:"lines"`
+	Findings map[string]WindowFinding `json:"findings"`
+	Lit      map[string]mapLit        `json:"lit"`
+	Layout   *mapLayout               `json:"layout,omitempty"`
+	Text     map[string]string        `json:"text"`
+}
+
+// WindowHome is the home view's devices, by type, and whether a network
+// the person confirmed was scanned.
+type WindowHome struct {
+	On    bool       `json:"on"`
+	Types []mapGroup `json:"types"`
+}
+
+// WindowLine is a line as drawn, with its colour and whether a finding on
+// it can be fixed with «Fix it».
+type WindowLine struct {
+	mapDrawn
+	Fixable bool `json:"fixable"`
+}
+
+// WindowFinding is a finding on the map: its colour, its title and whether
+// it can be fixed with «Fix it».
+type WindowFinding struct {
+	Sev     string `json:"sev"`
+	Title   string `json:"title"`
+	From    string `json:"from"`
+	To      string `json:"to,omitempty"`
+	Fixable bool   `json:"fixable"`
+}
+
+// BuildWindowMap is the map of a review read back with ReadV2 and given its
+// graph with LoadMapGraph, placed for a window w points wide; home is the
+// home's last scan (nil when there is none). Without the graph, the map is
+// not available and says so in the person's language.
+func BuildWindowMap(v V2, cat catalog.Catalog, homeDir string, home *Home, w float64) WindowMap {
+	if v.mapNodes == nil {
+		return WindowMap{Unavailable: cat.Text("map.window.unavailable", nil), Width: w}
+	}
+	v.Home = home
+	c := htmlCtx{v: v, cat: cat, home: homeDir, rows: credRows(v), score: map[string]*index.AgentIndex{}}
+	for i := range v.Index.Agents {
+		c.score[v.Index.Agents[i].AgentID] = &v.Index.Agents[i]
+	}
+	m, ok := c.buildMap()
+	if !ok {
+		return WindowMap{Unavailable: cat.Text("map.window.unavailable", nil), Width: w}
+	}
+	fixable := map[string]bool{}
+	for _, fs := range [][]rules.Finding{v.Findings, v.Dismissed} {
+		for _, f := range fs {
+			if a, ok := rules.BestAction(f, v.Findings); ok && slices.Contains(guardFixable, a.Code) {
+				fixable[f.ID] = true
+			}
+		}
+	}
+	out := WindowMap{
+		Available: true, Width: w, View: m.View,
+		Agents: m.Agents, Groups: m.Groups, Outside: m.Outside,
+		Vis: m.Vis, Lit: m.Lit, Text: m.Text,
+		Lines: []WindowLine{}, Findings: map[string]WindowFinding{},
+	}
+	if m.Home != nil {
+		out.Home = &WindowHome{On: m.Home.On, Types: m.Home.Types}
+	}
+	add := func(id string, f mapFinding) {
+		out.Findings[id] = WindowFinding{Sev: f.Sev, Title: f.Title, From: f.From, To: f.To, Fixable: fixable[id]}
+	}
+	for id, f := range m.Findings {
+		add(id, f)
+	}
+	if m.Home != nil {
+		for id, f := range m.Home.Findings {
+			add(id, f)
+		}
+	}
+	findingsOf := map[string][]string{}
+	for _, l := range m.Lines {
+		findingsOf[l.ID] = l.Findings
+	}
+	for _, d := range m.Drawn {
+		wl := WindowLine{mapDrawn: d}
+		for _, l := range d.Lines {
+			for _, f := range findingsOf[l] {
+				wl.Fixable = wl.Fixable || fixable[f]
+			}
+		}
+		out.Lines = append(out.Lines, wl)
+	}
+	y := m.layout(w, m.Drawn)
+	out.Layout = &y
+	return out
+}

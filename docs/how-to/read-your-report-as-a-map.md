@@ -38,7 +38,8 @@ So the map stays readable, it draws at most 6 agents, 10 services outside, 4 fol
 ## How it is made
 
 - `internal/report/html_map.go` builds the map in Go from this review's graph and findings: each finding's first agent, its first key, file, server or service, and the line between them with the finding's colour. It writes the model into the page as JSON (`#map-data`), with each finding's proof and fix rendered by the same code as the list.
-- `internal/report/map.js` draws it in SVG in the page, and `map.css` styles it with the report's own colours, light and dark. Both are inline: the page loads nothing from the network.
+- `internal/report/map_layout.go` works out, also in Go, which lines are drawn when an end is folded into «+N more», what stays lit when you choose something, and where everything goes. The page carries a layout for each of 13 widths and uses the one closest to the map's width on your screen, scaled to fit by at most 5 %. RosmarOps's own window gets the same map, placed for its width ([ADR 0071](../decisions/0071-one-map-for-the-report-and-the-window.md)).
+- `internal/report/map.js` draws it in SVG in the page, and `map.css` styles it with the report's own colours, light and dark. Both are inline: the page loads nothing from the network. The script computes nothing of the map: it draws what the model says and handles your clicks and keys.
 - The map shows no key's value. Like the list, it names only where a key is. `tests/trust/report_map_test.go` checks it on the `testdata/sample-home` computer.
 - The map is drawn only with the graph of the review that made the page. A report rebuilt from its JSON shows the list.
 - Its texts are in the catalog under `map.*`; see [how to change a text](change-a-text.md).

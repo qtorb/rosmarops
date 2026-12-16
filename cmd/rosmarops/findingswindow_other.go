@@ -19,7 +19,7 @@ import (
 // nothing (it is not saved). The pure list and toggle logic lives in
 // findings.go (consoleFindingLine, applyConsoleToggles), tested on every
 // platform.
-func showDismiss(cards []report.FindingCard, cat catalog.Catalog) (findingChoice, bool) {
+func showDismiss(cards []report.FindingCard, cat catalog.Catalog, _ func() report.WindowMap) (findingChoice, bool) {
 	if !isTerminal(os.Stdin) || !isTerminal(os.Stdout) {
 		return findingChoice{}, false
 	}

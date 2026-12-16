@@ -154,6 +154,10 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 **Home map.** The report map's second view, «My home»: the devices the last network scan found, under the roof of a house, the router first and the others by type, each with a halo coloured by its worst warning. No line leaves the house, because who a device talks to needs the home's DNS. Choosing a device shows what it probably is and why, since when it is there, and how to name it with `rosmarops network name`. See [the decision](decisions/0068-home-map-level-1.md) and [how to read it](how-to/read-your-home-map.md).
 
+**Map layout.** Where every element, folder window and line of the map goes for one width, computed by the program, not the page. The report's page carries one for each of 13 widths and draws the closest one, scaled; RosmarOps's window gets one for its own width. See [the decision](decisions/0071-one-map-for-the-report-and-the-window.md).
+
+**Fixable.** On the map the window receives, a finding whose main action is one of the fix recipes, so «Fix it» can apply it; a line is fixable when a finding on it is. See [the decision](decisions/0071-one-map-for-the-report-and-the-window.md).
+
 ## Problems and statistics
 
 **First review.** The installation's first review: no review ran before, so the state has no `last_run` and the reports folder has no earlier report. It shows only the usage statistics question and, if something failed, the problem list ([ADR 0034](decisions/0034-one-question-after-the-first-review.md)).

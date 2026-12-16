@@ -4,6 +4,8 @@ package main
 
 import (
 	"bufio"
+	"encoding/base64"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -376,5 +378,33 @@ func TestDismissDriverSelfTestShown(t *testing.T) {
 	}
 	if !strings.Contains(log.String(), "window self-test: shown") || !strings.Contains(log.String(), "window=findings") {
 		t.Fatalf("log has no self-test line for the findings window:\n%s", log)
+	}
+}
+
+// The window's configuration carries the last review's map, the one
+// report.BuildWindowMap gives, and none when no map is asked for.
+func TestDismissWindowCarriesTheMap(t *testing.T) {
+	cat, err := catalog.Load("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := withMap(dismissWindowConfigFrom(cat, sampleDismissCards(cat)), func() report.WindowMap {
+		return report.WindowMap{Unavailable: "x", Width: windowMapWidth}
+	})
+	raw, err := base64.StdEncoding.DecodeString(dismissWindowInput(cfg))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back struct {
+		Map *report.WindowMap `json:"map"`
+	}
+	if err := json.Unmarshal(raw, &back); err != nil {
+		t.Fatal(err)
+	}
+	if back.Map == nil || back.Map.Unavailable != "x" || back.Map.Width != windowMapWidth {
+		t.Errorf("map: %+v", back.Map)
+	}
+	if c := withMap(dismissWindowConfigFrom(cat, nil), nil); c.Map != nil {
+		t.Error("a map with none asked for")
 	}
 }

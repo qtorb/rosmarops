@@ -81,6 +81,15 @@ type mapModel struct {
 	Text     map[string]string     `json:"text"`
 	// Home is the «My home» view, drawn over the same map.
 	Home *mapHomeView `json:"home"`
+	// Vis is, for every element, the element drawn for it: itself, or the
+	// «+N more» that stands for it.
+	Vis map[string]string `json:"vis"`
+	// Drawn are the lines as drawn, and Lit what each choice lights.
+	Drawn []mapDrawn        `json:"drawn"`
+	Lit   map[string]mapLit `json:"lit"`
+	// Layouts is where everything goes, one layout for each width the page
+	// is laid out for (mapPageWidths).
+	Layouts []mapLayout `json:"layouts"`
 }
 
 // mapGroup is a folder window on the screen.
@@ -88,6 +97,9 @@ type mapGroup struct {
 	ID    string    `json:"id"`
 	Label string    `json:"label"`
 	Items []mapNode `json:"items"`
+	// More is, for a device type of the home with more devices than it
+	// draws, the «+N more» that stands for the rest.
+	More *mapNode `json:"more,omitempty"`
 }
 
 // mapNode is an element of the map.
@@ -319,6 +331,9 @@ func (b *mapBuilder) element(id string) string {
 	case n.Kind == graph.KindAgent && n.Type == graph.AgentMCPServer:
 		if n.ExternalAction != nil {
 			return b.service(n.ExternalAction.Service, n.ExternalAction.Category)
+		}
+		if s, ok := b.c.v.mapServices[id]; ok {
+			return b.service(s.Service, s.Category)
 		}
 		if _, ok := b.elems[id]; !ok {
 			kind := mapServer
@@ -573,6 +588,18 @@ func (b *mapBuilder) model() mapModel {
 		lines[i].ID = "l" + strconv.Itoa(i)
 	}
 	m.Lines = lines
+	// Empty regions are empty lists, never null: the page's script walks
+	// every region of the map.
+	if m.Agents == nil {
+		m.Agents = []mapNode{}
+	}
+	if m.Outside == nil {
+		m.Outside = []mapNode{}
+	}
+	if m.Groups == nil {
+		m.Groups = []mapGroup{}
+	}
+	m.finish(func(n int) string { return c.cat.Text("home.more", map[string]string{"n": strconv.Itoa(n)}) })
 	return m
 }
 
