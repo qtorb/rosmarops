@@ -112,7 +112,21 @@ $m.Size = New-Object System.Drawing.Size(200, 100)
 $m.TabStop = $true
 $form.Controls.Add($m)
 $out = New-Object System.Collections.ArrayList
+$diag = New-Object System.Collections.ArrayList
+try {
+  $fn = $canvasT.GetField('F_CreateAccessibilityInstance').GetValue($null)
+  [void]$diag.Add('FN ' + ($fn -ne $null) + ' ' + $fn.GetType().FullName)
+  $x = $fn.Invoke($m)
+  [void]$diag.Add('FNRET ' + ($x -ne $null))
+  if ($x -ne $null) { [void]$diag.Add('FNTYPE ' + $x.GetType().FullName + ' name=' + $x.Name + ' count=' + $x.GetChildCount()) }
+} catch { [void]$diag.Add('FNERR ' + $_.Exception.ToString()) }
+try {
+  $cm = $m.GetType().GetMethod('CreateAccessibilityInstance', $allInst)
+  [void]$diag.Add('DECL ' + $cm.DeclaringType.FullName + ' ' + $cm.Attributes)
+} catch { [void]$diag.Add('DECLERR ' + $_.Exception.Message) }
 $form.Add_Shown({
+  foreach ($d in $diag) { [void]$out.Add($d) }
+  try { $ao0 = $m.AccessibilityObject; [void]$out.Add('AO ' + ($ao0 -ne $null)) } catch { [void]$out.Add('AOERR ' + $_.Exception.ToString()) }
   try {
     [void]$m.Focus()
     $m.Notify([System.Windows.Forms.AccessibleEvents]::Focus, 1)
