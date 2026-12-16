@@ -4,6 +4,7 @@ package main
 
 import (
 	"bufio"
+	"encoding/base64"
 	"io"
 	"math"
 	"os"
@@ -135,7 +136,7 @@ public static class ROMsaaRead {
     int hr = AccessibleObjectFromWindow(hwnd, 0xFFFFFFFC, ref iid, out o);
     if (hr != 0) return "MSAAERR=hr" + hr;
     IAccessible a = (IAccessible)o;
-    return "MSAACOUNT=" + a.accChildCount + "\nMSAANAME=" + (a.get_accName(child) + "").Replace(' ', '_') + "\nMSAASTATE=" + Convert.ToInt32(a.get_accState(child)) + "\nMSAAROLE=" + Convert.ToInt32(a.get_accRole(child));
+    return "MSAACOUNT=" + a.accChildCount + "\nMSAANAME64=" + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(a.get_accName(child) + "")) + "\nMSAASTATE=" + Convert.ToInt32(a.get_accState(child)) + "\nMSAAROLE=" + Convert.ToInt32(a.get_accRole(child));
   }
 }
 '@
@@ -274,8 +275,10 @@ func TestMapWindowSelfTest(t *testing.T) {
 	if kv["MSAACOUNT"] != kv["ITEMS"] {
 		t.Errorf("MSAA children %s, want %s", kv["MSAACOUNT"], kv["ITEMS"])
 	}
-	if kv["MSAANAME"] == "" || kv["MSAANAME"] != kv["ACCNAME"] {
-		t.Errorf("MSAA name %q, want %q", kv["MSAANAME"], kv["ACCNAME"])
+	got, _ := base64.StdEncoding.DecodeString(kv["MSAANAME64"])
+	want, _ := base64.StdEncoding.DecodeString(kv["ACCNAME64"])
+	if len(want) == 0 || string(got) != string(want) {
+		t.Errorf("MSAA name %q, want %q", got, want)
 	}
 	if st, _ := strconv.Atoi(kv["MSAASTATE"]); st&0x2 == 0 {
 		t.Errorf("MSAA state %s has no Selected", kv["MSAASTATE"])

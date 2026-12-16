@@ -1927,8 +1927,8 @@ if ($selftest) {
           $sl = SelLine
           Out ('SELECTED=' + $sl + ' SELINDEX=' + (SelIndex) + ' FOCUSMAP=' + $canvas.Focused + ' ACTIONS=' + $actions.Controls.Count)
           $ao = $canvas.AccessibilityObject
-          $k = $ao.GetChild((SelIndex))
-          Out ('ACC=' + $ao.GetChildCount() + ' ACCNAME=' + ($k.Name -replace '\s', '_') + ' ACCSTATE=' + [int]$k.State)
+          $nm = [string](ItemName $script:items[(SelIndex)])
+          Out ('ACC=' + $ao.GetChildCount() + ' ACCNAME64=' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($nm)))
           Out ('MSAA_READY=' + $canvas.Handle.ToInt64())
           $script:waitUntil = [DateTime]::UtcNow.AddSeconds(20)
         }
