@@ -746,7 +746,7 @@ if ($mapProbe) {
     @{ n = $mp.service; sev = 'ok'; x = $W - $bw - (Px 40); y = $top }
   )
   $script:mapItems = New-Object System.Collections.ArrayList
-  function Select-MapItem($c) { $selL.Text = $c.AccessibleName; $mapHost.Invalidate($true) }
+  function Select-MapItem($c) { $selL.Text = $c.AccessibleName; $mapHost.Invalidate($true); [Console]::Out.WriteLine('MAPSELECT=' + $c.AccessibleName); [Console]::Out.Flush() }
   function Wire-MapItem($c) {
     $c.TabStop = $true
     $c.Add_PreviewKeyDown({ param($s, $e)

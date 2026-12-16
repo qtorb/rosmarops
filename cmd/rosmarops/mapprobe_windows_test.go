@@ -108,7 +108,9 @@ Add-Type -ReferencedAssemblies Accessibility -TypeDefinition @"
 using System; using System.Runtime.InteropServices; using Accessibility;
 public static class Msaa {
   [DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr hwnd, uint id, ref Guid iid, [MarshalAs(UnmanagedType.IUnknown)] out object obj);
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+  public static bool Front(IntPtr h) { keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero); return SetForegroundWindow(h); }
   public static string Info(IntPtr h) {
     Guid g = new Guid("618736E0-3C3D-11CF-810C-00AA00389B71"); object o;
     int hr = AccessibleObjectFromWindow(h, 0xFFFFFFFC, ref g, out o);
@@ -131,18 +133,21 @@ foreach ($e in $win.FindAll($TS::Descendants, [System.Windows.Automation.Conditi
   'MSAA=' + [Msaa]::Info([IntPtr]$c.NativeWindowHandle)
 }
 function Focused { try { $f = $AE::FocusedElement.Current; return $f.ControlType.ProgrammaticName + '|' + $f.Name } catch { return 'ERR' } }
-function Front { [void][Msaa]::SetForegroundWindow([IntPtr]$win.Current.NativeWindowHandle); try { $win.SetFocus() } catch { } ; Start-Sleep -Milliseconds 300 }
-$first = $win.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, $agentName)))
-function Start-Map { Front; try { $first.SetFocus() } catch { 'SETFOCUS_ERR=' + $_.Exception.Message }; Start-Sleep -Milliseconds 300 }
+function Front { 'FRONT=' + [Msaa]::Front([IntPtr]$win.Current.NativeWindowHandle); Start-Sleep -Milliseconds 400 }
+function Start-Map {
+  Front
+  for ($i = 0; $i -lt 10; $i++) { if ((Focused) -like ('*|' + $agentName)) { break }; [System.Windows.Forms.SendKeys]::SendWait('{TAB}'); Start-Sleep -Milliseconds 200 }
+}
 function Keys($tag) {
   Start-Map
   $tag + 'FOCUS0=' + (Focused)
   for ($i = 1; $i -le 6; $i++) { [System.Windows.Forms.SendKeys]::SendWait('{TAB}'); Start-Sleep -Milliseconds 250; $tag + 'TAB' + $i + '=' + (Focused) }
   Start-Map
+  $tag + 'ARROWSTART=' + (Focused)
   for ($i = 1; $i -le 5; $i++) { [System.Windows.Forms.SendKeys]::SendWait('{RIGHT}'); Start-Sleep -Milliseconds 250; $tag + 'RIGHT' + $i + '=' + (Focused) }
   for ($i = 1; $i -le 2; $i++) { [System.Windows.Forms.SendKeys]::SendWait('{LEFT}'); Start-Sleep -Milliseconds 250; $tag + 'LEFT' + $i + '=' + (Focused) }
-  [System.Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep -Milliseconds 300
-  $tag + 'AFTERSPACE=' + (Focused)
+  $f = Focused
+  if ($f -notlike '*|Save' -and $f -notlike '*|Guardar' -and $f -notlike '*|Not now' -and $f -notlike '*|Ahora no') { [System.Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep -Milliseconds 300; $tag + 'SPACE_ON=' + $f } else { $tag + 'SPACE_SKIPPED=' + $f }
 }
 Keys 'A_'
 $nar = Join-Path $env:WINDIR 'System32\Narrator.exe'
