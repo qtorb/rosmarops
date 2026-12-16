@@ -215,7 +215,10 @@ func plainText(frag string) string {
 			tag.Reset()
 		case r == '>' && in:
 			in = false
-			name := strings.ToLower(strings.TrimLeft(strings.Fields(tag.String()+" ")[0], "/"))
+			name := ""
+			if fs := strings.Fields(tag.String()); len(fs) > 0 {
+				name = strings.ToLower(strings.Trim(fs[0], "/"))
+			}
 			switch name {
 			case "p", "li", "pre", "h3", "h4", "div", "br", "ol", "ul", "summary", "details":
 				b.WriteByte('\n')

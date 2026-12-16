@@ -69,3 +69,15 @@ func TestWindowMapCatalogServiceFromTheFinding(t *testing.T) {
 		t.Errorf("Stripe is not drawn as a service: %+v", win.Outside)
 	}
 }
+
+func TestPlainText(t *testing.T) {
+	for in, want := range map[string]string{
+		"<p>One &amp; two</p><ol><li>three</li></ol>": "One & two\nthree",
+		"a<>b<br/>c": "ab\nc",
+		"":           "",
+	} {
+		if got := plainText(in); got != want {
+			t.Errorf("plainText(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
