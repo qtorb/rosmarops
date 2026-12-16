@@ -264,6 +264,7 @@ func TestGuardFixScope(t *testing.T) {
 		}
 		if trace != "" {
 			checkAtomicWrite(t, trace, g.settings)
+			checkTempMode(t, trace, g.settings, "0600")
 		}
 		// The log keeps no other part of the file, and never the key.
 		log := readFile(t, logPath)
@@ -423,7 +424,7 @@ func straceWrap(t *testing.T) (string, []string) {
 		return "", nil
 	}
 	out := filepath.Join(t.TempDir(), "fix.strace")
-	return out, []string{strace, "-f", "-qq", "-e", "trace=open,openat,creat,rename,renameat,renameat2,unlink,unlinkat", "-o", out}
+	return out, []string{strace, "-f", "-qq", "-e", "trace=open,openat,creat,rename,renameat,renameat2,unlink,unlinkat,chmod,fchmodat", "-o", out}
 }
 
 // checkAtomicWrite fails if the settings file was opened for writing in place,
@@ -450,6 +451,40 @@ func checkAtomicWrite(t *testing.T, trace, settings string) {
 	}
 	if !renamed {
 		t.Errorf("no rename onto %s in the trace:\n%s", settings, raw)
+	}
+}
+
+// checkTempMode fails unless the temporary file of the atomic write was
+// created, in the same openat, exclusively and with the original's mode
+// (mode, as strace prints it), and never had its mode changed by name
+// afterwards: the settings can hold keys, and the temporary file must never
+// be readable by more accounts than the original, not even for an instant.
+func checkTempMode(t *testing.T, trace, settings, mode string) {
+	t.Helper()
+	raw, err := os.ReadFile(trace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prefix := `"` + filepath.Dir(settings) + `/.settings.json.rosmarops-`
+	created := 0
+	for _, line := range strings.Split(string(raw), "\n") {
+		if !strings.Contains(line, prefix) {
+			continue
+		}
+		if strings.Contains(line, "chmod") {
+			t.Errorf("the temporary file's mode was changed after it was created: %s", line)
+		}
+		if strings.Contains(line, "open") && strings.Contains(line, "O_CREAT") {
+			created++
+			if !strings.Contains(line, "O_EXCL") || !strings.Contains(line, ", "+mode+")") {
+				t.Errorf("the temporary file was not created exclusively with mode %s: %s", mode, line)
+			} else {
+				t.Logf("temporary file: %s", line)
+			}
+		}
+	}
+	if created == 0 {
+		t.Errorf("no creation of the temporary file in the trace:\n%s", raw)
 	}
 }
 

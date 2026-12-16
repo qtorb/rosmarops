@@ -32,6 +32,13 @@ A finding gets a recipe only when its best action is one of these and names exac
 
 **Atomic write.** A new file in the same folder (`.settings.json.rosmarops-*`), written and synced, then renamed over the original. The file is read again just before: if it changed, nothing is written.
 
+**The new file is born with the original's permissions.** A settings file can hold keys (Claude Code's `env`, for example), so the new file holds them too until the rename. It is created already with the original's access, before any byte is written, and never created with the default access and changed afterwards:
+- macOS and Linux: the file is opened with `O_CREAT|O_EXCL` and the original's mode (`0600` for a file that does not exist yet). If the umask removed bits the original has, they are put back before writing, so the file never ends with more than the original.
+- Windows: the file is created with `CreateFile` and a copy of the original's access list, marked protected, so the folder's inheritable entries are not added. After the rename, the settings file keeps that list and stops inheriting from its folder. A file that does not exist yet gets a list that gives access only to the person. Only the standard library is used (`syscall`, `advapi32.dll` from the system folder).
+- The same rule applies to the fix log.
+
+`tests/trust/guard_fix_scope_test.go` checks under strace on Linux that the `openat` of the new file carries `O_EXCL` and the original's mode (`0600` in the test), and that its mode is never changed by name. `internal/guard/temp_windows_test.go` checks on Windows that no other account can read the new file, even in a folder that lets every account read new files.
+
 **Undo.** `rosmarops fix <id> --undo`, or «Undo» in the window after a fix. It puts back the previous value, removes the list entries the fix added, or removes the key (and the `permissions` object if the fix created it), only if the key still holds exactly the value the fix set. Otherwise it writes nothing and shows «Nothing was undone: this setting changed after the fix.» Undo is logged the same way.
 
 **What it never touches.** Any key other than the recipe's, any other file, a key, token, password or other secret (they are never written, moved or deleted), and nothing of this leaves the computer.

@@ -135,7 +135,7 @@ func (pp *Prepared) Commit(now time.Time) error {
 	}
 	// The log line goes in only once the new file is ready and the old one
 	// is still as it was read: a refusal writes nothing at all.
-	return writeAtomic(p.Path, pp.ed.out, pp.mode, pp.unchanged, func() error {
+	return writeAtomic(p.Path, pp.ed.out, pp.mode, pp.exists, pp.unchanged, func() error {
 		return appendLog(Dir(p.Home), rec, now)
 	})
 }
@@ -189,7 +189,7 @@ func Undo(p Plan, now time.Time) error {
 		Path: rec.Path, Key: rec.Key, Before: rec.Before, Added: rec.Added, ParentCreated: rec.ParentCreated,
 		KeyHashAfter: rec.KeyHashAfter, SHA256Before: sum, SHA256After: sha256Hex(out),
 	}
-	return writeAtomic(p.Path, out, mode, same, func() error {
+	return writeAtomic(p.Path, out, mode, true, same, func() error {
 		return appendLog(Dir(p.Home), u, now)
 	})
 }
@@ -232,11 +232,10 @@ func readSettings(path string) ([]byte, bool, fs.FileMode, error) {
 // writeAtomic writes content as a new file in the same folder and renames it
 // over path, only if check still passes right before the rename; logged runs
 // between the check and the rename (nil for none).
-func writeAtomic(path string, content []byte, mode fs.FileMode, check, logged func() error) error {
-	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+".rosmarops-*")
+func writeAtomic(path string, content []byte, mode fs.FileMode, exists bool, check, logged func() error) error {
+	tmp, err := createTemp(path, mode, exists)
 	if err != nil {
-		return fmt.Errorf("guard: %w", err)
+		return err
 	}
 	name := tmp.Name()
 	ok := false
@@ -255,9 +254,6 @@ func writeAtomic(path string, content []byte, mode fs.FileMode, check, logged fu
 	}
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("guard: %w", err)
-	}
-	if mode != 0 {
-		_ = os.Chmod(name, mode)
 	}
 	if err := check(); err != nil {
 		return err
@@ -338,7 +334,7 @@ func appendLog(dir string, rec Record, now time.Time) error {
 		b.WriteByte('\n')
 	}
 	path := filepath.Join(dir, LogName)
-	return writeAtomic(path, b.Bytes(), 0o600, func() error { return nil }, nil)
+	return writeAtomic(path, b.Bytes(), 0o600, false, func() error { return nil }, nil)
 }
 
 // Prune drops log entries older than Retention.
@@ -366,7 +362,7 @@ func Prune(home string, now time.Time) error {
 	if !dropped {
 		return nil
 	}
-	return writeAtomic(filepath.Join(dir, LogName), b.Bytes(), 0o600, func() error { return nil }, nil)
+	return writeAtomic(filepath.Join(dir, LogName), b.Bytes(), 0o600, false, func() error { return nil }, nil)
 }
 
 // readLog reads every record of the log; a missing log is empty.
