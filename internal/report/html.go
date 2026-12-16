@@ -219,6 +219,9 @@ type htmlCtx struct {
 	// soleRow draws a row with no header of its own: its body, open, under
 	// its problem's header, which already says its title (soleRowOf).
 	soleRow bool
+	// inMap draws a piece for the map's panel, which shows the one-click
+	// fix in its own block instead of under the fix box.
+	inMap bool
 	// fixes counts the «How to fix it» boxes drawn in the current problem
 	// of the detail: only the first is open. nil outside a problem.
 	fixes  *int
@@ -1063,14 +1066,28 @@ func (c htmlCtx) renderFixBox(f rules.Finding, a rules.Action, title, gain strin
 // the program without a local server or a URL handler, so it only shows the
 // command and points to RosmarOps's own window.
 func (c htmlCtx) renderGuardConsole(f rules.Finding, a rules.Action) {
-	if !guard.IsRecipe(a.Code) || c.home == "" {
-		return
-	}
-	plan, err := guard.PlanFor(f, c.home, os.Getenv)
-	if err != nil || plan.Recipe != a.Code {
-		return
+	if c.inMap || !c.guardFixes(f, a) {
+		return // the map's panel shows it in its own block
 	}
 	c.w(`<p class="how">%s</p>`, c.t("guard.html.console", map[string]string{"id": f.ID}))
+}
+
+// guardFixes reports whether `rosmarops fix` applies action a of finding f
+// with one click: a is a fix recipe and Guard plans that same recipe for f
+// in this home folder.
+func (c htmlCtx) guardFixes(f rules.Finding, a rules.Action) bool {
+	if !guard.IsRecipe(a.Code) || c.home == "" {
+		return false
+	}
+	plan, err := guard.PlanFor(f, c.home, os.Getenv)
+	return err == nil && plan.Recipe == a.Code
+}
+
+// guardFixable reports whether `rosmarops fix` fixes finding f with one
+// click: its main action is a recipe Guard plans for it.
+func (c htmlCtx) guardFixable(f rules.Finding) bool {
+	a, ok := rules.BestAction(f, c.v.Findings)
+	return ok && c.guardFixes(f, a)
 }
 
 // howOnlyActions are the actions with nothing to paste (BV-229 §2): their

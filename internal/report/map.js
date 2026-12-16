@@ -81,10 +81,13 @@ function drawComputer(){
  var lg=el('g',{},svg);
  D.forEach(function(d){var c=Y.curves[ d.id ];if(!c)return;var path='M'+c[0]+' '+c[1]+'C'+c[2]+' '+c[3]+' '+c[4]+' '+c[5]+' '+c[6]+' '+c[7];
   var on=!lit||lit.lines[ d.id ],picked=sel&&sel.type!=='node'&&lit&&lit.lines[ d.id ];
-  var g=el('g',{'class':(on?'':'dim ')+(picked?'sel':'')},lg);var w=d.sev==='red'?4:d.sev==='amb'?2.5:1.5;
+  var fx=!!d.fixed&&d.sev==='ok',dot=!!d.fixable&&!fx;
+  var g=el('g',{'class':(on?'':'dim ')+(picked?'sel':'')},lg);var w=d.sev==='red'?4:d.sev==='amb'||fx?2.5:1.5;
   el('path',{d:path,'class':'hit'},g);if(d.sev==='red')el('path',{d:path,'class':'halo','stroke-width':picked?18:10},g);
-  var ln=el('path',{d:path,'class':'ln s-'+d.sev,'stroke-width':picked?w+2:w},g);if(d.sev==='ok')ln.setAttribute('stroke-dasharray','2 6');
-  button(g,name(d.from)+' → '+name(d.to)+': '+t('map.sev.'+d.sev),function(){pickDrawn(d)},'l:'+d.from+'>'+d.to)});
+  var ln=el('path',{d:fx?cutPath(c,18):path,'class':'ln '+(fx?'s-fix':'s-'+d.sev),'stroke-width':picked?w+2:w},g);
+  if(fx){ln.setAttribute('stroke-dasharray','2 6');cutBar(c,18,g);fixedTag(c,g)}
+  if(dot)fixDot(c,g);
+  button(g,name(d.from)+' → '+name(d.to)+': '+t('map.sev.'+d.sev)+(dot?', '+t('guard.map.fixable'):'')+(fx?', '+t('guard.map.fixed'):''),function(){pickDrawn(d)},'l:'+d.from+'>'+d.to)});
  // Window titles over the lines, so a folder's name stays readable.
  gpos.forEach(function(p){txt(p.x+10,p.y+17,trunc(p.g.label,p.tmax),'wt',svg,'start')});
  function nodeG(n){var on=!lit||lit.nodes[ n.id ],g=el('g',{'class':(on?'':'dim ')+(sel&&sel.type==='node'&&vis[ sel.id ]===n.id?'sel':'')},svg);button(g,n.label+(n.kicker?' · '+n.kicker:''),function(){pick({type:'node',id:n.id})},'n:'+n.id);return g}
@@ -177,6 +180,21 @@ function level3line(l){if((l.findings||[]).length===1)return level3(l.findings[0
  var h='<div class="lvl">'+esc(t('map.level3'))+'</div><span class="chip c-'+l.sev+'">'+esc(t('map.sev.'+l.sev))+'</span><h3>'+esc(name(l.from))+' → '+esc(name(l.to))+'</h3>';
  if((l.findings||[]).length)h+='<h4>'+esc(t('map.line.findings'))+'</h4><ul class="fl">'+sorted(l.findings).map(findingItem).join('')+'</ul>';else h+='<p>'+esc(l.text)+'</p>';panel.innerHTML=h}
 // The home's panel: everything (level 1), a device's card (level 2).
+// A line's curve c: [x0,y0,x1,y1,x2,y2,x3,y3], from the agent to what it
+// reaches. bz is its point at t; cutT is where it ends cut px before its end.
+function bz(c,t){var u=1-t;return[u*u*u*c[0]+3*u*u*t*c[2]+3*u*t*t*c[4]+t*t*t*c[6],u*u*u*c[1]+3*u*u*t*c[3]+3*u*t*t*c[5]+t*t*t*c[7]]}
+function cutT(c,cut){var n=64,q=bz(c,1),len=0;for(var i=n-1;i>=0;i--){var p=bz(c,i/n);len+=Math.hypot(q[0]-p[0],q[1]-p[1]);if(len>=cut)return i/n;q=p}return 0}
+function cutPath(c,cut){var t=cutT(c,cut);function m(a,b){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
+ var p0=[c[0],c[1]],p1=[c[2],c[3]],p2=[c[4],c[5]],p3=[c[6],c[7]],a=m(p0,p1),b=m(p1,p2),d=m(p2,p3),e=m(a,b),f=m(b,d),g=m(e,f);
+ return'M'+p0[0]+' '+p0[1]+'C'+a[0]+' '+a[1]+' '+e[0]+' '+e[1]+' '+g[0]+' '+g[1]}
+// The cut's bar: 3 × 16, across the curve where it ends.
+function cutBar(c,cut,g){var t=cutT(c,cut),p=bz(c,t),u=1-t,dx=3*u*u*(c[2]-c[0])+6*u*t*(c[4]-c[2])+3*t*t*(c[6]-c[4]),dy=3*u*u*(c[3]-c[1])+6*u*t*(c[5]-c[3])+3*t*t*(c[7]-c[5]),l=Math.hypot(dx,dy)||1,nx=-dy/l*8,ny=dx/l*8;
+ el('path',{d:'M'+(p[0]+nx)+' '+(p[1]+ny)+'L'+(p[0]-nx)+' '+(p[1]-ny),'class':'cutbar'},g)}
+// The blue dot of a line RosmarOps fixes with one click, at its middle.
+function fixDot(c,g){var p=bz(c,.5);el('circle',{cx:p[0],cy:p[1],r:10,'class':'fd0'},g);el('circle',{cx:p[0],cy:p[1],r:8,'class':'fd1'},g);el('circle',{cx:p[0],cy:p[1],r:3,'class':'fd0'},g)}
+// «Fixed by you» where the dot was.
+function fixedTag(c,g){var p=bz(c,.5),s=t('guard.map.fixed'),w=s.length*6.6+16;el('rect',{x:p[0]-w/2,y:p[1]-10,width:w,height:20,rx:10,'class':'fxt'},g);txt(p[0],p[1]+4,s,'fxt-t',g)}
+function guardBlock(id){return'<div class="gfix"><p><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" class="fd1"/><circle cx="10" cy="10" r="3" class="fd0"/></svg><span>'+esc(t('guard.html.console.lead'))+'</span></p>'+cmdBox('rosmarops fix '+id)+'</div>'}
 function cmdBox(cmd){return'<div class="hcmd"><pre>'+esc(cmd)+'</pre><button type="button" class="b2" data-copied="'+esc(t('map.copied'))+'">'+esc(t('home.copy'))+'</button><span class="live" aria-live="polite"></span></div>'}
 function devItem(n){return'<li><button type="button" data-n="'+esc(n.id)+'"><span class="dot d-'+(n.sev||'ok')+'"></span><span><b>'+esc(n.label)+'</b>'+(n.sum?' · '+esc(n.sum):'')+(n.home&&n.home.new?' · '+esc(t('home.new')):'')+'</span></button></li>'}
 function homeLevel1(){var h='<div class="lvl">'+esc(t('home.level1'))+'</div>';
@@ -201,6 +219,7 @@ function inList(id){var e=document.getElementById(id);return e&&!sec.contains(e)
 function level3(id){var f=FD(id);if(!f){level1();return}
  var h='<div class="lvl">'+esc(t('map.level3'))+'</div><span class="chip c-'+f.sev+'">'+esc(t('map.sev.'+f.sev))+'</span><h3>'+esc(f.title)+'</h3>';
  if(f.from||f.to)h+='<p class="sum">'+esc([name(f.from),name(f.to)].filter(Boolean).join(' → '))+'</p>';
+ if(f.guard)h+=guardBlock(id);
  if(f.where)h+='<h4>'+esc(t('map.level3.proof'))+'</h4>'+f.where;
  if(f.meaning)h+='<p>'+f.meaning+'</p>';
  if(f.unknown)h+='<h4>'+esc(t('map.level3.unknown'))+'</h4><ul class="unk">'+f.unknown+'</ul>';

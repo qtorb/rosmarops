@@ -4,12 +4,14 @@ import (
 	_ "embed"
 	"encoding/json"
 	"html"
+	"os"
 	"path"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/qtorb/rosmarops/internal/graph"
+	"github.com/qtorb/rosmarops/internal/guard"
 	"github.com/qtorb/rosmarops/internal/rules"
 	"github.com/qtorb/rosmarops/internal/untrusted"
 )
@@ -131,6 +133,9 @@ type mapLine struct {
 	// Text says what a line with no finding means (a service the agent asks
 	// before using), plain text.
 	Text string `json:"text,omitempty"`
+	// Fixed: a finding on this line went away since the last check after
+	// the person fixed it with RosmarOps, and nothing else on it is pending.
+	Fixed bool `json:"fixed,omitempty"`
 }
 
 // mapFinding is level 3: escaped HTML fragments, the same the list renders.
@@ -143,6 +148,9 @@ type mapFinding struct {
 	Meaning string `json:"meaning"`
 	Unknown string `json:"unknown"`
 	Fix     string `json:"fix"`
+	// Guard: `rosmarops fix` fixes it with one click (the blue dot, and the
+	// panel's block with the command).
+	Guard bool `json:"guard,omitempty"`
 }
 
 // mapSev is a finding's severity on the map.
@@ -371,7 +379,7 @@ func (b *mapBuilder) line(from, to, sev, findingID, text string) {
 func (c htmlCtx) fragment(draw func(c htmlCtx)) string {
 	var sb strings.Builder
 	sub := c
-	sub.sb, sub.fixes, sub.soleRow = &sb, nil, true
+	sub.sb, sub.fixes, sub.soleRow, sub.inMap = &sb, nil, true, true
 	draw(sub)
 	return sb.String()
 }
@@ -389,6 +397,7 @@ func (b *mapBuilder) addFinding(f rules.Finding, from, to string) {
 		Meaning: what,
 		Unknown: c.fragment(func(s htmlCtx) { s.assumptions(f) }),
 		Fix:     c.fragment(func(s htmlCtx) { s.renderRowFix(f) }),
+		Guard:   c.guardFixable(f),
 	}
 }
 
@@ -447,6 +456,7 @@ func (c htmlCtx) buildMap() (mapModel, bool) {
 			n.Sev = worseSev(n.Sev, mapSev(f))
 		}
 	}
+	b.fixedLines()
 	// What each agent does with no finding: the services it uses and
 	// whether it sends data out, from «how your agents work».
 	for _, a := range c.v.AgentsOverview {
@@ -489,6 +499,55 @@ func (c htmlCtx) buildMap() (mapModel, bool) {
 		}
 	}
 	return b.model(), true
+}
+
+// fixedLines marks «Fixed by you» the lines of findings that went away since
+// the last check after the person fixed them with RosmarOps: the fix log
+// (~/.rosmarops/guard/log.jsonl, only read) has that finding's fix, not
+// undone, and its agent and element are still on the map. A line with a
+// finding still pending keeps that finding's colour.
+func (b *mapBuilder) fixedLines() {
+	c := b.c
+	if c.home == "" {
+		return
+	}
+	for _, r := range c.v.resolved {
+		f := r.Finding
+		if f == nil || rules.IsMachineFinding(*f) {
+			continue
+		}
+		plan, err := guard.PlanFor(*f, c.home, os.Getenv)
+		if err != nil || !guard.HasFix(c.home, f.ID, plan.Path) {
+			continue
+		}
+		var agents []string
+		for _, id := range rules.FindingAgentIDs(*f) {
+			if n, ok := c.v.mapNodes[id]; ok && n.Kind == graph.KindAgent && n.Type == graph.AgentAIClient {
+				agents = append(agents, id)
+			}
+		}
+		if len(agents) == 0 {
+			continue
+		}
+		to := ""
+		for _, id := range f.Evidence.Nodes[min(len(agents), len(f.Evidence.Nodes)):] {
+			if to = b.element(id); to != "" {
+				break
+			}
+		}
+		if to == "" {
+			continue
+		}
+		for _, a := range agents {
+			b.agent(a)
+			k := [2]string{a, to}
+			if l := b.lines[k]; l != nil && l.Sev != mapOK {
+				continue
+			}
+			b.line(a, to, mapOK, "", c.cat.Text("guard.map.fixed", nil))
+			b.lines[k].Fixed = true
+		}
+	}
 }
 
 // model lays the gathered elements into the map's regions, worst first, and
@@ -619,6 +678,7 @@ var mapTextKeys = []string{
 	"map.level3", "map.level3.proof", "map.level3.unknown", "map.level3.fix", "map.level3.open", "map.level3.from",
 	"map.sev.red", "map.sev.amb", "map.sev.ok", "map.line.findings",
 	"map.aria", "map.screen", "map.copied", "map.copyfail",
+	"guard.map.fixable", "guard.map.fixed", "guard.html.console.lead",
 }
 
 // mapTexts are the script's texts in the page's language.
@@ -681,8 +741,18 @@ func (c htmlCtx) renderMap(iss []issue) bool {
 	c.w(`<div class="rmap-bar"><nav class="rmap-crumb" aria-label="%s"></nav><div class="rmap-mode" role="group" aria-label="%s"><button type="button" class="b2" data-mapview="map" aria-pressed="true">%s</button><button type="button" class="b2" data-mapview="list" aria-pressed="false">%s</button></div></div>`,
 		c.t("map.crumb.aria", nil), c.t("map.view.aria", nil), c.t("map.view.map", nil), c.t("map.view.list", nil))
 	c.w(`<div class="rmap-grid"><div><div class="rmap-fig"><svg role="group" aria-label="%s"></svg></div>`, c.t("map.aria", nil))
-	c.w(`<p class="rmap-legend"><span class="lg-red">%s</span><span class="lg-amb">%s</span><span class="lg-ok">%s</span><span>%s</span></p>`,
-		c.t("map.legend.red", nil), c.t("map.legend.amb", nil), c.t("map.legend.ok", nil), c.t("map.legend.shapes", nil))
+	// The legend's samples, 24 wide, hidden from screen readers: red, amber,
+	// the blue dot, fixed (green, dotted and cut) and fine (grey).
+	const (
+		lgRed  = `<svg width="24" height="16" aria-hidden="true"><path d="M2 8H22" class="lgs" stroke="var(--redfill)" stroke-width="4"/></svg>`
+		lgAmb  = `<svg width="24" height="16" aria-hidden="true"><path d="M2 8H22" class="lgs" stroke="var(--ambfill)" stroke-width="2.5"/></svg>`
+		lgBlue = `<svg width="24" height="16" aria-hidden="true"><circle cx="12" cy="8" r="8" class="fd1"/><circle cx="12" cy="8" r="3" class="fd0"/></svg>`
+		lgFix  = `<svg width="24" height="16" aria-hidden="true"><path d="M2 8H16" class="lgs" stroke="var(--grnfill)" stroke-width="2.5" stroke-dasharray="2 6"/><path d="M19.5 1V15" stroke="var(--grnfill)" stroke-width="3"/></svg>`
+		lgOK   = `<svg width="24" height="16" aria-hidden="true"><path d="M2 8H22" class="lgs" stroke="var(--okline)" stroke-width="1.5"/></svg>`
+	)
+	c.w(`<p class="rmap-legend glg"><span>%s%s</span><span>%s%s</span><span>%s%s</span><span>%s%s</span><span>%s%s</span><span>%s</span></p>`,
+		lgRed, c.t("guard.legend.red", nil), lgAmb, c.t("guard.legend.amber", nil), lgBlue, c.t("guard.legend.blue", nil),
+		lgFix, c.t("guard.legend.green", nil), lgOK, c.t("map.legend.ok", nil), c.t("map.legend.shapes", nil))
 	c.w(`<p class="rmap-legend hlegend"><span class="lg-amb">%s</span><span class="lg-ok">%s</span><span>%s</span></p></div>`,
 		c.t("map.legend.amb", nil), c.t("map.legend.ok", nil), c.t("home.legend.dot", nil))
 	c.w(`<aside class="rmap-panel" aria-live="polite"></aside></div><p class="rmap-note">%s</p>`, c.t("map.note", nil))

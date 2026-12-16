@@ -64,6 +64,11 @@ type mapDrawn struct {
 	To    string   `json:"to"`
 	Sev   string   `json:"sev"`
 	Lines []string `json:"lines"`
+	// Fixable: a pending finding on it is fixed with one click (the blue
+	// dot). Fixed: it is fine because the person fixed it with RosmarOps
+	// since the last check (green, dotted and cut, «Fixed by you»).
+	Fixable bool `json:"fixable,omitempty"`
+	Fixed   bool `json:"fixed,omitempty"`
 }
 
 // mapLit is what stays lit for one choice: drawn elements and drawn lines.
@@ -246,8 +251,23 @@ func (m *mapModel) drawnLines(vis map[string]string) []mapDrawn {
 		}
 		list[i].Sev = worseSev(orOK(list[i].Sev), l.Sev)
 		list[i].Lines = append(list[i].Lines, l.ID)
+		list[i].Fixed = list[i].Fixed || l.Fixed
+		for _, id := range l.Findings {
+			list[i].Fixable = list[i].Fixable || m.Findings[id].Guard
+		}
 	}
-	sort.SliceStable(list, func(i, j int) bool { return sevRank[list[i].Sev] > sevRank[list[j].Sev] })
+	for i := range list {
+		list[i].Fixed = list[i].Fixed && list[i].Sev == mapOK
+	}
+	// Drawn in this order, the last on top: fine, fixed, amber, red.
+	rank := func(d mapDrawn) int {
+		r := 2 * (3 - sevRank[d.Sev])
+		if d.Fixed {
+			r++
+		}
+		return r
+	}
+	sort.SliceStable(list, func(i, j int) bool { return rank(list[i]) < rank(list[j]) })
 	return list
 }
 
