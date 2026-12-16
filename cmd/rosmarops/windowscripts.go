@@ -710,7 +710,142 @@ function Key-Fit {
   return $fit
 }
 
-if ($shot) {
+# Throwaway probe (never merged): the map drawn in this window with GDI+.
+$mapProbe = $env:ROSMAROPS_FINDINGS_WINDOW_MAPPROBE
+$mapFocus = $env:ROSMAROPS_FINDINGS_WINDOW_MAPPROBE_FOCUS
+$mapHold = $env:ROSMAROPS_FINDINGS_WINDOW_MAPPROBE_HOLD
+if ($mapProbe) {
+  $mp = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($mapProbe)) | ConvertFrom-Json
+  $listHost.Visible = $false
+  $mapHost = New-Object System.Windows.Forms.Panel
+  $mapHost.Location = $listHost.Location
+  $mapHost.Size = $listHost.Size
+  $mapHost.BackColor = $cWhite
+  $mapHost.BorderStyle = [System.Windows.Forms.BorderStyle]::FixedSingle
+  $mapHost.Anchor = $aFill
+  $mapHost.Name = 'mapHost'
+  $mapHost.AccessibleName = $mp.aria
+  $mapHost.AccessibleRole = [System.Windows.Forms.AccessibleRole]::Grouping
+  $mapHost.TabIndex = 0
+  $form.Controls.Add($mapHost)
+  $save.TabIndex = 1; $no.TabIndex = 2
+  $cRedLn = [System.Drawing.ColorTranslator]::FromHtml('#C0391B')
+  $cGreenLn = [System.Drawing.ColorTranslator]::FromHtml('#2E7D4F')
+  $cFocus = [System.Drawing.ColorTranslator]::FromHtml('#2346B8')
+  $cHalo = [System.Drawing.Color]::FromArgb(70, 35, 70, 184)
+  $W = $mapHost.ClientSize.Width; $H = $mapHost.ClientSize.Height
+  $bw = Px 170; $bh = Px 56; $top = Px 30
+  $selL = New-Object System.Windows.Forms.Label
+  $selL.Name = 'mapSelected'; $selL.AutoSize = $true; $selL.Font = $fSub; $selL.ForeColor = $cMuted; $selL.BackColor = $cWhite
+  $selL.Location = New-Object System.Drawing.Point((Px 12), ($H - (Px 24)))
+  $selL.TabStop = $false
+  $mapHost.Controls.Add($selL)
+  $boxSpec = @(
+    @{ n = $mp.agent; sev = 'red'; x = [int](($W - $bw) / 2); y = $H - $bh - (Px 40) },
+    @{ n = $mp.file; sev = 'red'; x = (Px 40); y = $top },
+    @{ n = $mp.service; sev = 'ok'; x = $W - $bw - (Px 40); y = $top }
+  )
+  $script:mapItems = New-Object System.Collections.ArrayList
+  function Select-MapItem($c) { $selL.Text = $c.AccessibleName; $mapHost.Invalidate($true) }
+  function Wire-MapItem($c) {
+    $c.TabStop = $true
+    $c.Add_PreviewKeyDown({ param($s, $e)
+      if ($e.KeyCode -eq 'Left' -or $e.KeyCode -eq 'Right' -or $e.KeyCode -eq 'Up' -or $e.KeyCode -eq 'Down') { $e.IsInputKey = $true } })
+    $c.Add_KeyDown({ param($s, $e)
+      $i = $script:mapItems.IndexOf($s); $n = $script:mapItems.Count
+      if ($e.KeyCode -eq 'Right' -or $e.KeyCode -eq 'Down') { [void]$script:mapItems[($i + 1) % $n].Focus(); $e.Handled = $true }
+      elseif ($e.KeyCode -eq 'Left' -or $e.KeyCode -eq 'Up') { [void]$script:mapItems[($i + $n - 1) % $n].Focus(); $e.Handled = $true } })
+    $c.Add_GotFocus({ $this.Invalidate() })
+    $c.Add_LostFocus({ $this.Invalidate() })
+    $c.Add_Click({ Select-MapItem $this })
+  }
+  # Lines first: one control per curve, the size of the map, clipped to the
+  # widened curve minus the boxes, so a click or focus lands on the line itself.
+  $agent = $boxSpec[0]
+  $lineSpec = @(@{ to = $boxSpec[1]; sev = 'red'; n = $mp.line_red }, @{ to = $boxSpec[2]; sev = 'ok'; n = $mp.line_ok })
+  $lines = @()
+  foreach ($ls in $lineSpec) {
+    $x1 = $agent.x + $bw / 2; $y1 = $agent.y
+    $x2 = $ls.to.x + $bw / 2; $y2 = $ls.to.y + $bh
+    $p = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $p.AddBezier([single]$x1, [single]$y1, [single]$x1, [single]($y1 - (Px 90)), [single]$x2, [single]($y2 + (Px 90)), [single]$x2, [single]$y2)
+    $wide = $p.Clone()
+    $wide.Widen((New-Object System.Drawing.Pen([System.Drawing.Color]::Black, [single](Px 16))))
+    $rg = New-Object System.Drawing.Region($wide)
+    foreach ($b in $boxSpec) { $rg.Exclude((New-Object System.Drawing.Rectangle($b.x, $b.y, $bw, $bh))) }
+    $lc = New-Object System.Windows.Forms.Button
+    $lc.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat; $lc.FlatAppearance.BorderSize = 0
+    $lc.BackColor = $cWhite; $lc.Location = New-Object System.Drawing.Point(0, 0); $lc.Size = New-Object System.Drawing.Size($W, $H)
+    $lc.Region = $rg; $lc.Text = ''; $lc.Name = 'mapLine' + $ls.sev
+    $lc.AccessibleName = $ls.n
+    $lc.AccessibleDescription = $mp.('sev_' + $ls.sev)
+    $lc.Tag = @{ path = $p; sev = $ls.sev }
+    $lc.Add_Paint({ param($s, $e)
+      $g = $e.Graphics; $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+      $g.Clear($cWhite)
+      $t = $s.Tag
+      if ($s.Focused -or $selL.Text -eq $s.AccessibleName) { $g.DrawPath((New-Object System.Drawing.Pen($cHalo, [single](Px 12))), $t.path) }
+      if ($t.sev -eq 'red') { $pen = New-Object System.Drawing.Pen($cRedLn, [single](Px 3)) }
+      else { $pen = New-Object System.Drawing.Pen($cGreenLn, [single](Px 2.5)); $pen.DashStyle = [System.Drawing.Drawing2D.DashStyle]::Custom; $pen.DashPattern = @([single]1, [single]3) }
+      $g.DrawPath($pen, $t.path) })
+    $lines += $lc
+  }
+  $boxes = @()
+  foreach ($b in $boxSpec) {
+    $bc = New-Object System.Windows.Forms.Button
+    $bc.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat; $bc.FlatAppearance.BorderSize = 0
+    $bc.BackColor = $cWhite; $bc.Location = New-Object System.Drawing.Point($b.x, $b.y); $bc.Size = New-Object System.Drawing.Size($bw, $bh)
+    $bc.Region = Rounded-Region $bw $bh (Px 10)
+    $bc.Text = $b.n; $bc.Font = $fRow; $bc.Name = 'mapBox'
+    $bc.AccessibleName = $b.n
+    $bc.AccessibleDescription = $mp.('sev_' + $b.sev)
+    $bc.Tag = $b
+    $bc.Add_Paint({ param($s, $e)
+      $g = $e.Graphics; $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+      $g.Clear($cWhite)
+      $w = $s.ClientSize.Width; $h = $s.ClientSize.Height
+      if ($s.Tag.sev -eq 'red') { $col = $cRedLn; $bg = $cRedBg } else { $col = $cGreenLn; $bg = $cWhite }
+      $path = Rounded-Path ($w - 1) ($h - 1) (Px 10)
+      $g.FillPath((New-Object System.Drawing.SolidBrush($bg)), $path)
+      $g.DrawPath((New-Object System.Drawing.Pen($col, [single](Px 2))), $path)
+      if ($s.Focused -or $selL.Text -eq $s.AccessibleName) {
+        $in = Rounded-Path ($w - 1 - (Px 8)) ($h - 1 - (Px 8)) (Px 7)
+        $in.Transform((New-Object System.Drawing.Drawing2D.Matrix(1, 0, 0, 1, (Px 4), (Px 4))))
+        $fp = New-Object System.Drawing.Pen($cFocus, [single](Px 2)); $fp.DashStyle = [System.Drawing.Drawing2D.DashStyle]::Dash
+        $g.DrawPath($fp, $in)
+      }
+      [System.Windows.Forms.TextRenderer]::DrawText($g, $s.Text, $fRow, (New-Object System.Drawing.Rectangle(0, 0, $w, $h)), $cInk, $center) })
+    $boxes += $bc
+  }
+  # Tab and arrow order: the three boxes, then the two lines.
+  $ti = 0
+  foreach ($c in ($boxes + $lines)) { [void]$script:mapItems.Add($c); $c.TabIndex = $ti; $ti++; Wire-MapItem $c }
+  foreach ($c in $lines) { $mapHost.Controls.Add($c) }
+  foreach ($c in $boxes) { $mapHost.Controls.Add($c); $c.BringToFront() }
+  $selL.BringToFront()
+  $form.Add_Shown({
+    try {
+      $form.Activate()
+      $target = $null
+      if ($mapFocus -eq 'line') { $target = $lines[0] } elseif ($mapFocus -eq 'box') { $target = $boxes[1] } else { $target = $boxes[0] }
+      [void]$target.Focus()
+      if ($mapFocus -eq 'line') { Select-MapItem $lines[0] }
+      $form.Refresh(); [System.Windows.Forms.Application]::DoEvents()
+      [Console]::Out.WriteLine('MAPREADY ' + $PID); [Console]::Out.Flush()
+      if ($shot) { Start-Sleep -Milliseconds 300; Capture-Form $shot; $form.Close() }
+    } catch {
+      [Console]::Out.WriteLine('MAPERR=' + ($_.Exception.Message -replace '\s+', ' ')); [Console]::Out.Flush()
+      if ($shot) { $form.Close() }
+    }
+  })
+  if ($mapHold) {
+    $holdT = New-Object System.Windows.Forms.Timer
+    $holdT.Interval = 90000
+    $holdT.Add_Tick({ $holdT.Stop(); $form.Close() })
+    $holdT.Start()
+  }
+}
+if ($shot -and -not $env:ROSMAROPS_FINDINGS_WINDOW_MAPPROBE) {
   $form.Add_Shown({
     try {
       Fit-Rows
@@ -876,7 +1011,7 @@ if ($selftest) {
   })
 }
 [void]$form.ShowDialog()
-if ($script:result -ne 'save' -and -not $shot -and -not $selftest) { [Console]::Out.WriteLine('cancel'); [Console]::Out.Flush() }`
+if ($script:result -ne 'save' -and -not $shot -and -not $selftest -and -not $mapProbe) { [Console]::Out.WriteLine('cancel'); [Console]::Out.Flush() }`
 
 // connectWindowScript shows the window with System.Windows.Forms and talks to
 // the program over the standard streams. The first stdin line is the base64 JSON

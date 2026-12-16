@@ -1,0 +1,36 @@
+# Throwaway probe, never merged: the map in the findings window on real Windows.
+name: bv393-probe
+on:
+  push:
+    branches:
+      - claude/vigilant-shannon-79b1xf-bv393-probe
+permissions:
+  contents: read
+jobs:
+  map-probe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.24.7"
+          cache: false
+      - name: Map probe, UI Automation and keyboard
+        env:
+          ROSMAROPS_MAPPROBE_UIA: "1"
+        run: go test ./cmd/rosmarops -run '^TestMapProbeUIA$' -count=1 -v
+      - name: Map probe screenshots
+        if: always()
+        env:
+          ROSMAROPS_MAPPROBE_SHOT_DIR: ${{ github.workspace }}\map-shots
+        run: |
+          New-Item -ItemType Directory -Force -Path map-shots | Out-Null
+          go test ./cmd/rosmarops -run '^TestMapProbeScreenshots$' -count=1 -v
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: map-probe-shots
+          path: map-shots
