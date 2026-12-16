@@ -47,7 +47,7 @@ function Trunc($s, $n) { $s = [string]$s; if ($s.Length -gt $n) { return $s.Subs
 
 function Col($hex) { return [System.Drawing.ColorTranslator]::FromHtml($hex) }
 function Alpha($c, $a) { return [System.Drawing.Color]::FromArgb([int][math]::Round(255 * $a), $c) }
-$C = @{
+$Colors = @{
   ink = Col '#1B1A18'; surface = Col '#F6F5F2'; white = Col '#FFFFFF'; line = Col '#D9D5CC'; rule = Col '#E3E0D8'
   muted = Col '#4F4C46'; body = Col '#3A3833'; grey = Col '#8A867D'; code = Col '#F0EEE8'
   red = Col '#C2381C'; redBg = Col '#FDECE7'; redTx = Col '#94200B'
@@ -55,9 +55,9 @@ $C = @{
   grn = Col '#2E8B57'; grnBg = Col '#E8F5EE'; grnTx = Col '#1A5532'
   blue = Col '#2346B8'; tint = Col '#E6ECFB'; onTint = Col '#1E3C9E'
 }
-function SevStroke($s) { switch ($s) { 'red' { return $C.red } 'amb' { return $C.amb } 'ok' { return $C.grn } }; return $C.muted }
-function SevFill($s) { switch ($s) { 'red' { return $C.redBg } 'amb' { return $C.ambBg } 'ok' { return $C.grnBg } }; return $C.white }
-function SevText($s) { switch ($s) { 'red' { return $C.redTx } 'amb' { return $C.ambTx } 'ok' { return $C.grnTx } }; return $C.muted }
+function SevStroke($s) { switch ($s) { 'red' { return $Colors.red } 'amb' { return $Colors.amb } 'ok' { return $Colors.grn } }; return $Colors.muted }
+function SevFill($s) { switch ($s) { 'red' { return $Colors.redBg } 'amb' { return $Colors.ambBg } 'ok' { return $Colors.grnBg } }; return $Colors.white }
+function SevText($s) { switch ($s) { 'red' { return $Colors.redTx } 'amb' { return $Colors.ambTx } 'ok' { return $Colors.grnTx } }; return $Colors.muted }
 function CardSev($c) { if ($c.sev -eq 'red') { return 'red' }; return 'amb' }
 
 function Font($px, $style) {
@@ -69,7 +69,7 @@ function Font($px, $style) {
   elseif ($style -eq 'mono') { $name = 'Consolas' }
   return (New-Object System.Drawing.Font($name, [single]($px * $f), $st, [System.Drawing.GraphicsUnit]::Pixel))
 }
-$F = @{
+$Fonts = @{
   q = Font 15 'semi'; small = Font 13 ''; smallSemi = Font 13 'semi'; body = Font 14 ''; bodySemi = Font 14 'semi'
   title = Font 17 'semi'; tag = Font 12 'semi'; caps = Font 12 'bold'; code = Font 13 'mono'
   link = Font 14 'under'; linkSmall = Font 13 'under'
@@ -261,8 +261,8 @@ $notifyMI = [System.Windows.Forms.Control].GetMethod('AccessibilityNotifyClients
 function Announce($ctrl) { try { [void]$notifyMI.Invoke($ctrl, @([System.Windows.Forms.AccessibleEvents]::NameChange, -1)) } catch { } }
 
 # The map, as the program placed it, and the findings as cards.
-$M = $cfg.map
-$hasMap = ($M -ne $null) -and $M.available
+$MapData = $cfg.map
+$hasMap = ($MapData -ne $null) -and $MapData.available
 $cards = @{}
 $cardOrder = New-Object System.Collections.ArrayList
 foreach ($c in @($cfg.cards)) { if ($c -ne $null) { $cards[$c.id] = $c; [void]$cardOrder.Add($c) } }
@@ -282,22 +282,22 @@ function CanFix($id) {
   return -not ($keepRefusals -contains $script:fixState[$id])
 }
 
-$N = @{}
-$L = @{}
+$NodeById = @{}
+$LineById = @{}
 $script:Lay = $null
 $drawn = @()
 if ($hasMap) {
-  foreach ($n in @($M.agents)) { if ($n) { $N[$n.id] = $n } }
-  foreach ($n in @($M.outside)) { if ($n) { $N[$n.id] = $n } }
-  foreach ($g in @($M.groups)) { if ($g) { foreach ($n in @($g.items)) { if ($n) { $N[$n.id] = $n } } } }
-  $drawn = @($M.lines | Where-Object { $_ -ne $null })
-  foreach ($d in $drawn) { $L[$d.id] = $d }
-  if ($M.layout -ne $null) { $script:Lay = $M.layout.computer }
+  foreach ($n in @($MapData.agents)) { if ($n) { $NodeById[$n.id] = $n } }
+  foreach ($n in @($MapData.outside)) { if ($n) { $NodeById[$n.id] = $n } }
+  foreach ($g in @($MapData.groups)) { if ($g) { foreach ($n in @($g.items)) { if ($n) { $NodeById[$n.id] = $n } } } }
+  $drawn = @($MapData.lines | Where-Object { $_ -ne $null })
+  foreach ($d in $drawn) { $LineById[$d.id] = $d }
+  if ($MapData.layout -ne $null) { $script:Lay = $MapData.layout.computer }
 }
-function NodeName($id) { $n = $N[$id]; if ($n -eq $null) { return '' }; return [string]$n.label }
-function Vis($id) { $v = $M.vis.$id; if ($v) { return [string]$v }; return [string]$id }
-function LineFindings($did) { return @($M.line_findings.$did | Where-Object { $_ }) }
-function FindingOf($id) { if ($hasMap) { return $M.findings.$id }; return $null }
+function NodeName($id) { $n = $NodeById[$id]; if ($n -eq $null) { return '' }; return [string]$n.label }
+function Vis($id) { $v = $MapData.vis.$id; if ($v) { return [string]$v }; return [string]$id }
+function LineFindings($did) { return @($MapData.line_findings.$did | Where-Object { $_ }) }
+function FindingOf($id) { if ($hasMap) { return $MapData.findings.$id }; return $null }
 # The drawn line a finding is on, or $null.
 function LineOf($fid) {
   foreach ($d in $drawn) { if ((LineFindings $d.id) -contains $fid) { return $d.id } }
@@ -346,7 +346,7 @@ function Reds($id) {
       foreach ($fid in (LineFindings $d.id)) { $fd = FindingOf $fid; if ($fd -and $fd.sev -eq 'red' -and -not (IsDone $fid)) { $k++ } }
     }
   }
-  $n = $N[$id]
+  $n = $NodeById[$id]
   if ($n) { foreach ($fid in @($n.findings)) { $fd = FindingOf $fid; if ($fd -and $fd.sev -eq 'red' -and -not (IsDone $fid)) { $k++ } } }
   return $k
 }
@@ -359,15 +359,15 @@ function Pos($id) { if ($script:Lay -eq $null) { return $null }; return $script:
 function Build-Items {
   $script:items.Clear()
   if (-not $hasMap -or $script:Lay -eq $null) { return }
-  $ags = @($M.agents | Where-Object { $_ -and (Pos $_.id) } | Sort-Object { (Pos $_.id).x })
+  $ags = @($MapData.agents | Where-Object { $_ -and (Pos $_.id) } | Sort-Object { (Pos $_.id).x })
   foreach ($a in $ags) {
     [void]$script:items.Add(@{ type = 'node'; id = $a.id; kind = 'agent' })
     $ls = @($drawn | Where-Object { $_.from -eq $a.id -and $script:Lay.curves.($_.id) })
     $ls = @($ls | Sort-Object { $ln = LineNow $_; $r = 3; if ($ln.sev -eq 'red') { $r = 0 } elseif ($ln.sev -eq 'amb') { $r = 1 } elseif ($ln.fixed) { $r = 2 }; $r })
     foreach ($d in $ls) { [void]$script:items.Add(@{ type = 'line'; id = $d.id }) }
   }
-  foreach ($n in @($M.outside)) { if ($n -and (Pos $n.id)) { [void]$script:items.Add(@{ type = 'node'; id = $n.id; kind = 'service' }) } }
-  foreach ($g in @($M.groups)) {
+  foreach ($n in @($MapData.outside)) { if ($n -and (Pos $n.id)) { [void]$script:items.Add(@{ type = 'node'; id = $n.id; kind = 'service' }) } }
+  foreach ($g in @($MapData.groups)) {
     $its = @($g.items | Where-Object { $_ -and (Pos $_.id) } | Sort-Object { (Pos $_.id).y }, { (Pos $_.id).x })
     foreach ($n in $its) { [void]$script:items.Add(@{ type = 'node'; id = $n.id; kind = 'item' }) }
   }
@@ -378,18 +378,18 @@ function ItemIndex($type, $id) {
 }
 function ItemName($it) {
   if ($it.type -eq 'node') {
-    $n = $N[$it.id]
+    $n = $NodeById[$it.id]
     $s = [string]$n.label
     if ($n.kicker) { $s += $mid + $n.kicker }
     return $s
   }
-  $d = $L[$it.id]
+  $d = $LineById[$it.id]
   $ln = LineNow $d
   return (Fill (T 'map.level3.from') @{ from = (NodeName $d.from); to = (NodeName $d.to) }) + ': ' + (T ('map.sev.' + $ln.sev))
 }
 function ItemDesc($it) {
-  if ($it.type -eq 'node') { $s = NodeSev $N[$it.id]; if ($s) { return (T ('map.sev.' + $s)) }; return '' }
-  $ln = LineNow $L[$it.id]
+  if ($it.type -eq 'node') { $s = NodeSev $NodeById[$it.id]; if ($s) { return (T ('map.sev.' + $s)) }; return '' }
+  $ln = LineNow $LineById[$it.id]
   if ($ln.fixed) { return (T 'guard.map.fixed') }
   if ($ln.dot) { return (T 'guard.map.fixable') }
   return ''
@@ -412,14 +412,14 @@ function LitSets {
   $keys = @()
   if ($script:sel.type -eq 'node') { $keys = @('n:' + $script:sel.id) }
   elseif ($script:sel.type -eq 'finding') { $keys = @('f:' + $script:sel.id) }
-  else { foreach ($lid in @($L[$script:sel.id].lines)) { $keys += ('l:' + $lid) } }
+  else { foreach ($lid in @($LineById[$script:sel.id].lines)) { $keys += ('l:' + $lid) } }
   foreach ($k in $keys) {
-    $s = $M.lit.$k
+    $s = $MapData.lit.$k
     if ($s) { foreach ($x in @($s.n)) { if ($x) { $nodes[[string]$x] = 1 } }; foreach ($x in @($s.l)) { if ($x) { $lines[[string]$x] = 1 } } }
   }
   if ($script:sel.type -eq 'node') { $nodes[(Vis $script:sel.id)] = 1 }
   $sl = SelLine
-  if ($sl) { $lines[$sl] = 1; $d = $L[$sl]; $nodes[$d.from] = 1; $nodes[$d.to] = 1 }
+  if ($sl) { $lines[$sl] = 1; $d = $LineById[$sl]; $nodes[$d.from] = 1; $nodes[$d.to] = 1 }
   return @{ nodes = $nodes; lines = $lines }
 }
 
@@ -429,8 +429,8 @@ function LitSets {
 $script:hits = @()   # @{ index; kind = 'circle'|'rect'|'line'; ... } in points
 function Ring($g, $it, $selected, $focused) {
   if (-not $selected -and -not $focused) { return }
-  $sp = Pen $C.blue 2
-  $dp = Dashed $C.blue 2 4 3
+  $sp = Pen $Colors.blue 2
+  $dp = Dashed $Colors.blue 2 4 3
   $shape = $it.ring
   foreach ($k in @('sel', 'foc')) {
     if ($k -eq 'sel' -and -not $selected) { continue }
@@ -448,34 +448,34 @@ function Ring($g, $it, $selected, $focused) {
 }
 function Paint-Map($g) {
   Smooth $g
-  $g.Clear($C.white)
-  $Y = $script:Lay
-  if ($Y -eq $null) { return }
-  $W = [double]$Y.w; $top = [double]$Y.top; $Lx = [double]$Y.l; $Rx = [double]$Y.r; $pad = [double]$Y.pad; $bottom = [double]$Y.bottom
-  $narrow = [bool]$Y.narrow
+  $g.Clear($Colors.white)
+  $Ylay = $script:Lay
+  if ($Ylay -eq $null) { return }
+  $ClientWpt = [double]$Ylay.w; $top = [double]$Ylay.top; $Lx = [double]$Ylay.l; $Rx = [double]$Ylay.r; $pad = [double]$Ylay.pad; $bottom = [double]$Ylay.bottom
+  $narrow = [bool]$Ylay.narrow
   $lit = LitSets
   $dimA = 0.18
   $hits = New-Object System.Collections.ArrayList
-  $fr = RoundRect $Lx $top ($Rx - $Lx) ($bottom - $top) 16; $g.FillPath((Brush $C.ink), $fr)
-  $gl = RoundRect ($Lx + 8) ($top + 8) ($Rx - $Lx - 16) ($bottom - $top - 16) 10; $g.FillPath((Brush $C.surface), $gl)
+  $fr = RoundRect $Lx $top ($Rx - $Lx) ($bottom - $top) 16; $g.FillPath((Brush $Colors.ink), $fr)
+  $gl = RoundRect ($Lx + 8) ($top + 8) ($Rx - $Lx - 16) ($bottom - $top - 16) 10; $g.FillPath((Brush $Colors.surface), $gl)
   $st = New-Object System.Drawing.Drawing2D.GraphicsPath
-  $x0 = $W / 2 - 40
+  $x0 = $ClientWpt / 2 - 40
   $st.AddPolygon([System.Drawing.PointF[]]@((New-Object System.Drawing.PointF([single]$x0, [single]$bottom)), (New-Object System.Drawing.PointF([single]($x0 - 12), [single]($bottom + 40))), (New-Object System.Drawing.PointF([single]($x0 + 92), [single]($bottom + 40))), (New-Object System.Drawing.PointF([single]($x0 + 80), [single]$bottom))))
-  $g.FillPath((Brush $C.line), $st)
-  $sb = RoundRect ($W / 2 - 80) ($bottom + 40) 160 6 3; $g.FillPath((Brush $C.line), $sb)
-  $dk = RoundRect ($Lx + $pad) ([double]$Y.dock_y) ($Rx - $Lx - 2 * $pad) ([double]$Y.dock_h) 18
-  $g.FillPath((Brush $C.white), $dk); $g.DrawPath((Pen $C.line 1.5), $dk)
-  $wins = @($Y.windows)
+  $g.FillPath((Brush $Colors.line), $st)
+  $sb = RoundRect ($ClientWpt / 2 - 80) ($bottom + 40) 160 6 3; $g.FillPath((Brush $Colors.line), $sb)
+  $dk = RoundRect ($Lx + $pad) ([double]$Ylay.dock_y) ($Rx - $Lx - 2 * $pad) ([double]$Ylay.dock_h) 18
+  $g.FillPath((Brush $Colors.white), $dk); $g.DrawPath((Pen $Colors.line 1.5), $dk)
+  $wins = @($Ylay.windows)
   foreach ($w in $wins) {
     if ($w -eq $null) { continue }
-    $wp = RoundRect $w.x $w.y $w.w $w.h 8; $g.FillPath((Brush $C.white), $wp); $g.DrawPath((Pen $C.line 1.5), $wp)
-    $bp = RoundRect $w.x $w.y $w.w 24 8; $g.FillPath((Brush $C.line), $bp)
+    $wp = RoundRect $w.x $w.y $w.w $w.h 8; $g.FillPath((Brush $Colors.white), $wp); $g.DrawPath((Pen $Colors.line 1.5), $wp)
+    $bp = RoundRect $w.x $w.y $w.w 24 8; $g.FillPath((Brush $Colors.line), $bp)
   }
-  if (@($M.groups).Count -eq 0) { MapText $g (T 'map.screen') ($W / 2) ($top + $pad + 34) 12 $false $C.muted $null 'middle' }
+  if (@($MapData.groups).Count -eq 0) { MapText $g (T 'map.screen') ($ClientWpt / 2) ($top + $pad + 34) 12 $false $Colors.muted $null 'middle' }
 
   $selLine = SelLine
   foreach ($d in $drawn) {
-    $c = $Y.curves.($d.id)
+    $c = $Ylay.curves.($d.id)
     if ($c -eq $null) { continue }
     $c = @($c | ForEach-Object { [double]$_ })
     $idx = ItemIndex 'line' $d.id
@@ -486,19 +486,19 @@ function Paint-Map($g) {
     $isFoc = (($script:fi -eq $idx -and $script:canvas.Focused) -or ($script:introLine -eq $d.id))
     $w = 1.5; if ($ln.sev -eq 'red') { $w = 4 } elseif ($ln.sev -eq 'amb' -or $ln.fixed) { $w = 2.5 }
     if ($script:hover -eq $idx) { $w += 1 }
-    $col = $C.grey
-    if ($ln.fixed) { $col = $C.grn } elseif ($ln.sev -eq 'red') { $col = $C.red } elseif ($ln.sev -eq 'amb') { $col = $C.amb }
+    $col = $Colors.grey
+    if ($ln.fixed) { $col = $Colors.grn } elseif ($ln.sev -eq 'red') { $col = $Colors.red } elseif ($ln.sev -eq 'amb') { $col = $Colors.amb }
     $path = BzPath $c
-    if ($ln.sev -eq 'red') { $hp = Pen (Alpha $C.red (0.13 * $a)) 10; $g.DrawPath($hp, $path) }
+    if ($ln.sev -eq 'red') { $hp = Pen (Alpha $Colors.red (0.13 * $a)) 10; $g.DrawPath($hp, $path) }
     $lw = $w
     if ($isFoc) {
-      $g.DrawPath((Dashed (Alpha $C.blue $a) ($w + 16) 4 3), $path)
-      $g.DrawPath((Pen $C.white ($w + 12)), $path)
+      $g.DrawPath((Dashed (Alpha $Colors.blue $a) ($w + 16) 4 3), $path)
+      $g.DrawPath((Pen $Colors.white ($w + 12)), $path)
     }
     if ($isSel) {
       $lw = $w + 2
-      $g.DrawPath((Pen $C.blue ($w + 8)), $path)
-      $g.DrawPath((Pen $C.white ($w + 4)), $path)
+      $g.DrawPath((Pen $Colors.blue ($w + 8)), $path)
+      $g.DrawPath((Pen $Colors.white ($w + 4)), $path)
     }
     if ($ln.fixed) {
       $t = CutT $c 18
@@ -512,39 +512,39 @@ function Paint-Map($g) {
       $dy = 3 * $u * $u * ($c[3] - $c[1]) + 6 * $u * $t * ($c[5] - $c[3]) + 3 * $t * $t * ($c[7] - $c[5])
       $l = [math]::Sqrt($dx * $dx + $dy * $dy); if ($l -eq 0) { $l = 1 }
       $nx = -$dy / $l * 8; $ny = $dx / $l * 8
-      $bar = New-Object System.Drawing.Pen((Alpha $C.grn $a), [single]3)
+      $bar = New-Object System.Drawing.Pen((Alpha $Colors.grn $a), [single]3)
       $g.DrawLine($bar, [single]($p[0] - $nx), [single]($p[1] - $ny), [single]($p[0] + $nx), [single]($p[1] + $ny))
       $m = Bz $c 0.5
       $s = T 'guard.map.fixed'
-      $tw = (TextW $s $F.tag) / $f + 16
+      $tw = (TextW $s $Fonts.tag) / $f + 16
       $tp = RoundRect ($m[0] - $tw / 2) ($m[1] - 10) $tw 20 10
-      $g.FillPath((Brush (Alpha $C.grnBg $a)), $tp); $g.DrawPath((Pen (Alpha $C.grn $a) 1), $tp)
+      $g.FillPath((Brush (Alpha $Colors.grnBg $a)), $tp); $g.DrawPath((Pen (Alpha $Colors.grn $a) 1), $tp)
       $sf = New-Object System.Drawing.Font('Segoe UI Semibold', [single]12, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
       $fmt = New-Object System.Drawing.StringFormat; $fmt.Alignment = 'Center'; $fmt.LineAlignment = 'Center'
-      $g.DrawString($s, $sf, (Brush (Alpha $C.grnTx $a)), (New-Object System.Drawing.RectangleF([single]($m[0] - $tw / 2), [single]($m[1] - 10), [single]$tw, [single]20)), $fmt)
+      $g.DrawString($s, $sf, (Brush (Alpha $Colors.grnTx $a)), (New-Object System.Drawing.RectangleF([single]($m[0] - $tw / 2), [single]($m[1] - 10), [single]$tw, [single]20)), $fmt)
     } else {
       $g.DrawPath((Pen (Alpha $col $a) $lw), $path)
     }
     if ($ln.dot) {
       $m = Bz $c 0.5
-      Circle $g (Alpha $C.white $a) $m[0] $m[1] 10
-      Circle $g (Alpha $C.blue $a) $m[0] $m[1] 8
-      Circle $g (Alpha $C.white $a) $m[0] $m[1] 3
+      Circle $g (Alpha $Colors.white $a) $m[0] $m[1] 10
+      Circle $g (Alpha $Colors.blue $a) $m[0] $m[1] 8
+      Circle $g (Alpha $Colors.white $a) $m[0] $m[1] 3
     }
     [void]$hits.Add(@{ index = $idx; kind = 'line'; path = $path; dot = $ln.dot; mid = (Bz $c 0.5) })
   }
   # The folders' names over the lines, so they stay readable.
   for ($i = 0; $i -lt $wins.Count; $i++) {
-    $w = $wins[$i]; $gr = @($M.groups)[$i]
+    $w = $wins[$i]; $gr = @($MapData.groups)[$i]
     if ($w -eq $null -or $gr -eq $null) { continue }
-    MapText $g (Trunc $gr.label $w.tmax) ($w.x + 10) ($w.y + 17) 12 $false $C.muted $C.line 'start'
+    MapText $g (Trunc $gr.label $w.tmax) ($w.x + 10) ($w.y + 17) 12 $false $Colors.muted $Colors.line 'start'
   }
   $nodeHits = New-Object System.Collections.ArrayList
   function NodeOn($id) { return ($lit -eq $null) -or $lit.nodes[$id] }
   function NodeSel($id) { return ($script:sel -ne $null -and $script:sel.type -eq 'node' -and (Vis $script:sel.id) -eq $id) }
-  function Badge($x, $y, $k) { if ($k -le 0) { return }; Circle $g $C.red $x $y 9; MapText $g ([string]$k) $x ($y + 4) 11 $true $C.white $null 'middle' }
+  function Badge($x, $y, $k) { if ($k -le 0) { return }; Circle $g $Colors.red $x $y 9; MapText $g ([string]$k) $x ($y + 4) 11 $true $Colors.white $null 'middle' }
   # Services outside.
-  foreach ($n in @($M.outside)) {
+  foreach ($n in @($MapData.outside)) {
     $p = Pos $n.id; if ($n -eq $null -or $p -eq $null) { continue }
     $idx = ItemIndex 'node' $n.id
     $s = 0.75; if ($narrow) { $s = 0.55 }
@@ -562,20 +562,20 @@ function Paint-Map($g) {
     if ($n.kind -eq 'more') { $op.DashPattern = [single[]]@(2, 2) }
     $g.DrawPath($op, $sh)
     if ($n.kind -eq 'more') { MapText $g $n.label $x ($y + 5) 13 $true (Alpha (SevText $sv) $a) $null 'middle' }
-    else { $lb = 20; if ($narrow) { $lb = 12 }; MapText $g (Trunc $n.label $lb) $x ($y + 34 * $s + 18) 13 $false $C.ink $C.white 'middle' }
+    else { $lb = 20; if ($narrow) { $lb = 12 }; MapText $g (Trunc $n.label $lb) $x ($y + 34 * $s + 18) 13 $false $Colors.ink $Colors.white 'middle' }
     $it = @{ ring = @{ kind = 'circle'; x = $x; y = $y; r = (34 * $s + 10) } }
     Ring $g $it (NodeSel $n.id) ($script:fi -eq $idx -and $script:canvas.Focused)
     [void]$nodeHits.Add(@{ index = $idx; kind = 'circle'; x = $x; y = $y; r = (34 * $s + 10) })
   }
   # The folders' elements.
-  foreach ($gr in @($M.groups)) {
+  foreach ($gr in @($MapData.groups)) {
     foreach ($n in @($gr.items)) {
       $p = Pos $n.id; if ($n -eq $null -or $p -eq $null) { continue }
       $idx = ItemIndex 'node' $n.id
       $r = 17; if ($narrow) { $r = 14 }
       $sv = NodeSev $n; $a = 1.0; if (-not (NodeOn $n.id)) { $a = $dimA }
       $x = [double]$p.x; $y = [double]$p.y
-      if ($sv -eq 'red') { Circle $g (Alpha $C.red (0.16 * $a)) $x $y ($r * 1.8) } elseif ($sv -eq 'amb') { Circle $g (Alpha $C.amb (0.14 * $a)) $x $y ($r * 1.8) }
+      if ($sv -eq 'red') { Circle $g (Alpha $Colors.red (0.16 * $a)) $x $y ($r * 1.8) } elseif ($sv -eq 'amb') { Circle $g (Alpha $Colors.amb (0.14 * $a)) $x $y ($r * 1.8) }
       $sh = New-Object System.Drawing.Drawing2D.GraphicsPath
       if ($n.kind -eq 'key') {
         $sh.AddPolygon([System.Drawing.PointF[]]@((New-Object System.Drawing.PointF([single]$x, [single]($y - $r))), (New-Object System.Drawing.PointF([single]($x + $r), [single]$y)), (New-Object System.Drawing.PointF([single]$x, [single]($y + $r))), (New-Object System.Drawing.PointF([single]($x - $r), [single]$y))))
@@ -590,20 +590,20 @@ function Paint-Map($g) {
       $g.DrawPath($op, $sh)
       if (@($n.findings).Count -gt 0) { Badge ($x + $r) ($y - $r) (Reds $n.id) }
       $lb = 16; if ($narrow) { $lb = 11 }
-      MapText $g (Trunc $n.label $lb) $x ($y + $r + 17) 13 $false $C.ink $C.white 'middle'
+      MapText $g (Trunc $n.label $lb) $x ($y + $r + 17) 13 $false $Colors.ink $Colors.white 'middle'
       $it = @{ ring = @{ kind = 'circle'; x = $x; y = $y; r = ($r + 8) } }
       Ring $g $it (NodeSel $n.id) ($script:fi -eq $idx -and $script:canvas.Focused)
       [void]$nodeHits.Add(@{ index = $idx; kind = 'circle'; x = $x; y = $y; r = ($r + 8) })
     }
   }
   # The agents in the bar.
-  foreach ($n in @($M.agents)) {
+  foreach ($n in @($MapData.agents)) {
     $p = Pos $n.id; if ($n -eq $null -or $p -eq $null) { continue }
     $idx = ItemIndex 'node' $n.id
     $r = 21; if ($narrow) { $r = 17 }
     $sv = NodeSev $n; $a = 1.0; if (-not (NodeOn $n.id)) { $a = $dimA }
     $x = [double]$p.x; $y = [double]$p.y
-    if ($sv -eq 'red') { Circle $g (Alpha $C.red (0.16 * $a)) $x $y ($r * 1.8) } elseif ($sv -eq 'amb') { Circle $g (Alpha $C.amb (0.14 * $a)) $x $y ($r * 1.8) }
+    if ($sv -eq 'red') { Circle $g (Alpha $Colors.red (0.16 * $a)) $x $y ($r * 1.8) } elseif ($sv -eq 'amb') { Circle $g (Alpha $Colors.amb (0.14 * $a)) $x $y ($r * 1.8) }
     $sh = RoundRect ($x - $r) ($y - $r) (2 * $r) (2 * $r) ($r * 0.35)
     $g.FillPath((Brush (Alpha (SevFill $sv) $a)), $sh)
     $op = Pen (Alpha (SevStroke $sv) $a) 2.5
@@ -613,7 +613,7 @@ function Paint-Map($g) {
     MapText $g $in $x ($y + 5) 13 $true (Alpha (SevText $sv) $a) $null 'middle'
     Badge ($x + $r * 0.85) ($y - $r * 0.85) (Reds $n.id)
     $lb = 16; if ($narrow) { $lb = 9 }
-    MapText $g (Trunc $n.label $lb) $x ($y + $r + 16) 13 $false $C.ink $C.white 'middle'
+    MapText $g (Trunc $n.label $lb) $x ($y + $r + 16) 13 $false $Colors.ink $Colors.white 'middle'
     $it = @{ ring = @{ kind = 'rect'; x = ($x - $r - 6); y = ($y - $r - 6); w = (2 * $r + 12); h = (2 * $r + 12); rx = 14 } }
     Ring $g $it (NodeSel $n.id) ($script:fi -eq $idx -and $script:canvas.Focused)
     [void]$nodeHits.Add(@{ index = $idx; kind = 'rect'; x = ($x - $r - 6); y = ($y - $r - 6); w = (2 * $r + 12); h = (2 * $r + 12) })
@@ -623,7 +623,7 @@ function Paint-Map($g) {
 # The item under a point of the canvas (pixels), or -1: an element first,
 # then the lines, the one drawn last first; a line is the curve widened to 18
 # points outside the elements, and its blue dot with 12 points around it.
-$hitPen = Pen $C.ink 18
+$hitPen = Pen $Colors.ink 18
 function HitAt($px, $py) {
   $x = (Pt $px); $y = (Pt $py)
   foreach ($h in $script:hits) {
@@ -667,7 +667,7 @@ $form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::Sizable
 $form.MaximizeBox = $true
 $form.MinimizeBox = $true
 $form.StartPosition = [System.Windows.Forms.FormStartPosition]::Manual
-$form.BackColor = $C.surface
+$form.BackColor = $Colors.surface
 $iconSet = $false
 if ($cfg.icon -and (Test-Path -LiteralPath $cfg.icon)) {
   try { $ic0 = [System.Drawing.Icon]::ExtractAssociatedIcon($cfg.icon); if ($ic0 -ne $null) { $form.Icon = $ic0; $iconSet = $true } } catch { }
@@ -696,9 +696,9 @@ function DoubleBuffer($ctrl) {
 # around them.
 function Paint-Card($s, $e, $r) {
   $g = $e.Graphics; Smooth $g
-  $g.Clear($C.surface)
+  $g.Clear($Colors.surface)
   $p = RoundRect 0.5 0.5 ($s.Width - 1) ($s.Height - 1) (Px $r)
-  $g.FillPath((Brush $C.white), $p); $g.DrawPath((Pen $C.line 1), $p)
+  $g.FillPath((Brush $Colors.white), $p); $g.DrawPath((Pen $Colors.line 1), $p)
 }
 
 # The map's card: its header, the map's room and the legend under it.
@@ -708,43 +708,43 @@ DoubleBuffer $cardMap
 $form.Controls.Add($cardMap)
 $qLabel = New-Object System.Windows.Forms.Label
 $qLabel.AutoSize = $false; $qLabel.AutoEllipsis = $true; $qLabel.UseMnemonic = $false
-$qLabel.Font = $F.q; $qLabel.ForeColor = $C.ink; $qLabel.BackColor = $C.white; $qLabel.Text = $cfg.q
+$qLabel.Font = $Fonts.q; $qLabel.ForeColor = $Colors.ink; $qLabel.BackColor = $Colors.white; $qLabel.Text = $cfg.q
 $qLabel.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
 $cardMap.Controls.Add($qLabel)
 $countPill = New-Object System.Windows.Forms.Panel
-$countPill.BackColor = $C.white
+$countPill.BackColor = $Colors.white
 $countPill.AccessibleRole = [System.Windows.Forms.AccessibleRole]::StaticText
 $countPill.Add_Paint({
   param($s, $e)
   $g = $e.Graphics; Smooth $g
   $p = RoundRect 0 0 ($s.Width - 1) ($s.Height - 1) (Px 14)
-  $g.FillPath((Brush $C.tint), $p)
-  Circle $g $C.blue ((Px 10) + (Px 5)) ($s.Height / 2) (Px 5)
-  [System.Windows.Forms.TextRenderer]::DrawText($g, $s.AccessibleName, $F.smallSemi, (New-Object System.Drawing.Rectangle(((Px 10) + (Px 10) + (Px 6)), 0, $s.Width, $s.Height)), $C.onTint, $vcenter)
+  $g.FillPath((Brush $Colors.tint), $p)
+  Circle $g $Colors.blue ((Px 10) + (Px 5)) ($s.Height / 2) (Px 5)
+  [System.Windows.Forms.TextRenderer]::DrawText($g, $s.AccessibleName, $Fonts.smallSemi, (New-Object System.Drawing.Rectangle(((Px 10) + (Px 10) + (Px 6)), 0, $s.Width, $s.Height)), $Colors.onTint, $vcenter)
 })
 $cardMap.Controls.Add($countPill)
 $hole = New-Object System.Windows.Forms.Panel
-$hole.BackColor = $C.white
+$hole.BackColor = $Colors.white
 $hole.AutoScroll = $true
 $hole.TabIndex = 0
 $cardMap.Controls.Add($hole)
 $canvas = [Activator]::CreateInstance($canvasT)
 $script:canvas = $canvas
-$canvas.BackColor = $C.white
+$canvas.BackColor = $Colors.white
 $canvas.TabStop = $true
 $canvas.TabIndex = 0
 $canvas.Location = New-Object System.Drawing.Point(0, 0)
 DoubleBuffer $canvas
 $hole.Controls.Add($canvas)
 $unavail = New-Object System.Windows.Forms.Label
-$unavail.AutoSize = $false; $unavail.Font = $F.body; $unavail.ForeColor = $C.muted; $unavail.BackColor = $C.white
+$unavail.AutoSize = $false; $unavail.Font = $Fonts.body; $unavail.ForeColor = $Colors.muted; $unavail.BackColor = $Colors.white
 $unavail.TextAlign = [System.Drawing.ContentAlignment]::MiddleCenter; $unavail.UseMnemonic = $false
 $unavail.Visible = $false
 $hole.Controls.Add($unavail)
 if (-not $hasMap) {
   $canvas.Visible = $false
   $unavail.Visible = $true
-  if ($M -ne $null -and $M.unavailable) { $unavail.Text = [string]$M.unavailable }
+  if ($MapData -ne $null -and $MapData.unavailable) { $unavail.Text = [string]$MapData.unavailable }
 }
 
 # The legend: fixed under the map, out of its scrolling. Its samples are
@@ -756,15 +756,15 @@ $legendDefs = @(
 $legendLabels = @()
 foreach ($d in $legendDefs) {
   $lb = New-Object System.Windows.Forms.Label
-  $lb.AutoSize = $false; $lb.UseMnemonic = $false; $lb.Font = $F.small; $lb.ForeColor = $C.muted; $lb.BackColor = $C.white
+  $lb.AutoSize = $false; $lb.UseMnemonic = $false; $lb.Font = $Fonts.small; $lb.ForeColor = $Colors.muted; $lb.BackColor = $Colors.white
   $lb.Text = T $d.k; $lb.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
   $cardMap.Controls.Add($lb)
   $legendLabels += $lb
 }
 $reopen = New-Object System.Windows.Forms.LinkLabel
-$reopen.AutoSize = $false; $reopen.UseMnemonic = $false; $reopen.Font = $F.linkSmall; $reopen.BackColor = $C.white
+$reopen.AutoSize = $false; $reopen.UseMnemonic = $false; $reopen.Font = $Fonts.linkSmall; $reopen.BackColor = $Colors.white
 $reopen.Text = T 'guard.legend.reopen'
-$reopen.LinkColor = $C.blue; $reopen.ActiveLinkColor = $C.blue; $reopen.VisitedLinkColor = $C.blue
+$reopen.LinkColor = $Colors.blue; $reopen.ActiveLinkColor = $Colors.blue; $reopen.VisitedLinkColor = $Colors.blue
 $reopen.LinkBehavior = [System.Windows.Forms.LinkBehavior]::AlwaysUnderline
 $reopen.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
 $reopen.TabStop = $true; $reopen.TabIndex = 1
@@ -775,19 +775,19 @@ $cardMap.Add_Paint({
   param($s, $e)
   Paint-Card $s $e 16
   $g = $e.Graphics
-  $g.DrawLine((Pen $C.rule 1), 1, (Px 44), $s.Width - 2, (Px 44))
-  $g.DrawLine((Pen $C.rule 1), 1, $script:legendTop, $s.Width - 2, $script:legendTop)
+  $g.DrawLine((Pen $Colors.rule 1), 1, (Px 44), $s.Width - 2, (Px 44))
+  $g.DrawLine((Pen $Colors.rule 1), 1, $script:legendTop, $s.Width - 2, $script:legendTop)
   foreach ($sm in $script:legendSamples) {
     $x = $sm.x; $y = $sm.y + (Px 10)
     switch ($sm.s) {
-      'red' { $g.DrawLine((New-Object System.Drawing.Pen($C.red, [single](Px 4))), $x, $y, $x + (Px 24), $y) }
-      'amb' { $g.DrawLine((New-Object System.Drawing.Pen($C.amb, [single](Px 2.5))), $x, $y, $x + (Px 24), $y) }
-      'ok' { $g.DrawLine((New-Object System.Drawing.Pen($C.grey, [single](Px 1.5))), $x, $y, $x + (Px 24), $y) }
-      'dot' { Circle $g $C.blue ($x + (Px 12)) $y (Px 8); Circle $g $C.white ($x + (Px 12)) $y (Px 3) }
+      'red' { $g.DrawLine((New-Object System.Drawing.Pen($Colors.red, [single](Px 4))), $x, $y, $x + (Px 24), $y) }
+      'amb' { $g.DrawLine((New-Object System.Drawing.Pen($Colors.amb, [single](Px 2.5))), $x, $y, $x + (Px 24), $y) }
+      'ok' { $g.DrawLine((New-Object System.Drawing.Pen($Colors.grey, [single](Px 1.5))), $x, $y, $x + (Px 24), $y) }
+      'dot' { Circle $g $Colors.blue ($x + (Px 12)) $y (Px 8); Circle $g $Colors.white ($x + (Px 12)) $y (Px 3) }
       'fix' {
-        $dp = New-Object System.Drawing.Pen($C.grn, [single](Px 2.5)); $dp.DashPattern = [single[]]@(0.8, 2.4); $dp.DashCap = [System.Drawing.Drawing2D.DashCap]::Round
+        $dp = New-Object System.Drawing.Pen($Colors.grn, [single](Px 2.5)); $dp.DashPattern = [single[]]@(0.8, 2.4); $dp.DashCap = [System.Drawing.Drawing2D.DashCap]::Round
         $g.DrawLine($dp, $x, $y, $x + (Px 18), $y)
-        $g.DrawLine((New-Object System.Drawing.Pen($C.grn, [single](Px 3))), $x + (Px 21), $y - (Px 7), $x + (Px 21), $y + (Px 7))
+        $g.DrawLine((New-Object System.Drawing.Pen($Colors.grn, [single](Px 3))), $x + (Px 21), $y - (Px 7), $x + (Px 21), $y + (Px 7))
       }
     }
   }
@@ -800,17 +800,17 @@ DoubleBuffer $cardPanel
 $cardPanel.Add_Paint({ param($s, $e) Paint-Card $s $e 16 })
 $form.Controls.Add($cardPanel)
 $pscroll = New-Object System.Windows.Forms.Panel
-$pscroll.BackColor = $C.white
+$pscroll.BackColor = $Colors.white
 $pscroll.AutoScroll = $true
 $pscroll.TabIndex = 0
 $cardPanel.Controls.Add($pscroll)
 $actions = New-Object System.Windows.Forms.Panel
-$actions.BackColor = $C.white
+$actions.BackColor = $Colors.white
 $actions.TabIndex = 1
 
 # The footer: today's tally, "Not now" and "Save".
 $tally = New-Object System.Windows.Forms.Label
-$tally.AutoSize = $false; $tally.UseMnemonic = $false; $tally.Font = $F.small; $tally.ForeColor = $C.muted; $tally.BackColor = $C.surface
+$tally.AutoSize = $false; $tally.UseMnemonic = $false; $tally.Font = $Fonts.small; $tally.ForeColor = $Colors.muted; $tally.BackColor = $Colors.surface
 $tally.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
 $form.Controls.Add($tally)
 
@@ -823,11 +823,11 @@ function Paint-Btn($s, $e) {
   $g.Clear($bg)
   $w = $s.Width; $h = $s.Height
   $on = ($s -is [System.Windows.Forms.CheckBox]) -and $s.Checked
-  $fill = $C.white; $tx = $C.ink; $border = $C.ink; $bw = 1; $font = $F.body; $dash = $false
-  if ($st.kind -eq 'primary') { $fill = $C.ink; $tx = $C.white; $border = $C.ink; $font = $F.bodySemi; if ($st.hover) { $fill = $C.body; $border = $C.body } }
-  elseif ($st.kind -eq 'save') { $bw = 2; $font = $F.bodySemi; if ($st.hover) { $fill = $C.surface } }
-  else { if ($on) { $fill = $C.surface; $bw = 2; $font = $F.bodySemi } elseif ($st.hover) { $fill = $C.surface } }
-  if (-not $s.Enabled) { $fill = $C.surface; $tx = $C.muted; $border = $C.grey; $bw = 1; $dash = $true; $font = $F.body; if ($st.kind -eq 'primary') { $font = $F.bodySemi } }
+  $fill = $Colors.white; $tx = $Colors.ink; $border = $Colors.ink; $bw = 1; $font = $Fonts.body; $dash = $false
+  if ($st.kind -eq 'primary') { $fill = $Colors.ink; $tx = $Colors.white; $border = $Colors.ink; $font = $Fonts.bodySemi; if ($st.hover) { $fill = $Colors.body; $border = $Colors.body } }
+  elseif ($st.kind -eq 'save') { $bw = 2; $font = $Fonts.bodySemi; if ($st.hover) { $fill = $Colors.surface } }
+  else { if ($on) { $fill = $Colors.surface; $bw = 2; $font = $Fonts.bodySemi } elseif ($st.hover) { $fill = $Colors.surface } }
+  if (-not $s.Enabled) { $fill = $Colors.surface; $tx = $Colors.muted; $border = $Colors.grey; $bw = 1; $dash = $true; $font = $Fonts.body; if ($st.kind -eq 'primary') { $font = $Fonts.bodySemi } }
   $inset = (Px 4)
   $p = RoundRect ($inset + $bw / 2) ($inset + $bw / 2) ($w - 2 * $inset - $bw) ($h - 2 * $inset - $bw) (Px 10)
   $g.FillPath((Brush $fill), $p)
@@ -836,14 +836,14 @@ function Paint-Btn($s, $e) {
   $g.DrawPath($bp, $p)
   if ($s.Focused -and $s.Enabled) {
     $fp = RoundRect 1 1 ($w - 3) ($h - 3) ((Px 10) + 3)
-    $g.DrawPath((New-Object System.Drawing.Pen($C.blue, [single]2)), $fp)
+    $g.DrawPath((New-Object System.Drawing.Pen($Colors.blue, [single]2)), $fp)
   }
   $tw = TextW $s.Text $font
   $x = [int](($w - $tw) / 2)
   if ($on) {
     $dotW = (Px 8) + (Px 8)
     $x = [int](($w - $tw - $dotW) / 2)
-    Circle $g $C.ink ($x + (Px 4)) ($h / 2) (Px 4)
+    Circle $g $Colors.ink ($x + (Px 4)) ($h / 2) (Px 4)
     $x += $dotW
   }
   [System.Windows.Forms.TextRenderer]::DrawText($g, $s.Text, $font, (New-Object System.Drawing.Rectangle($x, 0, ($tw + 2), $h)), $tx, $vcenter)
@@ -856,11 +856,11 @@ function New-Btn($text, $kind, $toggle) {
   $b.Text = $text; $b.UseMnemonic = $false
   $b.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
   $b.FlatAppearance.BorderSize = 0
-  $b.BackColor = $C.white
+  $b.BackColor = $Colors.white
   $b.Tag = @{ kind = $kind; hover = $false }
-  $font = $F.body; if ($kind -eq 'primary' -or $kind -eq 'save') { $font = $F.bodySemi }
+  $font = $Fonts.body; if ($kind -eq 'primary' -or $kind -eq 'save') { $font = $Fonts.bodySemi }
   $w = (TextW $text $font) + (Px 32)
-  if ($toggle) { $w = (TextW $text $F.bodySemi) + (Px 32) + (Px 16) }
+  if ($toggle) { $w = (TextW $text $Fonts.bodySemi) + (Px 32) + (Px 16) }
   $b.Size = New-Object System.Drawing.Size(($w + (Px 8)), (Px 48))
   $b.Add_Paint({ param($s, $e) Paint-Btn $s $e })
   $b.Add_MouseEnter({ param($s, $e) $s.Tag.hover = $true; $s.Invalidate() })
@@ -870,9 +870,9 @@ function New-Btn($text, $kind, $toggle) {
   return $b
 }
 $no = New-Btn $cfg.no 'secondary' $false
-$no.BackColor = $C.surface; $no.TabIndex = 2
+$no.BackColor = $Colors.surface; $no.TabIndex = 2
 $save = New-Btn $cfg.save 'save' $false
-$save.BackColor = $C.surface; $save.TabIndex = 3
+$save.BackColor = $Colors.surface; $save.TabIndex = 3
 $form.Controls.Add($no); $form.Controls.Add($save)
 $form.AcceptButton = $save
 $form.CancelButton = $no
@@ -994,7 +994,7 @@ function Show-Item($i) {
 function Entry-Item {
   $i = SelIndex
   if ($i -ge 0) { return $i }
-  for ($k = 0; $k -lt $script:items.Count; $k++) { $it = $script:items[$k]; if ($it.type -eq 'line' -and (LineNow $L[$it.id]).dot) { return $k } }
+  for ($k = 0; $k -lt $script:items.Count; $k++) { $it = $script:items[$k]; if ($it.type -eq 'line' -and (LineNow $LineById[$it.id]).dot) { return $k } }
   return 0
 }
 $canvas.Add_GotFocus({ if ($script:fi -lt 0 -or -not $script:mouseFocus) { $script:fi = Entry-Item }; $script:mouseFocus = $false; Focus-Item $script:fi })
@@ -1077,7 +1077,7 @@ function Place-Header {
   $cw = $cardMap.Width
   $pw = 0
   if ($countPill.Visible) {
-    $pw = (Px 10) + (Px 10) + (Px 6) + (TextW $countPill.AccessibleName $F.smallSemi) + (Px 12)
+    $pw = (Px 10) + (Px 10) + (Px 6) + (TextW $countPill.AccessibleName $Fonts.smallSemi) + (Px 12)
     $countPill.Bounds = New-Object System.Drawing.Rectangle(($cw - (Px 16) - $pw), ((Px 44 - 28) / 2 + 0), $pw, (Px 28))
     $countPill.Top = [int](((Px 44) - (Px 28)) / 2)
   }
@@ -1091,13 +1091,13 @@ function Place-Legend {
   $x = 0; $row = 0
   $pos = @()
   for ($i = 0; $i -lt $legendDefs.Count; $i++) {
-    $tw = (TextW $legendLabels[$i].Text $F.small) + 2
+    $tw = (TextW $legendLabels[$i].Text $Fonts.small) + 2
     $w = (Px 24) + (Px 8) + $tw
     if ($x -gt 0 -and $x + $w -gt $maxW) { $row++; $x = 0 }
     $pos += @{ x = $x; row = $row; tw = $tw; s = $legendDefs[$i].s }
     $x += $w + (Px 20)
   }
-  $rw = (TextW $reopen.Text $F.linkSmall) + 4
+  $rw = (TextW $reopen.Text $Fonts.linkSmall) + 4
   if ($x -gt 0 -and $x + $rw -gt $maxW) { $row++; $x = 0 }
   $rows = $row + 1
   $h = (Px 12) + $rows * (Px 20) + ($rows - 1) * (Px 4) + (Px 12)
@@ -1118,10 +1118,10 @@ function Place-Legend {
   return $h
 }
 function Do-Layout {
-  $W = Pt $form.ClientSize.Width; $H = Pt $form.ClientSize.Height
+  $ClientWpt = Pt $form.ClientSize.Width; $ClientHpt = Pt $form.ClientSize.Height
   $pw = PanelW
-  $bodyH = [math]::Max(100, $H - 88)
-  $cardW = $W - 48 - $pw
+  $bodyH = [math]::Max(100, $ClientHpt - 88)
+  $cardW = $ClientWpt - 48 - $pw
   $cardMap.Bounds = New-Object System.Drawing.Rectangle((Px 16), (Px 16), (Px $cardW), (Px $bodyH))
   $cardPanel.Bounds = New-Object System.Drawing.Rectangle((Px (32 + $cardW)), (Px 16), (Px $pw), (Px $bodyH))
   Place-Header
@@ -1163,7 +1163,7 @@ function Wrap-Runs($runs, $maxW, $lh) {
 }
 function New-Runs($runs, $width, $lhPt) {
   $p = New-Object System.Windows.Forms.Panel
-  $p.BackColor = $C.white
+  $p.BackColor = $Colors.white
   $lay = Wrap-Runs $runs $width (Px $lhPt)
   $p.Size = New-Object System.Drawing.Size($width, [int]($lay.lines * $lay.lh))
   $txt = ''; foreach ($r in $runs) { $txt += [string]$r.t }
@@ -1179,7 +1179,7 @@ function New-Runs($runs, $width, $lhPt) {
       $y = [int]($fr.line * $lay.lh + ($lay.lh - $fh) / 2)
       if ($fr.code) {
         $bp = RoundRect $fr.x ($y - (Px 1)) $fr.w ($fh + (Px 2)) (Px 4)
-        $g.FillPath((Brush $C.code), $bp)
+        $g.FillPath((Brush $Colors.code), $bp)
         [System.Windows.Forms.TextRenderer]::DrawText($g, $fr.t, $fr.font, (New-Object System.Drawing.Point(($fr.x + (Px 4)), $y)), $fr.color, $np)
       } else {
         [System.Windows.Forms.TextRenderer]::DrawText($g, $fr.t, $fr.font, (New-Object System.Drawing.Point($fr.x, $y)), $fr.color, $np)
@@ -1218,7 +1218,7 @@ function Add-Block($ctrl, $gap) {
 }
 function CapsLabel($text) {
   $p = New-Object System.Windows.Forms.Panel
-  $p.BackColor = $C.white
+  $p.BackColor = $Colors.white
   $p.Size = New-Object System.Drawing.Size((InnerW), (Px 16))
   $p.AccessibleName = $text; $p.AccessibleRole = [System.Windows.Forms.AccessibleRole]::StaticText
   $p.Tag = $text.ToUpper()
@@ -1227,8 +1227,8 @@ function CapsLabel($text) {
     $g = $e.Graphics; Smooth $g
     $x = 0.0
     foreach ($ch in $s.Tag.ToCharArray()) {
-      [System.Windows.Forms.TextRenderer]::DrawText($g, [string]$ch, $F.caps, (New-Object System.Drawing.Point([int]$x, 0)), $C.muted, $np)
-      $x += (TextW ([string]$ch) $F.caps) + (12 * 0.06 * $f)
+      [System.Windows.Forms.TextRenderer]::DrawText($g, [string]$ch, $Fonts.caps, (New-Object System.Drawing.Point([int]$x, 0)), $Colors.muted, $np)
+      $x += (TextW ([string]$ch) $Fonts.caps) + (12 * 0.06 * $f)
     }
   })
   return $p
@@ -1238,14 +1238,14 @@ function CapsLabel($text) {
 function New-Row($text, $sev, $right, $act) {
   $b = New-Object System.Windows.Forms.Button
   $b.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat; $b.FlatAppearance.BorderSize = 0
-  $b.BackColor = $C.white; $b.UseMnemonic = $false
-  $rtext = ''; $rfont = $F.small; $rcol = $C.muted; $rdot = $false
-  if ($right -eq 'fix') { $rtext = T 'guard.map.fixable'; $rfont = $F.smallSemi; $rcol = $C.onTint; $rdot = $true }
+  $b.BackColor = $Colors.white; $b.UseMnemonic = $false
+  $rtext = ''; $rfont = $Fonts.small; $rcol = $Colors.muted; $rdot = $false
+  if ($right -eq 'fix') { $rtext = T 'guard.map.fixable'; $rfont = $Fonts.smallSemi; $rcol = $Colors.onTint; $rdot = $true }
   elseif ($right -eq 'hand') { $rtext = T 'guard.map.by_hand' }
   $rw = 0; if ($rtext) { $rw = (TextW $rtext $rfont) + 2; if ($rdot) { $rw += (Px 14) } }
   $w = InnerW
   $colW = $w - (Px 12) - (Px 10) - $rw; if ($rw -gt 0) { $colW -= (Px 10) }
-  $lay = Wrap-Runs @(@{ t = $text; font = $F.body; color = $C.ink }) ($colW - (Px 8)) (Px (14 * 1.4))
+  $lay = Wrap-Runs @(@{ t = $text; font = $Fonts.body; color = $Colors.ink }) ($colW - (Px 8)) (Px (14 * 1.4))
   $h = [math]::Max((Px 44), [int]($lay.lines * $lay.lh) + (Px 22))
   $b.Size = New-Object System.Drawing.Size($w, $h)
   $b.Text = $text
@@ -1256,10 +1256,10 @@ function New-Row($text, $sev, $right, $act) {
     param($s, $e)
     $t = $s.Tag
     $g = $e.Graphics; Smooth $g
-    $bg = $C.white; if ($t.hover) { $bg = $C.surface }
+    $bg = $Colors.white; if ($t.hover) { $bg = $Colors.surface }
     $g.Clear($bg)
-    $g.DrawLine((Pen $C.rule 1), 0, 0, $s.Width, 0)
-    $col = $C.grey; if ($t.sev -eq 'red') { $col = $C.red } elseif ($t.sev -eq 'amb') { $col = $C.amb }
+    $g.DrawLine((Pen $Colors.rule 1), 0, 0, $s.Width, 0)
+    $col = $Colors.grey; if ($t.sev -eq 'red') { $col = $Colors.red } elseif ($t.sev -eq 'amb') { $col = $Colors.amb }
     $ty = (Px 11)
     Circle $g $col ((Px 4) + (Px 6)) ($ty + $t.lay.lh / 2) (Px 6)
     foreach ($fr in $t.lay.frags) {
@@ -1268,12 +1268,12 @@ function New-Row($text, $sev, $right, $act) {
     }
     if ($t.rtext) {
       $x = $s.Width - (Px 4) - $t.rw
-      if ($t.rdot) { Circle $g $C.blue ($x + (Px 4)) ($ty + $t.lay.lh / 2) (Px 4); $x += (Px 14) }
+      if ($t.rdot) { Circle $g $Colors.blue ($x + (Px 4)) ($ty + $t.lay.lh / 2) (Px 4); $x += (Px 14) }
       [System.Windows.Forms.TextRenderer]::DrawText($g, $t.rtext, $t.rfont, (New-Object System.Drawing.Rectangle($x, $ty, ($t.rw + 2), [int]$t.lay.lh)), $t.rcol, $vcenter)
     }
     if ($s.Focused) {
       $fp = RoundRect 1 2 ($s.Width - 3) ($s.Height - 4) (Px 6)
-      $g.DrawPath((New-Object System.Drawing.Pen($C.blue, [single]2)), $fp)
+      $g.DrawPath((New-Object System.Drawing.Pen($Colors.blue, [single]2)), $fp)
     }
   })
   $b.Add_MouseEnter({ param($s, $e) $s.Tag.hover = $true; $s.Invalidate() })
@@ -1328,7 +1328,7 @@ function Select-Thing($s) {
 # and what it reaches, with the line as it is now and as it will be.
 function New-Pieces {
   $p = New-Object System.Windows.Forms.Panel
-  $p.BackColor = $C.white
+  $p.BackColor = $Colors.white
   $hgt = 104; if ((PanelW) -le 320) { $hgt = 120 }
   $p.Size = New-Object System.Drawing.Size((InnerW), (Px $hgt))
   $p.AccessibleRole = [System.Windows.Forms.AccessibleRole]::None
@@ -1339,13 +1339,13 @@ function New-Pieces {
     foreach ($k in 0, 1) {
       $x0 = $k * ($pw + (Px 8))
       $bp = RoundRect ($x0 + 0.5) 0.5 ($pw - 1) ($s.Height - 1) (Px 10)
-      $g.FillPath((Brush $C.surface), $bp); $g.DrawPath((Pen $C.rule 1), $bp)
-      $lab = T 'guard.map.before'; $lc = $C.redTx
-      if ($k -eq 1) { $lab = T 'guard.map.after'; $lc = $C.grnTx }
+      $g.FillPath((Brush $Colors.surface), $bp); $g.DrawPath((Pen $Colors.rule 1), $bp)
+      $lab = T 'guard.map.before'; $lc = $Colors.redTx
+      if ($k -eq 1) { $lab = T 'guard.map.after'; $lc = $Colors.grnTx }
       $tf = [System.Windows.Forms.TextFormatFlags]::WordBreak -bor $np
       $lr = New-Object System.Drawing.Rectangle(($x0 + (Px 8)), (Px 8), ($pw - (Px 16)), (Px 32))
-      [System.Windows.Forms.TextRenderer]::DrawText($g, $lab, $F.tag, $lr, $lc, $tf)
-      $lh = [System.Windows.Forms.TextRenderer]::MeasureText($lab, $F.tag, (New-Object System.Drawing.Size(($pw - (Px 16)), 0)), $tf).Height
+      [System.Windows.Forms.TextRenderer]::DrawText($g, $lab, $Fonts.tag, $lr, $lc, $tf)
+      $lh = [System.Windows.Forms.TextRenderer]::MeasureText($lab, $Fonts.tag, (New-Object System.Drawing.Size(($pw - (Px 16)), 0)), $tf).Height
       $avail = Pt ($pw - (Px 16))
       $sc = [math]::Min(1.0, $avail / 148.0)
       $dy = (Px 8) + $lh + (Px 6)
@@ -1353,17 +1353,17 @@ function New-Pieces {
       $g.TranslateTransform([single]($x0 + (Px 8)), [single]$dy)
       $g.ScaleTransform([single]($f * $sc), [single]($f * $sc))
       $ap = RoundRect 0 21 56 22 6
-      $g.FillPath((Brush $C.white), $ap); $g.DrawPath((Pen $C.ink 1.5), $ap)
+      $g.FillPath((Brush $Colors.white), $ap); $g.DrawPath((Pen $Colors.ink 1.5), $ap)
       $tp = RoundRect 108 21 40 22 6
       if ($k -eq 0) {
-        $g.FillPath((Brush $C.redBg), $tp); $g.DrawPath((Pen $C.red 1.5), $tp)
-        $g.DrawLine((Pen $C.red 4), 58, 32, 106, 32)
-        Circle $g $C.white 82 32 7; Circle $g $C.blue 82 32 5.5; Circle $g $C.white 82 32 2
+        $g.FillPath((Brush $Colors.redBg), $tp); $g.DrawPath((Pen $Colors.red 1.5), $tp)
+        $g.DrawLine((Pen $Colors.red 4), 58, 32, 106, 32)
+        Circle $g $Colors.white 82 32 7; Circle $g $Colors.blue 82 32 5.5; Circle $g $Colors.white 82 32 2
       } else {
-        $g.FillPath((Brush $C.white), $tp); $g.DrawPath((Pen $C.muted 1.5), $tp)
-        $dp = New-Object System.Drawing.Pen($C.grn, [single]2.5); $dp.DashPattern = [single[]]@(0.8, 2.4); $dp.DashCap = [System.Drawing.Drawing2D.DashCap]::Round
+        $g.FillPath((Brush $Colors.white), $tp); $g.DrawPath((Pen $Colors.muted 1.5), $tp)
+        $dp = New-Object System.Drawing.Pen($Colors.grn, [single]2.5); $dp.DashPattern = [single[]]@(0.8, 2.4); $dp.DashCap = [System.Drawing.Drawing2D.DashCap]::Round
         $g.DrawLine($dp, 58, 32, 96, 32)
-        $g.DrawLine((New-Object System.Drawing.Pen($C.grn, [single]3)), 99, 24, 99, 40)
+        $g.DrawLine((New-Object System.Drawing.Pen($Colors.grn, [single]3)), 99, 24, 99, 40)
       }
       $g.Restore($st)
     }
@@ -1373,7 +1373,7 @@ function New-Pieces {
 # A chip: 24 high, radius 12, text 13 Semibold, an optional dot of 8.
 function New-Chips($chips) {
   $p = New-Object System.Windows.Forms.Panel
-  $p.BackColor = $C.white
+  $p.BackColor = $Colors.white
   $p.Size = New-Object System.Drawing.Size((InnerW), (Px 24))
   $names = @(); foreach ($c in $chips) { $names += $c.t }
   $p.AccessibleName = ($names -join ', '); $p.AccessibleRole = [System.Windows.Forms.AccessibleRole]::StaticText
@@ -1383,14 +1383,14 @@ function New-Chips($chips) {
     $g = $e.Graphics; Smooth $g
     $x = 0
     foreach ($c in $s.Tag) {
-      $tw = TextW $c.t $F.smallSemi
+      $tw = TextW $c.t $Fonts.smallSemi
       $w = $tw + (Px 20); if ($c.dot) { $w += (Px 14) }
       $rp = RoundRect $x 0 $w ((Px 24) - 1) (Px 12)
       $g.FillPath((Brush $c.bg), $rp)
       if ($c.border) { $g.DrawPath((Pen $c.border 1), $rp) }
       $tx = $x + (Px 10)
-      if ($c.dot) { Circle $g $C.blue ($tx + (Px 4)) ((Px 24) / 2) (Px 4); $tx += (Px 14) }
-      [System.Windows.Forms.TextRenderer]::DrawText($g, $c.t, $F.smallSemi, (New-Object System.Drawing.Rectangle($tx, 0, ($tw + 2), (Px 24))), $c.fg, $vcenter)
+      if ($c.dot) { Circle $g $Colors.blue ($tx + (Px 4)) ((Px 24) / 2) (Px 4); $tx += (Px 14) }
+      [System.Windows.Forms.TextRenderer]::DrawText($g, $c.t, $Fonts.smallSemi, (New-Object System.Drawing.Rectangle($tx, 0, ($tw + 2), (Px 24))), $c.fg, $vcenter)
       $x += $w + (Px 8)
     }
   })
@@ -1400,13 +1400,13 @@ function New-Chips($chips) {
 # screen readers announce it.
 function New-StatusBox($text, $done) {
   $inner = (InnerW) - (Px 28)
-  $col = $C.ink; if ($done) { $col = $C.grnTx }
-  $r = New-Runs @(@{ t = $text; font = $F.body; color = $col }) $inner (14 * 1.45)
+  $col = $Colors.ink; if ($done) { $col = $Colors.grnTx }
+  $r = New-Runs @(@{ t = $text; font = $Fonts.body; color = $col }) $inner (14 * 1.45)
   $box = New-Object System.Windows.Forms.Panel
-  $box.BackColor = $C.white
+  $box.BackColor = $Colors.white
   $box.Size = New-Object System.Drawing.Size((InnerW), ($r.Height + (Px 24)))
   $r.Location = New-Object System.Drawing.Point((Px 14), (Px 12))
-  $bg = $C.surface; $bd = $C.grey; if ($done) { $bg = $C.grnBg; $bd = $C.grn }
+  $bg = $Colors.surface; $bd = $Colors.grey; if ($done) { $bg = $Colors.grnBg; $bd = $Colors.grn }
   $r.BackColor = $bg
   $box.Tag = @{ bg = $bg; bd = $bd }
   $box.AccessibleName = $text; $box.AccessibleRole = [System.Windows.Forms.AccessibleRole]::StaticText
@@ -1421,11 +1421,11 @@ function New-StatusBox($text, $done) {
 }
 function New-Link($text, $act) {
   $l = New-Object System.Windows.Forms.LinkLabel
-  $l.AutoSize = $false; $l.UseMnemonic = $false; $l.Font = $F.link; $l.BackColor = $C.white
-  $l.Text = $text; $l.LinkColor = $C.blue; $l.ActiveLinkColor = $C.blue; $l.VisitedLinkColor = $C.blue
+  $l.AutoSize = $false; $l.UseMnemonic = $false; $l.Font = $Fonts.link; $l.BackColor = $Colors.white
+  $l.Text = $text; $l.LinkColor = $Colors.blue; $l.ActiveLinkColor = $Colors.blue; $l.VisitedLinkColor = $Colors.blue
   $l.LinkBehavior = [System.Windows.Forms.LinkBehavior]::AlwaysUnderline
   $l.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
-  $l.Size = New-Object System.Drawing.Size(((TextW $text $F.link) + 6), (Px 44))
+  $l.Size = New-Object System.Drawing.Size(((TextW $text $Fonts.link) + 6), (Px 44))
   $l.TabStop = $true
   $l.Add_LinkClicked($act)
   return $l
@@ -1451,22 +1451,22 @@ function Panel-All {
   Add-Block (CapsLabel (T 'map.level1')) 0
   $u = 0; $r = 0
   foreach ($c in $cardOrder) { if ((CardSev $c) -eq 'red') { $u++ } else { $r++ } }
-  Add-Block (Para (Fill (T 'map.level1.counts') @{ urgent = $u; review = $r }) $F.title $C.ink (17 * 1.3)) 8
-  Add-Block (Para $cfg.text $F.body $C.body (14 * 1.45)) 8
+  Add-Block (Para (Fill (T 'map.level1.counts') @{ urgent = $u; review = $r }) $Fonts.title $Colors.ink (17 * 1.3)) 8
+  Add-Block (Para $cfg.text $Fonts.body $Colors.body (14 * 1.45)) 8
   $ids = @(); foreach ($c in $cardOrder) { $ids += $c.id }
   $script:py += (Px 16)
   Finding-Rows $ids $script:moreAll
 }
 function Panel-Node($id) {
-  $n = $N[$id]
+  $n = $NodeById[$id]
   if ($n -eq $null) { Panel-All; return }
   Add-Block (CapsLabel ([string]$n.kicker)) 0
-  Add-Block (Para ([string]$n.label) $F.title $C.ink (17 * 1.3)) 8
-  if ($n.sum) { Add-Block (Para ([string]$n.sum) $F.body $C.body (14 * 1.45)) 8 }
+  Add-Block (Para ([string]$n.label) $Fonts.title $Colors.ink (17 * 1.3)) 8
+  if ($n.sum) { Add-Block (Para ([string]$n.sum) $Fonts.body $Colors.body (14 * 1.45)) 8 }
   if ($n.kind -eq 'more') {
     Add-Block (CapsLabel (T 'map.level2.hidden')) 16
     foreach ($h in @($n.hidden)) {
-      $m = $N[$h]; if ($m -eq $null) { continue }
+      $m = $NodeById[$h]; if ($m -eq $null) { continue }
       Add-Block (New-Row ([string]$m.label) ([string]$m.sev) '' ([scriptblock]::Create("Select-Thing @{ type = 'node'; id = '" + ($h -replace "'", "''") + "' }"))) 0
     }
     return
@@ -1481,7 +1481,7 @@ function Panel-Node($id) {
     if ($fs.Count -gt 0) { $fids += $fs } else { $plain += $d }
   }
   $fids = @($fids | Select-Object -Unique)
-  if ($fids.Count -eq 0 -and $plain.Count -eq 0) { Add-Block (Para (T 'map.level2.none') $F.body $C.body (14 * 1.45)) 8; return }
+  if ($fids.Count -eq 0 -and $plain.Count -eq 0) { Add-Block (Para (T 'map.level2.none') $Fonts.body $Colors.body (14 * 1.45)) 8; return }
   Finding-Rows $fids $true
   foreach ($d in $plain) {
     $text = Fill (T 'map.level3.from') @{ from = (NodeName $d.from); to = (NodeName $d.to) }
@@ -1490,21 +1490,21 @@ function Panel-Node($id) {
   }
 }
 function SevChip($sev) {
-  if ($sev -eq 'red') { return @{ t = (T 'map.sev.red'); bg = $C.redBg; fg = $C.redTx } }
-  if ($sev -eq 'ok') { return @{ t = (T 'map.sev.ok'); bg = $C.grnBg; fg = $C.grnTx } }
-  return @{ t = (T 'map.sev.amb'); bg = $C.ambBg; fg = $C.ambTx }
+  if ($sev -eq 'red') { return @{ t = (T 'map.sev.red'); bg = $Colors.redBg; fg = $Colors.redTx } }
+  if ($sev -eq 'ok') { return @{ t = (T 'map.sev.ok'); bg = $Colors.grnBg; fg = $Colors.grnTx } }
+  return @{ t = (T 'map.sev.amb'); bg = $Colors.ambBg; fg = $Colors.ambTx }
 }
 function Panel-Line($did) {
-  $d = $L[$did]
+  $d = $LineById[$did]
   $ln = LineNow $d
   Add-Block (New-Chips @((SevChip $ln.sev))) 0
-  Add-Block (Para (Fill (T 'map.level3.from') @{ from = (NodeName $d.from); to = (NodeName $d.to) }) $F.title $C.ink (17 * 1.3)) 8
+  Add-Block (Para (Fill (T 'map.level3.from') @{ from = (NodeName $d.from); to = (NodeName $d.to) }) $Fonts.title $Colors.ink (17 * 1.3)) 8
   $fs = @(LineFindings $did | Where-Object { $cards[$_] })
   if ($fs.Count -gt 0) {
     Add-Block (CapsLabel (T 'map.line.findings')) 16
     Finding-Rows $fs $true
-  } elseif ($M.line_text.$did) {
-    Add-Block (Para ([string]$M.line_text.$did) $F.body $C.body (14 * 1.45)) 8
+  } elseif ($MapData.line_text.$did) {
+    Add-Block (Para ([string]$MapData.line_text.$did) $Fonts.body $Colors.body (14 * 1.45)) 8
   }
 }
 # The chosen finding (3.2) and what happened to its fix (3.4).
@@ -1514,15 +1514,15 @@ function Panel-Finding($fid) {
   $st = [string]$script:fixState[$fid]
   $done = IsDone $fid
   $chips = @()
-  if ($done) { $chips += @{ t = (T 'guard.map.fixed'); bg = $C.grnBg; fg = $C.grnTx; border = $C.grn } }
+  if ($done) { $chips += @{ t = (T 'guard.map.fixed'); bg = $Colors.grnBg; fg = $Colors.grnTx; border = $Colors.grn } }
   else {
     $chips += (SevChip (CardSev $c))
-    if (CanFix $fid) { $chips += @{ t = (T 'guard.map.fixable'); bg = $C.tint; fg = $C.onTint; dot = $true } }
+    if (CanFix $fid) { $chips += @{ t = (T 'guard.map.fixable'); bg = $Colors.tint; fg = $Colors.onTint; dot = $true } }
   }
   Add-Block (New-Chips $chips) 0
-  Add-Block (Para ([string]$c.title) $F.title $C.ink (17 * 1.3)) 16
+  Add-Block (Para ([string]$c.title) $Fonts.title $Colors.ink (17 * 1.3)) 16
   if (-not $done) {
-    Add-Block (New-Runs @(@{ t = ([string]$cfg.what_label + ' '); font = $F.bodySemi; color = $C.muted }, @{ t = [string]$c.what; font = $F.body; color = $C.body }) (InnerW) (14 * 1.45)) 16
+    Add-Block (New-Runs @(@{ t = ([string]$cfg.what_label + ' '); font = $Fonts.bodySemi; color = $Colors.muted }, @{ t = [string]$c.what; font = $Fonts.body; color = $Colors.body }) (InnerW) (14 * 1.45)) 16
     if ((CanFix $fid) -or ($c.fix -and -not ($keepRefusals -contains $st))) { Add-Block (New-Pieces) 16 }
     if ($st -eq 'undone' -and $script:fixText[$fid]) { $sb = New-StatusBox $script:fixText[$fid] $false; Add-Block $sb 16; $script:announce = $sb }
     if ($c.fix -and -not ($keepRefusals -contains $st)) {
@@ -1530,10 +1530,10 @@ function Panel-Finding($fid) {
       $runs = @()
       $k = -1; if ($file) { $k = $body.IndexOf($file) }
       if ($k -ge 0) {
-        $runs += @{ t = $body.Substring(0, $k); font = $F.body; color = $C.body }
-        $runs += @{ t = $file; font = $F.code; color = $C.ink; code = $true }
-        $runs += @{ t = $body.Substring($k + $file.Length); font = $F.body; color = $C.body }
-      } else { $runs += @{ t = $body; font = $F.body; color = $C.body } }
+        $runs += @{ t = $body.Substring(0, $k); font = $Fonts.body; color = $Colors.body }
+        $runs += @{ t = $file; font = $Fonts.code; color = $Colors.ink; code = $true }
+        $runs += @{ t = $body.Substring($k + $file.Length); font = $Fonts.body; color = $Colors.body }
+      } else { $runs += @{ t = $body; font = $Fonts.body; color = $Colors.body } }
       Add-Block (New-Runs $runs (InnerW) (14 * 1.45)) 16
     }
   }
@@ -1549,7 +1549,7 @@ function Panel-Finding($fid) {
     $how = $null; $fd = FindingOf $fid; if ($fd) { $how = [string]$fd.how }
     if ($script:howOpen -and $how) {
       Add-Block (CapsLabel (T 'map.level3.fix')) 8
-      Add-Block (Para $how $F.body $C.body (14 * 1.45)) 8
+      Add-Block (Para $how $Fonts.body $Colors.body (14 * 1.45)) 8
     }
   }
   # The buttons, together.
@@ -1651,7 +1651,7 @@ function Place-Actions {
     $script:restStart = $false
     $script:py += (Px 16)
     $sep = New-Object System.Windows.Forms.Panel
-    $sep.BackColor = $C.rule; $sep.Size = New-Object System.Drawing.Size((InnerW), 1)
+    $sep.BackColor = $Colors.rule; $sep.Size = New-Object System.Drawing.Size((InnerW), 1)
     Add-Block $sep 0
     Add-Block (CapsLabel (T 'guard.map.others')) 16
     $script:py += (Px 8)
@@ -1699,13 +1699,13 @@ function Send-Fix($op, $fid) {
 # "How to read the map" (4.2): over the map, pointing at a real line, the
 # first time and from the legend's link.
 $intro = New-Object System.Windows.Forms.Panel
-$intro.BackColor = $C.white
+$intro.BackColor = $Colors.white
 $intro.Visible = $false
 $intro.AccessibleRole = [System.Windows.Forms.AccessibleRole]::Dialog
 $intro.AccessibleName = T 'guard.intro.title'
 $cardMap.Controls.Add($intro)
 $introOk = New-Btn (T 'guard.intro.ok') 'primary' $false
-$introOk.BackColor = $C.white
+$introOk.BackColor = $Colors.white
 $script:introUp = $true
 $script:introFrom = $null
 function Intro-Target {
@@ -1719,8 +1719,8 @@ function Build-Intro {
   $holeWpt = Pt $hole.Width
   $w = [math]::Min(360, $holeWpt - 32)
   $iw = (Px $w) - (Px 40)
-  $t = New-Runs @(@{ t = (T 'guard.intro.title'); font = $F.title; color = $C.ink }) $iw (17 * 1.3)
-  $b = New-Runs @(@{ t = (T 'guard.intro.body'); font = $F.body; color = $C.body }) $iw (14 * 1.5)
+  $t = New-Runs @(@{ t = (T 'guard.intro.title'); font = $Fonts.title; color = $Colors.ink }) $iw (17 * 1.3)
+  $b = New-Runs @(@{ t = (T 'guard.intro.body'); font = $Fonts.body; color = $Colors.body }) $iw (14 * 1.5)
   $t.Location = New-Object System.Drawing.Point((Px 20), ((Px 20) + (Px 10)))
   $b.Location = New-Object System.Drawing.Point((Px 20), ($t.Bottom + (Px 12)))
   $introOk.Location = New-Object System.Drawing.Point(((Px $w) - (Px 20) - $introOk.Width + (Px 4)), ($b.Bottom + (Px 12) - (Px 4)))
@@ -1760,9 +1760,9 @@ $intro.Add_Paint({
   param($s, $e)
   $g = $e.Graphics; Smooth $g
   $t = $s.Tag; if ($t -eq $null) { return }
-  $g.FillPath((Brush $C.white), $t.body)
-  $g.DrawPath((New-Object System.Drawing.Pen($C.blue, [single](Px 2))), $t.body)
-  $g.FillPath((Brush $C.blue), $t.tip)
+  $g.FillPath((Brush $Colors.white), $t.body)
+  $g.DrawPath((New-Object System.Drawing.Pen($Colors.blue, [single](Px 2))), $t.body)
+  $g.FillPath((Brush $Colors.blue), $t.tip)
 })
 function Open-Intro($from) {
   if (-not $hasMap -or $script:Lay -eq $null) { return }
@@ -1862,7 +1862,7 @@ function Capture-Client($path) {
 }
 function Out($s) { [Console]::Out.WriteLine($s); [Console]::Out.Flush() }
 function FirstDotLine {
-  foreach ($it in $script:items) { if ($it.type -eq 'line' -and (LineNow $L[$it.id]).dot) { return $it.id } }
+  foreach ($it in $script:items) { if ($it.type -eq 'line' -and (LineNow $LineById[$it.id]).dot) { return $it.id } }
   foreach ($it in $script:items) { if ($it.type -eq 'line') { return $it.id } }
   return $null
 }
