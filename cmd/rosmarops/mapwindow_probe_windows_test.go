@@ -117,8 +117,14 @@ func TestMapAccessibleProbe(t *testing.T) {
 	if os.Getenv("ROSMAROPS_FINDINGS_WINDOW_SELFTEST_RUN") == "" {
 		t.Skip("needs a Windows desktop (ROSMAROPS_FINDINGS_WINDOW_SELFTEST_RUN)")
 	}
-	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "-")
-	cmd.Stdin = strings.NewReader(mapAccessibleProbeScript)
+	// The same way the windows run: the fixed bootstrap reads the script
+	// from standard input up to the sentinel.
+	cmd := exec.Command("powershell", windowCmdArgs()...)
+	var in strings.Builder
+	if err := writeWindowScript(&in, mapAccessibleProbeScript); err != nil {
+		t.Fatal(err)
+	}
+	cmd.Stdin = strings.NewReader(in.String())
 	out, err := cmd.CombinedOutput()
 	t.Logf("probe output:\n%s", out)
 	if err != nil {

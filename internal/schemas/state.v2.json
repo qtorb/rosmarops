@@ -106,6 +106,17 @@
       },
       "description": "BV-248 (CTO-56 §5.1): the person's answers about settings RosmarOps cannot read at rest, per product, as stable codes. No free text, no machine name, nothing of the account. Optional."
     },
+    "ui": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "map_intro_seen": {
+          "type": "boolean",
+          "description": "«How to read the map» was shown in the map window and closed, so it does not open by itself again. Optional."
+        }
+      },
+      "description": "What the person has already seen in RosmarOps's own windows. Absent until something is seen. Optional."
+    },
     "integrity": {
       "type": "object",
       "required": ["vigil_binary_sha256", "config_sha256"],

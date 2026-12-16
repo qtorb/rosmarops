@@ -64,6 +64,10 @@ type State struct {
 	// in state.v2.
 	UsageTeam bool `json:"usage_team,omitempty"`
 
+	// UI is what the person has already seen in RosmarOps's own windows:
+	// nil until something is seen. Optional in state.v2.
+	UI *UI `json:"ui,omitempty"`
+
 	Integrity Integrity `json:"integrity"`
 	Baselines Baselines `json:"baselines"`
 }
@@ -84,6 +88,13 @@ type Usage struct {
 	DecidedAt   string `json:"decided_at"`
 	TextVersion int    `json:"text_version"`
 	InstallID   string `json:"install_id"`
+}
+
+// UI records what the person has seen once in RosmarOps's windows.
+type UI struct {
+	// MapIntroSeen: «How to read the map» was shown in the map window and
+	// closed, so it does not open by itself again (the legend reopens it).
+	MapIntroSeen bool `json:"map_intro_seen,omitempty"`
 }
 
 // Integrity holds hashes used for the self-integrity check on startup.
