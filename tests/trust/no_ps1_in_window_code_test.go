@@ -32,6 +32,8 @@ func TestNoPS1FileInWindowCode(t *testing.T) {
 		"findingswindow_windows.go",
 		"connectwindow_windows.go",
 		"problemwindow_windows.go",
+		"mapwindow.go",
+		"mapwindowscript.go",
 	}
 	for _, name := range windowFiles {
 		path := filepath.Join(root, "cmd", "rosmarops", name)

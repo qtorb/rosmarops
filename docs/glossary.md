@@ -156,6 +156,20 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 **Home map.** The report map's second view, «My home»: the devices the last network scan found, under the roof of a house, the router first and the others by type, each with a halo coloured by its worst warning. No line leaves the house, because who a device talks to needs the home's DNS. Choosing a device shows what it probably is and why, since when it is there, and how to name it with `rosmarops network name`. See [the decision](decisions/0068-home-map-level-1.md) and [how to read it](how-to/read-your-home-map.md).
 
+**Map layout.** Where every element, folder window and line of the map goes for one width, computed by the program, not the page. The report's page carries one for each of 13 widths and draws the closest one, scaled; RosmarOps's window gets one for its own width. See [the decision](decisions/0071-one-map-for-the-report-and-the-window.md).
+
+**Fixable.** On the map the window receives, a finding whose main action is one of the fix recipes, so «Fix it» can apply it; a line is fixable when a finding on it is. The window marks a fixable line with a blue dot and counts them («{n} fixable»), only when it can fix them (`rosmarops findings`). The report marks it too and shows the command. See [the decision](decisions/0071-one-map-for-the-report-and-the-window.md).
+
+**Fixed (by you).** A finding the person fixed with «Fix it»: its line is drawn green and dotted and labelled «Fixed by you», in the window after the fix, and in the report when the finding went away since the previous review and the fix log shows its fix applied and not undone. Not the same as *Fixed (resolved)*, which a later review decides. See [how to fix a finding with one click](how-to/fix-a-finding-with-one-click.md).
+
+**Fix it (Guard).** The one case where RosmarOps changes an agent's settings: the person presses «Fix it» on a finding in the findings window, or answers `y` to `rosmarops fix <id>`, and RosmarOps changes the one setting the finding's fix recipe names. Never from a review, the hooks, the plugin or the HTML report. See [the decision](decisions/0070-fix-with-one-click.md) and [how to use it](how-to/fix-a-finding-with-one-click.md).
+
+**Fix recipe.** A change RosmarOps may make for a finding, fixed in the code with a stable code, its agent, its file and the exact key and value: `ask_edit_rule`, `ask_read_rule`, `block_reads_outside`, `manual_default_mode` (Claude Code's user `settings.json`) and `sandbox_read_boundary_workspace` (`~/.cursor/sandbox.json`). A new recipe needs the owner's sign-off.
+
+**Fix log.** `~/.rosmarops/guard/log.jsonl`: one line per fix or undo with the time, the finding and recipe codes, the file, the key, its previous value (or that it did not exist) or the entries added, and the file's SHA-256 before and after. Never any other part of the file. Kept 400 days.
+
+**Undo (of a fix).** Puts back what the fix log recorded, only if the key still holds the value the fix set; otherwise nothing is written and RosmarOps says the setting changed after the fix. `rosmarops fix <id> --undo`, or «Undo» in the findings window.
+
 ## Problems and statistics
 
 **First review.** The installation's first review: no review ran before, so the state has no `last_run` and the reports folder has no earlier report. It shows only the usage statistics question and, if something failed, the problem list ([ADR 0034](decisions/0034-one-question-after-the-first-review.md)).

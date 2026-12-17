@@ -23,26 +23,25 @@ function worse(a,b){return RANK[b]<RANK[a]?b:a}
 for(var hk in H.text)T[hk]=H.text[hk];
 function FD(id){return M.findings[ id ]||H.findings[ id ]}
 function isHome(id){return String(id||'').indexOf('home-')===0}
-// Every element by id, whether it is drawn or folded into «+N more».
-var N={},vis={};
-function add(n,region){N[ n.id ]=n;n.region=region;vis[ n.id ]=n.id}
+// Every element by id, whether it is drawn or folded into «+N more». What
+// is drawn for each, the lines as drawn, what each choice lights and where
+// everything goes come computed from the program (M.vis, M.drawn, M.lit,
+// M.layouts), the same computation RosmarOps's own window draws from: this
+// script only draws it and handles the clicks and keys.
+var N={},vis=M.vis||{};
+function add(n,region){N[ n.id ]=n;n.region=region}
 M.agents.forEach(function(n){add(n,'agents')});
 M.outside.forEach(function(n){add(n,'outside')});
 M.groups.forEach(function(g){g.items.forEach(function(n){add(n,g.id)})});
-// The home's devices, a type at a time; past HMAX in a type, one «+N
-// more»: the panel and the list always have them all.
-var HMAX=12;
-H.types.forEach(function(g){g.items.forEach(function(n){add(n,'home')});
- if(g.items.length>HMAX){var m={id:'home-more-'+g.id,label:t('home.more',{n:g.items.length-HMAX+1}),kind:'more',sev:'',kicker:g.label,hidden:g.items.slice(HMAX-1).map(function(n){return n.id})};
-  m.hidden.forEach(function(h){m.sev=worse(m.sev||'ok',N[h].sev)});add(m,'home');g.more=m}});
-Object.keys(N).forEach(function(id){var n=N[id];(n.hidden||[]).forEach(function(h){vis[h]=id})});
+// The home's devices, a type at a time, and its «+N more» when a type has
+// more than the view draws: the panel and the list always have them all.
+H.types.forEach(function(g){g.items.forEach(function(n){add(n,'home')});if(g.more)add(g.more,'home')});
 var L={};M.lines.forEach(function(l){L[ l.id ]=l});
 function name(id){var n=N[id];return n?n.label:''}
 function hiddenNode(id){if(N[id])return N[id];return null}
 // Lines as drawn: between visible ends, merged when a «+N more» stands for
 // several elements.
-function drawn(){var out={},list=[];M.lines.forEach(function(l){var f=vis[ l.from ],to=vis[ l.to ];if(!f||!to)return;var k=f+'>'+to;if(!out[k]){out[k]={id:'d'+list.length,from:f,to:to,sev:'',lines:[]};list.push(out[k])}out[k].sev=worse(out[k].sev||'ok',l.sev);out[k].lines.push(l.id)});list.sort(function(a,b){return RANK[ b.sev ]-RANK[ a.sev ]});return list}
-var D=drawn();
+var D=M.drawn||[];
 var view=M.view,sel=null,mode='map';
 var VIEWS={computer:drawComputer,home:drawHome};
 
@@ -51,49 +50,46 @@ function txt(x,y,s,cls,parent,anchor){var e=el('text',{x:x,y:y,'text-anchor':anc
 function button(g,label,act,k){if(k)g.setAttribute('data-k',k);g.setAttribute('role','button');g.setAttribute('tabindex','0');g.setAttribute('aria-label',label);g.addEventListener('click',act);g.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();act()}})}
 
 // Which elements and lines stay lit for the selection.
-function litSets(){if(!sel)return null;var nodes={},lines={};
- if(sel.type==='node'){var v=vis[ sel.id ]||sel.id;nodes[v]=1;D.forEach(function(d){if(d.from===v||d.to===v){lines[ d.id ]=1;nodes[ d.from ]=1;nodes[ d.to ]=1}})}
- else{var ls=[];if(sel.type==='line')ls=[ sel.id ];if(sel.type==='finding'){M.lines.forEach(function(l){if((l.findings||[]).indexOf(sel.id)>=0)ls.push(l.id)});var f=FD(sel.id);if(f){if(f.from)nodes[vis[ f.from ]]=1;if(f.to)nodes[vis[ f.to ]]=1}}
-  D.forEach(function(d){ls.forEach(function(id){if(d.lines.indexOf(id)>=0){lines[ d.id ]=1;nodes[ d.from ]=1;nodes[ d.to ]=1}})})}
+function litSets(){if(!sel)return null;var nodes={},lines={},s=(M.lit||{})[ sel.type.charAt(0)+':'+sel.id ];
+ if(!s)s=sel.type==='node'?{n:[ sel.id ],l:[]}:{n:[],l:[]};
+ s.n.forEach(function(id){nodes[id]=1});s.l.forEach(function(id){lines[id]=1});
  return{nodes:nodes,lines:lines}}
+// The layout for the map's width: the closest one on the same side of 560
+// points (under it, the map is drawn narrow), the narrower on a tie. At
+// another width than the one it was computed for, the drawing scales; the
+// program chooses the widths so the scale stays between 0.95 and 1.05.
+function layout(){var W=fig.clientWidth||599,b=null;
+ (M.layouts||[]).forEach(function(y){var l=y.computer.w;if((l<560)!==(W<560))return;if(!b||Math.abs(W-l)<Math.abs(W-b.computer.w))b=y});
+ return b||M.layouts[0]}
 
 // The computer: the services outside above it, its screen with the
 // projects' folders, and the agents in the bar at its bottom.
 function drawComputer(){
- var W=Math.max(300,fig.clientWidth||600),narrow=W<560,P={};
+ var Y=layout().computer,W=Y.w,H=Y.h,narrow=Y.narrow,P=Y.pos,top=Y.top,L=Y.l,R=Y.r,pad=Y.pad,bottom=Y.bottom,dockY=Y.dock_y,dockH=Y.dock_h;
  while(svg.firstChild)svg.removeChild(svg.firstChild);
- var O=M.outside,cols=Math.max(1,Math.min(O.length,narrow?3:5)),orow=narrow?86:96,orows=Math.ceil(O.length/cols);
- var top=O.length?14+orows*orow:16,L=Math.max(8,W*.03),R=W-L,pad=narrow?12:18;
- var gcols=narrow?1:Math.min(Math.max(M.groups.length,1),2),gw=(R-L-2*pad-(gcols-1)*pad)/gcols,iw=narrow?86:110,ih=narrow?76:84;
- var y=top+pad+10,rows=[],row=[];
- M.groups.forEach(function(g,i){row.push(g);if(row.length===gcols||i===M.groups.length-1){rows.push(row);row=[]}});
- var gpos=[];rows.forEach(function(r){var h=0;r.forEach(function(g,j){var per=Math.max(1,Math.floor((gw-16)/iw)),n=Math.ceil(g.items.length/per),gh=30+n*ih+6;gpos.push({g:g,x:L+pad+j*(gw+pad),y:y,w:gw,h:gh,per:per});h=Math.max(h,gh)});y+=h+pad});
- if(!M.groups.length)y+=40;
- var dockY=y+(narrow?34:46),dockH=narrow?76:84,bottom=dockY+dockH+12,H=bottom+56;
+ var O=M.outside,gpos=Y.windows.map(function(w,i){return{g:M.groups[i],x:w.x,y:w.y,w:w.w,h:w.h,tmax:w.tmax}});
  svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.setAttribute('width',W);svg.setAttribute('height',H);
  var lit=litSets();
  el('rect',{x:L,y:top,width:R-L,height:bottom-top,rx:16,'class':'frame'},svg);
  el('rect',{x:L+8,y:top+8,width:R-L-16,height:bottom-top-16,rx:10,'class':'glass'},svg);
  el('path',{d:'M'+(W/2-40)+' '+bottom+'l-12 40h104l-12 -40Z','class':'stand'},svg);
  el('rect',{x:W/2-80,y:bottom+40,width:160,height:6,rx:3,'class':'stand'},svg);
- // Positions first, so the lines go under the elements.
- O.forEach(function(n,i){var r=Math.floor(i/cols),c=i%cols,cw=W/cols;P[ n.id ]={x:cw*(c+.5),y:14+r*orow+30,top:true}});
- gpos.forEach(function(p){p.g.items.forEach(function(n,i){var r=Math.floor(i/p.per),c=i%p.per,cw=(p.w-16)/Math.min(p.per,p.g.items.length);P[ n.id ]={x:p.x+8+cw*(c+.5),y:p.y+30+r*ih+ih/2-4}})});
- var A=M.agents,dw=(R-L-2*pad)/Math.max(A.length,1);
- A.forEach(function(n,i){P[ n.id ]={x:L+pad+dw*(i+.5),y:dockY+dockH/2-(narrow?6:8)}});
+ var A=M.agents;
  el('rect',{x:L+pad,y:dockY,width:R-L-2*pad,height:dockH,rx:18,'class':'dock'},svg);
  gpos.forEach(function(p){el('rect',{x:p.x,y:p.y,width:p.w,height:p.h,rx:8,'class':'win'},svg);el('rect',{x:p.x,y:p.y,width:p.w,height:24,rx:8,'class':'wbar'},svg)});
  if(!M.groups.length)txt(W/2,top+pad+34,t('map.screen'),'mut',svg);
  var lg=el('g',{},svg);
- D.forEach(function(d){var a=P[ d.from ],b=P[ d.to ];if(!a||!b)return;var x1=a.x,y1=a.y-(narrow?18:22),x2=b.x,y2=b.y+(b.top?20:20),path;
-  if(b.top)path='M'+x1+' '+y1+'C'+x1+' '+(top-6)+' '+x2+' '+(top-6)+' '+x2+' '+y2;else path='M'+x1+' '+y1+'C'+x1+' '+(y1-60)+' '+x2+' '+(y2+60)+' '+x2+' '+y2;
+ D.forEach(function(d){var c=Y.curves[ d.id ];if(!c)return;var path='M'+c[0]+' '+c[1]+'C'+c[2]+' '+c[3]+' '+c[4]+' '+c[5]+' '+c[6]+' '+c[7];
   var on=!lit||lit.lines[ d.id ],picked=sel&&sel.type!=='node'&&lit&&lit.lines[ d.id ];
-  var g=el('g',{'class':(on?'':'dim ')+(picked?'sel':'')},lg);var w=d.sev==='red'?4:d.sev==='amb'?2.5:1.5;
+  var fx=!!d.fixed&&d.sev==='ok',dot=!!d.fixable&&!fx;
+  var g=el('g',{'class':(on?'':'dim ')+(picked?'sel':'')},lg);var w=d.sev==='red'?4:d.sev==='amb'||fx?2.5:1.5;
   el('path',{d:path,'class':'hit'},g);if(d.sev==='red')el('path',{d:path,'class':'halo','stroke-width':picked?18:10},g);
-  var ln=el('path',{d:path,'class':'ln s-'+d.sev,'stroke-width':picked?w+2:w},g);if(d.sev==='ok')ln.setAttribute('stroke-dasharray','2 6');
-  button(g,name(d.from)+' → '+name(d.to)+': '+t('map.sev.'+d.sev),function(){pickDrawn(d)},'l:'+d.from+'>'+d.to)});
+  var ln=el('path',{d:fx?cutPath(c,18):path,'class':'ln '+(fx?'s-fix':'s-'+d.sev),'stroke-width':picked?w+2:w},g);
+  if(fx){ln.setAttribute('stroke-dasharray','2 6');cutBar(c,18,g);fixedTag(c,g)}
+  if(dot)fixDot(c,g);
+  button(g,name(d.from)+' → '+name(d.to)+': '+t('map.sev.'+d.sev)+(dot?', '+t('guard.map.fixable'):'')+(fx?', '+t('guard.map.fixed'):''),function(){pickDrawn(d)},'l:'+d.from+'>'+d.to)});
  // Window titles over the lines, so a folder's name stays readable.
- gpos.forEach(function(p){txt(p.x+10,p.y+17,trunc(p.g.label,Math.floor(p.w/7.5)),'wt',svg,'start')});
+ gpos.forEach(function(p){txt(p.x+10,p.y+17,trunc(p.g.label,p.tmax),'wt',svg,'start')});
  function nodeG(n){var on=!lit||lit.nodes[ n.id ],g=el('g',{'class':(on?'':'dim ')+(sel&&sel.type==='node'&&vis[ sel.id ]===n.id?'sel':'')},svg);button(g,n.label+(n.kicker?' · '+n.kicker:''),function(){pick({type:'node',id:n.id})},'n:'+n.id);return g}
  function badge(g,x,y,k){if(!k)return;el('circle',{cx:x,cy:y,r:9,'class':'badge'},g);txt(x,y+4,String(k),'badge-t',g)}
  function reds(id){var k=0;M.lines.forEach(function(l){if((vis[ l.from ]===id||vis[ l.to ]===id)&&l.sev==='red')k+=(l.findings||[]).length||1});(N[id].findings||[]).forEach(function(f){if(FD(f)&&FD(f).sev==='red')k++});return k}
@@ -133,26 +129,22 @@ function devShape(g,kind,x,y,r,sv){var d,c='f-'+sv+' s-'+sv;
  if(kind==='speaker')el('circle',{cx:x,cy:y+r*.3,r:r*.3,'class':'s-'+sv,fill:'none','stroke-width':2},g);
  if(kind==='other')txt(x,y+5,'?','in t-'+sv,g);return sh}
 function drawHome(){
- var W=Math.max(300,fig.clientWidth||600),narrow=W<560,L=Math.max(8,W*.03),R=W-L,pad=narrow?12:20,lit=litSets();
- while(svg.firstChild)svg.removeChild(svg.firstChild);
- var cloudY=narrow?30:34,roofTop=cloudY+(narrow?44:50),eave=roofTop+(narrow?56:72),cw=narrow?78:104,rh=narrow?84:92,per=Math.max(1,Math.floor((R-L-2*pad)/cw));
  // A block per type, side by side while they fit: on a phone, a type to
- // a line.
- var inner=R-L-2*pad,bmax=Math.max(1,Math.min(narrow?per:4,per)),blocks=[];
- H.types.forEach(function(g){var items=g.items.length>HMAX?g.items.slice(0,HMAX-1).concat([ g.more ]):g.items,c=Math.min(items.length,bmax);blocks.push({g:g,items:items,cols:c,w:c*cw,h:24+Math.ceil(items.length/c)*rh})});
- var lines=[],cur=null,gap=narrow?10:16;blocks.forEach(function(b){if(!cur||cur.w+gap+b.w>inner){cur={w:b.w,bs:[b]};lines.push(cur)}else{cur.w+=gap+b.w;cur.bs.push(b)}});
- var y=eave+16;lines.forEach(function(ln){var x=W/2-ln.w/2,h=0;ln.bs.forEach(function(b){b.x=x;b.y=y;x+=b.w+gap;h=Math.max(h,b.h)});y+=h+6});
- var floor=Math.max(y+6,eave+120),H2=floor+24;
+ // a line (placed by the program, M.layouts).
+ var Y=layout().home,W=Y.w,narrow=Y.narrow,L=Y.l,R=Y.r,pad=Y.pad,lit=litSets();
+ while(svg.firstChild)svg.removeChild(svg.firstChild);
+ var cloudY=Y.cloud_y,roofTop=Y.roof_top,eave=Y.eave,floor=Y.floor,H2=Y.h;
+ var blocks=Y.blocks.map(function(b,i){return{g:H.types[i],items:b.items.map(function(id){return N[id]}),cols:b.cols,w:b.w,x:b.x,y:b.y,tmax:b.tmax}});
  svg.setAttribute('viewBox','0 0 '+W+' '+H2);svg.setAttribute('width',W);svg.setAttribute('height',H2);
  // What is not known is said, not drawn: no line leaves the house.
  var cl=el('g',{},svg),cs=narrow?.42:.5;el('path',{d:'M-70 14a16 16 0 0 1 8-28a22 22 0 0 1 40-8a18 18 0 0 1 82 14a14 14 0 0 1 2 22Z',transform:'translate('+(W/2)+' '+(cloudY-4)+') scale('+cs+')','class':'cloud','stroke-width':2/cs,'stroke-dasharray':(5/cs)+' '+(5/cs)},cl);
- txt(W/2,cloudY+2,'?','mut',cl);txt(W/2,cloudY+(narrow?26:30),trunc(t('home.dns'),Math.floor((R-L)/6.4)),'mut',cl);
+ txt(W/2,cloudY+2,'?','mut',cl);txt(W/2,cloudY+(narrow?26:30),trunc(t('home.dns'),Y.cloud_tmax),'mut',cl);
  el('path',{d:'M'+(L-2)+' '+eave+'L'+(W/2)+' '+roofTop+'L'+(R+2)+' '+eave+'Z','class':'roof'},svg);
  el('rect',{x:L+pad/2,y:eave,width:R-L-pad,height:floor-eave,'class':'house'},svg);
  el('rect',{x:L-6,y:floor,width:R-L+12,height:5,rx:2,'class':'stand'},svg);
  if(!H.on){txt(W/2,eave+(floor-eave)/2,t('home.off.title'),'mut',svg);return}
- blocks.forEach(function(b){txt(b.x+(b.cols>1?6:b.w/2),b.y+14,trunc(b.g.label,Math.max(9,Math.floor((b.w-4)/7))),'mut',svg,b.cols>1?'start':'middle');
-  b.items.forEach(function(d,i){var x=b.x+cw*(i%b.cols+.5),yy=b.y+24+Math.floor(i/b.cols)*rh+rh/2-14,rr=narrow?15:18,sv=d.sev||'',on=!lit||lit.nodes[ d.id ];
+ blocks.forEach(function(b){txt(b.x+(b.cols>1?6:b.w/2),b.y+14,trunc(b.g.label,b.tmax),'mut',svg,b.cols>1?'start':'middle');
+  b.items.forEach(function(d){var x=Y.pos[ d.id ].x,yy=Y.pos[ d.id ].y,rr=narrow?15:18,sv=d.sev||'',on=!lit||lit.nodes[ d.id ];
    var g=el('g',{'class':(on?'':'dim ')+(sel&&sel.type==='node'&&vis[ sel.id ]===d.id?'sel':'')},svg);
    button(g,d.label+' · '+d.kicker+(d.home&&d.home.new?' · '+t('home.new'):''),function(){pick({type:'node',id:d.id})},'n:'+d.id);
    el('circle',{cx:x,cy:yy,r:rr*1.8,'class':'g-'+sv},g);el('circle',{cx:x,cy:yy,r:rr+8,'class':'ring'},g);
@@ -188,6 +180,21 @@ function level3line(l){if((l.findings||[]).length===1)return level3(l.findings[0
  var h='<div class="lvl">'+esc(t('map.level3'))+'</div><span class="chip c-'+l.sev+'">'+esc(t('map.sev.'+l.sev))+'</span><h3>'+esc(name(l.from))+' → '+esc(name(l.to))+'</h3>';
  if((l.findings||[]).length)h+='<h4>'+esc(t('map.line.findings'))+'</h4><ul class="fl">'+sorted(l.findings).map(findingItem).join('')+'</ul>';else h+='<p>'+esc(l.text)+'</p>';panel.innerHTML=h}
 // The home's panel: everything (level 1), a device's card (level 2).
+// A line's curve c: [x0,y0,x1,y1,x2,y2,x3,y3], from the agent to what it
+// reaches. bz is its point at t; cutT is where it ends cut px before its end.
+function bz(c,t){var u=1-t;return[u*u*u*c[0]+3*u*u*t*c[2]+3*u*t*t*c[4]+t*t*t*c[6],u*u*u*c[1]+3*u*u*t*c[3]+3*u*t*t*c[5]+t*t*t*c[7]]}
+function cutT(c,cut){var n=64,q=bz(c,1),len=0;for(var i=n-1;i>=0;i--){var p=bz(c,i/n);len+=Math.hypot(q[0]-p[0],q[1]-p[1]);if(len>=cut)return i/n;q=p}return 0}
+function cutPath(c,cut){var t=cutT(c,cut);function m(a,b){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
+ var p0=[c[0],c[1]],p1=[c[2],c[3]],p2=[c[4],c[5]],p3=[c[6],c[7]],a=m(p0,p1),b=m(p1,p2),d=m(p2,p3),e=m(a,b),f=m(b,d),g=m(e,f);
+ return'M'+p0[0]+' '+p0[1]+'C'+a[0]+' '+a[1]+' '+e[0]+' '+e[1]+' '+g[0]+' '+g[1]}
+// The cut's bar: 3 × 16, across the curve where it ends.
+function cutBar(c,cut,g){var t=cutT(c,cut),p=bz(c,t),u=1-t,dx=3*u*u*(c[2]-c[0])+6*u*t*(c[4]-c[2])+3*t*t*(c[6]-c[4]),dy=3*u*u*(c[3]-c[1])+6*u*t*(c[5]-c[3])+3*t*t*(c[7]-c[5]),l=Math.hypot(dx,dy)||1,nx=-dy/l*8,ny=dx/l*8;
+ el('path',{d:'M'+(p[0]+nx)+' '+(p[1]+ny)+'L'+(p[0]-nx)+' '+(p[1]-ny),'class':'cutbar'},g)}
+// The blue dot of a line RosmarOps fixes with one click, at its middle.
+function fixDot(c,g){var p=bz(c,.5);el('circle',{cx:p[0],cy:p[1],r:10,'class':'fd0'},g);el('circle',{cx:p[0],cy:p[1],r:8,'class':'fd1'},g);el('circle',{cx:p[0],cy:p[1],r:3,'class':'fd0'},g)}
+// «Fixed by you» where the dot was.
+function fixedTag(c,g){var p=bz(c,.5),s=t('guard.map.fixed'),w=s.length*6.6+16;el('rect',{x:p[0]-w/2,y:p[1]-10,width:w,height:20,rx:10,'class':'fxt'},g);txt(p[0],p[1]+4,s,'fxt-t',g)}
+function guardBlock(id){return'<div class="gfix"><p><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" class="fd1"/><circle cx="10" cy="10" r="3" class="fd0"/></svg><span>'+esc(t('guard.html.console.lead'))+'</span></p>'+cmdBox('rosmarops fix '+id)+'</div>'}
 function cmdBox(cmd){return'<div class="hcmd"><pre>'+esc(cmd)+'</pre><button type="button" class="b2" data-copied="'+esc(t('map.copied'))+'">'+esc(t('home.copy'))+'</button><span class="live" aria-live="polite"></span></div>'}
 function devItem(n){return'<li><button type="button" data-n="'+esc(n.id)+'"><span class="dot d-'+(n.sev||'ok')+'"></span><span><b>'+esc(n.label)+'</b>'+(n.sum?' · '+esc(n.sum):'')+(n.home&&n.home.new?' · '+esc(t('home.new')):'')+'</span></button></li>'}
 function homeLevel1(){var h='<div class="lvl">'+esc(t('home.level1'))+'</div>';
@@ -212,6 +219,7 @@ function inList(id){var e=document.getElementById(id);return e&&!sec.contains(e)
 function level3(id){var f=FD(id);if(!f){level1();return}
  var h='<div class="lvl">'+esc(t('map.level3'))+'</div><span class="chip c-'+f.sev+'">'+esc(t('map.sev.'+f.sev))+'</span><h3>'+esc(f.title)+'</h3>';
  if(f.from||f.to)h+='<p class="sum">'+esc([name(f.from),name(f.to)].filter(Boolean).join(' → '))+'</p>';
+ if(f.guard)h+=guardBlock(id);
  if(f.where)h+='<h4>'+esc(t('map.level3.proof'))+'</h4>'+f.where;
  if(f.meaning)h+='<p>'+f.meaning+'</p>';
  if(f.unknown)h+='<h4>'+esc(t('map.level3.unknown'))+'</h4><ul class="unk">'+f.unknown+'</ul>';

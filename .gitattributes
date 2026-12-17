@@ -13,3 +13,6 @@ internal/scan/secrets/bip39_english.txt -text
 # same page.
 internal/report/map.js -text
 internal/report/map.css -text
+# The findings window's sample review is checked by its graph's SHA-256: no
+# end-of-line conversion on checkout (Windows).
+cmd/rosmarops/testdata/mapreview/** -text

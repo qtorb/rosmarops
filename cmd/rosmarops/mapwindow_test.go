@@ -1,0 +1,118 @@
+package main
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/qtorb/rosmarops/internal/report"
+	"github.com/qtorb/rosmarops/internal/state"
+)
+
+// decodeReply reads one base64 JSON answer of the session into v.
+func decodeReply(t *testing.T, line string, v any) {
+	t.Helper()
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(line))
+	if err != nil {
+		t.Fatalf("reply %q: %v", line, err)
+	}
+	if err := json.Unmarshal(raw, v); err != nil {
+		t.Fatalf("reply %s: %v", raw, err)
+	}
+}
+
+// The window asks for the map again for another width, records «How to read
+// the map» as seen, and ends with its answer; every request gets one line.
+func TestMapWindowSession(t *testing.T) {
+	dir := t.TempDir()
+	stPath := filepath.Join(dir, "state.json")
+	st, err := state.DefaultState("0.0.0-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := state.SaveState(stPath, st); err != nil {
+		t.Fatal(err)
+	}
+	m := report.WindowMap{Width: 790}
+	s := &mapWindowSession{m: &m, statePath: stPath}
+
+	var reply bytes.Buffer
+	in := strings.NewReader("layout 512\nintro_seen\nfix f_1\nsave\nf_1\n\n\n")
+	ch, saved := driveMapWindow(in, s, &reply)
+	if !saved || strings.Join(ch.Dismissed, ",") != "f_1" {
+		t.Fatalf("answer: %+v saved=%v", ch, saved)
+	}
+	lines := strings.Split(strings.TrimRight(reply.String(), "\n"), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("replies: %q", lines)
+	}
+	if m.Width != 512 {
+		t.Errorf("map placed for %v, want 512", m.Width)
+	}
+	if lines[1] != "ok" {
+		t.Errorf("intro_seen answered %q", lines[1])
+	}
+	var fr fixReply
+	decodeReply(t, lines[2], &fr)
+	if fr != (fixReply{}) {
+		t.Errorf("a fix without «Fix it» did something: %+v", fr)
+	}
+	back, err := state.LoadState(stPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !back.MapIntroSeen() {
+		t.Error("«How to read the map» not recorded as seen")
+	}
+}
+
+// A width out of bounds is brought back within them, and a map that cannot
+// be drawn answers null.
+func TestMapWindowLayoutBounds(t *testing.T) {
+	m := report.WindowMap{}
+	s := &mapWindowSession{m: &m}
+	for in, want := range map[string]float64{"layout 10": mapLayoutMin, "layout 99999": mapLayoutMax, "layout x": mapLayoutMin} {
+		if _, ok := s.handle(in); !ok {
+			t.Fatalf("%q not a request", in)
+		}
+		if m.Width != want {
+			t.Errorf("%q: width %v, want %v", in, m.Width, want)
+		}
+	}
+	if ans, _ := (&mapWindowSession{}).handle("layout 600"); ans != encodeReply(nil) {
+		t.Errorf("no map answered %q", ans)
+	}
+	if _, ok := s.handle("save"); ok {
+		t.Error("«save» taken as a request")
+	}
+}
+
+// Without a state to record it in, nothing is written and the window still
+// gets its answer.
+func TestMapWindowIntroWithoutState(t *testing.T) {
+	if ans, ok := (&mapWindowSession{}).handle("intro_seen"); !ok || ans != "ok" {
+		t.Errorf("answer %q %v", ans, ok)
+	}
+}
+
+// The window a review opens by itself cannot fix: nothing on its map is
+// offered as fixable. The one `rosmarops findings` opens keeps the map as is.
+func TestMapForWindow(t *testing.T) {
+	m := report.WindowMap{
+		Lines:    []report.WindowLine{{ID: "l1", Fixable: true}},
+		Findings: map[string]report.WindowFinding{"f_1": {Fixable: true}},
+	}
+	if got := mapForWindow(m, true); !got.Lines[0].Fixable || !got.Findings["f_1"].Fixable {
+		t.Error("«Fix it» available, yet the map lost its fixable lines")
+	}
+	got := mapForWindow(m, false)
+	if got.Lines[0].Fixable || got.Findings["f_1"].Fixable {
+		t.Error("a window that cannot fix offers a fix")
+	}
+	if !m.Lines[0].Fixable || !m.Findings["f_1"].Fixable {
+		t.Error("mapForWindow changed the map it was given")
+	}
+}

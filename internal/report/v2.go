@@ -139,8 +139,12 @@ type V2 struct {
 	// mapNodes are the graph's nodes by id, for the report's map: what each
 	// finding's evidence nodes are (an agent, a key, a file, a server). In
 	// memory only; nil when the report is read back, and then there is no
-	// map.
+	// map, unless LoadMapGraph reads the review's own graph back.
 	mapNodes map[string]graph.Node
+	// mapServices are, for a graph read back from its file (which does not
+	// keep a server's catalog match), the catalog services of its MCP
+	// servers by node id (LoadMapGraph). nil for the review's own graph.
+	mapServices map[string]mcpCatalogService
 	// integrityNotChecked is V2Input's (v3 §17.5).
 	integrityNotChecked bool
 	// storeOld and storeNew are the versions of a Microsoft Store update the

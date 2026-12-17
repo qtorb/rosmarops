@@ -19,7 +19,7 @@ import (
 // nothing (it is not saved). The pure list and toggle logic lives in
 // findings.go (consoleFindingLine, applyConsoleToggles), tested on every
 // platform.
-func showDismiss(cards []report.FindingCard, cat catalog.Catalog) (findingChoice, bool) {
+func showDismiss(cards []report.FindingCard, cat catalog.Catalog, _ func() report.WindowMap) (findingChoice, bool) {
 	if !isTerminal(os.Stdin) || !isTerminal(os.Stdout) {
 		return findingChoice{}, false
 	}
@@ -38,3 +38,10 @@ func showDismiss(cards []report.FindingCard, cat catalog.Catalog) (findingChoice
 	}
 	return choice, saved
 }
+
+// offerFixInWindow does nothing here: «Fix it» on macOS and Linux is
+// `rosmarops fix <id>` in the console.
+func offerFixInWindow(*fixOffer) func() { return func() {} }
+
+// offerIntroInWindow does nothing here: there is no map window.
+func offerIntroInWindow(string) func() { return func() {} }

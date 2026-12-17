@@ -25,6 +25,11 @@ on:
     paths:
       - "cmd/rosmarops/connectwindow*.go"
       - "cmd/rosmarops/findingswindow*.go"
+      - "cmd/rosmarops/mapwindow*.go"
+      - "cmd/rosmarops/findings.go"
+      - "cmd/rosmarops/fixafterreview_windows_test.go"
+      - "cmd/rosmarops/testdata/mapreview/**"
+      - ".gitattributes"
       - "cmd/rosmarops/windowscripts.go"
       - "cmd/rosmarops/usagewindow*.go"
       - "cmd/rosmarops/networkwindow*.go"
@@ -124,19 +129,30 @@ jobs:
         with:
           go-version: "1.24.7"
           cache: false
-      - name: Findings window self-test
+      # The map window: size and chrome, the keyboard inside the map and the
+      # Tab order, «How to read the map», and its accessible children read
+      # from another process through MSAA.
+      - name: Findings window (map) self-test
         env:
           ROSMAROPS_FINDINGS_WINDOW_SELFTEST_RUN: "1"
-        run: go test ./cmd/rosmarops -run '^TestDismissWindowSelfTest$' -count=1 -v
-      # BV-184 point 2: all eight captures must land; a failed capture fails the
-      # job (no continue-on-error). The upload runs even on failure so whatever
-      # was captured is still available for diagnosis.
-      - name: Findings window screenshots (EN/ES, 100% and 150%, closed and i-open)
+        run: go test ./cmd/rosmarops -run '^TestMapWindowSelfTest$' -count=1 -v
+      # Every capture must land; a failed capture fails the job (no
+      # continue-on-error). The upload runs even on failure so whatever was
+      # captured is still available for diagnosis.
+      - name: Findings window (map) screenshots (EN/ES, 100% and 150%, first and smallest size, chosen line, fixed, refused, intro)
         env:
           ROSMAROPS_FINDINGS_WINDOW_SHOT_DIR: ${{ github.workspace }}\findings-shots
         run: |
           New-Item -ItemType Directory -Force -Path findings-shots | Out-Null
-          go test ./cmd/rosmarops -run '^TestDismissWindowScreenshots$' -count=1 -v
+          go test ./cmd/rosmarops -run '^TestMapWindowScreenshots$' -count=1 -v -timeout 30m
+      # The window a double-click review opens after its report: nothing
+      # changes until «Fix it» is pressed, then only that recipe's file and
+      # the Guard log; it also captures that window in English and Spanish.
+      - name: Findings window after a review («Fix it» writes only its recipe's file)
+        env:
+          ROSMAROPS_FINDINGS_WINDOW_SELFTEST_RUN: "1"
+          ROSMAROPS_FINDINGS_WINDOW_SHOT_DIR: ${{ github.workspace }}\findings-shots
+        run: go test ./cmd/rosmarops -run '^TestFixFromWindowAfterReview$' -count=1 -v -timeout 10m
       - name: Upload findings window screenshots
         if: always()
         continue-on-error: true

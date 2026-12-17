@@ -39,7 +39,7 @@
   "cli.flag.lang": "report language: en or es",
   "cli.flag.repos_under": "use as repositories the direct subfolders of this folder that contain .git",
   "cli.help.more": "Run 'rosmarops <command> -h' for the flags of a command.",
-  "cli.usage": "RosmarOps reads your AI agents' configuration on this computer and reports what they can reach. Read-only. Nothing leaves your devices unless you approve it first.\n\nUsage: rosmarops <command> [flags]\n\nCommands:",
+  "cli.usage": "RosmarOps reads your AI agents' configuration on this computer and reports what they can reach. It reads your configuration and changes nothing, except a setting you ask it to fix. Nothing leaves your devices unless you approve it first.\n\nUsage: rosmarops <command> [flags]\n\nCommands:",
   "kit.phrase_prompt": "Choose a secret phrase of 16 characters or more, or press Enter and we'll make one of five words for you:",
   "kit.phrase_again": "Type it again:",
   "kit.phrase_mismatch": "The two phrases don't match. Try again.",

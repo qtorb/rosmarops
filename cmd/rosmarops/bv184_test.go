@@ -154,7 +154,7 @@ func TestBV184_OfferDismissWritesBackAndIntegrityHolds(t *testing.T) {
 	cfgPath, stPath, reports := bv184CmdSetup(t)
 	var dismissedID string
 	prev := dismissUIHook
-	dismissUIHook = func(cards []report.FindingCard, _ catalog.Catalog) (findingChoice, bool) {
+	dismissUIHook = func(cards []report.FindingCard, _ catalog.Catalog, _ func() report.WindowMap) (findingChoice, bool) {
 		if len(cards) == 0 {
 			t.Fatal("no cards shown")
 		}
@@ -209,7 +209,9 @@ func TestBV184_NotNowChangesNothing(t *testing.T) {
 	cfgPath, stPath, _ := bv184CmdSetup(t)
 	before, _ := os.ReadFile(cfgPath)
 	prev := dismissUIHook
-	dismissUIHook = func([]report.FindingCard, catalog.Catalog) (findingChoice, bool) { return findingChoice{}, false }
+	dismissUIHook = func([]report.FindingCard, catalog.Catalog, func() report.WindowMap) (findingChoice, bool) {
+		return findingChoice{}, false
+	}
 	defer func() { dismissUIHook = prev }()
 	offerDismissAfterReport("en", cfgPath, stPath, false, time.Now())
 	after, _ := os.ReadFile(cfgPath)
@@ -231,7 +233,7 @@ func TestBV184_GateOnNew(t *testing.T) {
 	cfgPath, stPath, _ := bv184CmdSetup(t)
 	prev := dismissUIHook
 	called := false
-	dismissUIHook = func([]report.FindingCard, catalog.Catalog) (findingChoice, bool) {
+	dismissUIHook = func([]report.FindingCard, catalog.Catalog, func() report.WindowMap) (findingChoice, bool) {
 		called = true
 		return findingChoice{}, false
 	}

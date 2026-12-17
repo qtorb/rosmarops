@@ -172,7 +172,7 @@ func TestFindingsHintInsteadOfQuestion(t *testing.T) {
 	for _, lang := range []string{"en", "es"} {
 		cfgPath, _, _ := bv184CmdSetup(t)
 		prev := dismissUIHook
-		dismissUIHook = func([]report.FindingCard, catalog.Catalog) (findingChoice, bool) {
+		dismissUIHook = func([]report.FindingCard, catalog.Catalog, func() report.WindowMap) (findingChoice, bool) {
 			t.Error("the findings UI was shown")
 			return findingChoice{}, false
 		}

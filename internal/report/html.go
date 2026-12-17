@@ -15,6 +15,7 @@ import (
 
 	"github.com/qtorb/rosmarops/internal/catalog"
 	"github.com/qtorb/rosmarops/internal/graph"
+	"github.com/qtorb/rosmarops/internal/guard"
 	"github.com/qtorb/rosmarops/internal/index"
 	"github.com/qtorb/rosmarops/internal/knowledge"
 	"github.com/qtorb/rosmarops/internal/memory"
@@ -218,6 +219,9 @@ type htmlCtx struct {
 	// soleRow draws a row with no header of its own: its body, open, under
 	// its problem's header, which already says its title (soleRowOf).
 	soleRow bool
+	// inMap draws a piece for the map's panel, which shows the one-click
+	// fix in its own block instead of under the fix box.
+	inMap bool
 	// fixes counts the «How to fix it» boxes drawn in the current problem
 	// of the detail: only the first is open. nil outside a problem.
 	fixes  *int
@@ -1052,7 +1056,42 @@ func (c htmlCtx) renderFixBox(f rules.Finding, a rules.Action, title, gain strin
 	}
 	c.w(`<details class="manual"><summary><span class="chev" aria-hidden="true">›</span>%s</summary><ol><li>%s</li><li>%s<pre>%s</pre></li><li>%s</li></ol></details>`,
 		c.t("html.fix.manual", p), c.manualOpen(mp), c.t(add, p), html.EscapeString(untrusted.VisiblePaste(a.Value)), c.t("html.fix.manual.save", p))
+	c.renderGuardConsole(f, a)
 	c.w(`<div class="after">%s<span>%s</span></div></details>`, icon("green", "var(--grnfill)", 22), c.t(after, p))
+}
+
+// renderGuardConsole is, under the fix box of an action that `rosmarops fix`
+// applies with one click, the command to run (guard.html.console). The
+// report itself never changes anything: a click in a page on disk cannot run
+// the program without a local server or a URL handler, so it only shows the
+// command and points to RosmarOps's own window.
+func (c htmlCtx) renderGuardConsole(f rules.Finding, a rules.Action) {
+	if c.inMap || !c.guardFixes(f, a) {
+		return // the map's panel shows it in its own block
+	}
+	c.w(`<p class="how">%s</p>`, c.t("guard.html.console", map[string]string{"id": f.ID}))
+}
+
+// guardFixes reports whether `rosmarops fix` applies action a of finding f
+// with one click: a is a fix recipe and Guard plans that same recipe for f
+// in this home folder.
+func (c htmlCtx) guardFixes(f rules.Finding, a rules.Action) bool {
+	if !guard.IsRecipe(a.Code) || c.home == "" {
+		return false
+	}
+	plan, err := guard.PlanFor(f, c.home, os.Getenv)
+	return err == nil && plan.Recipe == a.Code
+}
+
+// guardFixable reports whether `rosmarops fix` and «Fix it» fix finding f
+// with one click: Guard has a plan for it in this home folder, the same
+// test the findings window and the command use.
+func (c htmlCtx) guardFixable(f rules.Finding) bool {
+	if c.home == "" {
+		return false
+	}
+	_, err := guard.PlanFor(f, c.home, os.Getenv)
+	return err == nil
 }
 
 // howOnlyActions are the actions with nothing to paste (BV-229 §2): their
@@ -1733,3 +1772,7 @@ func WriteHTMLPages(v V2, runLang, home string, loc *time.Location, dir string) 
 
 // LangFileName is the fixed-name page of lang, report.<lang>.html.
 func LangFileName(lang string) string { return "report." + lang + ".html" }
+
+// ListNames joins names as the report does: ", " and html.list.and before
+// the last.
+func ListNames(cat catalog.Catalog, names []string) string { return listNames(cat, names) }

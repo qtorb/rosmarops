@@ -153,6 +153,16 @@ var staticKeys = []string{
 	"network.result.count", "network.result.incomplete", "network.result.not_read", "network.result.silent", "network.result.saved",
 	"network.device.new", "network.device.router", "network.device.private_address",
 	"network.name.saved", "network.name.forgotten", "network.name.not_found", "network.name.invalid", "network.name.no_scan",
+	// Guard: fix with one click (rosmarops fix, and the findings window).
+	"guard.fix.button", "guard.fix.confirm.title", "guard.fix.confirm.body", "guard.fix.confirm.yes", "guard.fix.confirm.no",
+	"guard.fix.done", "guard.fix.undo", "guard.fix.undone", "guard.fix.refused.changed", "guard.fix.refused.managed",
+	"guard.fix.refused.link", "guard.fix.refused.format", "guard.undo.refused", "guard.console.prompt", "guard.html.console",
+	"guard.cli.help", "guard.cli.no_recipe", "guard.undo.nothing", "guard.fix.refused.locked", "guard.fix.refused.outside_home",
+	"guard.recipe.ask_edit_rule", "guard.recipe.ask_read_rule", "guard.recipe.block_reads_outside",
+	"guard.recipe.manual_default_mode", "guard.recipe.sandbox_read_boundary_workspace",
+	"guard.map.fixable", "guard.map.count", "guard.map.count.one", "guard.map.fixed", "guard.map.others", "guard.map.by_hand",
+	"guard.map.before", "guard.map.after", "guard.fix.how_by_hand", "guard.legend.red", "guard.legend.amber", "guard.legend.blue",
+	"guard.legend.green", "guard.legend.reopen", "guard.intro.title", "guard.intro.body", "guard.intro.ok", "guard.html.console.lead",
 }
 
 // mcpExternalKeys are the catalog codes of mcp_external_action (BV-117/
@@ -201,6 +211,9 @@ func CatalogKeys() []string {
 	keys := append([]string{}, staticKeys...)
 	keys = append(keys, "report.intel_stamp") // BV-100 foot stamp
 	keys = append(keys, DeclaredKeys()...)    // BV-248: the console's questions and the answers line
+	// The window's sentence when the review's graph cannot be used for its
+	// map: English only until its Spanish is signed.
+	keys = append(keys, "map.window.unavailable")
 	for _, r := range rules.AllRules {
 		if r == rules.RulePackageKnownMalicious {
 			// BV-100: this finding has no "what"; its texts are title/why/action.

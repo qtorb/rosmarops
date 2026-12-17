@@ -3,18 +3,17 @@
 package main
 
 import (
-	"bufio"
 	"encoding/base64"
 	"encoding/json"
 	"io"
 	"log/slog"
 	"os"
 	"os/exec"
-	"strings"
 	"time"
 
 	"github.com/qtorb/rosmarops/internal/catalog"
 	"github.com/qtorb/rosmarops/internal/report"
+	"github.com/qtorb/rosmarops/internal/state"
 	"github.com/qtorb/rosmarops/internal/winpath"
 )
 
@@ -39,6 +38,12 @@ type dismissCard struct {
 	// apply».
 	Rotatable   bool   `json:"rotatable"`
 	WhenRotated string `json:"when_rotated"`
+	// Fix offers «Fix it» on the finding (only from `rosmarops findings`).
+	// FixBody says, before the click, which file changes and what; FixFile
+	// is that file as FixBody names it, set in a fixed-width font.
+	Fix     bool   `json:"fix"`
+	FixBody string `json:"fix_body"`
+	FixFile string `json:"fix_file"`
 }
 
 // dismissWindowConfig is everything the window draws, all text from the
@@ -68,8 +73,11 @@ type dismissWindowConfig struct {
 	TallyNone   string `json:"tally_none"`
 	// BV-314: the keys changed, added to the tally only when a row offers
 	// «Ya la he cambiado».
-	TallyROne    string        `json:"tally_r_one"`
-	TallyROther  string        `json:"tally_r_other"`
+	TallyROne   string `json:"tally_r_one"`
+	TallyROther string `json:"tally_r_other"`
+	// Guard: «Fix it» and «Undo».
+	FixButton    string        `json:"fix_button"`
+	Undo         string        `json:"undo"`
 	No           string        `json:"no"`
 	Save         string        `json:"save"`
 	Cards        []dismissCard `json:"cards"`
@@ -78,10 +86,80 @@ type dismissWindowConfig struct {
 	// EncProbe is a fixed string with non-ASCII characters used only by the
 	// self-test to check the UTF-8 pipeline end to end.
 	EncProbe string `json:"enc_probe"`
+	// Map is the last review's map, placed for the window, the same the
+	// report draws (report.BuildWindowMap).
+	Map *report.WindowMap `json:"map,omitempty"`
+	// T are the map window's other texts, by catalog code (mapWindowTextKeys).
+	T map[string]string `json:"t"`
+	// IntroSeen: the person already closed «How to read the map», so it does
+	// not open by itself.
+	IntroSeen bool `json:"intro_seen"`
+}
+
+// mapWindowTextKeys are the catalog codes the map window shows besides the
+// fields above, as templates: the window fills {n}, {urgent}, {review},
+// {from} and {to} itself.
+var mapWindowTextKeys = []string{
+	"map.aria", "map.screen", "map.level1", "map.level1.counts", "map.level2.can", "map.level2.none", "map.level2.hidden",
+	"map.level3", "map.level3.fix", "map.level3.from", "map.line.findings", "map.more", "map.legend.ok",
+	"map.sev.red", "map.sev.amb", "map.sev.ok",
+	"map.kind.agent", "map.kind.key", "map.kind.file", "map.kind.server", "map.kind.service", "map.kind.home",
+	"map.kind.internet", "map.kind.more",
+	"guard.map.fixable", "guard.map.count", "guard.map.count.one", "guard.map.fixed", "guard.map.others",
+	"guard.map.by_hand", "guard.map.before", "guard.map.after", "guard.fix.how_by_hand",
+	"guard.legend.red", "guard.legend.amber", "guard.legend.blue", "guard.legend.green", "guard.legend.reopen",
+	"guard.intro.title", "guard.intro.body", "guard.intro.ok",
+}
+
+// withMap adds the map to the window's configuration, as the window draws
+// it (mapForWindow), and returns it for the session that places it again.
+func withMap(c dismissWindowConfig, mapOf func() report.WindowMap, canFix bool) (dismissWindowConfig, *report.WindowMap) {
+	if mapOf == nil {
+		return c, nil
+	}
+	m := mapForWindow(mapOf(), canFix)
+	c.Map = &m
+	return c, &m
+}
+
+// windowState is the state the map window records «How to read the map» in,
+// or "" when it is not shown from a review the person asked for.
+var windowState string
+
+// offerIntroInWindow makes the next findings window read and record in the
+// state at path whether «How to read the map» was seen, and returns the
+// function that takes it back.
+func offerIntroInWindow(path string) func() {
+	windowState = path
+	return func() { windowState = "" }
+}
+
+// introSeen is whether the state at path records «How to read the map» as
+// seen; a state that cannot be read counts as seen, so the window does not
+// show it every time it opens without being able to record it.
+func introSeen(path string) bool {
+	if path == "" {
+		return true
+	}
+	st, err := state.LoadState(path)
+	if err != nil {
+		return true
+	}
+	return st.MapIntroSeen()
 }
 
 // dismissEncProbe is the fixed probe string (a middle dot, an á and an ñ).
 const dismissEncProbe = "·áñ"
+
+// windowFix is the «Fix it» offer of the findings window being shown, or nil.
+var windowFix *fixOffer
+
+// offerFixInWindow makes the next findings window offer «Fix it» with o, and
+// returns the function that takes the offer back.
+func offerFixInWindow(o *fixOffer) func() {
+	windowFix = o
+	return func() { windowFix = nil }
+}
 
 // dismissWindowConfigFrom builds the window config from the finding cards and
 // the catalog. The per-card «open since» subtitle is resolved here (with the
@@ -113,21 +191,29 @@ func dismissWindowConfigFrom(cat catalog.Catalog, cards []report.FindingCard) di
 		TallyROne:    cat.Text("findings.tally.rotated.one", nil),
 		TallyROther:  cat.Text("findings.tally.rotated.other", nil),
 		No:           cat.Text("findings.no", nil),
+		FixButton:    cat.Text("guard.fix.button", nil),
+		Undo:         cat.Text("guard.fix.undo", nil),
 		Save:         cat.Text("findings.save", nil),
 		Icon:         icon,
 		EncProbe:     dismissEncProbe,
+		T:            map[string]string{},
+	}
+	for _, k := range mapWindowTextKeys {
+		out.T[k] = cat.Text(k, nil)
 	}
 	for _, c := range cards {
 		sub := ""
 		if !c.New && c.Since != "" {
 			sub = cat.Text("findings.sub.since", map[string]string{"date": c.Since})
 		}
-		out.Cards = append(out.Cards, dismissCard{
+		card := dismissCard{
 			ID: c.ID, Sev: c.Severity, Title: c.Title, What: c.WhatItMeans, When: c.WhenApplies,
 			New: c.New, Since: sub, Agent: c.Agent, Group: c.Group,
 			State:     cardState(c.Group),
 			Rotatable: c.CredID != "", WhenRotated: c.WhenRotated,
-		})
+		}
+		card.FixBody, card.FixFile, card.Fix = windowFix.confirm(c.ID)
+		out.Cards = append(out.Cards, card)
 	}
 	return out
 }
@@ -155,22 +241,20 @@ func dismissWindowInput(c dismissWindowConfig) string {
 // possibly empty); or "cancel" (or a closed stream) for «Not now». It returns
 // the lists and whether saved.
 func driveDismissWindow(out io.Reader) (findingChoice, bool) {
-	r := bufio.NewReader(out)
-	first, _ := r.ReadString('\n')
-	noteSelfTestShown(first, "findings", findingsSelfTestEnv)
-	if strings.TrimRight(first, "\r\n") != "save" {
-		return findingChoice{}, false
-	}
-	dismissed, _ := r.ReadString('\n')
-	accepted, _ := r.ReadString('\n')
-	rotated, _ := r.ReadString('\n')
-	return findingChoice{Dismissed: strings.Fields(dismissed), Accepted: strings.Fields(accepted), Rotated: strings.Fields(rotated)}, true
+	return driveMapWindow(out, nil, nil)
+}
+
+// driveDismissWindowFix is driveDismissWindow that also answers the window's
+// «fix <id>» and «undo <id>» lines, sent after the person confirmed in it,
+// with one base64 JSON line on reply.
+func driveDismissWindowFix(out io.Reader, fix *fixOffer, reply io.Writer) (findingChoice, bool) {
+	return driveMapWindow(out, &mapWindowSession{fix: fix}, reply)
 }
 
 // showDismiss shows the findings window on Windows and returns both lists the
 // person left chosen and whether they saved. Any failure to show the window is
 // logged and treated as «Not now».
-func showDismiss(cards []report.FindingCard, cat catalog.Catalog) (findingChoice, bool) {
+func showDismiss(cards []report.FindingCard, cat catalog.Catalog, mapOf func() report.WindowMap) (findingChoice, bool) {
 	ps := winpath.PowerShellExe()
 	if ps == "" {
 		ps = "powershell"
@@ -199,13 +283,17 @@ func showDismiss(cards []report.FindingCard, cat catalog.Catalog) (findingChoice
 		recordWindowFailure()
 		return findingChoice{}, false
 	}
-	if err := writeWindowScript(stdin, dismissWindowScript); err != nil {
+	if err := writeWindowScript(stdin, mapWindowScript); err != nil {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 		recordWindowFailure()
 		return findingChoice{}, false
 	}
-	if _, err := stdin.Write([]byte(dismissWindowInput(dismissWindowConfigFrom(cat, cards)) + "\n")); err != nil {
+	fix := windowFix
+	cfg, m := withMap(dismissWindowConfigFrom(cat, cards), mapOf, fix != nil)
+	cfg.IntroSeen = introSeen(windowState)
+	sess := &mapWindowSession{fix: fix, m: m, statePath: windowState}
+	if _, err := stdin.Write([]byte(dismissWindowInput(cfg) + "\n")); err != nil {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 		return findingChoice{}, false
@@ -216,7 +304,7 @@ func showDismiss(cards []report.FindingCard, cat catalog.Catalog) (findingChoice
 	}
 	done := make(chan res, 1)
 	go func() {
-		ids, saved := driveDismissWindow(stdout)
+		ids, saved := driveMapWindow(stdout, sess, stdin)
 		done <- res{ids, saved}
 	}()
 	var out res

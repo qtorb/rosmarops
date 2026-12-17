@@ -46,7 +46,8 @@ type findingChoice struct {
 }
 
 // dismissUIHook shows the findings and returns the person's choice and whether
-// they saved. It is a seam: production is showDismiss (the window on Windows,
+// they saved. mapOf gives the last review's map for the window, computed only
+// when the window asks for it. It is a seam: production is showDismiss (the window on Windows,
 // the console on macOS/Linux); the cmd tests disable it, since a real window
 // or a console prompt would hang a headless test.
 var dismissUIHook = showDismiss
@@ -57,11 +58,19 @@ var dismissUIHook = showDismiss
 // `rosmarops findings` passes false. A missing or unreadable report just means
 // no offer. now is the clock (tests pass a fixed one).
 func offerDismissAfterReport(lang, cfgPath, stPath string, onlyIfNew bool, now time.Time) {
-	o, ok := loadDismissOffer(lang, cfgPath, onlyIfNew)
+	o, ok := dismissOfferHook(lang, cfgPath, onlyIfNew)
 	if !ok {
 		return
 	}
-	choice, saved := dismissUIHook(o.cards, o.cat)
+	// «Fix it» in the window, both from `rosmarops findings` and after a
+	// review the person started with a double click. Opening the window
+	// changes nothing: the fix engine runs only when the person presses
+	// «Fix it» or «Undo» there. The review itself never writes an agent file.
+	defer offerFixInWindow(o.fix)()
+	// The map window shows «How to read the map» the first time it opens,
+	// and records here that it was seen.
+	defer offerIntroInWindow(stPath)()
+	choice, saved := dismissUIHook(o.cards, o.cat, o.windowMap)
 	if !saved {
 		return // «Not now» or closed: nothing changes
 	}
@@ -69,6 +78,10 @@ func offerDismissAfterReport(lang, cfgPath, stPath string, onlyIfNew bool, now t
 		slog.Warn("dismiss: the choice could not be saved", "err", err)
 	}
 }
+
+// dismissOfferHook reads the last review for the findings UI; tests replace
+// it to open the window on a review of their own.
+var dismissOfferHook = loadDismissOffer
 
 // findingsHintAfterReport is what run prints after the report instead of
 // asking about the findings: one line naming `rosmarops findings`, under the
@@ -87,6 +100,27 @@ type dismissOffer struct {
 	cfg       config.Config
 	reportDir string
 	cards     []report.FindingCard
+	v         report.V2
+	home      string
+	fix       *fixOffer // the findings with a fix recipe
+}
+
+// windowMapWidth is the width the findings window first places its map for:
+// the map's room in a window of 1200 points with its panel of 360. The
+// window asks for it again for its real width when it opens and whenever
+// the person resizes it.
+const windowMapWidth = 790
+
+// windowMap is the last review's map for the window (report.BuildWindowMap):
+// drawn from the review's own graph, read back from the reports' data folder
+// only when its SHA-256 is the one the review records, and the home's last
+// scan. It only reads; nothing of it is written.
+func (o dismissOffer) windowMap() report.WindowMap {
+	v := o.v
+	if err := v.LoadMapGraph(report.DataDir(o.reportDir)); err != nil {
+		slog.Info("map: not available for the window", "err", err)
+	}
+	return report.BuildWindowMap(v, o.cat, o.home, reportHome(), windowMapWidth)
 }
 
 // loadDismissOffer reads the last review's findings for the UI; false when
@@ -132,7 +166,7 @@ func loadDismissOffer(lang, cfgPath string, onlyIfNew bool) (dismissOffer, bool)
 	if onlyIfNew && !anyNewCard(cards) {
 		return dismissOffer{}, false // after a review, only when something is new (BV-184 point 3)
 	}
-	return dismissOffer{cat: cat, cfg: cfg, reportDir: reportDir, cards: cards}, true
+	return dismissOffer{cat: cat, cfg: cfg, reportDir: reportDir, cards: cards, v: v, home: home, fix: newFixOffer(cat, v, home)}, true
 }
 
 // saveFindingChoice writes the lists after the person saved (BV-236 §5,
