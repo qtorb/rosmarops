@@ -25,6 +25,7 @@ func TestRuleFamilies(t *testing.T) {
 		rules.RuleProjectHookRunsRepoScript: familyProject, rules.RuleComputerUseAppAllowed: familyDesktop,
 		rules.RuleOpenBotUsageDataOn: familyOrch, rules.RuleOpenBotBrowserLink: familyOrch, rules.RuleOpenBotHostCommandsAllowed: familyOrch,
 		rules.RuleOpenCodeBrowserAvailable: familyAgent,
+		rules.RuleHomeFolderTrusted:        familyAgent,
 		rules.RulePackageKnownMalicious:    "",
 		rules.RuleMCPSharedMemory:          familyBetween,
 	}

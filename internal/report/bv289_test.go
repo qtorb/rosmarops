@@ -153,6 +153,7 @@ func meaningFindings(v report.V2) map[string]rules.Finding {
 		"html.meaning.openbot_host_commands_allowed":             mk("ob_commands", rules.RuleOpenBotHostCommandsAllowed, yellow, rules.Params{Agent: "OpenBot Desktop", Count: 2}),
 		"html.meaning.opencode_browser_available":                mk("oc_browser", rules.RuleOpenCodeBrowserAvailable, yellow, rules.Params{Agent: "OpenCode", Count: 1}),
 		"html.meaning.wallet_reachable":                          mk("wallet", rules.RuleWalletReachable, yellow, rules.Params{Agent: "Claude Code", Service: "solana_cli", Count: 1}),
+		"html.meaning.home_folder_trusted":                       mk("home_folder", rules.RuleHomeFolderTrusted, yellow, rules.Params{Agent: "Gemini CLI", Scope: "downloads", Count: 1}),
 		"html.meaning.mcp_shared_memory":                         shared("shared_memory", "mcp_memory"),
 		"html.meaning.mcp_shared_memory.remote":                  shared("shared_memory_remote", "supermemory"),
 	}
@@ -176,6 +177,9 @@ func meaningParams(cat catalog.Catalog, f rules.Finding) map[string]string {
 	}
 	if report.IsWalletRule(f.Rule) {
 		return map[string]string{"agent": f.Params.Agent, "wallet": "Solana CLI"}
+	}
+	if report.IsHomeFolderRule(f.Rule) {
+		return map[string]string{"agent": f.Params.Agent, "folder": cat.Text("folder."+f.Params.Scope, nil)}
 	}
 	if f.Rule == rules.RuleMCPArchivedReferenceServer {
 		return map[string]string{"agent": f.Params.Agent, "server": f.Params.Server, "package": f.Params.Package}

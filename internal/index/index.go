@@ -195,7 +195,7 @@ func GroupOf(rule string) string {
 		return GroupAgentConfig
 	// OpenCode's browser is available to its agent unless its configuration
 	// denies it.
-	case rules.RuleOpenCodeBrowserAvailable:
+	case rules.RuleOpenCodeBrowserAvailable, rules.RuleHomeFolderTrusted:
 		return GroupAgentConfig
 	}
 	return ""

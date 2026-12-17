@@ -297,31 +297,41 @@ func newInference(client Node, caps []Node, nodes map[string]Node, base knowledg
 }
 
 // workRoots are the configured repository roots and the target_scope of
-// every read_files allow in force from additionalDirectories. A "~/" folder
-// is resolved against home; a relative one against the repository of a
-// project or local layer (it is dropped in user and managed layers, which
-// have no fixed directory).
+// every read_files allow in force from additionalDirectories, resolved by
+// AdditionalDirectory.
 func workRoots(repoRoots []string, inForce []Node, home string) []string {
 	roots := append([]string{}, repoRoots...)
 	for _, c := range inForce {
-		if c.Type != CapReadFiles || c.Approval != ApprovalAllow || !strings.HasPrefix(c.Rule, ruleAdditionalDirectoriesPref) {
-			continue
+		if dir, ok := AdditionalDirectory(c, home); ok {
+			roots = append(roots, dir)
 		}
-		dir := c.TargetScope
-		switch {
-		case strings.HasPrefix(dir, "~/") || strings.HasPrefix(dir, `~\`):
-			dir = home + "/" + dir[2:]
-		case strings.HasPrefix(dir, "/") || strings.HasPrefix(dir, `\`) || isWindowsPath(dir) && len(dir) >= 2 && dir[1] == ':':
-		default:
-			root, ok := ruleScope{appliesIn: c.AppliesIn}.scopeRoot()
-			if !ok {
-				continue
-			}
-			dir = root + "/" + dir
-		}
-		roots = append(roots, dir)
 	}
 	return roots
+}
+
+// AdditionalDirectory is the folder a Claude Code additionalDirectories
+// capability opens, and whether c is one (a read_files allow from that key).
+// A "~/" folder is resolved against home; an absolute one stays; any other
+// is relative to the repository of a project or local layer (it is dropped
+// in user and managed layers, which have no fixed directory). A bare "~"
+// is not the home folder here: Claude Code's documentation does not say how
+// it reads one, so it is taken as relative, like any other name.
+func AdditionalDirectory(c Node, home string) (string, bool) {
+	if c.Type != CapReadFiles || c.Approval != ApprovalAllow || !strings.HasPrefix(c.Rule, ruleAdditionalDirectoriesPref) {
+		return "", false
+	}
+	dir := c.TargetScope
+	switch {
+	case strings.HasPrefix(dir, "~/") || strings.HasPrefix(dir, `~\`):
+		return home + "/" + dir[2:], true
+	case strings.HasPrefix(dir, "/") || strings.HasPrefix(dir, `\`) || isWindowsPath(dir) && len(dir) >= 2 && dir[1] == ':':
+		return dir, true
+	}
+	root, ok := ruleScope{appliesIn: c.AppliesIn}.scopeRoot()
+	if !ok {
+		return "", false
+	}
+	return root + "/" + dir, true
 }
 
 // modeAssumptions are the assumptions of every way through the effective

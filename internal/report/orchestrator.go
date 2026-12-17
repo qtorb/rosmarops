@@ -9,6 +9,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/catalog"
 	"github.com/qtorb/rosmarops/internal/graph"
 	"github.com/qtorb/rosmarops/internal/knowledge"
+	"github.com/qtorb/rosmarops/internal/knownfolders"
 	"github.com/qtorb/rosmarops/internal/rules"
 	"github.com/qtorb/rosmarops/internal/untrusted"
 )
@@ -74,9 +75,13 @@ var memoryServerNames = map[string]string{
 }
 
 // sentenceParams are orchestratorParams with, for mcp_shared_memory, its
-// {agents}: every agent that shares the memory, joined in the page's language.
+// {agents}: every agent that shares the memory, joined in the page's language;
+// and for home_folder_trusted, its {folder} label in the page's language.
 func sentenceParams(cat catalog.Catalog, f rules.Finding) map[string]string {
 	p := orchestratorParams(f)
+	if IsHomeFolderRule(f.Rule) {
+		p["folder"] = folderLabel(cat, f.Params.Scope)
+	}
 	if f.Rule == rules.RuleMCPSharedMemory {
 		p["agents"] = listNames(cat, rules.SharedMemoryAgents(f))
 	}
@@ -88,6 +93,36 @@ func sentenceParams(cat catalog.Catalog, f rules.Finding) map[string]string {
 // html.headline as its title, html.meaning and html.fix; the Markdown keeps
 // its finding.* title, what and why.
 func IsWalletRule(r string) bool { return r == rules.RuleWalletReachable }
+
+// IsHomeFolderRule reports home_folder_trusted. It renders as
+// wallet_reachable does: html.headline as its title, html.meaning and
+// html.fix in the HTML report, the finding.* texts in the Markdown, and one
+// row per folder for every agent that trusts it.
+func IsHomeFolderRule(r string) bool { return r == rules.RuleHomeFolderTrusted }
+
+// isFolderRowRule reports the rules whose agents share a row per folder:
+// wallet_reachable and home_folder_trusted.
+func isFolderRowRule(r string) bool { return IsWalletRule(r) || IsHomeFolderRule(r) }
+
+// multiKey is the sentence of a folder row of two agents or more: Spanish
+// needs the verb in the plural.
+func multiKey(rule string) string { return "html.headline." + rule + ".multi" }
+
+// homeFolderMultiKey is home_folder_trusted's sentence for two agents or more.
+const homeFolderMultiKey = "html.headline." + rules.RuleHomeFolderTrusted + ".multi"
+
+// FolderKeys are the catalog labels of home_folder_trusted's {folder}, in
+// the page's language.
+var FolderKeys = []string{"folder." + knownfolders.Home, "folder." + knownfolders.Downloads, "folder." + knownfolders.Desktop}
+
+// folderLabel is home_folder_trusted's {folder}: the label of its folder
+// code; the code itself for one with no label.
+func folderLabel(cat catalog.Catalog, code string) string {
+	if k := "folder." + code; cat.Has(k) {
+		return cat.Text(k, nil)
+	}
+	return code
+}
 
 // walletMultiKey is wallet_reachable's sentence for a row of two agents or
 // more: Spanish needs the verb in the plural.
@@ -149,6 +184,10 @@ func orchestratorParams(f rules.Finding) map[string]string {
 	if IsOpenCodeBrowserRule(f.Rule) {
 		return map[string]string{"agent": f.Params.Agent}
 	}
+	if IsHomeFolderRule(f.Rule) {
+		// {folder} is a label in the page's language (sentenceParams).
+		return map[string]string{"agent": f.Params.Agent, "folder": f.Params.Scope}
+	}
 	if IsOpenBotRule(f.Rule) {
 		// {browser} is one of three fixed names, carried in target_agent.
 		return map[string]string{"agent": f.Params.Agent, "browser": f.Params.TargetAgent, "count": strconv.Itoa(f.Params.Count)}
@@ -189,6 +228,7 @@ var orchestratorFixKeys = []string{
 	"html.fix." + rules.RuleWalletReachable,
 	"html.fix." + rules.RuleMCPSharedMemory,
 	"html.fix." + rules.RuleOpenCodeBrowserAvailable,
+	"html.fix." + rules.RuleHomeFolderTrusted,
 }
 
 // paseoListenFixKey is Paseo's step for orchestrator_network_listen: its key
