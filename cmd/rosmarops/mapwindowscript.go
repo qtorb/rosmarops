@@ -773,7 +773,10 @@ foreach ($d in $legendDefs) {
   $legendLabels += $lb
 }
 $reopen = New-Object System.Windows.Forms.LinkLabel
-$reopen.AutoSize = $false; $reopen.UseMnemonic = $false; $reopen.Font = $Fonts.linkSmall; $reopen.BackColor = $Colors.white
+$reopen.AutoSize = $false; $reopen.UseMnemonic = $false; $reopen.Font = $Fonts.linkSmall
+# Its pressable height reaches into the legend row above; a transparent
+# background lets that row's samples show through it.
+$reopen.BackColor = [System.Drawing.Color]::Transparent
 $reopen.Text = T 'guard.legend.reopen'
 $reopen.LinkColor = $Colors.blue; $reopen.ActiveLinkColor = $Colors.blue; $reopen.VisitedLinkColor = $Colors.blue
 $reopen.LinkBehavior = [System.Windows.Forms.LinkBehavior]::AlwaysUnderline
@@ -1947,7 +1950,14 @@ function Layout-Checks {
   }
   for ($i = 0; $i -lt $script:legendSamples.Count; $i++) {
     $sm = $script:legendSamples[$i]
-    foreach ($lb in $all) { if ($lb.Left -lt $sm.x + (Px 24) -and $lb.Right -gt $sm.x -and $lb.Top -lt $sm.y + (Px 20) -and $lb.Bottom -gt $sm.y) { $leg = $false } }
+    foreach ($lb in $all) {
+      # The link's text sits in the middle 20 of its 44 pressable height.
+      $top = $lb.Top; $bot = $lb.Bottom
+      if ($lb -eq $reopen) { $top = $lb.Top + (Px 12); $bot = $top + (Px 20) }
+      if ($lb.Left -lt $sm.x + (Px 24) -and $lb.Right -gt $sm.x -and $top -lt $sm.y + (Px 20) -and $bot -gt $sm.y) { $leg = $false }
+    }
+  }
+  if ($reopen.BackColor.A -ne 0) { $leg = $false
   }
   $fit = $true
   foreach ($c in $pscroll.Controls) { if ($c.Left -lt 0 -or $c.Right -gt $pscroll.ClientSize.Width) { $fit = $false } }
