@@ -58,15 +58,15 @@ var dismissUIHook = showDismiss
 // `rosmarops findings` passes false. A missing or unreadable report just means
 // no offer. now is the clock (tests pass a fixed one).
 func offerDismissAfterReport(lang, cfgPath, stPath string, onlyIfNew bool, now time.Time) {
-	o, ok := loadDismissOffer(lang, cfgPath, onlyIfNew)
+	o, ok := dismissOfferHook(lang, cfgPath, onlyIfNew)
 	if !ok {
 		return
 	}
-	// «Fix it» only from `rosmarops findings`: never in the window a review
-	// opens by itself after a double click.
-	if !onlyIfNew {
-		defer offerFixInWindow(o.fix)()
-	}
+	// «Fix it» in the window, both from `rosmarops findings` and after a
+	// review the person started with a double click. Opening the window
+	// changes nothing: the fix engine runs only when the person presses
+	// «Fix it» or «Undo» there. The review itself never writes an agent file.
+	defer offerFixInWindow(o.fix)()
 	// The map window shows «How to read the map» the first time it opens,
 	// and records here that it was seen.
 	defer offerIntroInWindow(stPath)()
@@ -78,6 +78,10 @@ func offerDismissAfterReport(lang, cfgPath, stPath string, onlyIfNew bool, now t
 		slog.Warn("dismiss: the choice could not be saved", "err", err)
 	}
 }
+
+// dismissOfferHook reads the last review for the findings UI; tests replace
+// it to open the window on a review of their own.
+var dismissOfferHook = loadDismissOffer
 
 // findingsHintAfterReport is what run prints after the report instead of
 // asking about the findings: one line naming `rosmarops findings`, under the

@@ -1478,7 +1478,11 @@ function New-Link($text, $act) {
   $l.Text = $text; $l.LinkColor = $Colors.blue; $l.ActiveLinkColor = $Colors.blue; $l.VisitedLinkColor = $Colors.blue
   $l.LinkBehavior = [System.Windows.Forms.LinkBehavior]::AlwaysUnderline
   $l.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
-  $l.Size = New-Object System.Drawing.Size(((TextW $text $Fonts.link) + 6), (Px 44))
+  # The link takes the width it needs on one line, as the control itself
+  # measures it, and wraps only when that is wider than the panel.
+  $w = [math]::Min($l.PreferredWidth + 2, (InnerW))
+  $h = [math]::Max((Px 44), $l.GetPreferredSize((New-Object System.Drawing.Size($w, 0))).Height)
+  $l.Size = New-Object System.Drawing.Size($w, $h)
   $l.TabStop = $true
   $l.Add_LinkClicked($act)
   return $l
@@ -1965,7 +1969,16 @@ function Layout-Checks {
   foreach ($b in $actions.Controls) { if ($b.Left -lt 0 -or $b.Right -gt $actions.Width -or $b.Bottom -gt $actions.Height) { $btn = $false } }
   if ($actions.Parent -eq $pscroll -and ($actions.Left -lt 0 -or $actions.Right -gt $pscroll.ClientSize.Width)) { $btn = $false }
   if ($actions.Parent -eq $cardPanel -and ($actions.Left -lt 0 -or $actions.Right -gt $cardPanel.Width)) { $btn = $false }
-  return ('CHIPCLEAR=' + $chip + ' LEGENDOK=' + $leg + ' PANELHSCROLL=' + $pscroll.HorizontalScroll.Visible + ' PANELFIT=' + $fit + ' BTNOK=' + $btn)
+  # A link wraps only when its one line is wider than the panel.
+  $lnk = $true
+  $stack = New-Object System.Collections.Stack
+  foreach ($c in $pscroll.Controls) { $stack.Push($c) }
+  while ($stack.Count -gt 0) {
+    $c = $stack.Pop()
+    foreach ($k in $c.Controls) { $stack.Push($k) }
+    if ($c -is [System.Windows.Forms.LinkLabel] -and $c.PreferredWidth + 2 -le (InnerW) -and $c.Width -lt $c.PreferredWidth) { $lnk = $false }
+  }
+  return ('LINKOK=' + $lnk + ' CHIPCLEAR=' + $chip + ' LEGENDOK=' + $leg + ' PANELHSCROLL=' + $pscroll.HorizontalScroll.Visible + ' PANELFIT=' + $fit + ' BTNOK=' + $btn)
 }
 function Out($s) { [Console]::Out.WriteLine($s); [Console]::Out.Flush() }
 function FirstDotLine {

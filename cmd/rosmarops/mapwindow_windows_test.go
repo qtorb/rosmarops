@@ -419,7 +419,7 @@ const selfTestLine = "Claude Code puede cambiar su propia configuración"
 // than it, and the action buttons whole.
 func checkMapLayout(t *testing.T, where string, get func(string) string) {
 	t.Helper()
-	for _, k := range []string{"CHIPCLEAR", "LEGENDOK", "PANELFIT", "BTNOK"} {
+	for _, k := range []string{"CHIPCLEAR", "LEGENDOK", "PANELFIT", "BTNOK", "LINKOK"} {
 		if get(k) != "True" {
 			t.Errorf("%s: %s=%q, want True", where, k, get(k))
 		}

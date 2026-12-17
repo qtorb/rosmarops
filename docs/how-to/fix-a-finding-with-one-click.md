@@ -20,7 +20,7 @@ A finding can be fixed this way when its recommended fix is one of these, in you
 
 The findings window is a map: each line goes from an agent to something it can reach, coloured by how urgent it is, and the panel on the right explains what you choose.
 
-1. Run `rosmarops findings`. The window a review opens by itself shows the same map, but without «Fix it» and without blue dots; run `rosmarops findings` to fix.
+1. Run `rosmarops findings`, or double-click RosmarOps: after the review and its report, the window it opens shows the same map, with the blue dots and «Fix it». Opening the window changes nothing; only pressing «Fix it» or «Undo» does. `rosmarops run`, the weekly review, `session-check`, `statusline` and the Claude Code plugin never open it.
 2. A line with a blue dot has a finding RosmarOps can fix («Blue dot: RosmarOps can fix it with one click»). The count at the top of the map says how many («{n} fixable»). The keyboard starts on the first of these lines; the arrows move between lines and elements, Enter chooses, Esc clears the choice.
 3. Choose the line or the finding. The panel shows «Now» and «After the fix», and says which file changes and what: «RosmarOps will change one setting in {file} so that {agent} will {change}. Nothing else in the file changes, and you can undo it from here.»
 4. Press «Fix it». The window asks nothing else: the panel already said what changes. It shows «Done. {agent} uses the new setting the next time you open it.», the line turns green and dotted («Green dotted: fixed»), the finding is marked «Fixed by you», and «Undo» is offered.
