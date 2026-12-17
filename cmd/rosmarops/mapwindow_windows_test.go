@@ -165,6 +165,87 @@ func readMSAA(t *testing.T, hwnd string, child int) map[string]string {
 	return kv
 }
 
+// uiaReaderScript reads the same window handle as msaaReaderScript, from
+// another process, through UI Automation, the interface Narrator reads.
+// It reads it twice: through UIAutomationCore's own client (the one a
+// screen reader uses, reached here through its COM interfaces) and through
+// the .NET System.Windows.Automation client, whose own proxies answer for
+// some window classes. Only the first is checked; the second is printed so
+// a difference between them shows in the log. The C# is the test's reader
+// only; the window does not use it. The interfaces declare only the slots
+// the reader calls, with placeholders before them to keep their order.
+const uiaReaderScript = `$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+[ComImport, Guid("D22108AA-8AC5-49A5-837B-37BBB3D7591E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface ROUiaElement {
+  void _0(); void _1(); void _2(); void _3(); void _4(); void _5(); void _6();
+  [return: MarshalAs(UnmanagedType.Struct)] object GetCurrentPropertyValue(int id);
+}
+[ComImport, Guid("4042C624-389C-4AFC-A630-9DF854A541FC"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface ROUiaWalker {
+  void _0();
+  ROUiaElement GetFirstChildElement(ROUiaElement e);
+  void _2();
+  ROUiaElement GetNextSiblingElement(ROUiaElement e);
+}
+[ComImport, Guid("30CBE57D-D9D0-452A-AB13-7AC5AC4825EE"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface ROUiaAutomation {
+  void _0(); void _1(); void _2();
+  ROUiaElement ElementFromHandle(IntPtr hwnd);
+  void _4(); void _5(); void _6(); void _7(); void _8(); void _9(); void _10(); void _11(); void _12();
+  ROUiaWalker get_RawViewWalker();
+}
+public static class ROUiaRead {
+  public static string Read(IntPtr hwnd, int child) {
+    ROUiaAutomation a = (ROUiaAutomation)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("FF48DBA4-60EF-4201-AA87-54103EEF594E")));
+    ROUiaElement root = a.ElementFromHandle(hwnd);
+    ROUiaWalker w = a.get_RawViewWalker();
+    int n = 0; string res = "";
+    for (ROUiaElement c = w.GetFirstChildElement(root); c != null; c = w.GetNextSiblingElement(c)) {
+      n++;
+      if (n == child) {
+        res = "\nUIANAME64=" + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(c.GetCurrentPropertyValue(30005) + "")) +
+          "\nUIASTATE=" + c.GetCurrentPropertyValue(30096) + "\nUIASELECTED=" + c.GetCurrentPropertyValue(30079);
+      }
+    }
+    return "UIACOUNT=" + n + "\nUIATYPE=" + root.GetCurrentPropertyValue(30003) + res;
+  }
+}
+'@
+[ROUiaRead]::Read([IntPtr][long]$env:ROSMAROPS_MSAA_HWND, [int]$env:ROSMAROPS_MSAA_CHILD)
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$e = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr][long]$env:ROSMAROPS_MSAA_HWND)
+$tw = [System.Windows.Automation.TreeWalker]::RawViewWalker
+$n = 0; $c = $tw.GetFirstChild($e); while ($c -ne $null) { $n++; $c = $tw.GetNextSibling($c) }
+'NETUIACOUNT=' + $n
+'NETUIATYPE=' + $e.Current.ControlType.ProgrammaticName
+`
+
+// readUIA runs uiaReaderScript on hwnd for child (1-based).
+func readUIA(t *testing.T, hwnd string, child int) map[string]string {
+	t.Helper()
+	ps1 := filepath.Join(t.TempDir(), "uia.ps1")
+	if err := os.WriteFile(ps1, []byte(uiaReaderScript), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-File", ps1)
+	cmd.Env = append(os.Environ(), "ROSMAROPS_MSAA_HWND="+hwnd, "ROSMAROPS_MSAA_CHILD="+strconv.Itoa(child))
+	out, err := cmd.CombinedOutput()
+	t.Logf("UIA reader:\n%s", out)
+	if err != nil {
+		t.Errorf("UIA reader: %v", err)
+	}
+	kv := map[string]string{}
+	for _, l := range strings.Split(string(out), "\n") {
+		if k, v, ok := strings.Cut(strings.TrimSpace(l), "="); ok {
+			kv[k] = v
+		}
+	}
+	return kv
+}
+
 // TestMapWindowSelfTest opens the map window on a Windows desktop and checks
 // its size and chrome (section 1.1 of the window's specification), that the
 // map fits its hole without a horizontal scroll bar, the keyboard inside the
@@ -178,7 +259,11 @@ func TestMapWindowSelfTest(t *testing.T) {
 	}
 	cfg, s := mapSample(t, "es")
 	kv := map[string]string{}
-	runMapWindow(t, []string{"ROSMAROPS_FINDINGS_WINDOW_SELFTEST=1"}, cfg, s, 90*time.Second, func(l string) {
+	env := []string{
+		"ROSMAROPS_FINDINGS_WINDOW_SELFTEST=1",
+		"ROSMAROPS_FINDINGS_WINDOW_SELFTEST_TEXT=" + base64.StdEncoding.EncodeToString([]byte(selfTestLine)),
+	}
+	runMapWindow(t, env, cfg, s, 120*time.Second, func(l string) {
 		t.Logf("window: %s", l)
 		for _, tok := range strings.Fields(l) {
 			k, v, ok := strings.Cut(tok, "=")
@@ -189,6 +274,9 @@ func TestMapWindowSelfTest(t *testing.T) {
 			if k == "MSAA_READY" {
 				child, _ := strconv.Atoi(kv["SELINDEX"])
 				for mk, mv := range readMSAA(t, v, child+1) {
+					kv[mk] = mv
+				}
+				for mk, mv := range readUIA(t, v, child+1) {
 					kv[mk] = mv
 				}
 			}
@@ -283,6 +371,62 @@ func TestMapWindowSelfTest(t *testing.T) {
 	if st, _ := strconv.Atoi(kv["MSAASTATE"]); st&0x2 == 0 {
 		t.Errorf("MSAA state %s has no Selected", kv["MSAASTATE"])
 	}
+	// The same through UI Automation, as Narrator reads it.
+	if kv["UIACOUNT"] != kv["ITEMS"] {
+		t.Errorf("UI Automation children %s, want %s (the map is a %s)", kv["UIACOUNT"], kv["ITEMS"], kv["UIATYPE"])
+	}
+	if got, _ := base64.StdEncoding.DecodeString(kv["UIANAME64"]); len(want) == 0 || string(got) != string(want) {
+		t.Errorf("UI Automation name %q, want %q", got, want)
+	}
+	if st, _ := strconv.Atoi(kv["UIASTATE"]); st&0x2 == 0 && kv["UIASELECTED"] != "True" {
+		t.Errorf("UI Automation: the chosen line is not selected (state %s, selected %s)", kv["UIASTATE"], kv["UIASELECTED"])
+	}
+	// Layout, with every line on the map and again with a line chosen.
+	for _, p := range []string{"", "SEL"} {
+		checkMapLayout(t, "self-test "+p, func(k string) string { return kv[p+k] })
+	}
+	// Text is laid out as whole strings: one line laid out by the panel is
+	// no wider than the same string measured whole, plus 2 pixels.
+	laid, _ := strconv.ParseFloat(kv["TEXTLAID"], 64)
+	ref, _ := strconv.ParseFloat(kv["TEXTREFDC"], 64)
+	if kv["TEXTLINES"] != "1" || ref <= 0 || laid > ref+2 {
+		t.Errorf("«%s» laid out %s px on %s lines, measured whole %s px (without a device context %s px)", selfTestLine, kv["TEXTLAID"], kv["TEXTLINES"], kv["TEXTREFDC"], kv["TEXTREFTR"])
+	}
+	// The caps labels: their natural width plus 0.06 em between letters.
+	capsW, _ := strconv.ParseFloat(kv["CAPSW"], 64)
+	capsNat, _ := strconv.ParseFloat(kv["CAPSNAT"], 64)
+	capsN, _ := strconv.ParseFloat(kv["CAPSN"], 64)
+	if extra := capsW - capsNat; capsN < 2 || extra > (capsN-1)*12*0.06*f+2 {
+		t.Errorf("caps label %s px against %s px natural: %.1f px between %s letters", kv["CAPSW"], kv["CAPSNAT"], extra, kv["CAPSN"])
+	}
+	// «How to read the map» points at the first line with the blue dot, in
+	// the keyboard's order, and lies inside the map's hole.
+	if kv["INTROTARGET"] == "" || kv["INTROTARGET"] != kv["FIRSTDOT"] {
+		t.Errorf("«How to read the map» points at %s, want the first line with the blue dot %s", kv["INTROTARGET"], kv["FIRSTDOT"])
+	}
+	if kv["INTROIN"] != "True" {
+		t.Error("«How to read the map» does not lie inside the map's hole")
+	}
+}
+
+// selfTestLine is a sentence of the sample review, laid out on one line by
+// the self-test to check that words are not spread apart.
+const selfTestLine = "Claude Code puede cambiar su propia configuración"
+
+// checkMapLayout checks the layout flags the window prints: the fixable
+// count in the map's header clear of its question, every legend text whole
+// and inside the card, no horizontal bar in the panel and nothing wider
+// than it, and the action buttons whole.
+func checkMapLayout(t *testing.T, where string, get func(string) string) {
+	t.Helper()
+	for _, k := range []string{"CHIPCLEAR", "LEGENDOK", "PANELFIT", "BTNOK"} {
+		if get(k) != "True" {
+			t.Errorf("%s: %s=%q, want True", where, k, get(k))
+		}
+	}
+	if get("PANELHSCROLL") != "False" {
+		t.Errorf("%s: the panel shows a horizontal scroll bar", where)
+	}
 }
 
 // TestMapWindowScreenshots draws the window in English and Spanish at 100 %
@@ -322,11 +466,23 @@ func TestMapWindowScreenshots(t *testing.T) {
 					"ROSMAROPS_FINDINGS_WINDOW_SHOT_STATE=" + v.state,
 					"ROSMAROPS_FINDINGS_WINDOW_SHOT_REPLY=" + v.reply,
 				}, cfg, s, 60*time.Second, func(l string) { lines = append(lines, l) })
+				flags := map[string]string{}
 				for _, l := range lines {
 					t.Logf("%s: %s", name, l)
 					if strings.HasPrefix(l, "SHOTERR=") {
 						t.Errorf("%s: %s", name, l)
 					}
+					if strings.HasPrefix(l, "SHOTFIT=") {
+						for _, tok := range strings.Fields(l) {
+							if k, val, ok := strings.Cut(tok, "="); ok {
+								flags[k] = val
+							}
+						}
+					}
+				}
+				checkMapLayout(t, name, func(k string) string { return flags[k] })
+				if v.state == "intro" && flags["INTROCARD"] != "True" {
+					t.Errorf("%s: «How to read the map» is not in the capture", name)
 				}
 				if fi, err := os.Stat(out); err != nil || fi.Size() == 0 {
 					t.Errorf("%s: no screenshot at %s (err=%v)", name, out, err)

@@ -79,7 +79,17 @@ $npSingle = $np -bor [System.Windows.Forms.TextFormatFlags]::SingleLine
 $vcenter = $npSingle -bor [System.Windows.Forms.TextFormatFlags]::VerticalCenter
 $center = $vcenter -bor [System.Windows.Forms.TextFormatFlags]::HorizontalCenter
 $ellipsis = $vcenter -bor [System.Windows.Forms.TextFormatFlags]::EndEllipsis
-function TextW($s, $font) { return [System.Windows.Forms.TextRenderer]::MeasureText([string]$s, $font, (New-Object System.Drawing.Size(32767, 32767)), $npSingle).Width }
+# Text is measured on a device context: without one, MeasureText adds its
+# padding even with NoPadding, and words laid out one after another drift
+# apart.
+$measureBmp = New-Object System.Drawing.Bitmap(1, 1)
+$measureG = [System.Drawing.Graphics]::FromImage($measureBmp)
+function TextW($s, $font) { if ([string]::IsNullOrEmpty([string]$s)) { return 0 }; return [System.Windows.Forms.TextRenderer]::MeasureText($measureG, [string]$s, $font, (New-Object System.Drawing.Size(32767, 32767)), $npSingle).Width }
+# Letters one by one (the capitals' 0.06 em spacing): the typographic
+# advance of each, without the space GDI+ keeps around a string.
+$typo = [System.Drawing.StringFormat]::GenericTypographic.Clone()
+$typo.FormatFlags = $typo.FormatFlags -bor [System.Drawing.StringFormatFlags]::MeasureTrailingSpaces
+function CharW($ch, $font) { return $measureG.MeasureString([string]$ch, $font, (New-Object System.Drawing.PointF(0, 0)), $typo).Width }
 function Pen($c, $w) {
   $p = New-Object System.Drawing.Pen($c, [single]$w)
   $p.StartCap = [System.Drawing.Drawing2D.LineCap]::Round; $p.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
@@ -711,6 +721,7 @@ $qLabel.AutoSize = $false; $qLabel.AutoEllipsis = $true; $qLabel.UseMnemonic = $
 $qLabel.Font = $Fonts.q; $qLabel.ForeColor = $Colors.ink; $qLabel.BackColor = $Colors.white; $qLabel.Text = $cfg.q
 $qLabel.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
 $cardMap.Controls.Add($qLabel)
+$script:pillOn = $false
 $countPill = New-Object System.Windows.Forms.Panel
 $countPill.BackColor = $Colors.white
 $countPill.AccessibleRole = [System.Windows.Forms.AccessibleRole]::StaticText
@@ -756,7 +767,7 @@ $legendDefs = @(
 $legendLabels = @()
 foreach ($d in $legendDefs) {
   $lb = New-Object System.Windows.Forms.Label
-  $lb.AutoSize = $false; $lb.UseMnemonic = $false; $lb.Font = $Fonts.small; $lb.ForeColor = $Colors.muted; $lb.BackColor = $Colors.white
+  $lb.AutoSize = $false; $lb.UseMnemonic = $false; $lb.Padding = New-Object System.Windows.Forms.Padding(0); $lb.Font = $Fonts.small; $lb.ForeColor = $Colors.muted; $lb.BackColor = $Colors.white
   $lb.Text = T $d.k; $lb.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
   $cardMap.Controls.Add($lb)
   $legendLabels += $lb
@@ -900,10 +911,11 @@ function Update-Count {
 function Update-Fixable {
   $n = 0
   foreach ($c in $cardOrder) { if (CanFix $c.id) { $n++ } }
-  if ($n -eq 0) { $countPill.Visible = $false; return }
+  if ($n -eq 0) { $script:pillOn = $false; $countPill.Visible = $false; Place-Header; return }
   $s = Fill (T 'guard.map.count') @{ n = $n }
   if ($n -eq 1) { $s = T 'guard.map.count.one' }
   $countPill.AccessibleName = $s
+  $script:pillOn = $true
   $countPill.Visible = $true
   Place-Header
   $countPill.Invalidate()
@@ -1037,6 +1049,7 @@ function Choose-Item($i) {
 # the vertical scroll bar appears only when the map is taller than its room,
 # and then the map is placed for the room left beside the bar.
 $vsb = [System.Windows.Forms.SystemInformation]::VerticalScrollBarWidth
+$pins = Px 4
 $script:mapW = 0
 function Ask-Layout($wPt) {
   $w = [math]::Round($wPt, 1)
@@ -1074,12 +1087,14 @@ function Fit-Map {
 # the window's width, always beside the map.
 function PanelW { $w = Pt $form.ClientSize.Width; if ($w -ge 1280) { return 400 }; if ($w -ge 1000) { return 360 }; return 320 }
 function Place-Header {
+  # The count sits at the right of the card's header (2.4), the question
+  # takes the rest; it is placed from its own flag, since a control is not
+  # Visible before the window is shown.
   $cw = $cardMap.Width
   $pw = 0
-  if ($countPill.Visible) {
+  if ($script:pillOn) {
     $pw = (Px 10) + (Px 10) + (Px 6) + (TextW $countPill.AccessibleName $Fonts.smallSemi) + (Px 12)
-    $countPill.Bounds = New-Object System.Drawing.Rectangle(($cw - (Px 16) - $pw), ((Px 44 - 28) / 2 + 0), $pw, (Px 28))
-    $countPill.Top = [int](((Px 44) - (Px 28)) / 2)
+    $countPill.Bounds = New-Object System.Drawing.Rectangle(($cw - (Px 16) - $pw), [int](((Px 44) - (Px 28)) / 2), $pw, (Px 28))
   }
   $qw = $cw - (Px 32) - $pw; if ($pw -gt 0) { $qw -= (Px 12) }
   $qLabel.Bounds = New-Object System.Drawing.Rectangle((Px 16), 1, [math]::Max(10, $qw), ((Px 44) - 2))
@@ -1091,13 +1106,13 @@ function Place-Legend {
   $x = 0; $row = 0
   $pos = @()
   for ($i = 0; $i -lt $legendDefs.Count; $i++) {
-    $tw = (TextW $legendLabels[$i].Text $Fonts.small) + 2
+    $tw = $legendLabels[$i].PreferredWidth
     $w = (Px 24) + (Px 8) + $tw
     if ($x -gt 0 -and $x + $w -gt $maxW) { $row++; $x = 0 }
     $pos += @{ x = $x; row = $row; tw = $tw; s = $legendDefs[$i].s }
     $x += $w + (Px 20)
   }
-  $rw = (TextW $reopen.Text $Fonts.linkSmall) + 4
+  $rw = $reopen.PreferredWidth
   if ($x -gt 0 -and $x + $rw -gt $maxW) { $row++; $x = 0 }
   $rows = $row + 1
   $h = (Px 12) + $rows * (Px 20) + ($rows - 1) * (Px 4) + (Px 12)
@@ -1132,35 +1147,66 @@ function Do-Layout {
   $save.Location = New-Object System.Drawing.Point(($form.ClientSize.Width - (Px 16) - $save.Width + (Px 4)), ($fy - (Px 4)))
   $no.Location = New-Object System.Drawing.Point(($save.Left - (Px 12) + (Px 8) - $no.Width), ($fy - (Px 4)))
   $tally.Bounds = New-Object System.Drawing.Rectangle((Px 16), $fy, [math]::Max(10, $no.Left - (Px 32)), (Px 40))
-  $pscroll.Bounds = New-Object System.Drawing.Rectangle((Px 20), (Px 20), ($cardPanel.Width - (Px 40)), ($cardPanel.Height - (Px 40)))
+  # The scrolling content is 4 points wider on each side than the text, so
+  # the buttons' focus margin fits and nothing reaches out to the left.
+  $pscroll.Bounds = New-Object System.Drawing.Rectangle(((Px 20) - $pins), (Px 20), ($cardPanel.Width - (Px 40) + 2 * $pins), ($cardPanel.Height - (Px 40)))
   $cardMap.Invalidate(); $cardPanel.Invalidate()
 }
 
 # Paragraphs with their own line height, and pieces in another font (the
-# bold label, the file in a fixed-width font on its tint): laid out word by
-# word to the width, drawn by hand, read by screen readers as their text.
+# bold label, the file in a fixed-width font on its tint): laid out line by
+# line to the width, drawn by hand, read by screen readers as their text.
 function Wrap-Runs($runs, $maxW, $lh) {
-  $frags = New-Object System.Collections.ArrayList
-  $x = 0; $line = 0
+  # Words go on a line while the whole line, measured as one string, still
+  # fits; each run's piece of a line is then drawn as one string, so the
+  # spaces are the font's own.
+  $lines = New-Object System.Collections.ArrayList
+  $cur = New-Object System.Collections.ArrayList
+  [void]$lines.Add($cur)
+  # A run that ends in a space (a label before its text) passes it on.
+  $pending = $false
   foreach ($r in $runs) {
     $paras = ([string]$r.t) -split "\n"
     for ($pi = 0; $pi -lt $paras.Count; $pi++) {
-      if ($pi -gt 0) { $line++; $x = 0 }
-      if ($r.code) { $toks = @($paras[$pi]) } else { $toks = [regex]::Matches($paras[$pi], '\S+\s*') | ForEach-Object { $_.Value } }
-      foreach ($tok in @($toks)) {
+      if ($pi -gt 0) { $cur = New-Object System.Collections.ArrayList; [void]$lines.Add($cur) }
+      if ($r.code) { $toks = @($paras[$pi]) } else { $toks = @([regex]::Matches($paras[$pi], '\s*\S+') | ForEach-Object { $_.Value }) }
+      if ($pending -and $r.code) { if ($cur.Count -gt 0) { $cur[$cur.Count - 1].t += ' ' }; $pending = $false }
+      if ($pending -and $toks.Count -gt 0) { $toks[0] = ' ' + $toks[0]; $pending = $false }
+      foreach ($tok in $toks) {
         if ([string]::IsNullOrEmpty($tok)) { continue }
-        $word = $tok.TrimEnd(); $sp = $tok.Length - $word.Length
-        $ww = TextW $word $r.font
-        if ($r.code) { $ww += (Px 8) }
-        $spW = 0; if ($sp -gt 0) { $spW = (TextW ('a' + (' ' * $sp) + 'a') $r.font) - (TextW 'aa' $r.font) }
-        if ($x -gt 0 -and $x + $ww -gt $maxW) { $line++; $x = 0 }
-        [void]$frags.Add(@{ t = $word; x = $x; line = $line; font = $r.font; color = $r.color; code = [bool]$r.code; w = $ww })
-        $x += $ww + $spW
+        $last = $null; if ($cur.Count -gt 0) { $last = $cur[$cur.Count - 1] }
+        if ($last -ne $null -and $last.run -eq $r) { $try = $last.t + $tok } else { $try = $tok }
+        if ($cur.Count -eq 0) { $try = $tok.TrimStart() }
+        # The width of the line if the word goes on it.
+        $lw = 0
+        foreach ($fr in $cur) { if ($fr -ne $last -or $last.run -ne $r) { $lw += (SegW $fr.t $fr.run) } }
+        $lw += (SegW $try $r)
+        if ($cur.Count -gt 0 -and $lw -gt $maxW) {
+          $cur = New-Object System.Collections.ArrayList; [void]$lines.Add($cur)
+          [void]$cur.Add(@{ t = $tok.TrimStart(); run = $r })
+        } elseif ($last -ne $null -and $last.run -eq $r -and $cur.Count -gt 0) {
+          $last.t = $try
+        } else {
+          [void]$cur.Add(@{ t = $try; run = $r })
+        }
       }
+      if ($paras[$pi] -match '\s$') { $pending = $true }
     }
   }
-  return @{ frags = $frags; lines = ($line + 1); lh = $lh }
+  $frags = New-Object System.Collections.ArrayList
+  for ($ln = 0; $ln -lt $lines.Count; $ln++) {
+    $x = 0
+    foreach ($fr in $lines[$ln]) {
+      $w = SegW $fr.t $fr.run
+      [void]$frags.Add(@{ t = $fr.t; x = $x; line = $ln; font = $fr.run.font; color = $fr.run.color; code = [bool]$fr.run.code; w = $w })
+      $x += $w
+    }
+  }
+  return @{ frags = $frags; lines = $lines.Count; lh = $lh }
 }
+# A piece of a line: the text's width, and for a file name the tint's 4
+# points on each side.
+function SegW($t, $r) { $w = TextW $t $r.font; if ($r.code) { $w += (Px 8) }; return $w }
 function New-Runs($runs, $width, $lhPt) {
   $p = New-Object System.Windows.Forms.Panel
   $p.BackColor = $Colors.white
@@ -1189,7 +1235,7 @@ function New-Runs($runs, $width, $lhPt) {
   return $p
 }
 function Para($text, $font, $color, $lhPt) { return (New-Runs @(@{ t = $text; font = $font; color = $color }) (InnerW) $lhPt) }
-function InnerW { return $pscroll.ClientSize.Width - $vsb - 1 }
+function InnerW { return $pscroll.ClientSize.Width - $vsb - 1 - 2 * $pins }
 
 # The panel is rebuilt for each choice: blocks one under the other, 16
 # apart, and the action buttons in their row, which stays at the panel's
@@ -1207,15 +1253,17 @@ function Clear-Panel {
   if ($actions.Parent -ne $null) { $actions.Parent.Controls.Remove($actions) }
   $pscroll.AutoScrollPosition = New-Object System.Drawing.Point(0, 0)
   $pscroll.Height = $cardPanel.Height - (Px 40)
+  $pscroll.AutoScrollMinSize = New-Object System.Drawing.Size(0, 0)
   $script:py = 0; $script:tabi = 0; $script:focusTo = $null
 }
 function Add-Block($ctrl, $gap) {
   if ($script:py -gt 0) { $script:py += (Px $gap) }
-  $ctrl.Location = New-Object System.Drawing.Point(0, $script:py)
+  $ctrl.Location = New-Object System.Drawing.Point($pins, $script:py)
   $ctrl.TabIndex = $script:tabi; $script:tabi++
   $pscroll.Controls.Add($ctrl)
   $script:py += $ctrl.Height
 }
+function CapsW($text) { $x = 0.0; foreach ($ch in $text.ToUpper().ToCharArray()) { $x += (CharW $ch $Fonts.caps) + (12 * 0.06 * $f) }; return $x - (12 * 0.06 * $f) }
 function CapsLabel($text) {
   $p = New-Object System.Windows.Forms.Panel
   $p.BackColor = $Colors.white
@@ -1225,10 +1273,12 @@ function CapsLabel($text) {
   $p.Add_Paint({
     param($s, $e)
     $g = $e.Graphics; Smooth $g
+    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
     $x = 0.0
+    $br = Brush $Colors.muted
     foreach ($ch in $s.Tag.ToCharArray()) {
-      [System.Windows.Forms.TextRenderer]::DrawText($g, [string]$ch, $Fonts.caps, (New-Object System.Drawing.Point([int]$x, 0)), $Colors.muted, $np)
-      $x += (TextW ([string]$ch) $Fonts.caps) + (12 * 0.06 * $f)
+      $g.DrawString([string]$ch, $Fonts.caps, $br, (New-Object System.Drawing.PointF([single]$x, 0)), $typo)
+      $x += (CharW $ch $Fonts.caps) + (12 * 0.06 * $f)
     }
   })
   return $p
@@ -1621,7 +1671,7 @@ function Place-Actions {
     $first = $true
     foreach ($b in $btns) {
       if (-not $first -and $sum -gt $inner -and $b -eq $btns[1] -and $btns[0].Tag.kind -eq 'primary') { $x = 0; $y += (Px 48) }
-      $b.Location = New-Object System.Drawing.Point(($x - $ins), $y)
+      $b.Location = New-Object System.Drawing.Point($x, $y)
       $x += $b.Width - 2 * $ins + (Px 8)
       $first = $false
       $actions.Controls.Add($b)
@@ -1632,7 +1682,7 @@ function Place-Actions {
     $flowY = $script:py
     $fits = ($flowY + $actions.Height) -le $pscroll.ClientSize.Height
     if ($fits) {
-      $actions.Location = New-Object System.Drawing.Point(-$ins, $flowY)
+      $actions.Location = New-Object System.Drawing.Point(($pins - $ins), $flowY)
       $actions.TabIndex = $script:tabi; $script:tabi++
       $pscroll.Controls.Add($actions)
       $script:py += $actions.Height
@@ -1708,10 +1758,14 @@ $introOk = New-Btn (T 'guard.intro.ok') 'primary' $false
 $introOk.BackColor = $Colors.white
 $script:introUp = $true
 $script:introFrom = $null
+# The line it points at (4.2): the first with the blue dot, else the first
+# red one, else the first line, in the keyboard's order inside the map
+# (each agent from left to right, then its lines).
 function Intro-Target {
-  foreach ($d in $drawn) { if ((LineNow $d).dot -and $script:Lay.curves.($d.id)) { return $d.id } }
-  foreach ($d in $drawn) { if ((LineNow $d).sev -eq 'red' -and $script:Lay.curves.($d.id)) { return $d.id } }
-  foreach ($d in $drawn) { if ($script:Lay.curves.($d.id)) { return $d.id } }
+  $lines = @($script:items | Where-Object { $_.type -eq 'line' -and $script:Lay.curves.($_.id) })
+  foreach ($it in $lines) { if ((LineNow $LineById[$it.id]).dot) { return $it.id } }
+  foreach ($it in $lines) { if ((LineNow $LineById[$it.id]).sev -eq 'red') { return $it.id } }
+  foreach ($it in $lines) { return $it.id }
   return $null
 }
 function Build-Intro {
@@ -1857,8 +1911,51 @@ function Capture-Client($path) {
   $o = $form.PointToScreen([System.Drawing.Point]::Empty)
   $dx = $o.X - $form.Left; $dy = $o.Y - $form.Top
   $bmp = $all.Clone((New-Object System.Drawing.Rectangle($dx, $dy, $form.ClientSize.Width, $form.ClientSize.Height)), $all.PixelFormat)
+  # DrawToBitmap does not keep the order of overlapping children, so what
+  # lies on top (the first-time explanation, the actions held at the
+  # panel's foot) is drawn again over the capture, inside its own shape.
+  if ($intro.Visible) { Overlay $bmp $intro }
+  if ($actions.Parent -eq $cardPanel) { Overlay $bmp $actions }
   $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
   $bmp.Dispose(); $all.Dispose()
+}
+function Overlay($bmp, $ctrl) {
+  if ($ctrl.Width -le 0 -or $ctrl.Height -le 0) { return }
+  $one = New-Object System.Drawing.Bitmap($ctrl.Width, $ctrl.Height)
+  $ctrl.DrawToBitmap($one, (New-Object System.Drawing.Rectangle(0, 0, $ctrl.Width, $ctrl.Height)))
+  $p = $form.PointToClient($ctrl.PointToScreen([System.Drawing.Point]::Empty))
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  if ($ctrl.Region -ne $null) { $r = $ctrl.Region.Clone(); $r.Translate($p.X, $p.Y); $g.Clip = $r }
+  $g.DrawImage($one, $p.X, $p.Y)
+  $g.Dispose(); $one.Dispose()
+}
+# The layout checks the self-test and every capture print: the count in
+# the header clear of the question, every legend text whole and inside the
+# card, nothing in the panel wider than it (no horizontal bar), and every
+# action button whole inside its row.
+function RectOf($c) { return (New-Object System.Drawing.Rectangle($c.Left, $c.Top, $c.Width, $c.Height)) }
+function Layout-Checks {
+  $chip = $true
+  if ($script:pillOn) {
+    $pr = RectOf $countPill
+    $chip = (-not $pr.IntersectsWith((RectOf $qLabel))) -and ($pr.Bottom -le (Px 44)) -and ($pr.Right -le $cardMap.Width - (Px 16) + 1) -and ($pr.Left -gt $qLabel.Left)
+  }
+  $leg = $true
+  $all = @($legendLabels) + @($reopen)
+  foreach ($lb in $all) {
+    if ($lb.PreferredWidth -gt $lb.Width -or $lb.Right -gt $cardMap.Width - (Px 16) + 1 -or $lb.Bottom -gt $cardMap.Height -or $lb.Top -lt $script:legendTop) { $leg = $false }
+  }
+  for ($i = 0; $i -lt $script:legendSamples.Count; $i++) {
+    $sm = $script:legendSamples[$i]
+    foreach ($lb in $all) { if ($lb.Left -lt $sm.x + (Px 24) -and $lb.Right -gt $sm.x -and $lb.Top -lt $sm.y + (Px 20) -and $lb.Bottom -gt $sm.y) { $leg = $false } }
+  }
+  $fit = $true
+  foreach ($c in $pscroll.Controls) { if ($c.Left -lt 0 -or $c.Right -gt $pscroll.ClientSize.Width) { $fit = $false } }
+  $btn = $true
+  foreach ($b in $actions.Controls) { if ($b.Left -lt 0 -or $b.Right -gt $actions.Width -or $b.Bottom -gt $actions.Height) { $btn = $false } }
+  if ($actions.Parent -eq $pscroll -and ($actions.Left -lt 0 -or $actions.Right -gt $pscroll.ClientSize.Width)) { $btn = $false }
+  if ($actions.Parent -eq $cardPanel -and ($actions.Left -lt 0 -or $actions.Right -gt $cardPanel.Width)) { $btn = $false }
+  return ('CHIPCLEAR=' + $chip + ' LEGENDOK=' + $leg + ' PANELHSCROLL=' + $pscroll.HorizontalScroll.Visible + ' PANELFIT=' + $fit + ' BTNOK=' + $btn)
 }
 function Out($s) { [Console]::Out.WriteLine($s); [Console]::Out.Flush() }
 function FirstDotLine {
@@ -1883,7 +1980,7 @@ if ($shot) {
         Send-Fix 'fix' $fid
       }
       [System.Windows.Forms.Application]::DoEvents()
-      Out ('SHOTFIT=client:' + $form.ClientSize.Width + 'x' + $form.ClientSize.Height + ' panel:' + $cardPanel.Width + ' hole:' + $hole.Width + 'x' + $hole.Height + ' canvas:' + $canvas.Width + 'x' + $canvas.Height + ' hscroll:' + $hole.HorizontalScroll.Visible + ' sticky:' + ($actions.Parent -eq $cardPanel))
+      Out ('SHOTFIT=client:' + $form.ClientSize.Width + 'x' + $form.ClientSize.Height + ' panel:' + $cardPanel.Width + ' hole:' + $hole.Width + 'x' + $hole.Height + ' canvas:' + $canvas.Width + 'x' + $canvas.Height + ' hscroll:' + $hole.HorizontalScroll.Visible + ' sticky:' + ($actions.Parent -eq $cardPanel) + ' ' + (Layout-Checks) + ' INTROCARD=' + ($intro.Visible -and $intro.Width -gt 0 -and $intro.Tag -ne $null))
       Capture-Client $shot
     } catch {
       Out ('SHOTERR=' + ($_.Exception.Message -replace '\s+', ' '))
@@ -1917,6 +2014,18 @@ if ($selftest) {
           Out ('PANELW=' + $cardPanel.Width + ' CARDW=' + $cardMap.Width + ' HOLE=' + $hole.Width + ',' + $hole.Height + ' CANVAS=' + $canvas.Width + ',' + $canvas.Height + ' HSCROLL=' + $hole.HorizontalScroll.Visible)
           Out ('ITEMS=' + $script:items.Count + ' LINES=' + $drawn.Count + ' CARDS=' + $cardOrder.Count + ' FIXABLE=' + $countPill.Visible + ' ENCOK=' + ($cfg.enc_probe -eq ([string][char]0x00B7 + [char]0x00E1 + [char]0x00F1)))
           Out ('TALLY=' + ($tally.Text -replace '\s', '_'))
+          # One line of text, laid out by the panel, against the same string
+          # measured whole.
+          $tx = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$env:ROSMAROPS_FINDINGS_WINDOW_SELFTEST_TEXT))
+          $tl = Wrap-Runs @(@{ t = $tx; font = $Fonts.title; color = $Colors.ink }) 100000 20
+          $laid = 0; foreach ($fr in $tl.frags) { $laid = [math]::Max($laid, $fr.x + $fr.w) }
+          $refDC = TextW $tx $Fonts.title
+          $refTR = [System.Windows.Forms.TextRenderer]::MeasureText($tx, $Fonts.title).Width
+          $capsT = T 'map.level1'
+          $capsNat = $measureG.MeasureString($capsT.ToUpper(), $Fonts.caps, (New-Object System.Drawing.PointF(0, 0)), $typo).Width
+          Out ('TEXTLINES=' + $tl.lines + ' TEXTLAID=' + $laid + ' TEXTREFDC=' + $refDC + ' TEXTREFTR=' + $refTR + ' CAPSW=' + [int](CapsW $capsT) + ' CAPSNAT=' + [int]$capsNat + ' CAPSN=' + $capsT.Length)
+          Out ('INTROTARGET=' + (Intro-Target) + ' FIRSTDOT=' + (FirstDotLine))
+          Out ('LAYOUTALL ' + (Layout-Checks))
           $form.Activate(); [void]$canvas.Focus()
         }
         2 { Out ('KEYSTART=' + (FiName) + ' DOT=' + ((FiName) -eq ('line:' + (FirstDotLine)))); [System.Windows.Forms.SendKeys]::SendWait('{RIGHT}') }
@@ -1929,6 +2038,7 @@ if ($selftest) {
           $ao = $canvas.AccessibilityObject
           $nm = [string](ItemName $script:items[(SelIndex)])
           Out ('ACC=' + $ao.GetChildCount() + ' ACCNAME64=' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($nm)))
+          Out ('LAYOUTSEL ' + ((Layout-Checks) -replace '(\w+)=', 'SEL$1='))
           Out ('MSAA_READY=' + $canvas.Handle.ToInt64())
           $script:waitUntil = [DateTime]::UtcNow.AddSeconds(20)
         }
@@ -1936,7 +2046,7 @@ if ($selftest) {
         8 { Out ('ESCSEL=' + ($script:sel -eq $null) + ' OPEN=' + $form.Visible); [System.Windows.Forms.SendKeys]::SendWait('{TAB}') }
         9 { Out ('TAB1=' + (ActName)); [System.Windows.Forms.SendKeys]::SendWait('{TAB}') }
         10 { Out ('TAB2=' + (ActName)); [void]$canvas.Focus(); Open-Intro 'link' }
-        11 { Out ('INTRO=' + $intro.Visible + ' INTROFOCUS=' + ($introOk.Focused) + ' CANCEL=' + ($form.CancelButton -eq $null)); [System.Windows.Forms.SendKeys]::SendWait('{TAB}') }
+        11 { $ir = RectOf $intro; $hr = RectOf $hole; Out ('INTROIN=' + ($hr.Contains($ir)) + ' INTROLINE=' + $script:introLine); Out ('INTRO=' + $intro.Visible + ' INTROFOCUS=' + ($introOk.Focused) + ' CANCEL=' + ($form.CancelButton -eq $null)); [System.Windows.Forms.SendKeys]::SendWait('{TAB}') }
         12 { Out ('INTROTRAP=' + $introOk.Focused); [System.Windows.Forms.SendKeys]::SendWait('{ESC}') }
         13 { Out ('INTROESC=' + (-not $intro.Visible) + ' OPEN=' + $form.Visible + ' BACK=' + (ActName)); $stt.Stop(); $form.Close() }
       }
