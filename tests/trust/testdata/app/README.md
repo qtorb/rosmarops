@@ -1,14 +1,9 @@
 # The app's copy of space-view.v1
 
 `space-view.v1.schema.json` is copied byte for byte from qtorb/rosmarops-app at
-commit `c411b3de4b7f6edebd1daa9b0018e47fa0a6f6a4`, file
+commit `0372813c12be09f3207644850f2b719461c38d4f`, file
 `tests/fixtures/space-view.v1.schema.json`. The app's `public/space-view.mjs`
 `SCHEMA` is the same document without its `$schema`.
-
-On 2026-12-17 the copy gained `computer_name` at the root and `group` in each
-finding, exactly as the app's own change for them specifies (same types,
-limits, pattern and enum). Replace it byte for byte from the app's commit once
-that change is merged there, and update the commit above.
 
 `TestAppSpaceViewContract` validates the program's space-view packages against
 it, with no network. When the app changes its copy, replace this file from the
