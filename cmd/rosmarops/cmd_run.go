@@ -28,6 +28,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/intel"
 	"github.com/qtorb/rosmarops/internal/kit"
 	"github.com/qtorb/rosmarops/internal/knowledge"
+	"github.com/qtorb/rosmarops/internal/knownfolders"
 	"github.com/qtorb/rosmarops/internal/memory"
 	"github.com/qtorb/rosmarops/internal/pipeline"
 	"github.com/qtorb/rosmarops/internal/platform"
@@ -1055,7 +1056,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 			AllowHits:        allowHits,
 			Rotated:          cfg.AllowList.RotatedCredentials, Fixtures: cfg.AllowList.TestFixtures, Dismissed: cfg.AllowList.Dismissed, Accepted: cfg.AllowList.Accepted, ConfigFile: absPath(cfgPath),
 			FactoryGraph: builtFactory, Profiles: builtProfiles,
-			VSCodeFirstRun: vscodeFirstRun, ClaudeSettings: builtSettings, Home: homeDir, Hermes: hermesScan, Paperclip: paperclipScan, Orchestrators: orchScan, Codex: codexScan, Grok: grokScan, Cline: clineScan, Antigravity: antigravityScan, ClaudeDesktop: desktopScan, OpenCode: openCodeScans,
+			VSCodeFirstRun: vscodeFirstRun, ClaudeSettings: builtSettings, Home: homeDir, KnownFolders: knownfolders.Resolve(homeDir), Gemini: geminiScan, Hermes: hermesScan, Paperclip: paperclipScan, Orchestrators: orchScan, Codex: codexScan, Grok: grokScan, Cline: clineScan, Antigravity: antigravityScan, ClaudeDesktop: desktopScan, OpenCode: openCodeScans,
 			IntegrityNotChecked: integrityNotChecked,
 			StoreUpdateOld:      storeUpd.Old, StoreUpdateNew: storeUpd.New,
 			AdminListOld: comp.adminOld, AdminListNew: comp.adminNew,
