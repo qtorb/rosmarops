@@ -38,7 +38,9 @@ func TestBV235SpaceViewOldSchemaCompatible(t *testing.T) {
 	}
 	for _, f := range doc["findings"].([]any) {
 		delete(f.(map[string]any), "accepted_date")
+		delete(f.(map[string]any), "group")
 	}
+	delete(doc, "computer_name")
 	if r, ok := doc["report"].(map[string]any); ok {
 		for _, row := range r["rows"].([]any) {
 			delete(row.(map[string]any), "accepted_date")

@@ -3,6 +3,7 @@ package report
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"sort"
 	"strings"
 	"time"
@@ -49,6 +50,13 @@ type SpaceView struct {
 	// Report is the local report, also in the space (BV-177): the optional
 	// `report` field of space-view.v1. The program always fills it.
 	Report *SVReport `json:"report"`
+
+	// ComputerName is the name the system gives this computer (os.Hostname),
+	// shown as plain text and cut to 60 characters, so the space can tell the
+	// person's computers apart. It is read from the system, so it is treated
+	// as untrusted text, like an agent's name. It only travels inside the
+	// sealed results package; absent when the system gives none.
+	ComputerName string `json:"computer_name,omitempty"`
 }
 
 // SVSince is «since the last check» as the report computes it: whether this run
@@ -179,8 +187,11 @@ type SVFinding struct {
 	File          *string `json:"file"`
 	// AcceptedDate is «Lo asumo» (BV-235 R3): the date, absent when the
 	// finding is not accepted.
-	AcceptedDate string            `json:"accepted_date,omitempty"`
-	Text         map[string]SVText `json:"text"`
+	AcceptedDate string `json:"accepted_date,omitempty"`
+	// Group is the finding's group (index.GroupOf), the same closed list as
+	// agents[].groups; absent for a rule in no group.
+	Group string            `json:"group,omitempty"`
+	Text  map[string]SVText `json:"text"`
 }
 
 // SVText is a finding's text in one language (the four parts the report shows).
@@ -284,8 +295,32 @@ func BuildSpaceView(v V2, g *graph.Graph, home, version string) (SpaceView, erro
 		Analysis:         svAnalysis(v),
 		CardSVG:          svCard(v, cardCtx),
 		Report:           buildReport(v, ctxs, home),
+		ComputerName:     svComputerName(hostname()),
 	}
 	return sv, nil
+}
+
+// hostname is the computer's name as the system gives it; a variable so tests
+// can set it. os.Hostname needs no network and no privileges: Windows asks
+// GetComputerNameEx, macOS the kern.hostname sysctl, Linux reads
+// /proc/sys/kernel/hostname (or uname).
+var hostname = func() string {
+	h, err := os.Hostname()
+	if err != nil {
+		return ""
+	}
+	return h
+}
+
+// svComputerMax is computer_name's maxLength in space-view.v1.
+const svComputerMax = 60
+
+// svComputerName is the system's name for this computer made safe for the
+// package: plain text (control and deceptive characters shown as ⟨U+XXXX⟩,
+// never as themselves), trimmed and cut to 60 characters; "" when nothing is
+// left, so the field is not sent.
+func svComputerName(h string) string {
+	return clipRunes(strings.TrimSpace(untrusted.PlainText(strings.TrimSpace(h))), svComputerMax)
 }
 
 // svPickCtx returns the English htmlCtx when there is one, else any (the
@@ -589,6 +624,7 @@ func topFindingByAgent(v V2) map[string]string {
 // and paste block, so the space view says exactly what the report says.
 func svFindings(v V2, ctxs map[string]htmlCtx, home string) []SVFinding {
 	out := make([]SVFinding, 0, len(v.Findings))
+	products := svProductOf(v)
 	for _, f := range v.Findings {
 		weight, after := findingWeightAndAfter(v, f)
 		sf := SVFinding{
@@ -596,10 +632,8 @@ func svFindings(v V2, ctxs map[string]htmlCtx, home string) []SVFinding {
 			Weight: weight, ScoreAfterFix: after,
 			Text: map[string]SVText{},
 		}
-		if !rules.IsMachineFinding(f) && len(f.Evidence.Nodes) > 0 {
-			agentID := f.Evidence.Nodes[0]
-			sf.AgentID = &agentID
-		}
+		sf.AgentID = svFindingAgent(v, f, products)
+		sf.Group = index.GroupOf(f.Rule)
 		if file := svFile(f, home); file != "" {
 			sf.File = &file
 		}
@@ -616,6 +650,40 @@ func svFindings(v V2, ctxs map[string]htmlCtx, home string) []SVFinding {
 		out = append(out, sf)
 	}
 	return out
+}
+
+// svProductOf maps each agent's graph node to the id the package gives it in
+// agents[]: its product slug, or the node id when it has none (svAgents).
+func svProductOf(v V2) map[string]string {
+	out := map[string]string{}
+	for _, oa := range v.AgentsOverview {
+		id := oa.Product
+		if id == "" {
+			id = oa.AgentID
+		}
+		out[oa.AgentID] = id
+	}
+	return out
+}
+
+// svFindingAgent is the agent a finding belongs to, as the id agents[] gives
+// it, so the space can name it: the agent the report shows the finding under
+// (agentOfFinding). A finding of the whole computer (a key saved in git) is
+// in every agent's score but belongs to none, so it carries none, as it
+// always has; so does a finding whose agent the package does not list.
+func svFindingAgent(v V2, f rules.Finding, products map[string]string) *string {
+	if rules.IsMachineFinding(f) {
+		return nil
+	}
+	ai, ok := agentOfFinding(v, f)
+	if !ok {
+		return nil
+	}
+	id, ok := products[ai.AgentID]
+	if !ok {
+		return nil
+	}
+	return &id
 }
 
 // clampFindingText clamps a finding's text to the finding_text limits of
@@ -939,4 +1007,19 @@ func RenderSpaceViewJSON(sv SpaceView) ([]byte, error) {
 		return nil, fmt.Errorf("space view fails schema validation:%s", msgs)
 	}
 	return data, nil
+}
+
+// ReportAgentName is the name of the agent the report shows a finding under,
+// resolved by the report's own rule (agentOfFinding); ok is false when it
+// resolves to none. A finding of the whole computer resolves to the
+// lowest-scored agent here, as the report's card does, while the space view
+// gives it no agent. Exported so the full-machine test can check that
+// findings[].agent_id names the report's agent, against the report's code and
+// not a copy of it.
+func ReportAgentName(v V2, f rules.Finding) (string, bool) {
+	ai, ok := agentOfFinding(v, f)
+	if !ok {
+		return "", false
+	}
+	return ai.Agent, true
 }

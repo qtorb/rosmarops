@@ -2,6 +2,10 @@
 
 Changes to the schemas in this folder that keep their version: the values an enum accepts grow, and a reader of the earlier file still reads every file written before. A change that removes or renames a value, or a field, makes a new version.
 
+## space-view.v1
+
+- **2026-12-17** (0.25): adds two optional fields. At the root, `computer_name`: the name the system gives the computer, 1 to 60 characters with no control character; it is untrusted text, like `agents[].name`, absent when the system gives none, and it only travels inside the sealed results package. In each `findings[]`, `group`: the finding's group, from the same closed list as `agents[].groups` (`index.GroupOf`), absent for a rule in no group. `findings[].agent_id` keeps its type (a string or null) and now holds the agent's id as `agents[].id` gives it (its product, such as `claude-code`), the agent the report shows the finding under; a key saved in git still has none. A package without the new fields stays valid; `schema_version` stays `space-view.v1`. The embedded copy in `internal/schemas/v2/` is the same file, and the app's copy in `tests/trust/testdata/app/` accepts both fields.
+
 ## report.v2
 
 - **2026-12-15** (0.25): the rule enum adds `home_folder_trusted`, an agent that has the person's home, Downloads or Desktop folder on its list of trusted folders ([ADR 0069](../../docs/decisions/0069-home-folder-trusted.md)). `schema_version` stays 2. The embedded copy in `internal/schemas/v2/` is the same file.

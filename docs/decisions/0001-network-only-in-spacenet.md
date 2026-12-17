@@ -19,6 +19,7 @@ RosmarOps reads the configuration of AI agents, keys included. A tool with that 
   - problem list: pressing «Send» at that moment, or «Send the next ones without asking» recorded in the state.
 - It does only four things: connect this computer, send this computer's results package, disconnect, and send the problem list (`schemas/problems.v1.schema.json`).
 - Results packages are encrypted end to end. The problem list carries only the problems.v1 fields.
+- The results package (space-view.v1) names, for each finding, the agent it belongs to (the same id as its list of agents) and its group, and carries the name the system gives the computer (`os.Hostname`, shown as plain text, at most 60 characters) so the space can tell the person's computers apart. That name only travels inside the encrypted package, never in its clear header, the usage statistics or the problem list.
 - Every send is listed in `rosmarops-sends.log`, in the `data` folder of the reports folder.
 - Any other network use needs a new decision from the owner.
 

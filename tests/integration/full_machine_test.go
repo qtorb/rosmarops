@@ -14,11 +14,13 @@ import (
 
 	"github.com/qtorb/rosmarops/internal/catalog"
 	"github.com/qtorb/rosmarops/internal/graph"
+	"github.com/qtorb/rosmarops/internal/index"
 	"github.com/qtorb/rosmarops/internal/kit"
 	"github.com/qtorb/rosmarops/internal/knowledge"
 	"github.com/qtorb/rosmarops/internal/pipeline"
 	"github.com/qtorb/rosmarops/internal/report"
 	"github.com/qtorb/rosmarops/internal/results"
+	"github.com/qtorb/rosmarops/internal/rules"
 	"github.com/qtorb/rosmarops/internal/schemas"
 	"github.com/qtorb/rosmarops/internal/schemaval"
 )
@@ -197,6 +199,12 @@ func runFullMachine(t *testing.T, configured bool, codexVariant int) {
 	if len(svJSON) == 0 {
 		t.Fatal("empty space view")
 	}
+
+	// findings[].agent_id names an agent of agents[] (its product id), the
+	// agent the report shows the finding under (report.ReportAgentName, the
+	// report's own rule); a finding of the whole computer names none. Each
+	// finding carries its rule's group.
+	checkFindingAgentsAndGroups(t, v2, sv)
 
 	// BV-203 point 9 / CTO-30 A1,A3 (§4 point 4): the space's today-action
 	// figures must equal the report's, compared against the report's own
@@ -401,5 +409,49 @@ func validate(t *testing.T, name string, schema, data []byte) {
 			fields = append(fields, e.String())
 		}
 		t.Fatalf("%s fails schema validation: %v", name, fields)
+	}
+}
+
+func checkFindingAgentsAndGroups(t *testing.T, v2 report.V2, sv report.SpaceView) {
+	t.Helper()
+	nameOf := map[string]string{}
+	for _, a := range sv.Agents {
+		nameOf[a.ID] = a.Name
+	}
+	byID := map[string]rules.Finding{}
+	for _, f := range v2.Findings {
+		byID[f.ID] = f
+	}
+	named := 0
+	for _, sf := range sv.Findings {
+		f := byID[sf.ID]
+		if sf.Group != index.GroupOf(sf.Rule) {
+			t.Errorf("%s (%s): group = %q, want %q", sf.ID, sf.Rule, sf.Group, index.GroupOf(sf.Rule))
+		}
+		if rules.IsMachineFinding(f) {
+			if sf.AgentID != nil {
+				t.Errorf("%s (%s): a finding of the whole computer carries agent_id %q", sf.ID, sf.Rule, *sf.AgentID)
+			}
+			continue
+		}
+		want, ok := report.ReportAgentName(v2, f)
+		if sf.AgentID == nil {
+			if ok {
+				t.Errorf("%s (%s): the report shows it under %q, the package names no agent", sf.ID, sf.Rule, want)
+			}
+			continue
+		}
+		name, listed := nameOf[*sf.AgentID]
+		if !listed {
+			t.Errorf("%s (%s): agent_id %q is not in agents[].id", sf.ID, sf.Rule, *sf.AgentID)
+			continue
+		}
+		if !ok || name != want {
+			t.Errorf("%s (%s): the package names %q (%s), the report %q", sf.ID, sf.Rule, name, *sf.AgentID, want)
+		}
+		named++
+	}
+	if named == 0 {
+		t.Error("no finding of the full machine names its agent")
 	}
 }
