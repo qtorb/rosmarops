@@ -26,7 +26,7 @@ The findings window is a map: each line goes from an agent to something it can r
 4. Press «Fix it». The window asks nothing else: the panel already said what changes. It shows «Done. {agent} uses the new setting the next time you open it.», the line turns green and dotted («Green dotted: fixed»), the finding is marked «Fixed by you», and «Undo» is offered.
 5. «Lo asumo» and «Descartar» (and «Ya la he cambiado» for a key saved in git) are kept only when you press «Save»; «Fix it» and «Undo» act at once.
 
-The first time the window opens it shows «How to read the map» pointing at a real line; «Got it» closes it, and RosmarOps records in `state.json` (`ui.map_intro_seen`) that you saw it, so it does not open by itself again. The legend's «How to read the map» link opens it again. Only fixes made in that window show as «Fixed by you» there.
+The first time the window opens it shows «How to read the map» pointing at a real line: the first line with a blue dot in the order the arrow keys go through the map (otherwise the first red line, otherwise the first line); «Got it» closes it, and RosmarOps records in `state.json` (`ui.map_intro_seen`) that you saw it, so it does not open by itself again. The legend's «How to read the map» link opens it again. Only fixes made in that window show as «Fixed by you» there. Screen readers that use UI Automation (Narrator) or MSAA read every element and line of the map by name, and the chosen line as selected.
 
 The console still asks before a fix, as below.
 
