@@ -2,6 +2,7 @@ package windows_test
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -18,6 +19,7 @@ func TestReadClaudeSettings_OnlyPermissionKeys(t *testing.T) {
 		"env": {"API_KEY": "sk-should-never-be-read"},
 		"hooks": {"PreToolUse": []},
 		"apiKeyHelper": "/bin/helper",
+		"customHeadersHelper": "/bin/headers",
 		"disableAutoMode": "disable",
 		"permissions": {
 			"allow": ["Bash(npm test)"], "ask": ["Bash(git push *)"], "deny": ["Read(./.env)"],
@@ -146,5 +148,33 @@ func TestListClaudeSettings_NoClaudeJSONMeansNoTrust(t *testing.T) {
 		if f.Status != platform.MCPSourceMissing {
 			t.Errorf("%s: %q", f.ConfigPath, f.Status)
 		}
+	}
+}
+
+// customHeadersHelper is a command Claude Code runs, like apiKeyHelper: its
+// pointer is listed among the executables (a blank one is not), the command
+// text is never kept, and in a project file a command that names a script
+// inside the project resolves to that script.
+func TestReadClaudeSettings_CustomHeadersHelperIsExecutable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	writeFile(t, path, `{"apiKeyHelper": "echo KEY-MARKER", "customHeadersHelper": "echo HEADERS-MARKER"}`)
+	f := windows.ReadClaudeSettings(path, platform.MCPScopeUser, "", "/cfg")
+	if want := []string{"/apiKeyHelper", "/customHeadersHelper"}; !reflect.DeepEqual(f.Executables, want) {
+		t.Errorf("executables: got %v, want %v", f.Executables, want)
+	}
+	if strings.Contains(fmt.Sprintf("%+v", f), "HEADERS-MARKER") {
+		t.Error("the customHeadersHelper command text is kept")
+	}
+
+	writeFile(t, path, `{"customHeadersHelper": "   "}`)
+	if f := windows.ReadClaudeSettings(path, platform.MCPScopeUser, "", "/cfg"); len(f.Executables) != 0 {
+		t.Errorf("a blank customHeadersHelper is listed: %v", f.Executables)
+	}
+
+	root := t.TempDir()
+	writeHookFile(t, filepath.Join(root, "scripts", "headers.js"), []byte("x"))
+	pf := readProjectSettings(t, root, `{"customHeadersHelper": "node scripts/headers.js"}`)
+	if len(pf.HookScripts) != 1 || pf.HookScripts[0].Pointer != "/customHeadersHelper" || pf.HookScripts[0].Path != "scripts/headers.js" {
+		t.Errorf("project customHeadersHelper script: %+v", pf.HookScripts)
 	}
 }
