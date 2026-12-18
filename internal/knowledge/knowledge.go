@@ -116,7 +116,7 @@ const GrokBotVersion = "2026-12-09"
 // older than it, warns that the program may be out of date (compared offline
 // against the run's own local date). It is not before any embedded base's
 // Version (checked by tests).
-const ReviewedOn = "2026-12-14"
+const ReviewedOn = "2026-12-18"
 
 // Composite is the knowledge_version recorded in the graph's and the
 // report's provenance: every embedded base as product@version, sorted by
