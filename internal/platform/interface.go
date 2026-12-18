@@ -296,8 +296,9 @@ type ClaudeSettingsFile struct {
 	Env []EnvVar
 
 	// Executables are the JSON Pointers of the commands this file makes
-	// Claude Code run: every hooks command, statusLine.command and
-	// apiKeyHelper. The command text itself is never kept.
+	// Claude Code run: every hooks command, statusLine.command,
+	// apiKeyHelper and customHeadersHelper. The command text itself is never
+	// kept.
 	Executables []string
 
 	// OwnHooks, for a user or managed settings file only (BV-226 §4), are

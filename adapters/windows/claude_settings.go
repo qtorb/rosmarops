@@ -24,7 +24,7 @@ import (
 // settingsFile is the only part of a Claude Code settings file RosmarOps
 // decodes (https://code.claude.com/docs/en/settings-reference): permission
 // keys, .mcp.json approvals, env, the commands Claude Code runs (hooks,
-// statusLine, apiKeyHelper), two managed-only keys and the auto memory keys. Any other key is
+// statusLine, apiKeyHelper, customHeadersHelper), two managed-only keys and the auto memory keys. Any other key is
 // discarded; keys are matched exactly (jsonkeys.Decode, B5). Command texts are read only to see that a
 // command exists; they are never kept.
 type settingsFile struct {
@@ -89,6 +89,10 @@ type settingsFile struct {
 		Command string `json:"command"`
 	} `json:"statusLine"`
 	APIKeyHelper string `json:"apiKeyHelper"`
+	// CustomHeadersHelper is a command Claude Code runs to get extra HTTP
+	// headers for its requests (Claude Code 2.1.341), the same way it runs
+	// apiKeyHelper; only its presence is kept.
+	CustomHeadersHelper string `json:"customHeadersHelper"`
 
 	AllowManagedPermissionRulesOnly bool   `json:"allowManagedPermissionRulesOnly"`
 	ManagedSourcesBehavior          string `json:"managedSourcesBehavior"`
@@ -383,6 +387,9 @@ func executablePointers(s settingsFile) []string {
 	if strings.TrimSpace(s.APIKeyHelper) != "" {
 		out = append(out, "/apiKeyHelper")
 	}
+	if strings.TrimSpace(s.CustomHeadersHelper) != "" {
+		out = append(out, "/customHeadersHelper")
+	}
 	return out
 }
 
@@ -430,6 +437,9 @@ func resolveHookScripts(s settingsFile, root string) []platform.HookScript {
 	}
 	if strings.TrimSpace(s.APIKeyHelper) != "" {
 		add("/apiKeyHelper", s.APIKeyHelper)
+	}
+	if strings.TrimSpace(s.CustomHeadersHelper) != "" {
+		add("/customHeadersHelper", s.CustomHeadersHelper)
 	}
 	return out
 }
