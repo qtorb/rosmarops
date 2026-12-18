@@ -83,9 +83,9 @@ func present(src platform.ManagedSource) bool {
 //   - within the managed settings files, later files replace single values
 //     of earlier ones, and lists combine;
 //   - under "merge", lists combine, locks take the strictest value,
-//     permissions.defaultMode and apiKeyHelper come from the highest-ranked
-//     source only, and every other key from the highest-ranked source that
-//     sets it.
+//     permissions.defaultMode, apiKeyHelper and customHeadersHelper come
+//     from the highest-ranked source only, and every other key from the
+//     highest-ranked source that sets it.
 func resolveManaged(sources []platform.ManagedSource) managedPolicy {
 	var admin []platform.ManagedSource
 	var hkcu *platform.ManagedSource
@@ -161,6 +161,12 @@ func resolveManaged(sources []platform.ManagedSource) managedPolicy {
 			},
 		},
 		{
+			true, func(f platform.ClaudeSettingsFile) bool { return hasPointer(f.Executables, customHeadersHelperPointer) },
+			func(f *platform.ClaudeSettingsFile) {
+				f.Executables = withoutPointer(f.Executables, customHeadersHelperPointer)
+			},
+		},
+		{
 			false, func(f platform.ClaudeSettingsFile) bool { return hasPointer(f.Executables, statusLinePointer) },
 			func(f *platform.ClaudeSettingsFile) { f.Executables = withoutPointer(f.Executables, statusLinePointer) },
 		},
@@ -219,8 +225,9 @@ func resolveManaged(sources []platform.ManagedSource) managedPolicy {
 }
 
 const (
-	apiKeyHelperPointer = "/apiKeyHelper"
-	statusLinePointer   = "/statusLine/command"
+	apiKeyHelperPointer        = "/apiKeyHelper"
+	customHeadersHelperPointer = "/customHeadersHelper"
+	statusLinePointer          = "/statusLine/command"
 )
 
 func hasPointer(ps []string, p string) bool {
