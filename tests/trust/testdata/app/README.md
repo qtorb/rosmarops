@@ -1,7 +1,7 @@
 # The app's copy of space-view.v1
 
 `space-view.v1.schema.json` is copied byte for byte from qtorb/rosmarops-app at
-commit `c411b3de4b7f6edebd1daa9b0018e47fa0a6f6a4`, file
+commit `0372813c12be09f3207644850f2b719461c38d4f`, file
 `tests/fixtures/space-view.v1.schema.json`. The app's `public/space-view.mjs`
 `SCHEMA` is the same document without its `$schema`.
 
