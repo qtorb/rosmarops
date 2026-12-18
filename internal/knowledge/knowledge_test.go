@@ -287,3 +287,28 @@ func TestReviewedOn(t *testing.T) {
 		}
 	}
 }
+
+// Claude Code's card cites the official note that added customHeadersHelper
+// (changelog 2.1.341), with its source and the day it was read; it is
+// knowledge only and adds no capability entry.
+func TestClaudeCode_CitesCustomHeadersHelper(t *testing.T) {
+	b, err := knowledge.ClaudeCode()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, ok := b.SettingsCommand("customHeadersHelper")
+	if !ok {
+		t.Fatal("customHeadersHelper is not in settings_commands")
+	}
+	if c.SourceURL != "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md" {
+		t.Errorf("source: got %q", c.SourceURL)
+	}
+	for _, want := range []string{"2.1.341", "2026-12-09", "read 2026-12-18"} {
+		if !strings.Contains(c.Verified, want) {
+			t.Errorf("verified does not carry %q: %q", want, c.Verified)
+		}
+	}
+	if _, ok := b.Entry("customHeadersHelper"); ok {
+		t.Error("customHeadersHelper must not be a capability entry")
+	}
+}

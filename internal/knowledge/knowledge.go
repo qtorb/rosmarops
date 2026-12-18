@@ -61,7 +61,7 @@ const (
 // Version is the version of the embedded Claude Code base. It must equal the
 // "version" field of claude-code.json (checked by tests) and is recorded as
 // provenance.knowledge_version in the graph.
-const Version = "2026-12-09"
+const Version = "2026-12-18"
 
 // CursorVersion is the version of the embedded Cursor base (cursor.json).
 const CursorVersion = "2026-11-22"
@@ -206,6 +206,23 @@ type Base struct {
 	// ownsAccountFile used before. Empty for an agent with no on-disk session
 	// file (it keeps its session in the OS credential store, or has none).
 	SessionFiles []string `json:"session_files,omitempty"`
+
+	// SettingsCommands are the documented settings keys whose value is a
+	// command the agent runs on its own (Claude Code's
+	// customHeadersHelper). They are knowledge only: the settings reader
+	// lists those keys as executables of the file, and nothing here becomes
+	// a capability of the graph. Each one cites the vendor's note and the
+	// day it was read.
+	SettingsCommands []SettingsCommand `json:"settings_commands,omitempty"`
+}
+
+// SettingsCommand is one settings key whose value is a command the agent
+// runs.
+type SettingsCommand struct {
+	// Key is the settings key as the file writes it.
+	Key       string `json:"key"`
+	SourceURL string `json:"source_url"`
+	Verified  string `json:"verified"`
 }
 
 // CommandClass is one command of a closed list: its name, lowercase, without
@@ -555,7 +572,34 @@ func decode(raw []byte) (Base, error) {
 			return Base{}, fmt.Errorf("knowledge base %s: %w", b.Product, err)
 		}
 	}
+	if err := checkSettingsCommands(b.SettingsCommands); err != nil {
+		return Base{}, fmt.Errorf("knowledge base %s: %w", b.Product, err)
+	}
 	return b, nil
+}
+
+// SettingsCommand returns the settings command with the given key.
+func (b Base) SettingsCommand(key string) (SettingsCommand, bool) {
+	for _, c := range b.SettingsCommands {
+		if c.Key == key {
+			return c, true
+		}
+	}
+	return SettingsCommand{}, false
+}
+
+func checkSettingsCommands(cs []SettingsCommand) error {
+	seen := map[string]bool{}
+	for i, c := range cs {
+		if c.Key == "" || c.SourceURL == "" || c.Verified == "" || strings.ContainsAny(c.Key, " \t/") {
+			return fmt.Errorf("settings command %d has an empty or invalid field", i)
+		}
+		if seen[c.Key] {
+			return fmt.Errorf("duplicate settings command %q", c.Key)
+		}
+		seen[c.Key] = true
+	}
+	return nil
 }
 
 // Mitigation returns the mitigation with the given id.
