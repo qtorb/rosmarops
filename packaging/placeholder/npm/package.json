@@ -1,0 +1,14 @@
+{
+  "name": "rosmarops",
+  "version": "0.0.0",
+  "description": "Name reservation for RosmarOps. The program is installed from https://rosmarops.com.",
+  "license": "AGPL-3.0-only",
+  "homepage": "https://rosmarops.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qtorb/rosmarops.git"
+  },
+  "files": [
+    "README.md"
+  ]
+}

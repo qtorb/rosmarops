@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rosmarops"
+version = "0.0.0"
+description = "Name reservation for RosmarOps. The program is installed from https://rosmarops.com."
+readme = "README.md"
+license = { text = "AGPL-3.0-only" }
+requires-python = ">=3.8"
+dependencies = []
+
+[project.urls]
+Homepage = "https://rosmarops.com"
+Repository = "https://github.com/qtorb/rosmarops"
+
+# No modules and no packages: the wheel and the source archive hold only
+# the metadata and this README.
+[tool.setuptools]
+packages = []
+py-modules = []
