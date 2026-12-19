@@ -1619,14 +1619,14 @@ function Panel-Finding($fid) {
   if ($done) {
     $u = New-Btn $cfg.undo 'secondary' $false
     $u.Enabled = ($st -eq 'done')
-    Arm-Press $u 'undo' $fid
+    $u.Add_Click({ Send-Fix 'undo' $script:sel.fid })
     $btns += $u
     if ($st -eq 'done') { $script:focusTo = $u }
   } else {
     if ($c.fix) {
       $fx = New-Btn $cfg.fix_button 'primary' $false
       $fx.Enabled = -not ($keepRefusals -contains $st)
-      Arm-Press $fx 'fix' $fid
+      $fx.Add_Click({ Send-Fix 'fix' $script:sel.fid })
       $btns += $fx
       if ($st -eq 'undone' -or $st -eq 'fix.refused.changed' -or $st -eq 'fix.refused.locked') { $script:focusTo = $fx }
     }
@@ -2053,7 +2053,7 @@ if ($shot -and $shotState -eq 'press') {
       [System.Windows.Forms.Application]::DoEvents()
       $did = FirstDotLine
       if ($shotState -eq 'select' -and $did) { Select-Thing @{ type = 'line'; id = $did } }
-      if (($shotState -eq 'done' -or $shotState -eq 'refused') -and $did -and $shotReply) {
+      if (($shotState -eq 'done' -or $shotState -eq 'refused') -and $did) {
         $fid = FirstFixableFinding $did
         Select-Thing @{ type = 'finding'; id = $fid }
         Send-Fix 'fix' $fid
@@ -2164,8 +2164,9 @@ if ($selftest) {
           Out ('UNSEENREFUSED=' + $script:pressRefused)
         }
         16 {
-          # A real double click from outside on the finding's row: its second
-          # click lands where "Fix it" appears an instant later.
+          # A real double click from outside on the finding's row in its
+          # agent's list: its second click lands where "Fix it" appears an
+          # instant later.
           Out ('PHASE=double')
           # Each phase starts with the finding not fixed, whatever the one
           # before did, so that "Fix it" is offered again.
@@ -2175,7 +2176,7 @@ if ($selftest) {
           [System.Windows.Forms.Application]::DoEvents()
           $fx = $null; foreach ($b in @($actions.Controls)) { if ($b.Text -eq [string]$cfg.fix_button) { $fx = $b } }
           $fp = $fx.PointToScreen((New-Object System.Drawing.Point([int]($fx.Width / 2), [int]($fx.Height / 2))))
-          Select-Thing @{ type = 'line'; id = $did }
+          Select-Thing @{ type = 'node'; id = [string]$LineById[$did].from }
           [System.Windows.Forms.Application]::DoEvents()
           $row = $null; foreach ($c in @($pscroll.Controls)) { if ($c -is [System.Windows.Forms.Button] -and $c.Text -eq [string]$cards[$script:pfid].title) { $row = $c } }
           $rp = $row.PointToScreen((New-Object System.Drawing.Point([int]($row.Width / 2), [int]($row.Height / 2))))
