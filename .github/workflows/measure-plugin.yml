@@ -222,3 +222,4 @@ jobs:
             c3.txt
             c4.txt
           if-no-files-found: ignore
+          retention-days: 14

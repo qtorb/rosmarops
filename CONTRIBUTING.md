@@ -59,6 +59,8 @@ CI also runs the full-machine pipeline test on the three systems:
 go test -count=1 -run TestFullMachinePipeline ./tests/integration/
 ```
 
+CI artifacts are kept for 14 days at most (decision of 19-12-2026). MSIX packages are excluded.
+
 ## The rules that are never broken
 
 The invariants are in [CLAUDE.md](CLAUDE.md) and are explained for users in [docs/trust-model.md](docs/trust-model.md). Each decision behind them has an ADR in [docs/decisions/](docs/decisions/README.md). The tests in `tests/trust/` prove them mechanically. Never weaken or skip one. The main groups:
