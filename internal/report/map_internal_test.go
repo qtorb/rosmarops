@@ -2,6 +2,7 @@ package report
 
 import (
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/qtorb/rosmarops/internal/catalog"
@@ -155,5 +156,87 @@ func TestMapNeedsTheGraph(t *testing.T) {
 	c.v.mapNodes = nil
 	if _, ok := c.buildMap(); ok {
 		t.Error("a map without a graph")
+	}
+}
+
+// What a «+N more» stands for is not drawn but stays in the model, named, so
+// the page and the window can name it: a finding of an agent past the bar's
+// six shows its agent, and a «+N more» lists what it hides.
+func TestMapKeepsWhatItFoldsNamed(t *testing.T) {
+	b := newMapBuilder(mapCtx(t, nil))
+	for i := 0; i < 9; i++ {
+		b.agent("a" + strconv.Itoa(i))
+	}
+	for i := 0; i < 13; i++ {
+		b.service("svc"+strconv.Itoa(i), "")
+	}
+	for i := 0; i < 11; i++ {
+		id := "file" + strconv.Itoa(i)
+		b.elems[id] = &mapNode{ID: id, Kind: mapFile, Label: "f" + strconv.Itoa(i)}
+		b.group[id] = "g-0"
+	}
+	b.groups["g-0"] = &mapGroup{ID: "g-0", Label: "~/p0"}
+	m := b.model()
+
+	folded := map[string]mapNode{}
+	for _, n := range m.Folded {
+		folded[n.ID] = n
+	}
+	drawn := map[string]bool{}
+	var mores []mapNode
+	for _, n := range append(append([]mapNode{}, m.Agents...), m.Outside...) {
+		drawn[n.ID] = true
+		if n.Kind == mapMore {
+			mores = append(mores, n)
+		}
+	}
+	for _, g := range m.Groups {
+		for _, n := range g.Items {
+			drawn[n.ID] = true
+			if n.Kind == mapMore {
+				mores = append(mores, n)
+			}
+		}
+	}
+	if len(mores) != 3 {
+		t.Fatalf("«+N more»: %d, want 3 (agents, outside, folder)", len(mores))
+	}
+	want := 0
+	for _, more := range mores {
+		for _, id := range more.Hidden {
+			want++
+			n, ok := folded[id]
+			if !ok {
+				t.Errorf("%s, hidden by %s, is not kept", id, more.ID)
+				continue
+			}
+			if n.Label == "" {
+				t.Errorf("%s is kept without its name", id)
+			}
+			if drawn[id] {
+				t.Errorf("%s is both drawn and folded", id)
+			}
+		}
+	}
+	if len(m.Folded) != want {
+		t.Errorf("folded: %d, want the %d hidden", len(m.Folded), want)
+	}
+	if a, ok := folded["a8"]; !ok || a.Kind != mapAgent || a.Label != "a8" {
+		t.Errorf("a folded agent: %+v", a)
+	}
+
+	// The page's script names folded elements, and a finding or a line with
+	// no name for its agent shows no lone «·».
+	for _, want := range []string{
+		"(M.folded||[]).forEach(function(n){add(n,'folded')});",
+		"var nm=f.from?name(f.from):'',who=nm?'<b>'+esc(nm)+'</b> · ':'';",
+		"(nm?'<b>'+esc(nm)+'</b> · ':'')+esc(l.text)",
+	} {
+		if !strings.Contains(mapJS, want) {
+			t.Errorf("map.js lacks %s", want)
+		}
+	}
+	if strings.Contains(mapJS, "esc(name(f.from)||'')+'</b> · '") || strings.Contains(mapJS, "<span><b>'+esc(name(l.from))+'</b> · '") {
+		t.Error("map.js still writes «·» after an empty name")
 	}
 }

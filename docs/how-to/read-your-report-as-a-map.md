@@ -33,7 +33,7 @@ You can do all of it with the keyboard: Tab goes through the elements and lines,
 
 ## When there is a lot
 
-So the map stays readable, it draws at most 6 agents, 10 services outside, 4 folders and 8 elements in a folder, the worst first. The rest goes into a «+N more» element, coloured by its worst; choosing it lists what it stands for. The list always has everything.
+So the map stays readable, it draws at most 6 agents, 10 services outside, 4 folders and 8 elements in a folder, the worst first. The rest goes into a «+N more» element, coloured by its worst; choosing it lists what it stands for, by name. The list always has everything, and a finding of an agent folded into «+N more» still starts with that agent's name.
 
 ## How it is made
 

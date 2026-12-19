@@ -83,6 +83,10 @@ type mapModel struct {
 	Text     map[string]string     `json:"text"`
 	// Home is the «My home» view, drawn over the same map.
 	Home *mapHomeView `json:"home"`
+	// Folded are the elements a «+N more» stands for, not drawn: kept so
+	// the lists and panels can name them (a finding of an agent past the
+	// bar's six, the elements a «+N more» lists).
+	Folded []mapNode `json:"folded,omitempty"`
 	// Vis is, for every element, the element drawn for it: itself, or the
 	// «+N more» that stands for it.
 	Vis map[string]string `json:"vis"`
@@ -566,12 +570,14 @@ func (b *mapBuilder) model() mapModel {
 	byWorst := func(ns []mapNode) {
 		sort.SliceStable(ns, func(i, j int) bool { return rank[ns[i].Sev] < rank[ns[j].Sev] })
 	}
+	var folded []mapNode
 	fold := func(ns []mapNode, max int, id string) []mapNode {
 		if len(ns) <= max {
 			return ns
 		}
 		more := mapNode{ID: id, Kind: mapMore, Kicker: c.cat.Text("map.kind.more", nil)}
 		for _, n := range ns[max-1:] {
+			folded = append(folded, n)
 			more.Hidden = append(more.Hidden, n.ID)
 			more.Sev = worseSev(more.Sev, n.Sev)
 		}
@@ -632,6 +638,7 @@ func (b *mapBuilder) model() mapModel {
 		groups = append(groups[:mapMaxGroups-1:mapMaxGroups-1], rest)
 	}
 	m.Groups = groups
+	m.Folded = folded
 
 	lines := make([]mapLine, 0, len(b.lines))
 	for _, l := range b.lines {

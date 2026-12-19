@@ -116,3 +116,12 @@ func TestMapForWindow(t *testing.T) {
 		t.Error("mapForWindow changed the map it was given")
 	}
 }
+
+// The window names what a «+N more» stands for: a line from an agent past
+// the bar's six names its agent, and a «+N more» lists what it hides.
+func TestMapWindowNamesFolded(t *testing.T) {
+	const want = "foreach ($n in @($MapData.folded)) { if ($n) { $NodeById[$n.id] = $n } }"
+	if !strings.Contains(mapWindowScript, want) {
+		t.Errorf("the window script does not name folded elements: lacks %s", want)
+	}
+}

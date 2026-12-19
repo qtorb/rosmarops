@@ -110,6 +110,7 @@ type WindowMap struct {
 	Agents   []mapNode                `json:"agents"`
 	Groups   []mapGroup               `json:"groups"`
 	Outside  []mapNode                `json:"outside"`
+	Folded   []mapNode                `json:"folded,omitempty"`
 	Home     *WindowHome              `json:"home,omitempty"`
 	Vis      map[string]string        `json:"vis"`
 	Lines    []WindowLine             `json:"lines"`
@@ -181,7 +182,7 @@ func BuildWindowMap(v V2, cat catalog.Catalog, homeDir string, home *Home, w flo
 	}
 	out := WindowMap{
 		Available: true, Width: w, View: m.View,
-		Agents: m.Agents, Groups: m.Groups, Outside: m.Outside,
+		Agents: m.Agents, Groups: m.Groups, Outside: m.Outside, Folded: m.Folded,
 		Vis: m.Vis, Lit: m.Lit, Text: m.Text,
 		Lines: []WindowLine{}, Findings: map[string]WindowFinding{},
 	}
