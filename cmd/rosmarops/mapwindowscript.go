@@ -2071,7 +2071,29 @@ if ($selftest) {
         10 { Out ('TAB2=' + (ActName)); [void]$canvas.Focus(); Open-Intro 'link' }
         11 { $ir = RectOf $intro; $hr = RectOf $hole; Out ('INTROIN=' + ($hr.Contains($ir)) + ' INTROLINE=' + $script:introLine); Out ('INTRO=' + $intro.Visible + ' INTROFOCUS=' + ($introOk.Focused) + ' CANCEL=' + ($form.CancelButton -eq $null)); [System.Windows.Forms.SendKeys]::SendWait('{TAB}') }
         12 { Out ('INTROTRAP=' + $introOk.Focused); [System.Windows.Forms.SendKeys]::SendWait('{ESC}') }
-        13 { Out ('INTROESC=' + (-not $intro.Visible) + ' OPEN=' + $form.Visible + ' BACK=' + (ActName)); $stt.Stop(); $form.Close() }
+        13 { Out ('INTROESC=' + (-not $intro.Visible) + ' OPEN=' + $form.Visible + ' BACK=' + (ActName)); $form.WindowState = [System.Windows.Forms.FormWindowState]::Maximized }
+        14 {
+          # A finding whose buttons sit in the panel's flow, chosen and then
+          # laid out again, as another choice or a resize does: the row must
+          # still be drawn, with every button on screen.
+          $script:actFid = $null
+          foreach ($c in $cardOrder) { Select-Thing @{ type = 'finding'; id = $c.id }; if ($actions.Parent -eq $pscroll) { $script:actFid = $c.id; break } }
+          if ($script:actFid) { Select-Thing @{ type = 'finding'; id = $script:actFid }; Render-Panel }
+          [System.Windows.Forms.Application]::DoEvents()
+          $bs = @($actions.Controls)
+          $line = 'ACTFLOW=' + ($script:actFid -ne $null) + ' ACTPANEL=' + (-not $actions.IsDisposed -and $actions.Visible -and $actions.IsHandleCreated -and $actions.Parent -eq $pscroll) + ' ACTN=' + $bs.Count
+          $names = @()
+          for ($i = 0; $i -lt $bs.Count; $i++) {
+            $b = $bs[$i]
+            $line += ' ACTBTN' + $i + '=' + (-not $b.IsDisposed -and $b.Visible -and $b.IsHandleCreated -and $b.Width -gt 0 -and $b.Height -gt 0)
+            $names += [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$b.Text))
+          }
+          Out $line
+          Out ('ACTNAMES=' + ($names -join ','))
+          Out ('ACTUIA_READY=' + $form.Handle.ToInt64())
+          $script:waitUntil = [DateTime]::UtcNow.AddSeconds(20)
+        }
+        15 { $stt.Stop(); $form.Close() }
       }
     } catch {
       Out ('SELFTESTERR=' + ($_.Exception.Message -replace '\s+', ' '))
