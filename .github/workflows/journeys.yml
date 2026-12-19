@@ -348,7 +348,7 @@ jobs:
           name: captures-${{ matrix.journey }}-${{ matrix.os }}-${{ matrix.install }}
           path: ${{ env.JOURNEY_CAPTURES }}
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 14
 
   captures:
     # One artifact with every picture and one manifest.json, for the website
@@ -384,4 +384,4 @@ jobs:
           name: journeys-captures
           path: all/
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 14
