@@ -1247,13 +1247,17 @@ $script:py = 0
 $script:tabi = 0
 $script:focusTo = $null
 function Clear-Panel {
-  $old = @($pscroll.Controls)
-  $pscroll.Controls.Clear()
-  foreach ($c in $old) { $c.Dispose() }
+  # The buttons' row is one panel kept for the window's life: it is taken
+  # off its parent first, or, when it sat in the panel's flow, disposing the
+  # panel's blocks would dispose it too, and every later row would keep its
+  # room but never be drawn.
+  if ($actions.Parent -ne $null) { $actions.Parent.Controls.Remove($actions) }
   $oldA = @($actions.Controls)
   $actions.Controls.Clear()
   foreach ($c in $oldA) { $c.Dispose() }
-  if ($actions.Parent -ne $null) { $actions.Parent.Controls.Remove($actions) }
+  $old = @($pscroll.Controls)
+  $pscroll.Controls.Clear()
+  foreach ($c in $old) { $c.Dispose() }
   $pscroll.AutoScrollPosition = New-Object System.Drawing.Point(0, 0)
   $pscroll.Height = $cardPanel.Height - (Px 40)
   $pscroll.AutoScrollMinSize = New-Object System.Drawing.Size(0, 0)
