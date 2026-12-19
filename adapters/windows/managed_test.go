@@ -193,6 +193,7 @@ func TestListClaudeSettings_HooksEnvAndApprovalsParsed(t *testing.T) {
 		},
 		"statusLine": {"type": "command", "command": "echo STATUS-MARKER"},
 		"apiKeyHelper": "echo HELPER-MARKER",
+		"customHeadersHelper": "echo HEADERS-MARKER",
 		"enabledMcpjsonServers": ["db"],
 		"disabledMcpjsonServers": ["evil"],
 		"enableAllProjectMcpServers": false
@@ -202,7 +203,7 @@ func TestListClaudeSettings_HooksEnvAndApprovalsParsed(t *testing.T) {
 		t.Fatal(err)
 	}
 	user := scan.Files[0]
-	wantExec := []string{"/hooks/PreToolUse/0/hooks/0/command", "/hooks/Stop/0/hooks/0/command", "/statusLine/command", "/apiKeyHelper"}
+	wantExec := []string{"/hooks/PreToolUse/0/hooks/0/command", "/hooks/Stop/0/hooks/0/command", "/statusLine/command", "/apiKeyHelper", "/customHeadersHelper"}
 	if !reflect.DeepEqual(user.Executables, wantExec) {
 		t.Errorf("executables: got %v, want %v", user.Executables, wantExec)
 	}
@@ -222,7 +223,7 @@ func TestListClaudeSettings_HooksEnvAndApprovalsParsed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, marker := range []string{"HOOK-MARKER", "STATUS-MARKER", "HELPER-MARKER", "echo ", "ENVENVENV"} {
+	for _, marker := range []string{"HOOK-MARKER", "STATUS-MARKER", "HELPER-MARKER", "HEADERS-MARKER", "echo ", "ENVENVENV"} {
 		if strings.Contains(string(out), marker) {
 			t.Errorf("graph contains %q", marker)
 		}
@@ -233,8 +234,8 @@ func TestListClaudeSettings_HooksEnvAndApprovalsParsed(t *testing.T) {
 			execs++
 		}
 	}
-	if execs != 4 {
-		t.Errorf("agent_executable: got %d, want 4", execs)
+	if execs != 5 {
+		t.Errorf("agent_executable: got %d, want 5", execs)
 	}
 }
 

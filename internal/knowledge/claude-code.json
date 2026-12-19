@@ -1,7 +1,14 @@
 {
   "product": "claude-code",
-  "version": "2026-12-09",
+  "version": "2026-12-18",
   "session_files": [".credentials.json"],
+  "settings_commands": [
+    {
+      "key": "customHeadersHelper",
+      "source_url": "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md",
+      "verified": "changelog 2.1.341 (published to npm 2026-12-09, read 2026-12-18): \"Added `customHeadersHelper`, a setting for a command that adds HTTP headers to model requests, for gateways that need a short-lived token\"; Claude Code runs it as it runs apiKeyHelper. The settings pages did not mention it yet on 2026-12-18"
+    }
+  ],
   "entries": [
     {
       "id": "read_in_working_dirs",

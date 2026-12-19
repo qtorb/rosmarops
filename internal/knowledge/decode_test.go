@@ -50,3 +50,25 @@ func TestDecode_RejectsBadMitigation(t *testing.T) {
 		}
 	}
 }
+
+// A settings command needs its key, source and reading day; a key with a
+// space or a slash, a duplicate key or an unknown field is rejected.
+func TestDecode_SettingsCommandsValidatedStrictly(t *testing.T) {
+	const head = `{"product":"p","version":"v","entries":[],"settings_commands":[`
+	for name, tail := range map[string]string{
+		"empty key":     `{"key":"","source_url":"u","verified":"d"}]}`,
+		"no source":     `{"key":"k","verified":"d"}]}`,
+		"no verified":   `{"key":"k","source_url":"u"}]}`,
+		"key with path": `{"key":"/k","source_url":"u","verified":"d"}]}`,
+		"key with gap":  `{"key":"a b","source_url":"u","verified":"d"}]}`,
+		"duplicate key": `{"key":"k","source_url":"u","verified":"d"},{"key":"k","source_url":"u","verified":"d"}]}`,
+		"unknown field": `{"key":"k","source_url":"u","verified":"d","note":"x"}]}`,
+	} {
+		if _, err := decode([]byte(head + tail)); err == nil {
+			t.Errorf("%s: decoded without error", name)
+		}
+	}
+	if _, err := decode([]byte(head + `{"key":"k","source_url":"u","verified":"d"}]}`)); err != nil {
+		t.Errorf("valid settings command: %v", err)
+	}
+}
