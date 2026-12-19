@@ -1619,14 +1619,14 @@ function Panel-Finding($fid) {
   if ($done) {
     $u = New-Btn $cfg.undo 'secondary' $false
     $u.Enabled = ($st -eq 'done')
-    $u.Add_Click({ Send-Fix 'undo' $script:sel.fid })
+    Arm-Press $u 'undo' $fid
     $btns += $u
     if ($st -eq 'done') { $script:focusTo = $u }
   } else {
     if ($c.fix) {
       $fx = New-Btn $cfg.fix_button 'primary' $false
       $fx.Enabled = -not ($keepRefusals -contains $st)
-      $fx.Add_Click({ Send-Fix 'fix' $script:sel.fid })
+      Arm-Press $fx 'fix' $fid
       $btns += $fx
       if ($st -eq 'undone' -or $st -eq 'fix.refused.changed' -or $st -eq 'fix.refused.locked') { $script:focusTo = $fx }
     }
