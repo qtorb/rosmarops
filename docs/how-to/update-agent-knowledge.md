@@ -51,6 +51,7 @@ Top level (`Base`):
 | `code_launchers` | | Command forms that run code given in their arguments. Only Claude Code's table is used: every other loader replaces its own list with Claude Code's, so a list in another file has no effect. |
 | `read_commands`, `network_commands` | | Closed lists of commands that read files or send to the network (used for Cursor). Each: `program` (lowercase, no `.exe`, no spaces), `source_url`, `verified`. |
 | `session_files` | | Base names of the agent's own session or account files in its configuration folder (Cline: `secrets.json`). Reading one is not a finding against its own agent, but is against any other agent that reaches it. |
+| `settings_commands` | | Settings keys whose value is a command the agent runs on its own (Claude Code: `customHeadersHelper`), each with `key`, `source_url` and `verified`. Knowledge only: the settings reader lists these keys as executables of the file, and the list adds no capability to the graph. |
 
 An entry (`Entry`):
 

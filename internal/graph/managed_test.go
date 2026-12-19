@@ -364,7 +364,7 @@ func TestFromScan_SettingsEnvBecomesCredential(t *testing.T) {
 
 func TestFromClaudeSettings_ExecutablesAreResources(t *testing.T) {
 	user := userFile(platform.ClaudePermissions{})
-	user.Executables = []string{"/hooks/PreToolUse/0/hooks/0/command", "/hooks/Stop/0/hooks/1/command", "/apiKeyHelper"}
+	user.Executables = []string{"/hooks/PreToolUse/0/hooks/0/command", "/hooks/Stop/0/hooks/1/command", "/apiKeyHelper", "/customHeadersHelper"}
 	f, _ := fromSettings(user)
 	var got []string
 	for _, n := range f.Nodes {
@@ -376,7 +376,7 @@ func TestFromClaudeSettings_ExecutablesAreResources(t *testing.T) {
 		}
 	}
 	sort.Strings(got)
-	want := []string{userSettings + "#/apiKeyHelper", userSettings + "#/hooks/PreToolUse/0/hooks/0/command", userSettings + "#/hooks/Stop/0/hooks/1/command"}
+	want := []string{userSettings + "#/apiKeyHelper", userSettings + "#/customHeadersHelper", userSettings + "#/hooks/PreToolUse/0/hooks/0/command", userSettings + "#/hooks/Stop/0/hooks/1/command"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("agent_executable: got %v, want %v", got, want)
 	}
@@ -387,9 +387,9 @@ func TestFromClaudeSettings_ExecutablesAreResources(t *testing.T) {
 
 func TestFromClaudeSettings_ManagedSingleExecutableFromWinnerOnly(t *testing.T) {
 	main := managedDoc(filesMain, true)
-	main.Executables = []string{"/apiKeyHelper", "/hooks/Stop/0/hooks/0/command"}
+	main.Executables = []string{"/apiKeyHelper", "/customHeadersHelper", "/hooks/Stop/0/hooks/0/command"}
 	d10 := managedDoc(filesD10, true)
-	d10.Executables = []string{"/apiKeyHelper"}
+	d10.Executables = []string{"/apiKeyHelper", "/customHeadersHelper"}
 	f, _ := graph.FromClaudeSettings(managedScan(source(platform.ManagedFiles, main, d10)), scanTime)
 	var got []string
 	for _, n := range f.Nodes {
@@ -398,10 +398,40 @@ func TestFromClaudeSettings_ManagedSingleExecutableFromWinnerOnly(t *testing.T) 
 		}
 	}
 	sort.Strings(got)
-	want := []string{filesMain + "#/hooks/Stop/0/hooks/0/command", filesD10 + "#/apiKeyHelper"}
+	want := []string{filesMain + "#/hooks/Stop/0/hooks/0/command", filesD10 + "#/apiKeyHelper", filesD10 + "#/customHeadersHelper"}
 	sort.Strings(want)
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("got %v, want hooks combined and apiKeyHelper from the later file: %v", got, want)
+		t.Errorf("got %v, want hooks combined and apiKeyHelper and customHeadersHelper from the later file: %v", got, want)
+	}
+}
+
+// Under "merge", apiKeyHelper and customHeadersHelper come from the
+// highest-ranked source only: set lower down, they do not apply; set in the
+// highest, only that one does.
+func TestFromClaudeSettings_ManagedMergeHelpersFromHighestOnly(t *testing.T) {
+	execs := func(f graph.Fragment) []string {
+		var got []string
+		for _, n := range f.Nodes {
+			if n.Type == graph.ResourceAgentExecutable {
+				got = append(got, n.Path)
+			}
+		}
+		sort.Strings(got)
+		return got
+	}
+	hklm := managedDoc(hklmPath, true, "Bash(hklm)")
+	hklm.ManagedSourcesBehavior = "merge"
+	files := managedDoc(filesMain, true, "Bash(files)")
+	files.Executables = []string{"/apiKeyHelper", "/customHeadersHelper", "/hooks/Stop/0/hooks/0/command"}
+	f, _ := graph.FromClaudeSettings(managedScan(source(platform.ManagedHKLM, hklm), source(platform.ManagedFiles, files)), scanTime)
+	if got, want := execs(f), []string{filesMain + "#/hooks/Stop/0/hooks/0/command"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("helpers only lower down: got %v, want %v", got, want)
+	}
+
+	hklm.Executables = []string{"/customHeadersHelper"}
+	f, _ = graph.FromClaudeSettings(managedScan(source(platform.ManagedHKLM, hklm), source(platform.ManagedFiles, files)), scanTime)
+	if got, want := execs(f), []string{filesMain + "#/hooks/Stop/0/hooks/0/command", hklmPath + "#/customHeadersHelper"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("customHeadersHelper in the highest: got %v, want %v", got, want)
 	}
 }
 

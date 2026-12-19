@@ -1018,13 +1018,13 @@ func maliciousPackageFinding(in Input, n graph.Node) Finding {
 const maxReviewableScript = 1 << 20 // 1 048 576 bytes
 
 // projectHookFinding is the finding for a project configuration whose hook,
-// statusLine or apiKeyHelper runs a script inside the project (BV-107). It is
-// a finding of the project, not of the agent: its first evidence node is the
-// resource, never an agent, so it weighs 0 in every agent's score (like
-// package_known_malicious); it still raises the report's overall status. The
-// script's project-relative path and size ride on the node in memory; nothing
-// is read here that the adapter did not already resolve without opening the
-// file.
+// statusLine, apiKeyHelper or customHeadersHelper runs a script inside the
+// project (BV-107). It is a finding of the project, not of the agent: its
+// first evidence node is the resource, never an agent, so it weighs 0 in
+// every agent's score (like package_known_malicious); it still raises the
+// report's overall status. The script's project-relative path and size ride
+// on the node in memory; nothing is read here that the adapter did not
+// already resolve without opening the file.
 func projectHookFinding(in Input, n graph.Node, nodes map[string]graph.Node) Finding {
 	configPath, _, _ := strings.Cut(n.Path, "#") // "<config>#<pointer>"
 	severity := SeverityYellow
