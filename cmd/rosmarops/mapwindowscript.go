@@ -2053,7 +2053,7 @@ if ($shot -and $shotState -eq 'press') {
       [System.Windows.Forms.Application]::DoEvents()
       $did = FirstDotLine
       if ($shotState -eq 'select' -and $did) { Select-Thing @{ type = 'line'; id = $did } }
-      if (($shotState -eq 'done' -or $shotState -eq 'refused') -and $did) {
+      if (($shotState -eq 'done' -or $shotState -eq 'refused') -and $did -and $shotReply) {
         $fid = FirstFixableFinding $did
         Select-Thing @{ type = 'finding'; id = $fid }
         Send-Fix 'fix' $fid
