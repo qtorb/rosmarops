@@ -6,9 +6,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"sort"
 	"strings"
 	"testing"
+
+	"github.com/qtorb/rosmarops/internal/scan/secrets"
 )
 
 // BV-93, B1. These tests prove the hardening invariant: a scan reads a
@@ -16,12 +17,13 @@ import (
 // the repository's real hooks directory even while every other git call is
 // forbidden from executing hooks.
 
-// TestGitLsFilesModified_NoCleanFilterRuns: computing the modified set must not
-// run `git ls-files -m`, because that command applies the repository's clean
-// filter — a program the repository chose. A clean filter that drops a witness
-// file proves the point: after gitLsFilesModified, the witness is absent, and
-// the modified file is still detected.
-func TestGitLsFilesModified_NoCleanFilterRuns(t *testing.T) {
+// TestTrackedSecrets_NoCleanFilterRuns: the tracked-files check reads the
+// working tree itself and never asks git whether a file differs from the
+// index, because `git ls-files -m` applies the repository's clean filter — a
+// program the repository chose. A clean filter that drops a witness file
+// proves the point: after the check, the witness is absent, and the secret in
+// the modified file is still found.
+func TestTrackedSecrets_NoCleanFilterRuns(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the clean filter is a POSIX shell script")
 	}
@@ -45,70 +47,46 @@ func TestGitLsFilesModified_NoCleanFilterRuns(t *testing.T) {
 	writeT(t, filepath.Join(r, ".gitattributes"), "data.txt filter=witness\n")
 
 	// Modify the tracked file so it differs from the index.
-	writeT(t, filepath.Join(r, "data.txt"), "one\ntwo\n")
+	writeT(t, filepath.Join(r, "data.txt"), "one\nTOKEN="+token(1)+"\n")
 
-	mod, err := gitLsFilesModified(context.Background(), r)
-	if err != nil {
-		t.Fatalf("gitLsFilesModified: %v", err)
-	}
-	if !mod["data.txt"] {
-		t.Errorf("modified file not detected: %v", mod)
+	ctx := withCache(context.Background(), newContentCache())
+	got := checkTrackedSecrets(ctx, r, secrets.BuiltinPatterns())
+	if len(got) == 0 {
+		t.Error("the secret in the modified file was not found")
 	}
 	if _, err := os.Stat(witness); err == nil {
-		t.Fatal("the repository's clean filter ran during the modified-file scan")
+		t.Fatal("the repository's clean filter ran during the tracked-files check")
 	}
 }
 
-// TestGitLsFilesModified_MatchesGitLsFilesM: in a repository with no clean/eol
-// filters, the Go computation agrees with `git ls-files -m` exactly, over a mix
-// of unchanged, content-changed, deleted and symlinked tracked files.
-func TestGitLsFilesModified_MatchesGitLsFilesM(t *testing.T) {
+// TestTrackedSecrets_ChangedFileIsScannedAgain: the cache key is the content
+// read, so a tracked file changed on disk after another checkout scanned the
+// committed content is matched on its new bytes, never served the committed
+// content's matches.
+func TestTrackedSecrets_ChangedFileIsScannedAgain(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not available")
 	}
 	r := t.TempDir()
 	gitT(t, r, "init", "-q")
-	writeT(t, filepath.Join(r, "unchanged.txt"), "stays\n")
-	writeT(t, filepath.Join(r, "changed.txt"), "before\n")
-	writeT(t, filepath.Join(r, "deleted.txt"), "gone\n")
-	writeT(t, filepath.Join(r, "sub", "nested.txt"), "deep\n")
-	if runtime.GOOS != "windows" {
-		if err := os.Symlink("unchanged.txt", filepath.Join(r, "link")); err != nil {
-			t.Fatal(err)
-		}
-	}
-	gitT(t, r, "add", "-A")
+	writeT(t, filepath.Join(r, "a.env"), "TOKEN="+token(1)+"\n")
+	gitT(t, r, "add", "a.env")
 	gitT(t, r, "commit", "-qm", "init")
+	clone := filepath.Join(t.TempDir(), "clone")
+	gitT(t, filepath.Dir(clone), "clone", "-q", r, clone)
+	// The clone's file now has no secret; the index still names the old blob.
+	writeT(t, filepath.Join(clone, "a.env"), "TOKEN=none\n")
 
-	// Make changes of each kind.
-	writeT(t, filepath.Join(r, "changed.txt"), "after\n")
-	if err := os.Remove(filepath.Join(r, "deleted.txt")); err != nil {
-		t.Fatal(err)
+	ctx := withCache(context.Background(), newContentCache())
+	if got := checkTrackedSecrets(ctx, r, secrets.BuiltinPatterns()); len(got) != 1 {
+		t.Fatalf("original: %d findings, want 1", len(got))
 	}
-	if runtime.GOOS != "windows" {
-		if err := os.Remove(filepath.Join(r, "link")); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Symlink("changed.txt", filepath.Join(r, "link")); err != nil {
-			t.Fatal(err)
-		}
+	trace := &repoTrace{}
+	if got := checkTrackedSecrets(withTrace(ctx, trace), clone, secrets.BuiltinPatterns()); len(got) != 0 {
+		t.Errorf("changed clone: %d findings from the cache, want 0", len(got))
 	}
-
-	got, err := gitLsFilesModified(context.Background(), r)
-	if err != nil {
-		t.Fatalf("gitLsFilesModified: %v", err)
-	}
-	var gotPaths []string
-	for p := range got {
-		gotPaths = append(gotPaths, p)
-	}
-	sort.Strings(gotPaths)
-
-	wantPaths := splitLines(gitT(t, r, "ls-files", "-m", "--full-name"))
-	sort.Strings(wantPaths)
-
-	if strings.Join(gotPaths, ",") != strings.Join(wantPaths, ",") {
-		t.Errorf("modified set mismatch:\n go: %v\n git: %v", gotPaths, wantPaths)
+	if trace.blobHits != 0 {
+		t.Errorf("changed content served from the cache: %d hits", trace.blobHits)
 	}
 }
 
