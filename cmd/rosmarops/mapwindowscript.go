@@ -1248,13 +1248,17 @@ $script:py = 0
 $script:tabi = 0
 $script:focusTo = $null
 function Clear-Panel {
-  $old = @($pscroll.Controls)
-  $pscroll.Controls.Clear()
-  foreach ($c in $old) { $c.Dispose() }
+  # The buttons' row is one panel kept for the window's life: it is taken
+  # off its parent first, or, when it sat in the panel's flow, disposing the
+  # panel's blocks would dispose it too, and every later row would keep its
+  # room but never be drawn.
+  if ($actions.Parent -ne $null) { $actions.Parent.Controls.Remove($actions) }
   $oldA = @($actions.Controls)
   $actions.Controls.Clear()
   foreach ($c in $oldA) { $c.Dispose() }
-  if ($actions.Parent -ne $null) { $actions.Parent.Controls.Remove($actions) }
+  $old = @($pscroll.Controls)
+  $pscroll.Controls.Clear()
+  foreach ($c in $old) { $c.Dispose() }
   $pscroll.AutoScrollPosition = New-Object System.Drawing.Point(0, 0)
   $pscroll.Height = $cardPanel.Height - (Px 40)
   $pscroll.AutoScrollMinSize = New-Object System.Drawing.Size(0, 0)
@@ -2072,7 +2076,29 @@ if ($selftest) {
         10 { Out ('TAB2=' + (ActName)); [void]$canvas.Focus(); Open-Intro 'link' }
         11 { $ir = RectOf $intro; $hr = RectOf $hole; Out ('INTROIN=' + ($hr.Contains($ir)) + ' INTROLINE=' + $script:introLine); Out ('INTRO=' + $intro.Visible + ' INTROFOCUS=' + ($introOk.Focused) + ' CANCEL=' + ($form.CancelButton -eq $null)); [System.Windows.Forms.SendKeys]::SendWait('{TAB}') }
         12 { Out ('INTROTRAP=' + $introOk.Focused); [System.Windows.Forms.SendKeys]::SendWait('{ESC}') }
-        13 { Out ('INTROESC=' + (-not $intro.Visible) + ' OPEN=' + $form.Visible + ' BACK=' + (ActName)); $stt.Stop(); $form.Close() }
+        13 { Out ('INTROESC=' + (-not $intro.Visible) + ' OPEN=' + $form.Visible + ' BACK=' + (ActName)); $form.WindowState = [System.Windows.Forms.FormWindowState]::Maximized }
+        14 {
+          # A finding whose buttons sit in the panel's flow, chosen and then
+          # laid out again, as another choice or a resize does: the row must
+          # still be drawn, with every button on screen.
+          $script:actFid = $null
+          foreach ($c in $cardOrder) { Select-Thing @{ type = 'finding'; id = $c.id }; if ($actions.Parent -eq $pscroll) { $script:actFid = $c.id; break } }
+          if ($script:actFid) { Select-Thing @{ type = 'finding'; id = $script:actFid }; Render-Panel }
+          [System.Windows.Forms.Application]::DoEvents()
+          $bs = @($actions.Controls)
+          $line = 'ACTFLOW=' + ($script:actFid -ne $null) + ' ACTPANEL=' + (-not $actions.IsDisposed -and $actions.Visible -and $actions.IsHandleCreated -and $actions.Parent -eq $pscroll) + ' ACTN=' + $bs.Count
+          $names = @()
+          for ($i = 0; $i -lt $bs.Count; $i++) {
+            $b = $bs[$i]
+            $line += ' ACTBTN' + $i + '=' + (-not $b.IsDisposed -and $b.Visible -and $b.IsHandleCreated -and $b.Width -gt 0 -and $b.Height -gt 0)
+            $names += [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$b.Text))
+          }
+          Out $line
+          Out ('ACTNAMES=' + ($names -join ','))
+          Out ('ACTUIA_READY=' + $form.Handle.ToInt64())
+          $script:waitUntil = [DateTime]::UtcNow.AddSeconds(20)
+        }
+        15 { $stt.Stop(); $form.Close() }
       }
     } catch {
       Out ('SELFTESTERR=' + ($_.Exception.Message -replace '\s+', ' '))

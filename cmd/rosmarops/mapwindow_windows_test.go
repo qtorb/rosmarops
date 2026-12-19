@@ -246,6 +246,49 @@ func readUIA(t *testing.T, hwnd string, child int) map[string]string {
 	return kv
 }
 
+// uiaButtonsScript finds, from another process through UI Automation, every
+// element of the window in ROSMAROPS_MSAA_HWND named as one of the
+// base64 names in ROSMAROPS_UIA_NAMES, and prints for each name how many it
+// found and the first one's size and whether it is off screen: a button that
+// is not drawn has no window and is not in the tree.
+const uiaButtonsScript = `$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$root = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr][long]$env:ROSMAROPS_MSAA_HWND)
+$i = 0
+foreach ($n64 in ($env:ROSMAROPS_UIA_NAMES -split ',')) {
+  $name = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($n64))
+  $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
+  $found = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
+  $w = 0; $h = 0; $off = 'none'
+  if ($found.Count -gt 0) { $r = $found[0].Current.BoundingRectangle; $w = [int]$r.Width; $h = [int]$r.Height; $off = $found[0].Current.IsOffscreen }
+  'UIABTN' + $i + '=' + $found.Count + ',' + $w + ',' + $h + ',' + $off
+  $i++
+}
+`
+
+// readUIAButtons runs uiaButtonsScript on hwnd for the base64 names.
+func readUIAButtons(t *testing.T, hwnd, names string) map[string]string {
+	t.Helper()
+	ps1 := filepath.Join(t.TempDir(), "uiabtn.ps1")
+	if err := os.WriteFile(ps1, []byte(uiaButtonsScript), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-File", ps1)
+	cmd.Env = append(os.Environ(), "ROSMAROPS_MSAA_HWND="+hwnd, "ROSMAROPS_UIA_NAMES="+names)
+	out, err := cmd.CombinedOutput()
+	t.Logf("UIA buttons reader:\n%s", out)
+	if err != nil {
+		t.Errorf("UIA buttons reader: %v", err)
+	}
+	kv := map[string]string{}
+	for _, l := range strings.Split(string(out), "\n") {
+		if k, v, ok := strings.Cut(strings.TrimSpace(l), "="); ok {
+			kv[k] = v
+		}
+	}
+	return kv
+}
+
 // TestMapWindowSelfTest opens the map window on a Windows desktop and checks
 // its size and chrome (section 1.1 of the window's specification), that the
 // map fits its hole without a horizontal scroll bar, the keyboard inside the
@@ -277,6 +320,11 @@ func TestMapWindowSelfTest(t *testing.T) {
 					kv[mk] = mv
 				}
 				for mk, mv := range readUIA(t, v, child+1) {
+					kv[mk] = mv
+				}
+			}
+			if k == "ACTUIA_READY" {
+				for mk, mv := range readUIAButtons(t, v, kv["ACTNAMES"]) {
 					kv[mk] = mv
 				}
 			}
@@ -406,6 +454,41 @@ func TestMapWindowSelfTest(t *testing.T) {
 	}
 	if kv["INTROIN"] != "True" {
 		t.Error("«How to read the map» does not lie inside the map's hole")
+	}
+	checkActionRowDrawn(t, kv)
+}
+
+// checkActionRowDrawn checks the row of action buttons of a finding whose
+// row sits in the panel's flow, after the panel was laid out again: the row
+// and each of its buttons alive, shown and with a size, and each button in
+// the accessibility tree, with a size, on screen.
+func checkActionRowDrawn(t *testing.T, kv map[string]string) {
+	t.Helper()
+	if kv["ACTFLOW"] != "True" {
+		t.Fatalf("no finding of the sample has its buttons in the panel's flow in a maximized window: the check proves nothing")
+	}
+	if kv["ACTPANEL"] != "True" {
+		t.Errorf("the row of buttons is not drawn after the panel is laid out again (disposed, hidden or without a window)")
+	}
+	n, _ := strconv.Atoi(kv["ACTN"])
+	if n == 0 {
+		t.Fatalf("the row has no buttons")
+	}
+	for i := 0; i < n; i++ {
+		if kv["ACTBTN"+strconv.Itoa(i)] != "True" {
+			t.Errorf("button %d of the row is not drawn (disposed, hidden, without a window or without a size)", i)
+		}
+		u := strings.Split(kv["UIABTN"+strconv.Itoa(i)], ",")
+		if len(u) != 4 {
+			t.Errorf("button %d: no UI Automation answer (%q)", i, kv["UIABTN"+strconv.Itoa(i)])
+			continue
+		}
+		cnt, _ := strconv.Atoi(u[0])
+		w, _ := strconv.Atoi(u[1])
+		h, _ := strconv.Atoi(u[2])
+		if cnt == 0 || w <= 0 || h <= 0 || u[3] != "False" {
+			t.Errorf("button %d in the accessibility tree: %d found, %dx%d, off screen %s; want one on screen with a size", i, cnt, w, h, u[3])
+		}
 	}
 }
 
