@@ -2199,7 +2199,7 @@ if ($selftest) {
         18 { Out ('PHASE=end'); $stt.Stop(); $form.Close() }
       }
     } catch {
-      Out ('SELFTESTERR=' + ($_.Exception.Message -replace '\s+', ' '))
+      Out ('SELFTESTERR=' + ($_.Exception.Message -replace '\s+', ' ') + ' AT=' + $_.InvocationInfo.ScriptLineNumber + ':' + ($_.InvocationInfo.Line.Trim() -replace '\s+', ' '))
       $stt.Stop(); $form.Close()
     } finally {
       $script:inStep = $false
