@@ -2,6 +2,7 @@ package repos
 
 import (
 	"context"
+	"crypto/sha256"
 	"sync"
 
 	"github.com/qtorb/rosmarops/internal/scan/secrets"
@@ -16,23 +17,22 @@ import (
 // stored wins.
 type contentCache struct {
 	mu      sync.Mutex
-	blobs   map[blobKey][]secrets.SecretMatch
+	blobs   map[contentKey][]secrets.SecretMatch
 	commits map[string][]secrets.SecretMatch
 }
 
-// blobKey identifies a tracked file's content: its blob id in the index and
-// the size of the file on disk (a different size, e.g. from line-ending
-// conversion, is scanned again).
-type blobKey struct {
-	blob string
-	size int64
-}
+// contentKey identifies a tracked file's content by the SHA-256 of the bytes
+// read from disk, not by the blob id in the index: the key is computed from
+// the one read the scan already makes, so the file is never opened a second
+// time to decide whether the index still describes it, and two checkouts
+// whose bytes are the same (line-ending conversion included) share it.
+type contentKey [sha256.Size]byte
 
 func newContentCache() *contentCache {
-	return &contentCache{blobs: map[blobKey][]secrets.SecretMatch{}, commits: map[string][]secrets.SecretMatch{}}
+	return &contentCache{blobs: map[contentKey][]secrets.SecretMatch{}, commits: map[string][]secrets.SecretMatch{}}
 }
 
-func (c *contentCache) blob(k blobKey) ([]secrets.SecretMatch, bool) {
+func (c *contentCache) blob(k contentKey) ([]secrets.SecretMatch, bool) {
 	if c == nil {
 		return nil, false
 	}
@@ -42,7 +42,7 @@ func (c *contentCache) blob(k blobKey) ([]secrets.SecretMatch, bool) {
 	return m, ok
 }
 
-func (c *contentCache) putBlob(k blobKey, m []secrets.SecretMatch) {
+func (c *contentCache) putBlob(k contentKey, m []secrets.SecretMatch) {
 	if c == nil {
 		return
 	}

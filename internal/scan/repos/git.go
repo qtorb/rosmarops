@@ -3,9 +3,6 @@ package repos
 import (
 	"bytes"
 	"context"
-	"crypto/sha1"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -312,95 +309,6 @@ func gitLsFilesStaged(ctx context.Context, repoRoot string) ([]indexEntry, error
 		entries = append(entries, indexEntry{tag: f[0], mode: f[1], blob: f[2], stage: f[3], path: strings.TrimSpace(path)})
 	}
 	return entries, nil
-}
-
-// gitLsFilesModified returns the tracked paths, spelled as gitLsFiles spells
-// them, whose working-tree file differs from the index. It is computed in Go,
-// never with `git ls-files -m`, because that command applies the repository's
-// clean filters, which run a program the repository names — code chosen by a
-// repository RosmarOps only reads (BV-93, B1/P1). Instead, for each index
-// entry the working-tree file's git blob id is computed from its raw bytes and
-// compared with the index blob id; no filter, no eol conversion, no git
-// subprocess touches the working tree.
-//
-// This matches `git ls-files -m` on a repository with no clean/eol filters:
-// a file is modified when its content differs, and a deleted file is modified.
-// A repository that does declare a filter may show more files as modified than
-// `git ls-files -m` would (the unfiltered bytes differ from the filtered
-// blob); that only makes the content cache skip those files, never unsafe.
-// assume-unchanged and skip-worktree entries (tag not "H") are excluded, as
-// `git ls-files -m` excludes them. Files over the content-scan limit are
-// reported modified without hashing: they are skipped for secrets anyway, so
-// only the cache gate matters, and reading a huge file just to hash it is not
-// worth it.
-func gitLsFilesModified(ctx context.Context, repoRoot string) (map[string]bool, error) {
-	entries, err := gitLsFilesStaged(ctx, repoRoot)
-	if err != nil {
-		return nil, err
-	}
-	set := map[string]bool{}
-	for _, e := range entries {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		if e.tag != "H" || e.stage != "0" {
-			continue // assume-unchanged, skip-worktree or unmerged: as ls-files -m
-		}
-		if modified := worktreeDiffersFromIndex(repoRelPath(repoRoot, e.path), e); modified {
-			set[e.path] = true
-		}
-	}
-	return set, nil
-}
-
-// worktreeDiffersFromIndex reports whether the working-tree file at absPath
-// differs from its index entry e, by comparing git blob ids computed from the
-// raw bytes (no filter). A missing file or a type that cannot be hashed
-// (a directory where a file is expected) counts as modified, as does an
-// unreadable or oversized file (conservatively: the cache is then not used).
-func worktreeDiffersFromIndex(absPath string, e indexEntry) bool {
-	info, err := os.Lstat(absPath)
-	if err != nil {
-		return true // deleted or unreadable
-	}
-	var content []byte
-	switch {
-	case info.Mode()&os.ModeSymlink != 0:
-		// git stores a symlink as a blob of its target path (mode 120000).
-		target, err := os.Readlink(absPath)
-		if err != nil {
-			return true
-		}
-		content = []byte(filepath.ToSlash(target))
-	case info.Mode().IsRegular():
-		if info.Size() > MaxFileBytes {
-			return true // not hashed; skipped for secrets anyway
-		}
-		content, err = os.ReadFile(absPath)
-		if err != nil {
-			return true
-		}
-	default:
-		return true // not a regular file where the index has one
-	}
-	return gitBlobHash(len(e.blob), content) != e.blob
-}
-
-// gitBlobHash is git's object id of a blob with the given content: the hash of
-// "blob <len>\x00" followed by the content. The object format follows the
-// index blob id's length: 64 hex is SHA-256, otherwise SHA-1 (git's default).
-func gitBlobHash(blobHexLen int, content []byte) string {
-	header := fmt.Sprintf("blob %d\x00", len(content))
-	if blobHexLen == 64 {
-		h := sha256.New()
-		h.Write([]byte(header))
-		h.Write(content)
-		return hex.EncodeToString(h.Sum(nil))
-	}
-	h := sha1.New()
-	h.Write([]byte(header))
-	h.Write(content)
-	return hex.EncodeToString(h.Sum(nil))
 }
 
 // gitStreamDiffs writes hashes to `git log --no-walk=unsorted --stdin --cc`

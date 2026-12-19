@@ -2,6 +2,7 @@ package repos
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -229,16 +230,7 @@ func checkTrackedSecrets(ctx context.Context, repoRoot string, patterns []secret
 		markCheckFailed(ctx, "tracked_secrets")
 		return nil
 	}
-	// Files that differ from the index are read from disk and never cached.
-	// If the check itself fails, every file is read from disk.
 	cache := cacheOf(ctx)
-	start = time.Now()
-	dirty, err := gitLsFilesModified(ctx, repoRoot)
-	trace.lsFilesModifiedMs = time.Since(start).Milliseconds()
-	if err != nil {
-		slog.Warn("repos: git ls-files -m failed; content cache not used", "repo", repoRoot, "err", err)
-		cache = nil
-	}
 
 	var findings []finding.Finding
 	for _, e := range entries {
@@ -257,7 +249,7 @@ func checkTrackedSecrets(ctx context.Context, repoRoot string, patterns []secret
 		}
 
 		absPath := repoRelPath(repoRoot, relPath)
-		matches, ok := trackedMatches(trace, cache, e, dirty[relPath], absPath, patterns, identifyOf(ctx).identify)
+		matches, ok := trackedMatches(trace, cache, absPath, patterns, identifyOf(ctx).identify)
 		if !ok {
 			continue
 		}
@@ -267,24 +259,12 @@ func checkTrackedSecrets(ctx context.Context, repoRoot string, patterns []secret
 }
 
 // trackedMatches returns the secret matches of one tracked file as it is on
-// disk, as the check always did; ok is false when the file is not read
-// (unreadable or over the size limit). The cache is used only for a file
-// that matches its index entry: a regular file (mode 100644 or 100755) at
-// stage 0, with tag H (neither assume-unchanged nor skip-worktree), not
-// reported by `git ls-files -m`, still a regular file on disk. Its key is
-// the blob id and the size on disk.
-func trackedMatches(trace *repoTrace, cache *contentCache, e indexEntry, dirty bool, absPath string, patterns []secrets.Pattern, identify secrets.Identify) ([]secrets.SecretMatch, bool) {
-	var key *blobKey
-	if cache != nil && !dirty && e.stage == "0" && e.tag == "H" && (e.mode == "100644" || e.mode == "100755") {
-		if info, err := os.Lstat(absPath); err == nil && info.Mode().IsRegular() && info.Size() <= MaxFileBytes {
-			key = &blobKey{blob: e.blob, size: info.Size()}
-			if m, ok := cache.blob(*key); ok {
-				trace.blobHits++
-				return m, true
-			}
-			trace.blobMisses++
-		}
-	}
+// disk; ok is false when the file is not read (unreadable or over the size
+// limit) or looks binary. The file is opened once: the cache key is the
+// SHA-256 of the bytes that read returned, so a content already scanned in
+// this run (another worktree or clone) is matched from the cache, and a file
+// changed on disk simply has another key.
+func trackedMatches(trace *repoTrace, cache *contentCache, absPath string, patterns []secrets.Pattern, identify secrets.Identify) ([]secrets.SecretMatch, bool) {
 	readStart := time.Now()
 	content, err := readFileSized(absPath)
 	trace.readTime += time.Since(readStart)
@@ -302,6 +282,15 @@ func trackedMatches(trace *repoTrace, cache *contentCache, e indexEntry, dirty b
 		trace.filesSkippedBinary++
 		return nil, false
 	}
+	var key contentKey
+	if cache != nil {
+		key = sha256.Sum256(content)
+		if m, ok := cache.blob(key); ok {
+			trace.blobHits++
+			return m, true
+		}
+		trace.blobMisses++
+	}
 	trace.filesRead++
 	trace.bytesRead += int64(len(content))
 	if trace.patternTime == nil {
@@ -310,9 +299,7 @@ func trackedMatches(trace *repoTrace, cache *contentCache, e indexEntry, dirty b
 	matchStart := time.Now()
 	m := secrets.MatchRefs(content, patterns, trace.patternTime, identify)
 	trace.matchTime += time.Since(matchStart)
-	if key != nil {
-		cache.putBlob(*key, m)
-	}
+	cache.putBlob(key, m)
 	return m, true
 }
 
