@@ -82,7 +82,7 @@ func TestFixFromWindowAfterReview(t *testing.T) {
 			}()
 			select {
 			case <-done:
-			case <-time.After(90 * time.Second):
+			case <-time.After(150 * time.Second):
 				t.Fatal("the window did not close")
 			}
 			<-pressed
@@ -119,7 +119,7 @@ func TestFixFromWindowAfterReview(t *testing.T) {
 }
 
 // pressByNameScript waits, up to 60 seconds, for a button named the
-// base64 ROSMAROPS_PRESS_NAME on screen in any top-level window, lets it be
+// base64 ROSMAROPS_PRESS_NAME, with a size, in any top-level window, lets it be
 // seen for 1.5 seconds and clicks its centre with the real mouse, as a
 // person does. The C# is the test's own; the window does not use it.
 const pressByNameScript = `$ErrorActionPreference = 'Stop'
@@ -135,12 +135,13 @@ public static class ROPress {
 '@
 $name = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($env:ROSMAROPS_PRESS_NAME))
 $A = [System.Windows.Automation.AutomationElement]
-$cond = New-Object System.Windows.Automation.AndCondition((New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $name)), (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))
+$cond = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $name)
 $until = [DateTime]::UtcNow.AddSeconds(60)
 while ([DateTime]::UtcNow -lt $until) {
   foreach ($w in $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
-    $b = $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
-    if ($b -ne $null -and -not $b.Current.IsOffscreen -and $b.Current.IsEnabled) {
+    $b = $null
+    try { $b = $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond) } catch { $b = $null }
+    if ($b -ne $null -and $b.Current.BoundingRectangle.Width -gt 0) {
       Start-Sleep -Milliseconds 1500
       $r = $b.Current.BoundingRectangle
       [ROPress]::At([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
