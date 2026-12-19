@@ -110,6 +110,7 @@ jobs:
           name: connect-window-screenshots
           path: connect-shots/*.png
           if-no-files-found: warn
+          retention-days: 14
 
   # BV-184: the «No me afecta» window on a real Windows desktop. The self-test
   # checks the window's geometry and colours (§4); the screenshots render it in
@@ -161,6 +162,7 @@ jobs:
           name: findings-window-screenshots
           path: findings-shots/*.png
           if-no-files-found: warn
+          retention-days: 14
 
   # BV-286: the usage statistics window on a real Windows desktop. The
   # self-test checks the window's layout and colours (§4), that Enter and the
@@ -201,6 +203,7 @@ jobs:
           name: usage-window-screenshots
           path: usage-shots/*.png
           if-no-files-found: warn
+          retention-days: 14
 
   # The «Scan my network» window on a real Windows desktop: the self-test checks
   # its layout, texts, keys and both buttons in ES and EN; the screenshots
@@ -238,6 +241,7 @@ jobs:
           name: network-window-screenshots
           path: network-shots/*.png
           if-no-files-found: warn
+          retention-days: 14
       - name: Build the test rosmarops.exe
         if: always()
         shell: bash

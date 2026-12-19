@@ -249,7 +249,7 @@ jobs:
           name: clean-install-${{ matrix.agent }}
           path: ${{ runner.temp }}/clean-install
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 14
 
   measure-unix:
     if: inputs.systems != 'windows'
@@ -346,4 +346,4 @@ jobs:
           name: clean-install-${{ matrix.agent }}-${{ matrix.os }}
           path: ${{ runner.temp }}/clean-install
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 14
