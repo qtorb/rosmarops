@@ -1619,14 +1619,14 @@ function Panel-Finding($fid) {
   if ($done) {
     $u = New-Btn $cfg.undo 'secondary' $false
     $u.Enabled = ($st -eq 'done')
-    Arm-Press $u 'undo' $fid
+    $u.Add_Click({ Send-Fix 'undo' $script:sel.fid })
     $btns += $u
     if ($st -eq 'done') { $script:focusTo = $u }
   } else {
     if ($c.fix) {
       $fx = New-Btn $cfg.fix_button 'primary' $false
       $fx.Enabled = -not ($keepRefusals -contains $st)
-      Arm-Press $fx 'fix' $fid
+      $fx.Add_Click({ Send-Fix 'fix' $script:sel.fid })
       $btns += $fx
       if ($st -eq 'undone' -or $st -eq 'fix.refused.changed' -or $st -eq 'fix.refused.locked') { $script:focusTo = $fx }
     }
@@ -2053,7 +2053,7 @@ if ($shot -and $shotState -eq 'press') {
       [System.Windows.Forms.Application]::DoEvents()
       $did = FirstDotLine
       if ($shotState -eq 'select' -and $did) { Select-Thing @{ type = 'line'; id = $did } }
-      if (($shotState -eq 'done' -or $shotState -eq 'refused') -and $did -and $shotReply) {
+      if (($shotState -eq 'done' -or $shotState -eq 'refused') -and $did) {
         $fid = FirstFixableFinding $did
         Select-Thing @{ type = 'finding'; id = $fid }
         Send-Fix 'fix' $fid
@@ -2080,7 +2080,12 @@ if ($selftest) {
   function Act { $a = $form.ActiveControl; while ($a -is [System.Windows.Forms.ContainerControl] -and $a.ActiveControl -ne $null) { $a = $a.ActiveControl }; return $a }
   function ActName { $a = Act; if ($a -eq $canvas) { return 'map' }; if ($a -eq $reopen) { return 'reopen' }; if ($a -eq $no) { return 'no' }; if ($a -eq $save) { return 'save' }; if ($a -eq $null) { return 'none' }; if ($cardPanel.Contains($a)) { return 'panel' }; return $a.GetType().Name }
   function FiName { if ($script:fi -lt 0) { return 'none' }; $it = $script:items[$script:fi]; return ($it.type + ':' + $it.id) }
+  # One step at a time: a step that lets the window handle its messages
+  # (DoEvents) must not let the next tick start the next step inside it.
+  $script:inStep = $false
   $stt.Add_Tick({
+    if ($script:inStep) { return }
+    $script:inStep = $true
     try {
       if ($script:waitUntil -ne $null) { if ([DateTime]::UtcNow -lt $script:waitUntil) { return }; $script:waitUntil = $null }
       $script:step++
@@ -2196,6 +2201,8 @@ if ($selftest) {
     } catch {
       Out ('SELFTESTERR=' + ($_.Exception.Message -replace '\s+', ' '))
       $stt.Stop(); $form.Close()
+    } finally {
+      $script:inStep = $false
     }
   })
   $form.Add_Shown({ $stt.Start() })
