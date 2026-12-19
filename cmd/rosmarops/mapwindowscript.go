@@ -1619,14 +1619,14 @@ function Panel-Finding($fid) {
   if ($done) {
     $u = New-Btn $cfg.undo 'secondary' $false
     $u.Enabled = ($st -eq 'done')
-    $u.Add_Click({ Send-Fix 'undo' $script:sel.fid })
+    Arm-Press $u 'undo' $fid
     $btns += $u
     if ($st -eq 'done') { $script:focusTo = $u }
   } else {
     if ($c.fix) {
       $fx = New-Btn $cfg.fix_button 'primary' $false
       $fx.Enabled = -not ($keepRefusals -contains $st)
-      $fx.Add_Click({ Send-Fix 'fix' $script:sel.fid })
+      Arm-Press $fx 'fix' $fid
       $btns += $fx
       if ($st -eq 'undone' -or $st -eq 'fix.refused.changed' -or $st -eq 'fix.refused.locked') { $script:focusTo = $fx }
     }
@@ -1730,8 +1730,34 @@ function Place-Actions {
   }
 }
 
+# "Fix it" and "Undo" are the only ways to change an agent's file, and only
+# when the person presses the button: the button names its own finding, and
+# acts only while it is alive, shown in its drawn row, wholly in view, for
+# the finding the panel shows, and once it has been on screen for at least
+# a double-click's time. A click that reaches it before the person could see
+# it (the second half of a double click on a row, a button whose row was
+# never drawn) does nothing.
+function Arm-Press($b, $op, $fid) {
+  $b.Tag.op = $op; $b.Tag.fid = $fid; $b.Tag.shownAt = $null
+  $b.Add_Paint({ param($s, $e) if ($s.Tag.shownAt -eq $null -and $s.Visible) { $s.Tag.shownAt = [DateTime]::UtcNow } })
+  $b.Add_Click({ param($s, $e) if (Press-Ok $s) { Send-Fix $s.Tag.op $s.Tag.fid } else { $script:pressRefused++ } })
+}
+$script:pressRefused = 0
+function Press-Ok($b) {
+  if ($b -eq $null -or $b.IsDisposed -or -not $b.IsHandleCreated -or -not $b.Visible -or -not $b.Enabled) { return $false }
+  if ($actions.IsDisposed -or -not $actions.Visible -or -not $actions.IsHandleCreated -or $b.Parent -ne $actions) { return $false }
+  $host2 = $actions.Parent
+  if ($host2 -ne $pscroll -and $host2 -ne $cardPanel) { return $false }
+  if ($script:sel -eq $null -or $script:sel.fid -ne $b.Tag.fid) { return $false }
+  if ($b.Tag.shownAt -eq $null) { return $false }
+  if (([DateTime]::UtcNow - $b.Tag.shownAt).TotalMilliseconds -lt [System.Windows.Forms.SystemInformation]::DoubleClickTime) { return $false }
+  $r = $b.RectangleToScreen($b.ClientRectangle)
+  $v = $host2.RectangleToScreen($host2.ClientRectangle)
+  return $v.Contains($r)
+}
 # "Fix it" and "Undo" act at once, with no further question: the panel has
-# already said which file changes and what (3.2, point 5).
+# already said which file changes and what (3.2, point 5). A capture with a
+# made-up answer never reaches the program.
 function Send-Fix($op, $fid) {
   if (-not $fid) { return }
   $line = $null
@@ -1996,13 +2022,38 @@ function FirstFixableFinding($did) {
   foreach ($id in (LineFindings $did)) { if ($cards[$id]) { return $id } }
   return $null
 }
-if ($shot) {
+# "press": the first fixable finding chosen, then the window waits for a
+# press from outside, as a person's, on its own "Fix it" (or 90 seconds),
+# and captures what the program answered. It never presses anything itself.
+function Shot-Capture {
+  try {
+    [System.Windows.Forms.Application]::DoEvents()
+    Out ('SHOTFIT=client:' + $form.ClientSize.Width + 'x' + $form.ClientSize.Height + ' panel:' + $cardPanel.Width + ' sticky:' + ($actions.Parent -eq $cardPanel) + ' ' + (Layout-Checks))
+    Capture-Client $shot
+  } catch {
+    Out ('SHOTERR=' + ($_.Exception.Message -replace '\s+', ' '))
+  } finally {
+    $form.Close()
+  }
+}
+if ($shot -and $shotState -eq 'press') {
+  $form.Add_Shown({
+    [System.Windows.Forms.Application]::DoEvents()
+    $did = FirstDotLine
+    if ($did) { Select-Thing @{ type = 'finding'; id = (FirstFixableFinding $did) } }
+    $script:pressUntil = [DateTime]::UtcNow.AddSeconds(90)
+    $pt = New-Object System.Windows.Forms.Timer
+    $pt.Interval = 200
+    $pt.Add_Tick({ param($s, $e) if ($script:fixState.Count -gt 0 -or [DateTime]::UtcNow -gt $script:pressUntil) { $s.Stop(); Shot-Capture } })
+    $pt.Start()
+  })
+} elseif ($shot) {
   $form.Add_Shown({
     try {
       [System.Windows.Forms.Application]::DoEvents()
       $did = FirstDotLine
       if ($shotState -eq 'select' -and $did) { Select-Thing @{ type = 'line'; id = $did } }
-      if (($shotState -eq 'done' -or $shotState -eq 'refused') -and $did) {
+      if (($shotState -eq 'done' -or $shotState -eq 'refused') -and $did -and $shotReply) {
         $fid = FirstFixableFinding $did
         Select-Thing @{ type = 'finding'; id = $fid }
         Send-Fix 'fix' $fid
@@ -2029,7 +2080,12 @@ if ($selftest) {
   function Act { $a = $form.ActiveControl; while ($a -is [System.Windows.Forms.ContainerControl] -and $a.ActiveControl -ne $null) { $a = $a.ActiveControl }; return $a }
   function ActName { $a = Act; if ($a -eq $canvas) { return 'map' }; if ($a -eq $reopen) { return 'reopen' }; if ($a -eq $no) { return 'no' }; if ($a -eq $save) { return 'save' }; if ($a -eq $null) { return 'none' }; if ($cardPanel.Contains($a)) { return 'panel' }; return $a.GetType().Name }
   function FiName { if ($script:fi -lt 0) { return 'none' }; $it = $script:items[$script:fi]; return ($it.type + ':' + $it.id) }
+  # One step at a time: a step that lets the window handle its messages
+  # (DoEvents) must not let the next tick start the next step inside it.
+  $script:inStep = $false
   $stt.Add_Tick({
+    if ($script:inStep) { return }
+    $script:inStep = $true
     try {
       if ($script:waitUntil -ne $null) { if ([DateTime]::UtcNow -lt $script:waitUntil) { return }; $script:waitUntil = $null }
       $script:step++
@@ -2098,11 +2154,56 @@ if ($selftest) {
           Out ('ACTUIA_READY=' + $form.Handle.ToInt64())
           $script:waitUntil = [DateTime]::UtcNow.AddSeconds(20)
         }
-        15 { $stt.Stop(); $form.Close() }
+        15 {
+          # "Fix it" clicked in the same moment it is placed, before it was
+          # ever drawn: nothing may reach the program.
+          $script:pfid = FirstFixableFinding (FirstDotLine)
+          Out ('PHASE=unseen')
+          Select-Thing @{ type = 'finding'; id = $script:pfid }
+          foreach ($b in @($actions.Controls)) { if ($b.Text -eq [string]$cfg.fix_button) { $b.PerformClick() } }
+          Out ('UNSEENREFUSED=' + $script:pressRefused)
+        }
+        16 {
+          # A real double click from outside on the finding's row in its
+          # agent's list: its second click lands where "Fix it" appears an
+          # instant later.
+          Out ('PHASE=double')
+          # Each phase starts with the finding not fixed, whatever the one
+          # before did, so that "Fix it" is offered again.
+          $script:fixState.Remove($script:pfid)
+          $did = FirstDotLine
+          Select-Thing @{ type = 'finding'; id = $script:pfid }
+          [System.Windows.Forms.Application]::DoEvents()
+          $fx = $null; foreach ($b in @($actions.Controls)) { if ($b.Text -eq [string]$cfg.fix_button) { $fx = $b } }
+          $fp = $fx.PointToScreen((New-Object System.Drawing.Point([int]($fx.Width / 2), [int]($fx.Height / 2))))
+          Select-Thing @{ type = 'node'; id = [string]$LineById[$did].from }
+          [System.Windows.Forms.Application]::DoEvents()
+          $row = $null; foreach ($c in @($pscroll.Controls)) { if ($c -is [System.Windows.Forms.Button] -and $c.Text -eq [string]$cards[$script:pfid].title) { $row = $c } }
+          $rp = $row.PointToScreen((New-Object System.Drawing.Point([int]($row.Width / 2), [int]($row.Height / 2))))
+          $form.Activate()
+          Out ('CLICKPLAN=' + $rp.X + ',' + $rp.Y + ',' + $fp.X + ',' + $fp.Y + ',100')
+          $script:waitUntil = [DateTime]::UtcNow.AddSeconds(10)
+        }
+        17 {
+          # The person's own press, once "Fix it" has been on screen: it
+          # still reaches the program.
+          Out ('PHASE=real')
+          $script:fixState.Remove($script:pfid)
+          Select-Thing @{ type = 'finding'; id = $script:pfid }
+          [System.Windows.Forms.Application]::DoEvents()
+          $fx = $null; foreach ($b in @($actions.Controls)) { if ($b.Text -eq [string]$cfg.fix_button) { $fx = $b } }
+          $fp = $fx.PointToScreen((New-Object System.Drawing.Point([int]($fx.Width / 2), [int]($fx.Height / 2))))
+          $form.Activate()
+          Out ('CLICKPLAN=' + $fp.X + ',' + $fp.Y + ',0,0,1500')
+          $script:waitUntil = [DateTime]::UtcNow.AddSeconds(10)
+        }
+        18 { Out ('PHASE=end'); $stt.Stop(); $form.Close() }
       }
     } catch {
-      Out ('SELFTESTERR=' + ($_.Exception.Message -replace '\s+', ' '))
+      Out ('SELFTESTERR=' + ($_.Exception.Message -replace '\s+', ' ') + ' AT=' + $_.InvocationInfo.ScriptLineNumber + ':' + ($_.InvocationInfo.Line.Trim() -replace '\s+', ' '))
       $stt.Stop(); $form.Close()
+    } finally {
+      $script:inStep = $false
     }
   })
   $form.Add_Shown({ $stt.Start() })

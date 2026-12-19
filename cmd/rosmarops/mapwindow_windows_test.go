@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -100,6 +101,10 @@ func runMapWindow(t *testing.T, env []string, cfg dismissWindowConfig, s *mapWin
 		sc.Buffer(make([]byte, 1<<20), 1<<20)
 		for sc.Scan() {
 			l := strings.TrimSpace(sc.Text())
+			if op, _, _ := strings.Cut(l, " "); op == "fix" || op == "undo" {
+				// Every change the window asks of the program is seen.
+				onLine("SENT=" + strings.ReplaceAll(l, " ", ":"))
+			}
 			if ans, ok := s.handle(l); ok {
 				_, _ = io.WriteString(stdin, ans+"\n")
 				continue
@@ -289,6 +294,51 @@ func readUIAButtons(t *testing.T, hwnd, names string) map[string]string {
 	return kv
 }
 
+// clickerScript clicks with the real mouse, as a person does, from another
+// process: at ROSMAROPS_CLICK_A, then, after ROSMAROPS_CLICK_GAP
+// milliseconds, at ROSMAROPS_CLICK_B when it is not "0,0". The C# is the
+// test's own; the window does not use it.
+const clickerScript = `$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class ROClick {
+  [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
+  public static void At(int x, int y) { SetCursorPos(x, y); mouse_event(2, 0, 0, 0, UIntPtr.Zero); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
+}
+'@
+$a = $env:ROSMAROPS_CLICK_A -split ','
+$b = $env:ROSMAROPS_CLICK_B -split ','
+if ([int]$env:ROSMAROPS_CLICK_GAP -gt 0 -and $env:ROSMAROPS_CLICK_B -eq '0,0') { Start-Sleep -Milliseconds ([int]$env:ROSMAROPS_CLICK_GAP) }
+[ROClick]::At([int]$a[0], [int]$a[1])
+if ($env:ROSMAROPS_CLICK_B -ne '0,0') { Start-Sleep -Milliseconds ([int]$env:ROSMAROPS_CLICK_GAP); [ROClick]::At([int]$b[0], [int]$b[1]) }
+'clicked'
+`
+
+// clickPlan runs clickerScript for a CLICKPLAN the window printed:
+// ax,ay,bx,by,gap.
+func clickPlan(t *testing.T, plan string) {
+	t.Helper()
+	f := strings.Split(plan, ",")
+	if len(f) != 5 {
+		t.Errorf("CLICKPLAN %q", plan)
+		return
+	}
+	ps1 := filepath.Join(t.TempDir(), "click.ps1")
+	if err := os.WriteFile(ps1, []byte(clickerScript), 0o600); err != nil {
+		t.Error(err)
+		return
+	}
+	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-File", ps1)
+	cmd.Env = append(os.Environ(), "ROSMAROPS_CLICK_A="+f[0]+","+f[1], "ROSMAROPS_CLICK_B="+f[2]+","+f[3], "ROSMAROPS_CLICK_GAP="+f[4])
+	out, err := cmd.CombinedOutput()
+	t.Logf("clicker %s: %s", plan, out)
+	if err != nil {
+		t.Errorf("clicker: %v", err)
+	}
+}
+
 // TestMapWindowSelfTest opens the map window on a Windows desktop and checks
 // its size and chrome (section 1.1 of the window's specification), that the
 // map fits its hole without a horizontal scroll bar, the keyboard inside the
@@ -306,8 +356,19 @@ func TestMapWindowSelfTest(t *testing.T) {
 		"ROSMAROPS_FINDINGS_WINDOW_SELFTEST=1",
 		"ROSMAROPS_FINDINGS_WINDOW_SELFTEST_TEXT=" + base64.StdEncoding.EncodeToString([]byte(selfTestLine)),
 	}
-	runMapWindow(t, env, cfg, s, 120*time.Second, func(l string) {
+	sent := map[string][]string{}
+	var clicks sync.WaitGroup
+	runMapWindow(t, env, cfg, s, 180*time.Second, func(l string) {
 		t.Logf("window: %s", l)
+		if v, ok := strings.CutPrefix(l, "SENT="); ok {
+			sent[kv["PHASE"]] = append(sent[kv["PHASE"]], v)
+			return
+		}
+		if v, ok := strings.CutPrefix(l, "CLICKPLAN="); ok {
+			clicks.Add(1)
+			go func() { defer clicks.Done(); clickPlan(t, v) }()
+			return
+		}
 		for _, tok := range strings.Fields(l) {
 			k, v, ok := strings.Cut(tok, "=")
 			if !ok {
@@ -330,9 +391,11 @@ func TestMapWindowSelfTest(t *testing.T) {
 			}
 		}
 	})
+	clicks.Wait()
 	if e, ok := kv["SELFTESTERR"]; ok {
 		t.Fatalf("the window's self-test raised an error: %s", e)
 	}
+	checkOnlyPressFixes(t, kv, sent)
 	if _, ok := kv["CLIENT"]; !ok {
 		t.Fatalf("the window printed no geometry: %v", kv)
 	}
@@ -456,6 +519,25 @@ func TestMapWindowSelfTest(t *testing.T) {
 		t.Error("«How to read the map» does not lie inside the map's hole")
 	}
 	checkActionRowDrawn(t, kv)
+}
+
+// checkOnlyPressFixes checks that «Fix it» reaches the program only when
+// the person presses it once it is on screen: never when it is clicked as
+// it is placed, never from the second click of a double click on a row,
+// and still from a real click on the drawn button.
+func checkOnlyPressFixes(t *testing.T, kv map[string]string, sent map[string][]string) {
+	t.Helper()
+	if kv["PHASE"] != "end" {
+		t.Fatalf("the self-test did not reach its end (last phase %q)", kv["PHASE"])
+	}
+	for ph, v := range sent {
+		if ph != "real" {
+			t.Errorf("phase %s: the window asked the program to change a file without the person pressing «Fix it»: %v", ph, v)
+		}
+	}
+	if len(sent["real"]) != 1 || !strings.HasPrefix(sent["real"][0], "fix:") {
+		t.Errorf("a real click on the drawn «Fix it» sent %v, want one fix", sent["real"])
+	}
 }
 
 // checkActionRowDrawn checks the row of action buttons of a finding whose
