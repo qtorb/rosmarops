@@ -300,6 +300,7 @@ if ($hasMap) {
   foreach ($n in @($MapData.agents)) { if ($n) { $NodeById[$n.id] = $n } }
   foreach ($n in @($MapData.outside)) { if ($n) { $NodeById[$n.id] = $n } }
   foreach ($g in @($MapData.groups)) { if ($g) { foreach ($n in @($g.items)) { if ($n) { $NodeById[$n.id] = $n } } } }
+  foreach ($n in @($MapData.folded)) { if ($n) { $NodeById[$n.id] = $n } }
   $drawn = @($MapData.lines | Where-Object { $_ -ne $null })
   foreach ($d in $drawn) { $LineById[$d.id] = $d }
   if ($MapData.layout -ne $null) { $script:Lay = $MapData.layout.computer }

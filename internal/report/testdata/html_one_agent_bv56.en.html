@@ -930,6 +930,8 @@ function add(n,region){N[ n.id ]=n;n.region=region}
 M.agents.forEach(function(n){add(n,'agents')});
 M.outside.forEach(function(n){add(n,'outside')});
 M.groups.forEach(function(g){g.items.forEach(function(n){add(n,g.id)})});
+// The elements a «+N more» stands for: not drawn, but named in the lists.
+(M.folded||[]).forEach(function(n){add(n,'folded')});
 // The home's devices, a type at a time, and its «+N more» when a type has
 // more than the view draws: the panel and the list always have them all.
 H.types.forEach(function(g){g.items.forEach(function(n){add(n,'home')});if(g.more)add(g.more,'home')});
@@ -1053,8 +1055,8 @@ function drawHome(){
 
 // The panel: level 1 (everything), level 2 (an element) and level 3 (a
 // line or a finding).
-function findingItem(id){var f=FD(id);if(!f)return'';var who=f.from?'<b>'+esc(name(f.from)||'')+'</b> · ':'';return'<li><button type="button" data-f="'+esc(id)+'"><span class="dot d-'+f.sev+'"></span><span>'+who+esc(f.title)+'</span></button></li>'}
-function lineItem(l){if((l.findings||[]).length)return l.findings.map(findingItem).join('');return'<li><button type="button" data-l="'+esc(l.id)+'"><span class="dot d-'+l.sev+'"></span><span><b>'+esc(name(l.from))+'</b> · '+esc(l.text)+'</span></button></li>'}
+function findingItem(id){var f=FD(id);if(!f)return'';var nm=f.from?name(f.from):'',who=nm?'<b>'+esc(nm)+'</b> · ':'';return'<li><button type="button" data-f="'+esc(id)+'"><span class="dot d-'+f.sev+'"></span><span>'+who+esc(f.title)+'</span></button></li>'}
+function lineItem(l){if((l.findings||[]).length)return l.findings.map(findingItem).join('');var nm=name(l.from);return'<li><button type="button" data-l="'+esc(l.id)+'"><span class="dot d-'+l.sev+'"></span><span>'+(nm?'<b>'+esc(nm)+'</b> · ':'')+esc(l.text)+'</span></button></li>'}
 function bind(){panel.querySelectorAll('[data-f]').forEach(function(b){b.addEventListener('click',function(){pick({type:'finding',id:b.getAttribute('data-f')})})});
  panel.querySelectorAll('[data-n]').forEach(function(b){b.addEventListener('click',function(){pick({type:'node',id:b.getAttribute('data-n')})})});
  panel.querySelectorAll('[data-l]').forEach(function(b){b.addEventListener('click',function(){pick({type:'line',id:b.getAttribute('data-l')})})});

@@ -95,7 +95,7 @@ func TestWindowMapIsThePagesMap(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := pageMap(t, v)
-	for _, k := range []string{"agents", "groups", "outside", "vis", "lit"} {
+	for _, k := range []string{"agents", "groups", "outside", "folded", "vis", "lit"} {
 		if string(win[k]) != string(page[k]) {
 			t.Errorf("%s differs:\nwindow %s\npage   %s", k, win[k], page[k])
 		}
