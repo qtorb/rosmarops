@@ -497,9 +497,11 @@ func ScanRepo(
 	}
 	// Every check logs its duration and outcome (timeCheck, BV-30).
 
-	// Checks 6 and 7 (hooks, core.hooksPath) run first: they are cheap and
-	// must not be starved by the tracked-file or history scans, which can
-	// use up the per-repo timeout (BV-29 D6, BV-35).
+	// The cheap checks run first: hooks and core.hooksPath, then .env files
+	// tracked, package.json lifecycle scripts and workflows. They read a few
+	// small files each and must not be starved by the tracked-file and history
+	// scans, which read every tracked file and many commits and can use up the
+	// per-repo timeout; a repository over budget then still has these results.
 
 	// --- Check 6: git hooks — network calls + new/modified (RED + YELLOW) ---
 	timeCheck(ctx, repoRoot, checkNameHooks, func() {
@@ -519,17 +521,6 @@ func ScanRepo(
 		ctx = withIdentify(ctx, identifyCtx{identify: cfg.Identify, hasRemote: hasRemote(ctx, repoRoot)})
 	}
 
-	// --- Check 1: secrets in currently tracked files (RED) ---
-	trace := traceOf(ctx)
-	timeCheck(ctx, repoRoot, checkNameTrackedSecrets, func() {
-		findings = append(findings, trackedSecretsCheck(ctx, repoRoot, cfg.Patterns)...)
-	}, trace.trackedAttrs)
-
-	// --- Check 2: secrets in git commit history (RED) ---
-	timeCheck(ctx, repoRoot, checkNameHistorySecrets, func() {
-		findings = append(findings, historySecretsCheck(ctx, repoRoot, cfg.Patterns, cfg.AllowHistory)...)
-	})
-
 	// --- Check 3: .env-like files tracked by git (RED) ---
 	timeCheck(ctx, repoRoot, checkNameEnvTracked, func() {
 		findings = append(findings, checkEnvTracked(ctx, repoRoot)...)
@@ -545,6 +536,17 @@ func ScanRepo(
 		f, workflowFiles := checkWorkflows(ctx, repoRoot, baseline)
 		findings = append(findings, f...)
 		newBL.WorkflowFiles = workflowFiles
+	})
+
+	// --- Check 1: secrets in currently tracked files (RED) ---
+	trace := traceOf(ctx)
+	timeCheck(ctx, repoRoot, checkNameTrackedSecrets, func() {
+		findings = append(findings, trackedSecretsCheck(ctx, repoRoot, cfg.Patterns)...)
+	}, trace.trackedAttrs)
+
+	// --- Check 2: secrets in git commit history (RED) ---
+	timeCheck(ctx, repoRoot, checkNameHistorySecrets, func() {
+		findings = append(findings, historySecretsCheck(ctx, repoRoot, cfg.Patterns, cfg.AllowHistory)...)
 	})
 
 	return findings, newBL, nil

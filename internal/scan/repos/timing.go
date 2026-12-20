@@ -52,7 +52,7 @@ type repoTrace struct {
 	filesSkippedBinary                        int // BV-186: binary files not opened
 	bytesRead                                 int64
 	blobHits, blobMisses                      int
-	lsFilesStagedMs, lsFilesModifiedMs        int64
+	lsFilesStagedMs                           int64
 
 	// history_secrets: commit cache lookups.
 	commitHits, commitMisses int
@@ -93,7 +93,7 @@ func (t *repoTrace) trackedAttrs() []any {
 		"tracked_files", t.trackedFiles, "files_read", t.filesRead, "bytes_read", t.bytesRead,
 		"files_skipped_size", t.filesSkippedSize, "files_skipped_binary", t.filesSkippedBinary,
 		"blob_cache_hits", t.blobHits, "blob_cache_misses", t.blobMisses,
-		"ls_files_staged_ms", t.lsFilesStagedMs, "ls_files_modified_ms", t.lsFilesModifiedMs,
+		"ls_files_staged_ms", t.lsFilesStagedMs,
 		"read_ms", t.readTime.Milliseconds(), "match_ms", t.matchTime.Milliseconds(), "top_patterns_ms", t.topPatterns(3),
 	}
 }

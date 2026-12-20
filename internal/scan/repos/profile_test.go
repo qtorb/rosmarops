@@ -76,7 +76,6 @@ func TestProfileTrackedSecrets(t *testing.T) {
 	}
 	var entries []indexEntry
 	phase("git ls-files -v -s", func() { entries, _ = gitLsFilesStaged(ctx, repo) })
-	phase("git ls-files -m", func() { _, _ = gitLsFilesModified(ctx, repo) })
 	var contents [][]byte
 	var total int
 	phase("read files", func() {
