@@ -1347,7 +1347,7 @@ func (c htmlCtx) titleText(f rules.Finding) string {
 	if f.Rule == rules.RuleActsWithoutYou { // BV-251
 		return c.cat.Text("finding.acts_without_you.title", map[string]string{"agent": f.Params.Agent})
 	}
-	if IsSentenceRule(f.Rule) || isFolderRowRule(f.Rule) { // BV-264, BV-268: one signed sentence
+	if isHeadlineTitleRule(f.Rule) { // BV-264, BV-268: one signed sentence
 		return OrchestratorTitle(c.cat, f)
 	}
 	p := c.params(f)
@@ -1439,7 +1439,7 @@ func (c htmlCtx) impactText(f rules.Finding) string {
 	if f.Rule == rules.RuleN8NMCPBridge || f.Rule == rules.RuleN8NKeyWithData { // BV-175
 		return c.cat.Text("finding."+f.Rule+".what", c.params(f))
 	}
-	if f.Rule == rules.RuleComputerUseAppAllowed || IsSentenceRule(f.Rule) || isFolderRowRule(f.Rule) { // BV-193, BV-264: the one signed sentence is the title; no separate impact
+	if f.Rule == rules.RuleComputerUseAppAllowed || isHeadlineTitleRule(f.Rule) { // BV-193, BV-264: the one signed sentence is the title; no separate impact
 		return ""
 	}
 	if f.Rule == rules.RuleActsWithoutYou { // BV-251: the detail line(s)

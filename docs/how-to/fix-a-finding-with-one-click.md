@@ -52,6 +52,10 @@ rosmarops fix <finding id> --undo
 - It writes a new file next to the old one and then replaces it, so the file is never half written. The new file is created with the old one's permissions, so the keys in it are never readable by anyone else, not even for an instant.
 - On Windows, the fixed file keeps the original's access list, protected, and stops inheriting permissions from its folder. Who can open it stays the same. «Undo» puts the key back, not the inheritance.
 
+## What your space sees
+
+If this computer is connected to your space, the encrypted results package says, for each finding, whether «Fix it» can fix it on this computer (`fixable`), and lists the findings you fixed with «Fix it» that are gone since the last check and still fixed (`guard_fixed`). A fix you undid is not listed. Both are always there, `false` and an empty list when there is nothing. RosmarOps only checks whether the log has the fix; the log itself, and the previous value it keeps, never leave your computer.
+
 ## When it does not change anything
 
 | What you see | Why |

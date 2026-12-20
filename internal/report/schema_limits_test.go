@@ -247,12 +247,29 @@ func maximalReport(t *testing.T) (*graph.Graph, report.V2) {
 		instr.Files = append(instr.Files, platform.InstructionFile{Product: "claude-code", ConfigDir: home + `\.claude`, Path: r + `\AGENTS.md`, Shared: true})
 	}
 
+	// More team repositories than the 32 the space view carries, each with
+	// more uncommitted agent files than the 20 it lists, one of them a path of
+	// exactly 256 runes (the cap on a listed file and on a clean remote).
+	longFile := ".claude/skills/" + strings.Repeat("a", 256-len(".claude/skills/"))
+	var team []graph.TeamRepository
+	for i := 0; i < 40; i++ {
+		files := []string{longFile}
+		for j := 0; j < 24; j++ {
+			files = append(files, fmt.Sprintf(".claude/skills/skill%02d/SKILL.md", j))
+		}
+		team = append(team, graph.TeamRepository{
+			Root: repos[i], Remote: fmt.Sprintf("github.com/equipo/config-%02d", i),
+			HeadCommit: strings.Repeat(fmt.Sprintf("%x", i%16), 40), Checked: true, Uncommitted: true, Files: files,
+		})
+	}
+	team[0].Remote = "github.com/equipo/" + strings.Repeat("a", 256-len("github.com/equipo/"))
+
 	in := pipeline.Input{
 		Settings:     settings,
 		Codex:        codex,
 		Instructions: instr,
 		CredFiles:    platform.CredentialFileScan{Entries: entries},
-		Repos:        graph.Repos{},
+		Repos:        graph.Repos{Team: team},
 		Provenance: graph.Provenance{
 			EngineVersion:    "0.10.3-test",
 			RulesVersion:     graph.RulesVersion,
@@ -278,7 +295,7 @@ func maximalReport(t *testing.T) (*graph.Graph, report.V2) {
 	v2, _ := report.BuildV2(report.V2Input{
 		Graph: &g, GraphSHA256: strings.Repeat("0", 64), Base: bases[knowledge.ClaudeCodeProduct], Bases: bases,
 		RepoRoots: repos, V1: v1, GeneratedAt: now, Salt: salt,
-		ClaudeSettings: &settings, Home: home, Codex: codex,
+		ClaudeSettings: &settings, Home: home, Codex: codex, TeamRepos: team,
 	})
 	return &g, v2
 }

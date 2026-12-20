@@ -43,13 +43,15 @@ type TeamRepository struct {
 	Remote string `json:"remote"`
 }
 
-// TeamRemotes are the team remotes in use: each entry cleaned again with
+// TeamRemotes are the team remotes in use: each entry checked against
 // gitremote.Clean, in the file's order. An entry whose clean form differs
 // from what is written is not used and is returned in ignored, so the
 // caller can say so.
 func (c Config) TeamRemotes() (use, ignored []string) {
 	for _, t := range c.TeamRepositories {
-		if clean, ok := gitremote.Clean(t.Remote); ok && clean == t.Remote {
+		// The entry is already clean when cleaning it as an https address
+		// gives it back unchanged (the clean form has no scheme).
+		if clean, ok := gitremote.Clean("https://" + t.Remote); ok && clean == t.Remote {
 			use = append(use, clean)
 		} else {
 			ignored = append(ignored, t.Remote)

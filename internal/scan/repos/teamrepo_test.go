@@ -234,3 +234,44 @@ func TestSameAsBlob(t *testing.T) {
 		t.Errorf("sha1 blob id %s", got)
 	}
 }
+
+// TestTeamRepo_AutoCRLF is the line-ending case of the signed decision, run by
+// name on Windows in CI: core.autocrlf=true in the repository's own
+// .git/config (the hardened git reads no global configuration), a CLAUDE.md
+// committed with LF and checked out with CRLF does not count as uncommitted;
+// a changed word does.
+func TestTeamRepo_AutoCRLF(t *testing.T) {
+	r := teamRepoT(t, "https://github.com/team/config.git", map[string]string{"README.md": "x\n"})
+	gitT(t, r, "config", "core.autocrlf", "true")
+	// gitT pins core.autocrlf=false on its command line; these calls must
+	// follow the repository's own setting instead.
+	localGit := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t"}, args...)...)
+		cmd.Dir = r
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	writeT(t, filepath.Join(r, "CLAUDE.md"), "# rules\nuse tabs\n")
+	localGit("add", "CLAUDE.md")
+	localGit("commit", "-qm", "claude")
+	if err := os.Remove(filepath.Join(r, "CLAUDE.md")); err != nil {
+		t.Fatal(err)
+	}
+	localGit("checkout", "--", "CLAUDE.md")
+	got, err := os.ReadFile(filepath.Join(r, "CLAUDE.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "# rules\r\nuse tabs\r\n" {
+		t.Fatalf("checkout did not give CRLF: %q", got)
+	}
+	if tr := runTeamCheck(t, r); tr == nil || !tr.Checked || len(tr.Uncommitted) != 0 {
+		t.Fatalf("CRLF checkout of an LF commit counted as uncommitted: %+v", tr)
+	}
+	writeT(t, filepath.Join(r, "CLAUDE.md"), "# rules\r\nuse spaces\r\n")
+	if tr := runTeamCheck(t, r); tr == nil || !reflect.DeepEqual(tr.Uncommitted, []string{"CLAUDE.md"}) {
+		t.Fatalf("a changed word was not counted: %+v", tr)
+	}
+}

@@ -531,6 +531,9 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 		buildGraph   func(graph.Repos)
 		regraph      func(state.State) bool // BV-248
 		repoFindings []finding.Finding
+		// teamRepos are the clones of team repositories the repository scan
+		// reached (team_repositories in config.json).
+		teamRepos []graph.TeamRepository
 		// vscodeExts are the extensions listed, for the graph's extension
 		// agents (A3); vscodeFirstRun is set on a first run (A5).
 		vscodeExts     []platform.VSCodeExtension
@@ -930,6 +933,23 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 				OnBinarySkipped: func(n int) { binarySkipped = n },
 				OnCompleted:     func(roots []string) { reposCompleted = roots },
 			}
+			// The team repositories, by clean remote. An entry that is not
+			// already clean is not used (it would never match), and only
+			// its number is logged.
+			teamRemotes, teamIgnored := cfg.TeamRemotes()
+			if len(teamIgnored) > 0 {
+				slog.Warn("config: team_repositories entries not clean, not used", "count", len(teamIgnored))
+			}
+			var scannedTeam []graph.TeamRepository
+			scanCfg.TeamRemotes = teamRemotes
+			scanCfg.OnTeamRepos = func(found []repos.TeamRepo) {
+				for _, t := range found {
+					scannedTeam = append(scannedTeam, graph.TeamRepository{
+						Root: t.Root, Remote: t.Remote, HeadCommit: t.HeadCommit, Checked: t.Checked,
+						Uncommitted: len(t.Uncommitted) > 0, Files: t.Uncommitted, Staged: t.Staged,
+					})
+				}
+			}
 			if saltErr == nil {
 				// Committed secrets become salted references in the scan;
 				// their values are discarded at once (CTO-7 §2.2).
@@ -944,6 +964,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 				allowHits = append(allowHits, repoHits...)
 				hitsMu.Unlock()
 				repoFindings = scanned
+				teamRepos = scannedTeam
 				findings = append(findings, scanned...)
 				scanErrors = append(scanErrors, repoErrs...)
 				// Update repo baselines in state.
@@ -967,7 +988,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 		// visible scope-"graph" error, and graphDone stays false so any stale
 		// graph is removed below.
 		if se := scan.RecoverStep("graph", func() {
-			buildGraph(graph.Repos{Findings: repoFindings, Families: familyRoots(families)})
+			buildGraph(graph.Repos{Findings: repoFindings, Families: familyRoots(families), Team: teamRepos})
 		}); se != nil {
 			scanErrors = append(scanErrors, *se)
 		}
@@ -1056,7 +1077,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 			AllowHits:        allowHits,
 			Rotated:          cfg.AllowList.RotatedCredentials, Fixtures: cfg.AllowList.TestFixtures, Dismissed: cfg.AllowList.Dismissed, Accepted: cfg.AllowList.Accepted, ConfigFile: absPath(cfgPath),
 			FactoryGraph: builtFactory, Profiles: builtProfiles,
-			VSCodeFirstRun: vscodeFirstRun, ClaudeSettings: builtSettings, Home: homeDir, KnownFolders: knownfolders.Resolve(homeDir), Gemini: geminiScan, Hermes: hermesScan, Paperclip: paperclipScan, Orchestrators: orchScan, Codex: codexScan, Grok: grokScan, Cline: clineScan, Antigravity: antigravityScan, ClaudeDesktop: desktopScan, OpenCode: openCodeScans,
+			VSCodeFirstRun: vscodeFirstRun, ClaudeSettings: builtSettings, Home: homeDir, KnownFolders: knownfolders.Resolve(homeDir), TeamRepos: teamRepos, Gemini: geminiScan, Hermes: hermesScan, Paperclip: paperclipScan, Orchestrators: orchScan, Codex: codexScan, Grok: grokScan, Cline: clineScan, Antigravity: antigravityScan, ClaudeDesktop: desktopScan, OpenCode: openCodeScans,
 			IntegrityNotChecked: integrityNotChecked,
 			StoreUpdateOld:      storeUpd.Old, StoreUpdateNew: storeUpd.New,
 			AdminListOld: comp.adminOld, AdminListNew: comp.adminNew,

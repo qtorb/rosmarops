@@ -453,6 +453,9 @@ func gitFinding(in Input, cred graph.Node, edges []graph.Edge, nodes map[string]
 	return f
 }
 
-// IsMachineFinding reports a finding with no agent (cred_in_git): it
-// weighs in every evaluated agent's score.
-func IsMachineFinding(f Finding) bool { return f.Rule == RuleCredInGit }
+// IsMachineFinding reports a finding with no agent (cred_in_git, and
+// team_repo_agent_file_uncommitted, whose subject is a clone): it weighs in
+// every evaluated agent's score.
+func IsMachineFinding(f Finding) bool {
+	return f.Rule == RuleCredInGit || f.Rule == RuleTeamRepoAgentFileUncommitted
+}

@@ -172,8 +172,8 @@ type repoResult struct {
 	findings           []finding.Finding
 	baseline           state.RepoBaseline
 	err                error
-	filesSkippedBinary int      // BV-186
-	failedChecks       []string // BV-202 S3: analyses whose git command failed
+	filesSkippedBinary int       // BV-186
+	failedChecks       []string  // BV-202 S3: analyses whose git command failed
 	team               *TeamRepo // nil when not a team repository
 }
 

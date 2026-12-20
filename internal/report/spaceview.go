@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/qtorb/rosmarops/internal/catalog"
 	"github.com/qtorb/rosmarops/internal/graph"
@@ -39,9 +40,16 @@ type SpaceView struct {
 	// none, so the space can tell «none» from «no source». Never the value the
 	// fix log keeps.
 	GuardFixed []SVGuardFixed `json:"guard_fixed"`
-	Keys       []SVKey        `json:"keys"`
-	Changes    []SVChange     `json:"changes"`
-	TopAction  *SVTopAction   `json:"top_action"`
+	// TeamRepositories are the clones of team repositories this check
+	// reached, one entry per clone, sorted by remote then commit: the clean
+	// remote, HEAD's commit and whether an agent file differs from it, with
+	// the files (relative to the repository, at most 20) and how many more.
+	// Never a path of the computer. Omitted when no team repository is
+	// configured.
+	TeamRepositories []SVTeamRepository `json:"team_repositories,omitempty"`
+	Keys             []SVKey            `json:"keys"`
+	Changes          []SVChange         `json:"changes"`
+	TopAction        *SVTopAction       `json:"top_action"`
 
 	// The optional fields BA-49/BV-158 added so the space keeps what leaves the
 	// report: the score's evolution, how each agent works, what changed and the
@@ -306,6 +314,7 @@ func BuildSpaceView(v V2, g *graph.Graph, home, version string) (SpaceView, erro
 		Agents:           svAgents(v, ctxs),
 		Findings:         svFindings(v, ctxs, home),
 		GuardFixed:       svGuardFixed(v, ctxs, home),
+		TeamRepositories: svTeamRepositories(v),
 		Keys:             svKeys(g, ctxs),
 		Changes:          svChanges(v, ctxs),
 		TopAction:        svTopAction(v),
@@ -787,6 +796,11 @@ func svFile(f rules.Finding, home string) string {
 // paste goes in the paste block, never in the steps. A remove-from-disk
 // action has no value, so no paste block.
 func svSteps(c htmlCtx, f rules.Finding, home string) ([]string, *string) {
+	if IsTeamRepoRule(f.Rule) {
+		// No action of its own: its one step is its signed html.fix text,
+		// the same the HTML report shows.
+		return []string{c.cat.Text("html.fix."+f.Rule, sentenceParams(c.cat, f))}, nil
+	}
 	a, ok := rules.BestAction(f, c.v.Findings)
 	if !ok {
 		return []string{}, nil
@@ -1070,4 +1084,78 @@ func ReportAgentName(v V2, f rules.Finding) (string, bool) {
 		return "", false
 	}
 	return ai.Agent, true
+}
+
+// SVTeamRepository is one clone of a team repository in the space package.
+// Commit is absent when the clone has no commit; UncommittedAgentFiles when
+// its agent files were not compared. Files are git paths relative to the
+// repository, never a path of the computer.
+type SVTeamRepository struct {
+	Remote                string   `json:"remote"`
+	Commit                string   `json:"commit,omitempty"`
+	UncommittedAgentFiles *bool    `json:"uncommitted_agent_files,omitempty"`
+	Files                 []string `json:"files,omitempty"`
+	FilesMore             int      `json:"files_more,omitempty"`
+}
+
+// svTeamMax is team_repositories' maxItems in space-view.v1; svTeamFiles is
+// files' maxItems, the rule's own cut.
+const (
+	svTeamMax   = 32
+	svTeamFiles = 20
+)
+
+// svTeamRepositories are the team repositories' clones, sorted by remote
+// then commit, at most svTeamMax; nil when there is none.
+func svTeamRepositories(v V2) []SVTeamRepository {
+	var out []SVTeamRepository
+	for _, t := range v.teamRepos {
+		e := SVTeamRepository{Remote: t.Remote, Commit: t.HeadCommit}
+		if t.Checked {
+			u := len(t.Files) > 0
+			e.UncommittedAgentFiles = &u
+			var files []string
+			for _, f := range t.Files {
+				if svTeamFileOK(f) {
+					files = append(files, f)
+				} else {
+					e.FilesMore++ // counted, not named
+				}
+			}
+			sort.Strings(files)
+			if len(files) > svTeamFiles {
+				e.FilesMore += len(files) - svTeamFiles
+				files = files[:svTeamFiles]
+			}
+			if len(files) > 0 {
+				e.Files = files
+			}
+		}
+		out = append(out, e)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Remote != out[j].Remote {
+			return out[i].Remote < out[j].Remote
+		}
+		return out[i].Commit < out[j].Commit
+	})
+	if len(out) > svTeamMax {
+		out = out[:svTeamMax]
+	}
+	return out
+}
+
+// svTeamFileOK reports a path the space-view schema accepts in files: 1 to
+// 256 characters, no control character, not absolute, no ".." and no
+// backslash. A git path that is not is counted in files_more instead.
+func svTeamFileOK(p string) bool {
+	if p == "" || utf8.RuneCountInString(p) > 256 || strings.HasPrefix(p, "/") || strings.Contains(p, "..") || strings.Contains(p, "\\") {
+		return false
+	}
+	for _, r := range p {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
 }

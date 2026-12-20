@@ -197,6 +197,9 @@ func GroupOf(rule string) string {
 	// denies it.
 	case rules.RuleOpenCodeBrowserAvailable, rules.RuleHomeFolderTrusted:
 		return GroupAgentConfig
+	// A team repository's agent files that differ from its last commit.
+	case rules.RuleTeamRepoAgentFileUncommitted:
+		return GroupAgentConfig
 	}
 	return ""
 }
