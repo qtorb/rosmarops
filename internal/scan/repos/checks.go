@@ -947,6 +947,6 @@ func identifyOf(ctx context.Context) identifyCtx {
 // hasRemote reports whether .git/config declares a remote (a remote.<name>.url
 // entry), read at rest: not whether it is public or anything was pushed.
 func hasRemote(ctx context.Context, repoRoot string) bool {
-	out, err := runGit(ctx, repoRoot, "config", "--get-regexp", `^remote\..*\.url$`)
-	return err == nil && strings.TrimSpace(out) != ""
+	urls, err := gitRemoteURLs(ctx, repoRoot)
+	return err == nil && len(urls) > 0
 }
