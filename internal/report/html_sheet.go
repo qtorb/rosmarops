@@ -721,7 +721,7 @@ a.spacego i{width:8px;height:8px;border-radius:50%;background:#7CE0A8;box-shadow
 .radio{width:18px;height:18px;border-radius:50%;border:2px solid var(--s-ink3);flex:none;display:grid;place-items:center}
 .q .radio{width:16px;height:16px}
 .q label:has(input:checked){border:2px solid var(--s-brand);padding:0 11px;background:var(--s-brand-bg);font-weight:650}
-.q label:has(input:focus-visible),.card:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.q label:has(input:focus-visible),.card:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
 .q input:checked+.radio,.card:has(input:checked) .radio{border-color:var(--s-brand)}
 .q input:checked+.radio::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--s-brand)}
 .ba{border-top:1px solid var(--s-line);padding-top:14px;display:flex;flex-direction:column;gap:8px}
