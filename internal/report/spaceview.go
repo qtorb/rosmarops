@@ -26,16 +26,22 @@ import (
 // the program did not take from the catalog, no secret value and no trimmed
 // view of a key. It is the content the rosmarops-results v1 package seals.
 type SpaceView struct {
-	SchemaVersion    string       `json:"schema_version"`
-	RosmaropsVersion string       `json:"rosmarops_version"`
-	GeneratedAt      string       `json:"generated_at"`
-	HostID           string       `json:"host_id"`
-	OS               string       `json:"os"`
-	Agents           []SVAgent    `json:"agents"`
-	Findings         []SVFinding  `json:"findings"`
-	Keys             []SVKey      `json:"keys"`
-	Changes          []SVChange   `json:"changes"`
-	TopAction        *SVTopAction `json:"top_action"`
+	SchemaVersion    string      `json:"schema_version"`
+	RosmaropsVersion string      `json:"rosmarops_version"`
+	GeneratedAt      string      `json:"generated_at"`
+	HostID           string      `json:"host_id"`
+	OS               string      `json:"os"`
+	Agents           []SVAgent   `json:"agents"`
+	Findings         []SVFinding `json:"findings"`
+	// GuardFixed are the findings fixed with RosmarOps («Fix it» or `rosmarops
+	// fix`) that went away since the last check and are still fixed: the fix
+	// log has the fix and no Undo after it. Always present, [] when there is
+	// none, so the space can tell «none» from «no source». Never the value the
+	// fix log keeps.
+	GuardFixed []SVGuardFixed `json:"guard_fixed"`
+	Keys       []SVKey        `json:"keys"`
+	Changes    []SVChange     `json:"changes"`
+	TopAction  *SVTopAction   `json:"top_action"`
 
 	// The optional fields BA-49/BV-158 added so the space keeps what leaves the
 	// report: the score's evolution, how each agent works, what changed and the
@@ -190,8 +196,21 @@ type SVFinding struct {
 	AcceptedDate string `json:"accepted_date,omitempty"`
 	// Group is the finding's group (index.GroupOf), the same closed list as
 	// agents[].groups; absent for a rule in no group.
-	Group string            `json:"group,omitempty"`
-	Text  map[string]SVText `json:"text"`
+	Group string `json:"group,omitempty"`
+	// Fixable is true when Guard has a fix recipe for the finding that applies
+	// on this computer at the time of the review (guard.PlanFor). Always
+	// present, false otherwise.
+	Fixable bool              `json:"fixable"`
+	Text    map[string]SVText `json:"text"`
+}
+
+// SVGuardFixed is one finding fixed with RosmarOps and still fixed, with the
+// same id, rule, agent and texts findings[] would give it.
+type SVGuardFixed struct {
+	ID      string            `json:"id"`
+	Rule    string            `json:"rule"`
+	AgentID *string           `json:"agent_id"`
+	Text    map[string]SVText `json:"text"`
 }
 
 // SVText is a finding's text in one language (the four parts the report shows).
@@ -286,6 +305,7 @@ func BuildSpaceView(v V2, g *graph.Graph, home, version string) (SpaceView, erro
 		OS:               v.OS,
 		Agents:           svAgents(v, ctxs),
 		Findings:         svFindings(v, ctxs, home),
+		GuardFixed:       svGuardFixed(v, ctxs, home),
 		Keys:             svKeys(g, ctxs),
 		Changes:          svChanges(v, ctxs),
 		TopAction:        svTopAction(v),
@@ -640,14 +660,38 @@ func svFindings(v V2, ctxs map[string]htmlCtx, home string) []SVFinding {
 		if f.Accepted != nil {
 			sf.AcceptedDate = f.Accepted.Date
 		}
-		for lang, c := range ctxs {
-			steps, paste := svSteps(c, f, home)
-			sf.Text[lang] = clampFindingText(SVText{
-				Title: c.titleText(f), WhatItMeans: c.impactText(f),
-				Steps: steps, PasteBlock: paste,
-			})
-		}
+		sf.Fixable = guardPlans(f, home)
+		sf.Text = svFindingTexts(ctxs, f, home)
 		out = append(out, sf)
+	}
+	return out
+}
+
+// svFindingTexts is a finding's four texts in every language of the package.
+func svFindingTexts(ctxs map[string]htmlCtx, f rules.Finding, home string) map[string]SVText {
+	out := map[string]SVText{}
+	for lang, c := range ctxs {
+		steps, paste := svSteps(c, f, home)
+		out[lang] = clampFindingText(SVText{
+			Title: c.titleText(f), WhatItMeans: c.impactText(f),
+			Steps: steps, PasteBlock: paste,
+		})
+	}
+	return out
+}
+
+// svGuardFixed is guard_fixed: the findings fixed with RosmarOps since the
+// last check and still fixed, with their texts. Always a list, empty when
+// there is none.
+func svGuardFixed(v V2, ctxs map[string]htmlCtx, home string) []SVGuardFixed {
+	out := []SVGuardFixed{}
+	products := svProductOf(v)
+	for _, f := range guardFixedResolved(v, home) {
+		out = append(out, SVGuardFixed{
+			ID: f.ID, Rule: f.Rule,
+			AgentID: svFindingAgent(v, f, products),
+			Text:    svFindingTexts(ctxs, f, home),
+		})
 	}
 	return out
 }
@@ -986,7 +1030,11 @@ func SchemaErrorFields(err error) []string {
 
 // RenderSpaceViewJSON serialises sv and validates it against the embedded
 // space-view v1 schema: an invalid view is an error, never sealed.
+// guard_fixed is always written, [] when there is none.
 func RenderSpaceViewJSON(sv SpaceView) ([]byte, error) {
+	if sv.GuardFixed == nil {
+		sv.GuardFixed = []SVGuardFixed{}
+	}
 	data, err := json.Marshal(sv)
 	if err != nil {
 		return nil, fmt.Errorf("marshal space view: %w", err)

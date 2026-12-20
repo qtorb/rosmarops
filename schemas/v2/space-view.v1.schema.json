@@ -100,7 +100,30 @@
           "score_after_fix": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
           "file": { "type": ["string", "null"], "maxLength": 400 },
           "accepted_date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+          "fixable": { "type": "boolean" },
           "group": { "enum": ["keys", "agent_config", "agent_instructions", "external_service", "repository", "computer_use", "n8n", "package", "always_on"] },
+          "text": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["en"],
+            "properties": {
+              "en": { "$ref": "#/$defs/finding_text" },
+              "es": { "$ref": "#/$defs/finding_text" }
+            }
+          }
+        }
+      }
+    },
+    "guard_fixed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "rule", "agent_id", "text"],
+        "properties": {
+          "id": { "type": "string" },
+          "rule": { "type": "string", "pattern": "^[a-z0-9_]{1,60}$" },
+          "agent_id": { "type": ["string", "null"] },
           "text": {
             "type": "object",
             "additionalProperties": false,
