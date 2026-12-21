@@ -1257,6 +1257,7 @@
   "guard.intro.body": "Each line goes from an agent to something it can reach. The colour says how urgent it is. A blue dot means RosmarOps can change that setting for you, and you can undo it.",
   "guard.intro.ok": "Got it",
   "guard.html.console.lead": "To fix it with one click, open RosmarOps or run:",
+  "guard.html.opens": "Opens RosmarOps on this computer, which shows you the exact change before applying it.",
   "guard.recipe.ask_edit_rule": "ask you before it edits {target}",
   "guard.recipe.ask_read_rule": "ask you before it reads {target}",
   "guard.recipe.block_reads_outside": "not read files outside the folder of the project you open",

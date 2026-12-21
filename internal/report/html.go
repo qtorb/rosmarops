@@ -116,6 +116,8 @@ button.wide{display:flex;width:100%;justify-content:center;align-items:center;mi
 .space p{margin:0 0 14px;font-size:15px;color:var(--ink)}
 .space code{background:var(--code);padding:2px 6px;border-radius:6px;font-size:13px;word-break:break-all}
 a.spacebtn{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:8px;background:var(--ink);color:var(--bg);font-family:inherit;font-size:14px;font-weight:600;text-decoration:none}
+p.fixgo{margin:12px 0 0}
+a.fixbtn,.r3 a.fixbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;background:var(--ink);color:var(--bg);font-family:inherit;font-size:15px;font-weight:600;text-decoration:none}
 .spacecard{background:var(--ink);color:var(--bg);border-radius:12px;padding:16px 18px;font-size:15px;line-height:1.5;font-weight:600;margin:0 0 12px}
 p.spacelinkp{margin:0}
 a.spacelink{color:var(--ink);font-size:14px;font-weight:600;text-decoration:underline}
@@ -1061,15 +1063,49 @@ func (c htmlCtx) renderFixBox(f rules.Finding, a rules.Action, title, gain strin
 }
 
 // renderGuardConsole is, under the fix box of an action that `rosmarops fix`
-// applies with one click, the command to run (guard.html.console). The
-// report itself never changes anything: a click in a page on disk cannot run
-// the program without a local server or a URL handler, so it only shows the
-// command and points to RosmarOps's own window.
+// applies with one click, the «Fix it» button, the line that says what it
+// does (guard.html.opens), and the command to run (guard.html.console).
+//
+// The report itself never changes anything. The button is a plain link to
+// rosmarops://fix/<finding id>: it carries only the finding's id, never the
+// change, and only opens RosmarOps's own window on this computer, which looks
+// the finding up in its own last report and shows the exact change before
+// the person applies it. Without JavaScript it is still a working link; on a
+// computer where nothing handles rosmarops:// the command below it does the
+// same.
 func (c htmlCtx) renderGuardConsole(f rules.Finding, a rules.Action) {
 	if c.inMap || !c.guardFixes(f, a) {
 		return // the map's panel shows it in its own block
 	}
+	if u, ok := FixURL(f.ID); ok {
+		c.w(`<p class="fixgo"><a class="fixbtn" href="%s">%s</a></p><p class="how">%s</p>`,
+			html.EscapeString(u), c.t("guard.fix.button", nil), c.t("guard.html.opens", nil))
+	}
 	c.w(`<p class="how">%s</p>`, c.t("guard.html.console", map[string]string{"id": f.ID}))
+}
+
+// FixURL is the link the «Fix it» button opens: rosmarops://fix/ and the
+// finding's id. It answers false for anything that is not a finding id of the
+// report's own form (f_ and 16 lowercase hex digits), so the link never
+// carries anything else and needs no escaping.
+func FixURL(findingID string) (string, bool) {
+	if !isFindingID(findingID) {
+		return "", false
+	}
+	return "rosmarops://fix/" + findingID, true
+}
+
+// isFindingID reports whether id has the form of report.v2's findingId.
+func isFindingID(id string) bool {
+	if len(id) != 18 || !strings.HasPrefix(id, "f_") {
+		return false
+	}
+	for _, r := range id[2:] {
+		if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 // guardFixes reports whether `rosmarops fix` applies action a of finding f
@@ -1674,6 +1710,9 @@ var glossTerms = []string{"agent", "score", "master", "auto", "env", "config", "
 // LegacyHTMLKeys are the HTML keys allowed to fall back to English (v1 §9):
 // none since the legacy section left the HTML (v2 §3, CTO-7 M5).
 var LegacyHTMLKeys = map[string]bool{
+	// The line under «Fix it» (signed in English on 21-12); ES/CA fall back
+	// to English until the owner supplies the translation.
+	"guard.html.opens": true,
 	// BV-100: the threat-intel foot stamp; ES/CA fall back to English until the
 	// owner supplies a translation. The package_known_malicious and
 	// project_hook_runs_repo_script finding texts, which fell back here before,

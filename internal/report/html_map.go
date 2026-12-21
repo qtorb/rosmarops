@@ -685,7 +685,7 @@ var mapTextKeys = []string{
 	"map.level3", "map.level3.proof", "map.level3.unknown", "map.level3.fix", "map.level3.open", "map.level3.from",
 	"map.sev.red", "map.sev.amb", "map.sev.ok", "map.line.findings",
 	"map.aria", "map.screen", "map.copied", "map.copyfail",
-	"guard.map.fixable", "guard.map.fixed", "guard.html.console.lead",
+	"guard.map.fixable", "guard.map.fixed", "guard.html.console.lead", "guard.fix.button", "guard.html.opens",
 }
 
 // mapTexts are the script's texts in the page's language.
