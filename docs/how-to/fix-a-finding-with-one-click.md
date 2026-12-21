@@ -16,7 +16,7 @@ A finding can be fixed this way when its recommended fix is one of these, in you
 
 `{target}` is the file or folder the finding is about, with your home shown as `~`. For other findings, the report's «How to fix it» box still tells you what to change by hand. The HTML report never changes anything. Under a finding that can be fixed this way, in the list and in the map's panel for that finding, it shows first:
 
-1. a «Fix it» button. It is a plain link to `rosmarops://fix/<finding id>`, so it works with JavaScript off. It carries only the finding's id, never the change. On a computer where RosmarOps handles `rosmarops://` links, it opens RosmarOps's own window, which looks the finding up in its own last report and shows you the exact change; nothing is written until you press «Fix it» there. Where nothing handles those links, the browser does nothing or says it cannot open it; use the command below.
+1. a «Fix it» button. It is a plain link to `rosmarops://fix/<finding id>`, so it works with JavaScript off. It carries only the finding's id, never the change. With RosmarOps from the Microsoft Store (see «From the report or your space» below), it opens RosmarOps's own window, which looks the finding up in its own last report and shows you the exact change; nothing is written until you press «Fix it» there. Where nothing handles those links, the browser does nothing or says it cannot open it; use the command below.
 2. «Opens RosmarOps on this computer, which shows you the exact change before applying it.»
 3. «If the button doesn't open RosmarOps, run: rosmarops fix {id}».
 
@@ -35,6 +35,17 @@ The findings window is a map: each line goes from an agent to something it can r
 The first time the window opens it shows «How to read the map» pointing at a real line: the first line with a blue dot in the order the arrow keys go through the map (otherwise the first red line, otherwise the first line); «Got it» closes it, and RosmarOps records in `state.json` (`ui.map_intro_seen`) that you saw it, so it does not open by itself again. The legend's «How to read the map» link opens it again. Only fixes made in that window show as «Fixed by you» there. Screen readers that use UI Automation (Narrator) or MSAA read every element and line of the map by name, and the chosen line as selected.
 
 The console still asks before a fix, as below.
+
+## From the report or your space
+
+A link `rosmarops://fix/<finding id>` opens RosmarOps on your computer on that finding ([ADR 0077](../decisions/0077-fix-link-opens-the-window.md)). It works only with RosmarOps from the Microsoft Store, whose package tells Windows to open these links with RosmarOps; RosmarOps itself never writes the registry. With winget or the zip, the report keeps showing the command.
+
+1. Open the link. Your browser may ask whether to open RosmarOps; that is the browser's question, not RosmarOps's.
+2. RosmarOps checks that the finding is in your last review and has a one-click fix. If it is not, it says «RosmarOps has no one-click fix for {id}. The report shows how to fix it by hand.» and opens nothing. Any other link, or a link with anything more, gets «This is not a link RosmarOps can open. Nothing was changed.»
+3. The findings window opens on that finding, with the panel that says which file changes and what. Opening it changes nothing.
+4. Press «Fix it» to apply it, as above; close the window or press «Not now» to leave everything as it was.
+
+The link carries only the finding's id. What changes is always worked out by RosmarOps from your own last review, never from the link, so a page that imitates the link cannot change anything: the change still needs your «Fix it» in the window.
 
 ## In the console
 

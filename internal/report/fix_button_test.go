@@ -51,6 +51,9 @@ func TestFixButtonInList(t *testing.T) {
 			t.Fatalf("%s: no «Fix it» link", lang)
 		}
 		for _, l := range links {
+			if id, ok := guard.ParseLink("rosmarops://fix/" + l[1]); !ok || id != l[1] {
+				t.Errorf("%s: the program does not read the link to %q", lang, l[1])
+			}
 			found := false
 			for _, x := range v.Findings {
 				if x.ID == l[1] {
@@ -99,10 +102,13 @@ func TestFixButtonInMap(t *testing.T) {
 	}
 }
 
-// The link carries a finding id and nothing else.
+// The link carries a finding id and nothing else, in the one form the
+// program reads back: guard.ParseLink gives the same id.
 func TestFixURL(t *testing.T) {
 	if u, ok := report.FixURL("f_0123456789abcdef"); !ok || u != "rosmarops://fix/f_0123456789abcdef" {
 		t.Errorf("valid id: %q %v", u, ok)
+	} else if id, ok := guard.ParseLink(u); !ok || id != "f_0123456789abcdef" {
+		t.Errorf("the program reads %q back as %q %v", u, id, ok)
 	}
 	for _, id := range []string{"", "f_0123456789ABCDEF", "f_0123456789abcde", "f_0123456789abcdef0", "x_0123456789abcdef", `f_0123456789abcd"x`, "f_0123456789abc/..", "f_0123456789abcdef?x=1"} {
 		if u, ok := report.FixURL(id); ok || u != "" {

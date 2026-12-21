@@ -1091,27 +1091,14 @@ func (c htmlCtx) renderGuardConsole(f rules.Finding, a rules.Action) {
 }
 
 // FixURL is the link the «Fix it» button opens: rosmarops://fix/ and the
-// finding's id. It answers false for anything that is not a finding id of the
-// report's own form (f_ and 16 lowercase hex digits), so the link never
+// finding's id, the one form the program reads back (guard.ParseLink). It
+// answers false for anything that is not a finding id, so the link never
 // carries anything else and needs no escaping.
 func FixURL(findingID string) (string, bool) {
-	if !isFindingID(findingID) {
+	if !guard.IsFindingID(findingID) {
 		return "", false
 	}
-	return "rosmarops://fix/" + findingID, true
-}
-
-// isFindingID reports whether id has the form of report.v2's findingId.
-func isFindingID(id string) bool {
-	if len(id) != 18 || !strings.HasPrefix(id, "f_") {
-		return false
-	}
-	for _, r := range id[2:] {
-		if (r < '0' || r > '9') && (r < 'a' || r > 'f') {
-			return false
-		}
-	}
-	return true
+	return guard.LinkScheme + "://fix/" + findingID, true
 }
 
 // guardFixes reports whether `rosmarops fix` applies action a of finding f
