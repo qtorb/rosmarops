@@ -63,7 +63,7 @@ Check the candidate with Microsoft Defender and at least two other antivirus pro
 
 1. In GitHub Actions, open `msix`, choose «Run workflow» on `master`, and enter the version **without** the `v` (`X.Y.Z`). The tag `vX.Y.Z` must exist.
 2. The `build` job checks out the tag, reads the Go version from the tag's own `release.yml`, and builds the x64 exe. It must be byte for byte the released `rosmarops.exe` (checked against `SHA256SUMS.txt`); a mismatch fails the run. It also builds the arm64 exe. If the released exe's module version is not `vX.Y.Z`, as with v0.17.0, which was built before its tag existed, it removes the tag from its checkout first, so the build sees what the release saw.
-3. The `package` job fills `packaging/msix/AppxManifest.xml` with the package version `X.Y.Z.0` and the architecture, validates it, and packs it with the Windows SDK's MakeAppx.
+3. The `package` job fills `packaging/msix/AppxManifest.xml` with the package version `X.Y.Z.0` and the architecture, validates it, and packs it with the Windows SDK's MakeAppx. The validation fails if the manifest lacks the `rosmarops.exe` execution alias or the `rosmarops` protocol, which Windows registers from the package so that the report's «Fix it» button opens RosmarOps ([ADR 0077](../decisions/0077-fix-link-opens-the-window.md)).
 4. The run's artifact `rosmarops-msix-X.Y.Z` holds, per architecture (x64 and arm64):
    - `rosmarops-X.Y.Z-<arch>.msix`: unsigned, for the Store;
    - `rosmarops-X.Y.Z-<arch>-test.msix` and `rosmarops-X.Y.Z-<arch>-test.cer`: signed with a test certificate made in the job, to install by hand before submitting.

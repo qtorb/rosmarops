@@ -272,6 +272,14 @@ jobs:
             if (-not $alias -or $alias.Alias -ne 'rosmarops.exe') {
               throw "manifest must declare <desktop:ExecutionAlias Alias='rosmarops.exe'> inside uap3:AppExecutionAlias"
             }
+            # The rosmarops:// protocol that opens the findings window on one
+            # finding: Windows registers it from this declaration only, because
+            # the program never writes the registry. A package without it would
+            # leave the report's «Fix it» button doing nothing.
+            $proto = $doc.SelectSingleNode("//uap3:Extension[@Category='windows.protocol']/uap3:Protocol", $nsm)
+            if (-not $proto -or $proto.Name -ne 'rosmarops' -or $proto.ParentNode.Executable -ne 'rosmarops.exe') {
+              throw "manifest must declare <uap3:Protocol Name='rosmarops'> in a windows.protocol extension for rosmarops.exe"
+            }
             $id = $doc.Package.Identity
             if ($id.ProcessorArchitecture -ne $arch) { throw "manifest ProcessorArchitecture is '$($id.ProcessorArchitecture)', want '$arch'" }
             if ($id.Version -ne $env:PKGVERSION) { throw "manifest Version is '$($id.Version)', want '$env:PKGVERSION'" }
