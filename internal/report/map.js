@@ -196,7 +196,12 @@ function cutBar(c,cut,g){var t=cutT(c,cut),p=bz(c,t),u=1-t,dx=3*u*u*(c[2]-c[0])+
 function fixDot(c,g){var p=bz(c,.5);el('circle',{cx:p[0],cy:p[1],r:10,'class':'fd0'},g);el('circle',{cx:p[0],cy:p[1],r:8,'class':'fd1'},g);el('circle',{cx:p[0],cy:p[1],r:3,'class':'fd0'},g)}
 // «Fixed by you» where the dot was.
 function fixedTag(c,g){var p=bz(c,.5),s=t('guard.map.fixed'),w=s.length*6.6+16;el('rect',{x:p[0]-w/2,y:p[1]-10,width:w,height:20,rx:10,'class':'fxt'},g);txt(p[0],p[1]+4,s,'fxt-t',g)}
-function guardBlock(id){return'<div class="gfix"><p><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" class="fd1"/><circle cx="10" cy="10" r="3" class="fd0"/></svg><span>'+esc(t('guard.html.console.lead'))+'</span></p>'+cmdBox('rosmarops fix '+id)+'</div>'}
+// The Guard block of level 3: «Fix it» (a plain link to rosmarops://fix/<id>,
+// which only opens RosmarOps's own window on this computer), the line that
+// says so, and the command that does the same without the link.
+function guardBlock(id){var dot='<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" class="fd1"/><circle cx="10" cy="10" r="3" class="fd0"/></svg>',go='';
+ if(/^f_[0-9a-f]{16}$/.test(id))go='<p class="gfgo">'+dot+'<a class="fixbtn" href="rosmarops://fix/'+id+'">'+esc(t('guard.fix.button'))+'</a></p><p class="gfop">'+esc(t('guard.html.opens'))+'</p>';
+ return'<div class="gfix">'+(go||'<p>'+dot+'<span>'+esc(t('guard.html.console.lead'))+'</span></p>')+(go?'<p class="gflead">'+esc(t('guard.html.console.lead'))+'</p>':'')+cmdBox('rosmarops fix '+id)+'</div>'}
 function cmdBox(cmd){return'<div class="hcmd"><pre>'+esc(cmd)+'</pre><button type="button" class="b2" data-copied="'+esc(t('map.copied'))+'">'+esc(t('home.copy'))+'</button><span class="live" aria-live="polite"></span></div>'}
 function devItem(n){return'<li><button type="button" data-n="'+esc(n.id)+'"><span class="dot d-'+(n.sev||'ok')+'"></span><span><b>'+esc(n.label)+'</b>'+(n.sum?' · '+esc(n.sum):'')+(n.home&&n.home.new?' · '+esc(t('home.new')):'')+'</span></button></li>'}
 function homeLevel1(){var h='<div class="lvl">'+esc(t('home.level1'))+'</div>';
