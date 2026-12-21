@@ -42,6 +42,7 @@ var errRepoTimeout = errors.New("per-repo timeout")
 type repoTrace struct {
 	errors         int             // check errors other than the context ending
 	failedChecks   map[string]bool // BV-202 S3: analyses whose git command failed
+	team           *TeamRepo       // what the team-repository check found
 	historyListed  int             // commits git log returned
 	historyScanned int             // commits whose diff was read
 

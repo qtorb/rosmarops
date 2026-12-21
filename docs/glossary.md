@@ -87,6 +87,10 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 **No longer observed.** A finding that was open and is not in this review, where RosmarOps cannot tell whether its place was checked in full: it was recorded by a version before 0.18. It does not mean fixed.
 
+**Team repository.** A repository whose remote, cleaned (no scheme, user, password, standard port or `.git`), the person lists in `team_repositories` of `config.json`, by hand: the program never writes it. In it, RosmarOps checks whether the agent files have uncommitted changes. See [how to mark one](how-to/mark-your-team-repository.md) and [the decision](decisions/0076-team-repository.md).
+
+**Uncommitted (agent file).** In a team repository, a tracked agent file whose staged version differs from the last commit, or whose content on disk differs from the staged version. Line endings alone do not count, nor does a new file not added to git. Each clone with such files gives one finding, `team_repo_agent_file_uncommitted`, shown and not counted in the score.
+
 ## Scores
 
 **Posture score.** A score out of 100 for each evaluated agent. Higher is better. It is computed from the agent's v2 findings and their weights. See [the decision](decisions/0010-posture-score.md).

@@ -59,6 +59,7 @@ var AllRules = []string{
 	RuleMCPUnpinnedLaunch, RuleMCPProjectAutoApprove, RuleMCPArchivedReferenceServer,
 	RuleOpenBotUsageDataOn, RuleOpenBotBrowserLink, RuleOpenBotHostCommandsAllowed,
 	RuleWalletReachable, RuleMCPSharedMemory, RuleOpenCodeBrowserAvailable, RuleHomeFolderTrusted,
+	RuleTeamRepoAgentFileUncommitted,
 }
 
 // AssumeCodeLauncherRule marks a way that rests on the code launcher table
@@ -292,6 +293,10 @@ type Input struct {
 	// scored findings into Result.Dismissed, so it no longer counts in the
 	// score nor reaches the report's «what remains» or the space package.
 	Dismissed []config.AllowEntryDismissed
+	// TeamRepos are the clones of team repositories the repository scan
+	// reached: team_repo_agent_file_uncommitted reads them.
+	TeamRepos []graph.TeamRepository
+
 	// Accepted are allow_list.accepted («Lo asumo», BV-235 R3): a finding
 	// whose id is here stays in the scored findings, marked with the date.
 	Accepted []config.AllowEntryAccepted
@@ -522,6 +527,15 @@ type Params struct {
 	Disposition string `json:"-"`
 	MCPID       string `json:"-"`
 	VendorNote  bool   `json:"-"`
+
+	// team_repo_agent_file_uncommitted, in memory only, so report.v2's
+	// params do not change: the clean remote ({remote}), the files that
+	// differ (at most 20, sorted; {files}), how many more there are, and
+	// whether one differs in the index. Count ({count}) is all of them.
+	Remote    string   `json:"-"`
+	Files     []string `json:"-"`
+	FilesMore int      `json:"-"`
+	Staged    bool     `json:"-"`
 }
 
 // Evidence is what the finding rests on.
@@ -825,6 +839,7 @@ func evaluate(in Input, env map[[2]string]bool) Result {
 	// The same memory server, with the same store, in two agents or more.
 	res.Findings = append(res.Findings, sharedMemoryFindings(in, nodes)...)
 	res.Findings = append(res.Findings, homeFolderFindings(in)...)
+	res.Findings = append(res.Findings, teamRepoFindings(in)...)
 	// n8n over MCP (BV-175): one finding per (agent, n8n server). The server was
 	// marked by graph.CrossN8N; the first evidence node is the server, so the
 	// finding weighs 0 and sits outside the agent's band.

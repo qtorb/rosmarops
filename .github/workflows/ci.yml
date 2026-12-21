@@ -110,6 +110,8 @@ jobs:
       # line and the two runtime cases appear in the log to paste in the PR.
       - name: BV-211b window launcher proof (CTO-34 §4/§5)
         run: go test -count=1 -v -run "TestBV211b" ./cmd/rosmarops/
+      - name: Team repository with core.autocrlf=true (a CRLF checkout is not a change)
+        run: go test -count=1 -v -run "TestTeamRepo_AutoCRLF" ./internal/scan/repos/
       - name: Full-machine pipeline (BV-203 E8, required on all three systems)
         run: go test -count=1 -run TestFullMachinePipeline ./tests/integration/
       - name: BV-230 release scripts parse (PowerShell, not run)

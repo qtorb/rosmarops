@@ -116,6 +116,7 @@ var staticKeys = []string{
 	"findings.when.n8n_mcp_bridge", "findings.when.n8n_key_with_data",
 	"findings.when.wallet_reachable",
 	"findings.when.home_folder_trusted",
+	"findings.when.team_repo_agent_file_uncommitted",
 	"findings.when.project_hook_runs_repo_script", "findings.when.package_known_malicious",
 	"findings.when.own_task_changed", "findings.when.config_key_case_conflict",
 	"findings.when.default",
@@ -908,6 +909,11 @@ func mdParams(cat catalog.Catalog, f rules.Finding) map[string]string {
 	p := findingParams(f)
 	if IsHomeFolderRule(f.Rule) {
 		p["folder"] = folderLabel(cat, f.Params.Scope)
+	}
+	if IsTeamRepoRule(f.Rule) {
+		for k, v := range teamRepoParams(f) {
+			p[k] = v
+		}
 	}
 	return p
 }

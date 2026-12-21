@@ -24,10 +24,11 @@ func TestRuleFamilies(t *testing.T) {
 		rules.RuleSubagentHookCommand: familySubagent, rules.RuleSubagentInlineMCP: familySubagent,
 		rules.RuleProjectHookRunsRepoScript: familyProject, rules.RuleComputerUseAppAllowed: familyDesktop,
 		rules.RuleOpenBotUsageDataOn: familyOrch, rules.RuleOpenBotBrowserLink: familyOrch, rules.RuleOpenBotHostCommandsAllowed: familyOrch,
-		rules.RuleOpenCodeBrowserAvailable: familyAgent,
-		rules.RuleHomeFolderTrusted:        familyAgent,
-		rules.RulePackageKnownMalicious:    "",
-		rules.RuleMCPSharedMemory:          familyBetween,
+		rules.RuleOpenCodeBrowserAvailable:     familyAgent,
+		rules.RuleHomeFolderTrusted:            familyAgent,
+		rules.RuleTeamRepoAgentFileUncommitted: familyProject,
+		rules.RulePackageKnownMalicious:        "",
+		rules.RuleMCPSharedMemory:              familyBetween,
 	}
 	for _, r := range rules.AllRules {
 		w, ok := want[r]
