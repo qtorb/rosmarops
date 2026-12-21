@@ -206,15 +206,12 @@ func runFullMachine(t *testing.T, configured bool, codexVariant int) {
 	// finding carries its rule's group.
 	checkFindingAgentsAndGroups(t, v2, sv)
 
-	// BV-203 point 9 / CTO-30 A1,A3 (§4 point 4): the space's today-action
-	// figures must equal the report's, compared against the report's own
-	// function (report.TodayFigures), not a copy of the resolution in this test.
-	// Today's finding on this fixture is cred_in_git — a machine finding in
-	// every agent's score — so both must resolve to the lowest-scored agent; if
-	// svAgentOfToday reverts to the first-in-index agent the two diverge and this
-	// fails. The check is driven off the report: when the report resolves a
-	// figure the space must show the same one and must not be absent, and vice
-	// versa.
+	// The space's today-action figures are the computer's score now and after
+	// today's action: one rise for one fix (UXR-7 F5). They are checked here
+	// against the index itself, not against the function that builds them:
+	// from is index.machine, to is the lowest of every agent's projection (or
+	// its score when the action does not touch it). When the report resolves
+	// figures the space must show them, and vice versa.
 	from, to, ok := report.TodayFigures(v2)
 	switch {
 	case ok && sv.TopAction == nil:
@@ -223,8 +220,27 @@ func runFullMachine(t *testing.T, configured bool, codexVariant int) {
 		t.Errorf("the space shows a top action %d->%d but the report resolves no figures for today",
 			sv.TopAction.ScoreFrom, sv.TopAction.ScoreTo)
 	case ok && (sv.TopAction.ScoreFrom != from || sv.TopAction.ScoreTo != to):
-		t.Errorf("space top action %d->%d differs from the report's %d->%d (svAgentOfToday resolved the wrong agent)",
+		t.Errorf("space top action %d->%d differs from the report's %d->%d",
 			sv.TopAction.ScoreFrom, sv.TopAction.ScoreTo, from, to)
+	}
+	if sv.TopAction != nil && v2.Index.Machine.Value != nil {
+		low := -1
+		for _, a := range v2.Index.Agents {
+			if a.Value == nil {
+				continue
+			}
+			s := *a.Value
+			if a.Projection != nil {
+				s = a.Projection.Value
+			}
+			if low < 0 || s < low {
+				low = s
+			}
+		}
+		if sv.TopAction.ScoreFrom != *v2.Index.Machine.Value || sv.TopAction.ScoreTo != low {
+			t.Errorf("space top action %d->%d is not the computer's %d->%d",
+				sv.TopAction.ScoreFrom, sv.TopAction.ScoreTo, *v2.Index.Machine.Value, low)
+		}
 	}
 
 	// 5. The results package builds and its sealed form validates against
