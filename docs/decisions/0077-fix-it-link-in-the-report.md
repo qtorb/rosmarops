@@ -15,11 +15,13 @@ The program side (a handler for `rosmarops://` links, the window it opens, and a
 - Under the fix box of a finding that `guard.PlanFor` accepts for this home folder, in the list view and in the map's level 3, the report shows, in this order:
   - a «Fix it» button (`guard.fix.button`);
   - the line `guard.html.opens`;
-  - the existing command line.
+  - the command line, as «If the button doesn't open RosmarOps, run: rosmarops fix {id}» (`guard.html.console.button`).
+
+  In the list these come first in the fix box. The instructions to copy for the agent and «by hand» follow, as the second choice. Where there is no button, the command keeps its earlier text (`guard.html.console`).
 - The button is a plain `<a href>` to `rosmarops://fix/<finding id>`. It works without JavaScript. It carries only the finding's id, never a change, a path or a value. `report.FixURL` builds it only for an id of the report's own form (`f_` and 16 lowercase hex digits); the map's script checks the same form. Anything else gets no button.
 - A finding Guard cannot fix gets no button. Without a home folder, Guard plans nothing, so there is no button either.
 - The report writes nothing and sends nothing. What the link opens is RosmarOps's own window on this computer, which looks the finding up in its own last report and shows the exact change before the person applies it.
-- `guard.html.opens` is signed in English. Until the owner supplies the Spanish, it falls back to English (`LegacyHTMLKeys`). «Fix it» uses the signed `guard.fix.button`.
+- `guard.html.opens` and `guard.html.console.button` are signed in English and Spanish. «Fix it» uses the signed `guard.fix.button`.
 - The company switch (`"fixes": false`) is left for later. It is not in the company configuration yet.
 
 ## Consequences

@@ -1046,6 +1046,9 @@ func (c htmlCtx) renderFixBox(f rules.Finding, a rules.Action, title, gain strin
 	}
 	pp := copyParams(p)
 	pp["file"] = userPath(a.File, c.home, c.v.homePrefix())
+	// «Fix it» first; copying the instructions for the agent and doing it by
+	// hand are the second choice, below it.
+	c.renderGuardConsole(f, a)
 	c.w(`<ol><li>%s</li><li>%s</li><li>%s</li></ol>`, c.t("html.fix.step1", p), c.t("html.fix.step2", p), c.t("html.fix.step3", p))
 	c.w(`<pre>%s
 
@@ -1058,13 +1061,14 @@ func (c htmlCtx) renderFixBox(f rules.Finding, a rules.Action, title, gain strin
 	}
 	c.w(`<details class="manual"><summary><span class="chev" aria-hidden="true">›</span>%s</summary><ol><li>%s</li><li>%s<pre>%s</pre></li><li>%s</li></ol></details>`,
 		c.t("html.fix.manual", p), c.manualOpen(mp), c.t(add, p), html.EscapeString(untrusted.VisiblePaste(a.Value)), c.t("html.fix.manual.save", p))
-	c.renderGuardConsole(f, a)
 	c.w(`<div class="after">%s<span>%s</span></div></details>`, icon("green", "var(--grnfill)", 22), c.t(after, p))
 }
 
 // renderGuardConsole is, under the fix box of an action that `rosmarops fix`
-// applies with one click, the «Fix it» button, the line that says what it
-// does (guard.html.opens), and the command to run (guard.html.console).
+// applies with one click, first in the box: the «Fix it» button, the line
+// that says what it does (guard.html.opens), and the command to run if the
+// button opens nothing (guard.html.console.button; guard.html.console where
+// there is no button).
 //
 // The report itself never changes anything. The button is a plain link to
 // rosmarops://fix/<finding id>: it carries only the finding's id, never the
@@ -1077,11 +1081,13 @@ func (c htmlCtx) renderGuardConsole(f rules.Finding, a rules.Action) {
 	if c.inMap || !c.guardFixes(f, a) {
 		return // the map's panel shows it in its own block
 	}
+	console := "guard.html.console" // no button: the command is the way to fix it
 	if u, ok := FixURL(f.ID); ok {
 		c.w(`<p class="fixgo"><a class="fixbtn" href="%s">%s</a></p><p class="how">%s</p>`,
 			html.EscapeString(u), c.t("guard.fix.button", nil), c.t("guard.html.opens", nil))
+		console = "guard.html.console.button" // the command, if the button opens nothing
 	}
-	c.w(`<p class="how">%s</p>`, c.t("guard.html.console", map[string]string{"id": f.ID}))
+	c.w(`<p class="how">%s</p>`, c.t(console, map[string]string{"id": f.ID}))
 }
 
 // FixURL is the link the «Fix it» button opens: rosmarops://fix/ and the
@@ -1710,9 +1716,6 @@ var glossTerms = []string{"agent", "score", "master", "auto", "env", "config", "
 // LegacyHTMLKeys are the HTML keys allowed to fall back to English (v1 §9):
 // none since the legacy section left the HTML (v2 §3, CTO-7 M5).
 var LegacyHTMLKeys = map[string]bool{
-	// The line under «Fix it» (signed in English on 21-12); ES/CA fall back
-	// to English until the owner supplies the translation.
-	"guard.html.opens": true,
 	// BV-100: the threat-intel foot stamp; ES/CA fall back to English until the
 	// owner supplies a translation. The package_known_malicious and
 	// project_hook_runs_repo_script finding texts, which fell back here before,

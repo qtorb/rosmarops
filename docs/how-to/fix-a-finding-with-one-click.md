@@ -14,11 +14,13 @@ A finding can be fixed this way when its recommended fix is one of these, in you
 | Claude Code | same | `permissions.defaultMode`: `"default"` | «ask you before every change it makes (manual mode)» |
 | Grok Build (ex Cursor) | `~/.cursor/sandbox.json` | `readBoundary`: `"workspace"` | «only read inside the folder you are working in» |
 
-`{target}` is the file or folder the finding is about, with your home shown as `~`. For other findings, the report's «How to fix it» box still tells you what to change by hand. The HTML report never changes anything. Under a finding that can be fixed this way, in the list and in the map's panel for that finding, it shows:
+`{target}` is the file or folder the finding is about, with your home shown as `~`. For other findings, the report's «How to fix it» box still tells you what to change by hand. The HTML report never changes anything. Under a finding that can be fixed this way, in the list and in the map's panel for that finding, it shows first:
 
 1. a «Fix it» button. It is a plain link to `rosmarops://fix/<finding id>`, so it works with JavaScript off. It carries only the finding's id, never the change. On a computer where RosmarOps handles `rosmarops://` links, it opens RosmarOps's own window, which looks the finding up in its own last report and shows you the exact change; nothing is written until you press «Fix it» there. Where nothing handles those links, the browser does nothing or says it cannot open it; use the command below.
 2. «Opens RosmarOps on this computer, which shows you the exact change before applying it.»
-3. «To fix it with one click, open RosmarOps or run: rosmarops fix {id}».
+3. «If the button doesn't open RosmarOps, run: rosmarops fix {id}».
+
+In the list, the instructions to copy for the agent and «I'd rather do it by hand» come after these, as the second choice. Where there is no button, the command line keeps its earlier text: «To fix it with one click, open RosmarOps or run: rosmarops fix {id}».
 
 ## In the findings window (Windows)
 

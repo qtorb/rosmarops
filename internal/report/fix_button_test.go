@@ -28,9 +28,23 @@ func TestFixButtonInList(t *testing.T) {
 		page := renderHTML(t, lang, v)
 		want := `<p class="fixgo"><a class="fixbtn" href="rosmarops://fix/` + f.ID + `">` + htmlEscape(cat.Text("guard.fix.button", nil)) + `</a></p>` +
 			`<p class="how">` + htmlEscape(cat.Text("guard.html.opens", nil)) + `</p>` +
-			`<p class="how">` + htmlEscape(cat.Text("guard.html.console", map[string]string{"id": f.ID})) + `</p>`
-		if !strings.Contains(page, want) {
-			t.Errorf("%s: no «Fix it», line and command for %s in that order", lang, f.ID)
+			`<p class="how">` + htmlEscape(cat.Text("guard.html.console.button", map[string]string{"id": f.ID})) + `</p>`
+		i := strings.Index(page, want)
+		if i < 0 {
+			t.Fatalf("%s: no «Fix it», line and command for %s in that order", lang, f.ID)
+		}
+		// «Fix it» comes first in its box: the instructions to copy and «by
+		// hand» follow it, as the second choice.
+		box := page[strings.LastIndex(page[:i], `<details class="fix"`):]
+		box = box[:strings.Index(box, `<div class="after">`)]
+		g := strings.Index(box, `<p class="fixgo">`)
+		for _, m := range []string{"<ol>", `<button type="button" data-copied=`, `<details class="manual">`} {
+			if j := strings.Index(box, m); j < 0 || j < g {
+				t.Errorf("%s: %s is not below «Fix it» in the box of %s", lang, m, f.ID)
+			}
+		}
+		if strings.Contains(page, htmlEscape(cat.Text("guard.html.console", map[string]string{"id": f.ID}))) {
+			t.Errorf("%s: the command without a button shows beside «Fix it»", lang)
 		}
 		links := fixLinkRe.FindAllStringSubmatch(page, -1)
 		if len(links) == 0 {
