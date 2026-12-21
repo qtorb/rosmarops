@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -594,9 +595,20 @@ func checkMapLayout(t *testing.T, where string, get func(string) string) {
 	}
 }
 
+// firstFixable is the first fixable finding of the sample, by id.
+func firstFixable(s *mapWindowSession) string {
+	ids := make([]string, 0, len(s.fix.plans))
+	for id := range s.fix.plans {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	return ids[0]
+}
+
 // TestMapWindowScreenshots draws the window in English and Spanish at 100 %
 // and 150 %: at its first and its smallest size, and with a line chosen,
-// after «Fix it», after a refusal, and with «How to read the map» open.
+// after «Fix it», after a refusal, with «How to read the map» open, and as a
+// rosmarops:// link opens it, on one finding with its panel open.
 // Every capture must land. Gated on ROSMAROPS_FINDINGS_WINDOW_SHOT_DIR.
 func TestMapWindowScreenshots(t *testing.T) {
 	dir := os.Getenv("ROSMAROPS_FINDINGS_WINDOW_SHOT_DIR")
@@ -611,18 +623,28 @@ func TestMapWindowScreenshots(t *testing.T) {
 		done := encodeReply(fixReply{Text: cat.Text("guard.fix.done", map[string]string{"agent": "Claude Code"}), Undo: true, State: "done"})
 		refused := encodeReply(fixReply{Text: cat.Text("guard.fix.refused.format", map[string]string{"file": `C:\Users\ana\.claude\settings.json`}), State: "fix.refused.format"})
 		for _, sc := range []struct{ scale, pct string }{{"1", "100"}, {"1.5", "150"}} {
-			for _, v := range []struct{ name, size, state, reply string }{
-				{"", "", "", ""},
-				{"-min", "min", "", ""},
-				{"-select", "", "select", ""},
-				{"-select-min", "min", "select", ""},
-				{"-done", "", "done", done},
-				{"-refused", "", "refused", refused},
-				{"-intro", "", "intro", ""},
+			for _, v := range []struct {
+				name, size, state, reply string
+				link                     bool
+			}{
+				{"", "", "", "", false},
+				{"-min", "min", "", "", false},
+				{"-select", "", "select", "", false},
+				{"-select-min", "min", "select", "", false},
+				{"-done", "", "done", done, false},
+				{"-refused", "", "refused", refused, false},
+				{"-intro", "", "intro", "", false},
+				// Opened from a rosmarops://fix/<id> link: on that finding,
+				// with its panel open, nothing applied.
+				{"-link", "", "", "", true},
+				{"-link-min", "min", "", "", true},
 			} {
 				name := "map-" + lang + "-" + sc.pct + v.name
 				out := filepath.Join(dir, name+".png")
 				cfg, s := mapSample(t, lang)
+				if v.link {
+					cfg.Focus = firstFixable(s)
+				}
 				var lines []string
 				runMapWindow(t, []string{
 					"ROSMAROPS_FINDINGS_WINDOW_SHOT=" + out,
@@ -646,6 +668,18 @@ func TestMapWindowScreenshots(t *testing.T) {
 					}
 				}
 				checkMapLayout(t, name, func(k string) string { return flags[k] })
+				if v.link {
+					// Opened from a link: on that finding, and nothing sent to
+					// the program, so nothing written.
+					if flags["SEL"] != cfg.Focus {
+						t.Errorf("%s: the window opened on %q, want the link's finding %s", name, flags["SEL"], cfg.Focus)
+					}
+					for _, l := range lines {
+						if strings.HasPrefix(l, "SENT=") {
+							t.Errorf("%s: opening from a link sent %s", name, l)
+						}
+					}
+				}
 				if v.state == "intro" && flags["INTROCARD"] != "True" {
 					t.Errorf("%s: «How to read the map» is not in the capture", name)
 				}

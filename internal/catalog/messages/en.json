@@ -1616,6 +1616,7 @@
   "guard.undo.refused": "Nothing was undone: this setting changed after the fix.",
   "guard.cli.help": "rosmarops fix <finding> changes one agent setting to fix that finding, after asking you. rosmarops fix --undo <finding> puts it back as it was.",
   "guard.cli.no_recipe": "RosmarOps has no one-click fix for {id}. The report shows how to fix it by hand.",
+  "guard.link.invalid": "This is not a link RosmarOps can open. Nothing was changed.",
   "guard.undo.nothing": "There is nothing to undo for {id}.",
   "guard.fix.refused.locked": "Nothing was changed: another program has {file} open. Close {agent} and try again.",
   "guard.fix.refused.outside_home": "{file} is outside your user folder, so RosmarOps does not change it. You can fix it by hand.",

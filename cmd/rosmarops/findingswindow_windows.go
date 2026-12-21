@@ -94,6 +94,9 @@ type dismissWindowConfig struct {
 	// IntroSeen: the person already closed «How to read the map», so it does
 	// not open by itself.
 	IntroSeen bool `json:"intro_seen"`
+	// Focus is the finding a rosmarops:// link opens the window on, with its
+	// panel open; empty when the window was not opened from a link.
+	Focus string `json:"focus,omitempty"`
 }
 
 // mapWindowTextKeys are the catalog codes the map window shows besides the
@@ -146,6 +149,17 @@ func introSeen(path string) bool {
 		return true
 	}
 	return st.MapIntroSeen()
+}
+
+// windowFocus is the finding the next findings window opens on, or "".
+var windowFocus string
+
+// offerFocusInWindow makes the next findings window open on finding id, with
+// its panel open, and returns the function that takes it back. Choosing the
+// finding changes nothing: only «Fix it» in the panel does.
+func offerFocusInWindow(id string) func() {
+	windowFocus = id
+	return func() { windowFocus = "" }
 }
 
 // dismissEncProbe is the fixed probe string (a middle dot, an á and an ñ).
@@ -292,6 +306,7 @@ func showDismiss(cards []report.FindingCard, cat catalog.Catalog, mapOf func() r
 	fix := windowFix
 	cfg, m := withMap(dismissWindowConfigFrom(cat, cards), mapOf, fix != nil)
 	cfg.IntroSeen = introSeen(windowState)
+	cfg.Focus = windowFocus
 	sess := &mapWindowSession{fix: fix, m: m, statePath: windowState}
 	if _, err := stdin.Write([]byte(dismissWindowInput(cfg) + "\n")); err != nil {
 		_ = cmd.Process.Kill()
