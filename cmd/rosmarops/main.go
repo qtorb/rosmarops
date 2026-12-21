@@ -13,6 +13,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/cli"
 	"github.com/qtorb/rosmarops/internal/company"
 	"github.com/qtorb/rosmarops/internal/finding"
+	"github.com/qtorb/rosmarops/internal/guard"
 	"github.com/qtorb/rosmarops/internal/hash"
 	"github.com/qtorb/rosmarops/internal/report"
 	"github.com/qtorb/rosmarops/internal/state"
@@ -48,8 +49,20 @@ func main() {
 	if len(os.Args) == 1 {
 		os.Exit(runNoArgs()) // a double click (U1); help, --help and -h still show the help
 	}
+	args := os.Args[1:]
+	if guard.IsLink(args[0]) {
+		// A rosmarops:// link, which Windows passes as the only argument when
+		// the person opens one from the report or the space. It is never read
+		// as a command: a valid link opens the findings window on that
+		// finding, anything else is refused.
+		var ok bool
+		if args, ok = linkArgs(args); !ok {
+			refuseLink()
+			return
+		}
+	}
 	p := cli.Program{Name: "rosmarops", Version: version, Lang: systemLang(), Root: newRootCmd(), Stdout: os.Stdout, Stderr: os.Stderr}
-	if err := p.Execute(os.Args[1:]); err != nil {
+	if err := p.Execute(args); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}

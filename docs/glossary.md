@@ -164,6 +164,8 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 **Fix it (Guard).** The one case where RosmarOps changes an agent's settings: the person presses «Fix it» on a finding in the findings window, or answers `y` to `rosmarops fix <id>`, and RosmarOps changes the one setting the finding's fix recipe names. Never from a review, the hooks, the plugin or the HTML report. See [the decision](decisions/0070-fix-with-one-click.md) and [how to use it](how-to/fix-a-finding-with-one-click.md).
 
+**Fix link.** A link `rosmarops://fix/<finding id>` that a report or the space can show. On a computer with RosmarOps from the Microsoft Store it opens the findings window on that finding, with its panel open; it never applies anything by itself, and a finding not in the last review, or without a fix, opens nothing. See [the decision](decisions/0077-fix-link-opens-the-window.md).
+
 **Fix recipe.** A change RosmarOps may make for a finding, fixed in the code with a stable code, its agent, its file and the exact key and value: `ask_edit_rule`, `ask_read_rule`, `block_reads_outside`, `manual_default_mode` (Claude Code's user `settings.json`) and `sandbox_read_boundary_workspace` (`~/.cursor/sandbox.json`). A new recipe needs the owner's sign-off.
 
 **Fix log.** `~/.rosmarops/guard/log.jsonl`: one line per fix or undo with the time, the finding and recipe codes, the file, the key, its previous value (or that it did not exist) or the entries added, and the file's SHA-256 before and after. Never any other part of the file. Kept 400 days.

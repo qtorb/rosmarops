@@ -16,3 +16,7 @@ func enableVTProcessing() bool { return true }
 // disableQuickEdit is a no-op outside Windows: there is no QuickEdit console
 // mode to turn off (BV-211 §2). It returns a no-op restore function.
 func disableQuickEdit() func() { return func() {} }
+
+// ownConsole reports false outside Windows: a terminal is never the
+// program's own window there.
+func ownConsole() bool { return false }

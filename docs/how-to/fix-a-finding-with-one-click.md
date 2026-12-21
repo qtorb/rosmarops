@@ -30,6 +30,17 @@ The first time the window opens it shows «How to read the map» pointing at a r
 
 The console still asks before a fix, as below.
 
+## From the report or your space
+
+A link `rosmarops://fix/<finding id>` opens RosmarOps on your computer on that finding ([ADR 0077](../decisions/0077-fix-link-opens-the-window.md)). It works only with RosmarOps from the Microsoft Store, whose package tells Windows to open these links with RosmarOps; RosmarOps itself never writes the registry. With winget or the zip, the report keeps showing the command.
+
+1. Open the link. Your browser may ask whether to open RosmarOps; that is the browser's question, not RosmarOps's.
+2. RosmarOps checks that the finding is in your last review and has a one-click fix. If it is not, it says «RosmarOps has no one-click fix for {id}. The report shows how to fix it by hand.» and opens nothing. Any other link, or a link with anything more, gets «This is not a link RosmarOps can open. Nothing was changed.»
+3. The findings window opens on that finding, with the panel that says which file changes and what. Opening it changes nothing.
+4. Press «Fix it» to apply it, as above; close the window or press «Not now» to leave everything as it was.
+
+The link carries only the finding's id. What changes is always worked out by RosmarOps from your own last review, never from the link, so a page that imitates the link cannot change anything: the change still needs your «Fix it» in the window.
+
 ## In the console
 
 ```
