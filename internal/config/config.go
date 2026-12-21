@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/qtorb/rosmarops/internal/gitremote"
 	"github.com/qtorb/rosmarops/internal/schemaval"
 
 	"github.com/qtorb/rosmarops/internal/schemas"
@@ -31,6 +32,32 @@ type Config struct {
 	ScheduleHint        ScheduleHint    `json:"schedule_hint,omitempty"`
 	AllowList           AllowList       `json:"allow_list,omitempty"`
 	ExtraSecretPatterns []SecretPattern `json:"extra_secret_patterns,omitempty"`
+	// TeamRepositories are the team's repositories, by remote already
+	// cleaned (gitremote.Clean). The person writes them by hand; the program
+	// never writes this field, it only keeps it when it rewrites the file.
+	TeamRepositories []TeamRepository `json:"team_repositories,omitempty"`
+}
+
+// TeamRepository is one entry of team_repositories.
+type TeamRepository struct {
+	Remote string `json:"remote"`
+}
+
+// TeamRemotes are the team remotes in use: each entry checked against
+// gitremote.Clean, in the file's order. An entry whose clean form differs
+// from what is written is not used and is returned in ignored, so the
+// caller can say so.
+func (c Config) TeamRemotes() (use, ignored []string) {
+	for _, t := range c.TeamRepositories {
+		// The entry is already clean when cleaning it as an https address
+		// gives it back unchanged (the clean form has no scheme).
+		if clean, ok := gitremote.Clean("https://" + t.Remote); ok && clean == t.Remote {
+			use = append(use, clean)
+		} else {
+			ignored = append(ignored, t.Remote)
+		}
+	}
+	return use, ignored
 }
 
 // Thresholds holds numeric noise-budget settings.

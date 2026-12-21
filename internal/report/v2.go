@@ -87,22 +87,23 @@ type V2 struct {
 	// (v3 §13.3; A1). NewMCP are the new MCP servers and MCPChanged the servers
 	// that now point somewhere else (BV-91, D3/D4), each with its agent and
 	// destination.
-	NewAgents      []string         `json:"-"`
-	NewMCP         []MCPServerLine  `json:"-"`
-	MCPChanged     []MCPServerLine  `json:"-"`
-	repos          int              // configured repositories
-	limitMinutes   int              // BV-155: the run's time limit, in minutes (rounded up)
-	limitReached   bool             // BV-155: the global time limit expired this run
-	notReviewed    int              // BV-155: projects left unreviewed when the limit expired
-	nextMemory     memory.File      // findings-memory.json after this run
-	memoryPrev     bool             // an earlier findings-memory.json was read
-	memoryLost     bool             // B8: prior runs, but no memory to compare with
-	resolved       []resolvedItem   // BV-273: the findings fixed since the last check
-	tplScans       tplScans         // BV-273: the settings the templates in use are read from
-	historyMissing bool             // B8: prior runs, but no index-history.json
-	hidden         []HiddenEntry    // B9: what the configuration hid, by entry
-	series         []int            // the evaluated agent's comparable scores, oldest first
-	seriesBy       map[string][]int // every evaluated agent\'s, by name (v3 §10.4)
+	NewAgents      []string               `json:"-"`
+	NewMCP         []MCPServerLine        `json:"-"`
+	MCPChanged     []MCPServerLine        `json:"-"`
+	repos          int                    // configured repositories
+	limitMinutes   int                    // BV-155: the run's time limit, in minutes (rounded up)
+	limitReached   bool                   // BV-155: the global time limit expired this run
+	notReviewed    int                    // BV-155: projects left unreviewed when the limit expired
+	nextMemory     memory.File            // findings-memory.json after this run
+	memoryPrev     bool                   // an earlier findings-memory.json was read
+	memoryLost     bool                   // B8: prior runs, but no memory to compare with
+	resolved       []resolvedItem         // BV-273: the findings fixed since the last check
+	teamRepos      []graph.TeamRepository // the team repositories' clones (space package)
+	tplScans       tplScans               // BV-273: the settings the templates in use are read from
+	historyMissing bool                   // B8: prior runs, but no index-history.json
+	hidden         []HiddenEntry          // B9: what the configuration hid, by entry
+	series         []int                  // the evaluated agent's comparable scores, oldest first
+	seriesBy       map[string][]int       // every evaluated agent\'s, by name (v3 §10.4)
 	// vscodeFirstRun is the first run of the extensions collector (A5).
 	vscodeFirstRun *VSCodeFirstRun
 	// agentNames are the graph's agent names by node id, for the target
@@ -518,6 +519,12 @@ type V2Input struct {
 	Gemini       platform.GeminiScan
 	KnownFolders knownfolders.Folders
 
+	// TeamRepos are the clones of team repositories the repository scan
+	// reached (team_repositories in config.json): what
+	// team_repo_agent_file_uncommitted reads and the space package's
+	// team_repositories. Optional.
+	TeamRepos []graph.TeamRepository
+
 	// Hermes is the Hermes Agent scan the graph was built from (BV-111): the
 	// overview reads each agent's terminal.backend from it. Optional.
 	Hermes platform.HermesScan
@@ -875,6 +882,7 @@ func applyMemory(v *V2, in V2Input) {
 	}
 	v.Memory, v.nextMemory, v.memoryPrev = root, next, in.Memory.Runs > 0
 	v.resolved = resolvedItems(root.Resolved, in.PreviousFindings, in.Salt)
+	v.teamRepos = in.TeamRepos
 	v.tplScans = tplScans{claude: in.ClaudeSettings, grok: in.Grok, cursor: in.Cursor}
 	v.memoryLost = run.MemoryLost
 	v.NewAgents = root.NewAgents // A1: from the memory, not from v1
@@ -987,6 +995,9 @@ var MemoryUntracked = map[string]bool{
 	// home_folder_trusted is re-derived each run from the agents' lists of
 	// trusted folders; it is not in the memory schema's rule enum.
 	rules.RuleHomeFolderTrusted: true,
+	// team_repo_agent_file_uncommitted is re-derived each run from the team
+	// repositories' files; it is not in the memory schema's rule enum.
+	rules.RuleTeamRepoAgentFileUncommitted: true,
 	// mcp_shared_memory is re-derived each run from the MCP servers the
 	// agents load; it is not in the memory schema's rule enum.
 	rules.RuleMCPSharedMemory: true,

@@ -17,6 +17,25 @@
       "items": { "type": "string", "minLength": 1 },
       "uniqueItems": true
     },
+    "team_repositories": {
+      "type": "array",
+      "description": "The team's repositories, written by hand: each one's remote already cleaned (host, optional port and path, lower case, no scheme, user, token or trailing .git), for example github.com/team/agent-config. A repository found on this computer with one of these remotes is the team's: RosmarOps compares its agent files with its last commit. RosmarOps never writes this field.",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["remote"],
+        "properties": {
+          "remote": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 256,
+            "pattern": "^[a-z0-9.-]+(:[0-9]{1,5})?/[a-z0-9._~/-]+$"
+          }
+        }
+      }
+    },
     "search_home": {
       "type": "boolean",
       "default": true,

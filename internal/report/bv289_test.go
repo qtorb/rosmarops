@@ -154,6 +154,7 @@ func meaningFindings(v report.V2) map[string]rules.Finding {
 		"html.meaning.opencode_browser_available":                mk("oc_browser", rules.RuleOpenCodeBrowserAvailable, yellow, rules.Params{Agent: "OpenCode", Count: 1}),
 		"html.meaning.wallet_reachable":                          mk("wallet", rules.RuleWalletReachable, yellow, rules.Params{Agent: "Claude Code", Service: "solana_cli", Count: 1}),
 		"html.meaning.home_folder_trusted":                       mk("home_folder", rules.RuleHomeFolderTrusted, yellow, rules.Params{Agent: "Gemini CLI", Scope: "downloads", Count: 1}),
+		"html.meaning.team_repo_agent_file_uncommitted":          mk("team_repo", rules.RuleTeamRepoAgentFileUncommitted, yellow, rules.Params{Remote: "github.com/team/config", Files: []string{"CLAUDE.md"}, Count: 1}),
 		"html.meaning.mcp_shared_memory":                         shared("shared_memory", "mcp_memory"),
 		"html.meaning.mcp_shared_memory.remote":                  shared("shared_memory_remote", "supermemory"),
 	}
@@ -180,6 +181,9 @@ func meaningParams(cat catalog.Catalog, f rules.Finding) map[string]string {
 	}
 	if report.IsHomeFolderRule(f.Rule) {
 		return map[string]string{"agent": f.Params.Agent, "folder": cat.Text("folder."+f.Params.Scope, nil)}
+	}
+	if report.IsTeamRepoRule(f.Rule) {
+		return map[string]string{"remote": f.Params.Remote, "count": strconv.Itoa(f.Params.Count), "files": strings.Join(f.Params.Files, ", ")}
 	}
 	if f.Rule == rules.RuleMCPArchivedReferenceServer {
 		return map[string]string{"agent": f.Params.Agent, "server": f.Params.Server, "package": f.Params.Package}
