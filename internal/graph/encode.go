@@ -92,6 +92,10 @@ func (n Node) MarshalJSON() ([]byte, error) {
 			DiscoveredAt string `json:"discovered_at"`
 			Configures   string `json:"configures,omitempty"`
 			Family       string `json:"family,omitempty"`
+			// git_repository of a team repository only.
+			TeamRemote            string `json:"team_remote,omitempty"`
+			HeadCommit            string `json:"head_commit,omitempty"`
+			AgentFilesUncommitted *bool  `json:"agent_files_uncommitted,omitempty"`
 			// BV-251: inbound_channel, agent_schedule and agent_memory only.
 			Platform       string   `json:"platform,omitempty"`
 			Status         string   `json:"status,omitempty"`
@@ -108,6 +112,7 @@ func (n Node) MarshalJSON() ([]byte, error) {
 			InRepository   bool     `json:"in_repository,omitempty"`
 		}{
 			n.ID, n.Kind, n.Type, n.Path, n.DiscoveredAt, n.Configures, n.Family,
+			n.TeamRemote, n.HeadCommit, n.AgentFilesUncommitted,
 			n.Platform, n.Status, n.Origin, n.LaunchFlag, n.Approvers, n.AllowAll, n.AllowlistCount,
 			n.TaskCount, n.ActiveCount, n.Destinations, n.FileCount, n.TotalBytes, n.InRepository,
 		})

@@ -104,6 +104,31 @@ func IsHomeFolderRule(r string) bool { return r == rules.RuleHomeFolderTrusted }
 // wallet_reachable and home_folder_trusted.
 func isFolderRowRule(r string) bool { return IsWalletRule(r) || IsHomeFolderRule(r) }
 
+// IsTeamRepoRule reports team_repo_agent_file_uncommitted. It renders as
+// home_folder_trusted does: html.headline as its title, html.meaning and
+// html.fix in the HTML report, the finding.* texts in the Markdown. Its
+// subject is a clone, so it has a row of its own.
+func IsTeamRepoRule(r string) bool { return r == rules.RuleTeamRepoAgentFileUncommitted }
+
+// isHeadlineTitleRule reports the rules whose signed html.headline sentence
+// is their title in the HTML report and the space view.
+func isHeadlineTitleRule(r string) bool {
+	return IsSentenceRule(r) || isFolderRowRule(r) || IsTeamRepoRule(r)
+}
+
+// teamRepoParams are team_repo_agent_file_uncommitted's {remote}, {count}
+// and {files}. The remote is already clean (a closed character set); the
+// file paths come from the repository, so they are sanitized.
+func teamRepoParams(f rules.Finding) map[string]string {
+	files := make([]string, 0, len(f.Params.Files))
+	for _, x := range f.Params.Files {
+		files = append(files, untrusted.PlainText(x))
+	}
+	return map[string]string{
+		"remote": f.Params.Remote, "count": strconv.Itoa(f.Params.Count), "files": strings.Join(files, ", "),
+	}
+}
+
 // multiKey is the sentence of a folder row of two agents or more: Spanish
 // needs the verb in the plural.
 func multiKey(rule string) string { return "html.headline." + rule + ".multi" }
@@ -184,6 +209,9 @@ func orchestratorParams(f rules.Finding) map[string]string {
 	if IsOpenCodeBrowserRule(f.Rule) {
 		return map[string]string{"agent": f.Params.Agent}
 	}
+	if IsTeamRepoRule(f.Rule) {
+		return teamRepoParams(f)
+	}
 	if IsHomeFolderRule(f.Rule) {
 		// {folder} is a label in the page's language (sentenceParams).
 		return map[string]string{"agent": f.Params.Agent, "folder": f.Params.Scope}
@@ -229,6 +257,7 @@ var orchestratorFixKeys = []string{
 	"html.fix." + rules.RuleMCPSharedMemory,
 	"html.fix." + rules.RuleOpenCodeBrowserAvailable,
 	"html.fix." + rules.RuleHomeFolderTrusted,
+	"html.fix." + rules.RuleTeamRepoAgentFileUncommitted,
 }
 
 // paseoListenFixKey is Paseo's step for orchestrator_network_listen: its key

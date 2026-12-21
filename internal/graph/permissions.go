@@ -568,6 +568,62 @@ func FromScansWithGrok(mcp platform.MCPScan, settings platform.ClaudeSettingsSca
 type Repos struct {
 	Findings []finding.Finding
 	Families map[string]string
+	// Team are the clones of team repositories the repository scan reached
+	// (team_repositories in config.json): each gets the team fields on its
+	// git_repository resource.
+	Team []TeamRepository
+}
+
+// TeamRepository is one clone of a team repository as the repository scan
+// found it: its folder, the clean remote that matched, its HEAD commit
+// (empty with none), whether its agent files were compared and, if so,
+// whether one differs from HEAD.
+type TeamRepository struct {
+	Root        string
+	Remote      string
+	HeadCommit  string
+	Checked     bool
+	Uncommitted bool
+	// Files are the agent files that differ, as sorted git paths, and Staged
+	// whether one differs in the index: the rule reads them, the graph only
+	// keeps Uncommitted.
+	Files  []string
+	Staged bool
+}
+
+// withTeamRepositories sets the team fields on the git_repository resource
+// of every team repository, adding the resource when no committed secret
+// created it.
+func withTeamRepositories(f Fragment, team []TeamRepository, families map[string]string, discoveredAt time.Time) Fragment {
+	if len(team) == 0 {
+		return f
+	}
+	at := map[string]int{}
+	for i, n := range f.Nodes {
+		at[n.ID] = i
+	}
+	seen := discoveredAt.UTC().Format(time.RFC3339)
+	for _, t := range team {
+		id := GitRepositoryID(t.Root)
+		i, ok := at[id]
+		if !ok {
+			family := families[t.Root]
+			if family == "" {
+				family = t.Root
+			}
+			f.Nodes = append(f.Nodes, Node{ID: id, Kind: KindResource, Type: ResourceGitRepository, Path: t.Root, Family: family, DiscoveredAt: seen})
+			i = len(f.Nodes) - 1
+			at[id] = i
+		}
+		n := &f.Nodes[i]
+		n.TeamRemote, n.HeadCommit = t.Remote, t.HeadCommit
+		if t.Checked {
+			u := t.Uncommitted
+			n.AgentFilesUncommitted = &u
+		}
+	}
+	sortFragment(&f)
+	return f
 }
 
 // FromScansWithRepos is FromScansWithCursor with the secrets committed in
@@ -624,7 +680,7 @@ func fromScans(mcp platform.MCPScan, settings platform.ClaudeSettingsScan, curso
 	// read/write/shell/network/mcp, scoped to the sandbox when the backend is
 	// isolated, plus the permission_mode of approvals.mode.
 	defaults = append(defaults, HermesDefaults(merged.Nodes, bases[knowledge.HermesProduct], hermes))
-	return withDisabledBuiltinMode(Merge(defaults...), base), stats, nil
+	return withTeamRepositories(withDisabledBuiltinMode(Merge(defaults...), base), repos.Team, repos.Families, discoveredAt), stats, nil
 }
 
 // vscodeLayer is the applies_in of the VS Code extension's settings.

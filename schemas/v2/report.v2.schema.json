@@ -384,7 +384,8 @@
             "wallet_reachable",
             "mcp_shared_memory",
             "opencode_browser_available",
-            "home_folder_trusted"
+            "home_folder_trusted",
+            "team_repo_agent_file_uncommitted"
           ]
         },
         "rule_version": {

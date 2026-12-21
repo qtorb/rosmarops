@@ -25,7 +25,7 @@ const computerUseAllApps = "*"
 // a subagent mode that still asks for some things (yellow), and a project's
 // own setting rather than the user's or the managed one.
 func meaningKey(f rules.Finding) string {
-	if f.Rule != rules.RuleComputerUseAppAllowed && !IsSentenceRule(f.Rule) && !isFolderRowRule(f.Rule) {
+	if f.Rule != rules.RuleComputerUseAppAllowed && !isHeadlineTitleRule(f.Rule) {
 		return ""
 	}
 	key := "html.meaning." + f.Rule
@@ -88,5 +88,6 @@ var MeaningKeys = []string{
 	"html.meaning.opencode_browser_available",
 	"html.meaning.wallet_reachable",
 	"html.meaning.home_folder_trusted",
+	"html.meaning.team_repo_agent_file_uncommitted",
 	"html.meaning.mcp_shared_memory", "html.meaning.mcp_shared_memory.remote",
 }
