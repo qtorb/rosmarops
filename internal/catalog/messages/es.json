@@ -552,6 +552,8 @@
   "html.memory.title": "Memoria",
   "html.meta.projects.one": "1 proyecto revisado · límite de {minutes} minutos",
   "html.meta.projects.other": "{projects} proyectos revisados · límite de {minutes} minutos",
+  "html.meta.projects.nolimit.one": "1 proyecto revisado",
+  "html.meta.projects.nolimit.other": "{projects} proyectos revisados",
   "html.more.agents": "Tus agentes",
   "html.more.analysis": "Cómo se ha hecho este análisis",
   "html.more.title": "Más información",
