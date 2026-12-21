@@ -169,6 +169,13 @@ type Node struct {
 	Configures string `json:"configures"`
 	Family     string `json:"family"` // git_repository
 
+	// git_repository of a team repository only: the clean remote that
+	// matched team_repositories, its HEAD commit (empty with none), and
+	// whether a tracked agent file differs from HEAD (nil when not checked).
+	TeamRemote            string `json:"team_remote"`
+	HeadCommit            string `json:"head_commit"`
+	AgentFilesUncommitted *bool  `json:"agent_files_uncommitted"`
+
 	// inbound_channel (BV-251, CTO-53 §5.1, §5.3): Platform holds the
 	// platform; its status, where it was seen, the launch flag that turns it
 	// on, and who can give the agent orders through it.
@@ -808,6 +815,10 @@ func ValidateIntegrity(g Graph) error {
 			msgs = append(msgs, fmt.Sprintf("credential %q: no location and no committed_in edge", n.ID))
 		case n.Family != "" && (n.Kind != KindResource || n.Type != ResourceGitRepository):
 			msgs = append(msgs, fmt.Sprintf("node %q: family is for git_repository resources only", n.ID))
+		case (n.TeamRemote != "" || n.HeadCommit != "" || n.AgentFilesUncommitted != nil) && (n.Kind != KindResource || n.Type != ResourceGitRepository):
+			msgs = append(msgs, fmt.Sprintf("node %q: team_remote, head_commit and agent_files_uncommitted are for git_repository resources only", n.ID))
+		case (n.HeadCommit != "" || n.AgentFilesUncommitted != nil) && n.TeamRemote == "":
+			msgs = append(msgs, fmt.Sprintf("node %q: head_commit and agent_files_uncommitted need team_remote", n.ID))
 		}
 	}
 

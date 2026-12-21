@@ -4,14 +4,12 @@ import (
 	_ "embed"
 	"encoding/json"
 	"html"
-	"os"
 	"path"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/qtorb/rosmarops/internal/graph"
-	"github.com/qtorb/rosmarops/internal/guard"
 	"github.com/qtorb/rosmarops/internal/rules"
 	"github.com/qtorb/rosmarops/internal/untrusted"
 )
@@ -512,20 +510,9 @@ func (c htmlCtx) buildMap() (mapModel, bool) {
 // finding still pending keeps that finding's colour.
 func (b *mapBuilder) fixedLines() {
 	c := b.c
-	if c.home == "" {
-		return
-	}
-	for _, r := range c.v.resolved {
-		f := r.Finding
-		if f == nil || rules.IsMachineFinding(*f) {
-			continue
-		}
-		plan, err := guard.PlanFor(*f, c.home, os.Getenv)
-		if err != nil || !guard.HasFix(c.home, f.ID, plan.Path) {
-			continue
-		}
+	for _, f := range guardFixedResolved(c.v, c.home) {
 		var agents []string
-		for _, id := range rules.FindingAgentIDs(*f) {
+		for _, id := range rules.FindingAgentIDs(f) {
 			if n, ok := c.v.mapNodes[id]; ok && n.Kind == graph.KindAgent && n.Type == graph.AgentAIClient {
 				agents = append(agents, id)
 			}

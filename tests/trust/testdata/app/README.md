@@ -5,6 +5,11 @@ commit `0372813c12be09f3207644850f2b719461c38d4f`, file
 `tests/fixtures/space-view.v1.schema.json`. The app's `public/space-view.mjs`
 `SCHEMA` is the same document without its `$schema`.
 
+On top of that commit, `team_repositories[].files` and
+`team_repositories[].files_more` are added as the app's brief BA-141 defines
+them: the app's main does not have them yet. When BA-141 is merged, replace
+this file from the app's commit, byte for byte, and update the commit above.
+
 `TestAppSpaceViewContract` validates the program's space-view packages against
 it, with no network. When the app changes its copy, replace this file from the
 new commit and update the commit above.

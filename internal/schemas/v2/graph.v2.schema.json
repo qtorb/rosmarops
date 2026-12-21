@@ -267,6 +267,21 @@
           "type": "string",
           "description": "git_repository only: canonical root of the first repository of its family (repositories that share objects or a root commit)."
         },
+        "team_remote": {
+          "type": "string",
+          "maxLength": 256,
+          "pattern": "^[a-z0-9.-]+(:[0-9]{1,5})?/[a-z0-9._~/-]+$",
+          "description": "git_repository of a team repository only: the clean remote (team_repositories in config.json) that matched one of its remotes. Never the address as written in .git/config."
+        },
+        "head_commit": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$",
+          "description": "git_repository of a team repository only: its HEAD commit. Absent when it has no commit."
+        },
+        "agent_files_uncommitted": {
+          "type": "boolean",
+          "description": "git_repository of a team repository only: true when a tracked agent file differs from HEAD, in the index or on disk (line endings aside). Absent when it was not checked."
+        },
         "configures": {
           "$ref": "#/definitions/id",
           "description": "Id of the agent this resource belongs to. Required when type is agent_config (changes the agent's permissions/settings), agent_instructions (instructions the agent obeys, e.g. CLAUDE.md, AGENTS.md, .cursor/rules) agent_executable (hook or binary the agent executes) or agent_memory (memory the agent writes and loads, BV-251); forbidden otherwise."

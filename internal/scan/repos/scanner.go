@@ -115,6 +115,15 @@ type ScanConfig struct {
 	// global limit, and with every git analysis run. Only these can show
 	// that a finding was fixed.
 	OnCompleted func(roots []string)
+
+	// TeamRemotes are the clean remotes of the team's repositories
+	// (team_repositories in config.json). A repository with one of them is
+	// checked for agent files that differ from its last commit.
+	TeamRemotes []string
+	// OnTeamRepos, when set and TeamRemotes is not empty, is called once at
+	// the end with what that check found in each team repository it reached,
+	// in repoRoots order.
+	OnTeamRepos func([]TeamRepo)
 }
 
 // perRepoTimeout is the per-repo deadline ScanAllRepos applies. Always
@@ -163,8 +172,9 @@ type repoResult struct {
 	findings           []finding.Finding
 	baseline           state.RepoBaseline
 	err                error
-	filesSkippedBinary int      // BV-186
-	failedChecks       []string // BV-202 S3: analyses whose git command failed
+	filesSkippedBinary int       // BV-186
+	failedChecks       []string  // BV-202 S3: analyses whose git command failed
+	team               *TeamRepo // nil when not a team repository
 }
 
 // ScanAllRepos runs ScanRepo for each entry in repoRoots, enforcing per-repo
@@ -261,8 +271,12 @@ func ScanAllRepos(
 	scanned, timedOut, interrupted, notScanned := 0, 0, 0, 0
 	binarySkipped := 0
 	var completed []string
+	var team []TeamRepo
 	for i, root := range repoRoots {
 		r := results[i]
+		if r.team != nil && r.status == repoCompleted {
+			team = append(team, *r.team)
+		}
 		binarySkipped += r.filesSkippedBinary
 		if r.err != nil {
 			scanErrors = append(scanErrors, finding.ScanError{
@@ -326,6 +340,9 @@ func ScanAllRepos(
 	}
 	if cfg.OnCompleted != nil {
 		cfg.OnCompleted(completed)
+	}
+	if cfg.OnTeamRepos != nil && len(cfg.TeamRemotes) > 0 {
+		cfg.OnTeamRepos(team)
 	}
 	return allFindings, newBaselines, scanErrors
 }
@@ -440,7 +457,7 @@ func scanOneRepo(ctx context.Context, root string, baseline *state.RepoBaseline,
 		slog.Warn("repos: scan failed", "repo", root, "err", err)
 	}
 
-	r := repoResult{status: repoCompleted, findings: repoFindings, baseline: newBL, err: err, filesSkippedBinary: trace.filesSkippedBinary, failedChecks: trace.failedCheckNames()}
+	r := repoResult{status: repoCompleted, findings: repoFindings, baseline: newBL, err: err, filesSkippedBinary: trace.filesSkippedBinary, failedChecks: trace.failedCheckNames(), team: trace.team}
 	switch {
 	case repoCtx.Err() == nil:
 	case errors.Is(context.Cause(repoCtx), errRepoTimeout):
@@ -495,6 +512,7 @@ func ScanRepo(
 	if cfg.OnAllowHit != nil {
 		ctx = context.WithValue(ctx, allowHitKey{}, cfg.OnAllowHit)
 	}
+	trace := traceOf(ctx)
 	// Every check logs its duration and outcome (timeCheck, BV-30).
 
 	// The cheap checks run first: hooks and core.hooksPath, then .env files
@@ -516,6 +534,17 @@ func ScanRepo(
 		findings = append(findings, f...)
 		newBL.CoreHooksPath = hooksPath
 	})
+
+	// --- Team repository: agent files that differ from the last commit ---
+	if len(cfg.TeamRemotes) > 0 {
+		teamSet := make(map[string]bool, len(cfg.TeamRemotes))
+		for _, r := range cfg.TeamRemotes {
+			teamSet[r] = true
+		}
+		timeCheck(ctx, repoRoot, checkNameTeamRepository, func() {
+			trace.team = checkTeamRepository(ctx, repoRoot, teamSet)
+		})
+	}
 
 	if cfg.Identify != nil {
 		ctx = withIdentify(ctx, identifyCtx{identify: cfg.Identify, hasRemote: hasRemote(ctx, repoRoot)})
@@ -539,7 +568,6 @@ func ScanRepo(
 	})
 
 	// --- Check 1: secrets in currently tracked files (RED) ---
-	trace := traceOf(ctx)
 	timeCheck(ctx, repoRoot, checkNameTrackedSecrets, func() {
 		findings = append(findings, trackedSecretsCheck(ctx, repoRoot, cfg.Patterns)...)
 	}, trace.trackedAttrs)

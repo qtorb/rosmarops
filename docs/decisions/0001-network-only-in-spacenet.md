@@ -20,6 +20,7 @@ RosmarOps reads the configuration of AI agents, keys included. A tool with that 
 - It does only four things: connect this computer, send this computer's results package, disconnect, and send the problem list (`schemas/problems.v1.schema.json`).
 - Results packages are encrypted end to end. The problem list carries only the problems.v1 fields.
 - The results package (space-view.v1) names, for each finding, the agent it belongs to (the same id as its list of agents) and its group, and carries the name the system gives the computer (`os.Hostname`, shown as plain text, at most 60 characters) so the space can tell the person's computers apart. That name only travels inside the encrypted package, never in its clear header, the usage statistics or the problem list.
+- Since 0.26 the package also says, for each finding, whether a «Fix it» recipe applies to it on this computer (`fixable`), lists the findings fixed with «Fix it» that are gone and still fixed (`guard_fixed`), both always present, and lists the team repositories with their clean remote, the commit they are on and the agent files with uncommitted changes, as paths relative to the repository (`team_repositories`, [ADR 0076](0076-team-repository.md)). Only whether the Guard log has a fix is read, never the previous value it keeps.
 - Every send is listed in `rosmarops-sends.log`, in the `data` folder of the reports folder.
 - Any other network use needs a new decision from the owner.
 
