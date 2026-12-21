@@ -158,7 +158,7 @@ var staticKeys = []string{
 	"guard.fix.button", "guard.fix.confirm.title", "guard.fix.confirm.body", "guard.fix.confirm.yes", "guard.fix.confirm.no",
 	"guard.fix.done", "guard.fix.undo", "guard.fix.undone", "guard.fix.refused.changed", "guard.fix.refused.managed",
 	"guard.fix.refused.link", "guard.fix.refused.format", "guard.undo.refused", "guard.console.prompt", "guard.html.console", "guard.html.opens", "guard.html.console.button",
-	"guard.cli.help", "guard.cli.no_recipe", "guard.undo.nothing", "guard.fix.refused.locked", "guard.fix.refused.outside_home",
+	"guard.cli.help", "guard.cli.no_recipe", "guard.link.invalid", "guard.undo.nothing", "guard.fix.refused.locked", "guard.fix.refused.outside_home",
 	"guard.recipe.ask_edit_rule", "guard.recipe.ask_read_rule", "guard.recipe.block_reads_outside",
 	"guard.recipe.manual_default_mode", "guard.recipe.sandbox_read_boundary_workspace",
 	"guard.map.fixable", "guard.map.count", "guard.map.count.one", "guard.map.fixed", "guard.map.others", "guard.map.by_hand",

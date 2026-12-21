@@ -1933,6 +1933,10 @@ Do-Layout
 $form.Add_Shown({
   Fit-Map
   Render-Panel
+  # A rosmarops:// link opens the window on its finding, with the panel
+  # that says which file changes and what. Choosing it changes nothing.
+  $focusId = [string]$cfg.focus
+  if ($focusId -and $cards[$focusId] -ne $null) { Select-Thing @{ type = 'finding'; id = $focusId } }
   $script:ready = $true
   $form.Activate()
   if (-not $cfg.intro_seen -or $shotState -eq 'intro') { Open-Intro 'first' } else { [void]$canvas.Focus() }
@@ -2059,7 +2063,7 @@ if ($shot -and $shotState -eq 'press') {
         Send-Fix 'fix' $fid
       }
       [System.Windows.Forms.Application]::DoEvents()
-      Out ('SHOTFIT=client:' + $form.ClientSize.Width + 'x' + $form.ClientSize.Height + ' panel:' + $cardPanel.Width + ' hole:' + $hole.Width + 'x' + $hole.Height + ' canvas:' + $canvas.Width + 'x' + $canvas.Height + ' hscroll:' + $hole.HorizontalScroll.Visible + ' sticky:' + ($actions.Parent -eq $cardPanel) + ' ' + (Layout-Checks) + ' INTROCARD=' + ($intro.Visible -and $intro.Width -gt 0 -and $intro.Tag -ne $null))
+      Out ('SHOTFIT=client:' + $form.ClientSize.Width + 'x' + $form.ClientSize.Height + ' panel:' + $cardPanel.Width + ' hole:' + $hole.Width + 'x' + $hole.Height + ' canvas:' + $canvas.Width + 'x' + $canvas.Height + ' hscroll:' + $hole.HorizontalScroll.Visible + ' sticky:' + ($actions.Parent -eq $cardPanel) + ' ' + (Layout-Checks) + ' INTROCARD=' + ($intro.Visible -and $intro.Width -gt 0 -and $intro.Tag -ne $null) + ' SEL=' + $(if ($script:sel -ne $null -and $script:sel.type -eq 'finding') { [string]$script:sel.id } else { '' }))
       Capture-Client $shot
     } catch {
       Out ('SHOTERR=' + ($_.Exception.Message -replace '\s+', ' '))

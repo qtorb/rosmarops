@@ -8,6 +8,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/catalog"
 	"github.com/qtorb/rosmarops/internal/cli"
 	"github.com/qtorb/rosmarops/internal/config"
+	"github.com/qtorb/rosmarops/internal/guard"
 	"github.com/qtorb/rosmarops/internal/state"
 )
 
@@ -20,6 +21,8 @@ func newFindingsCmd() *cli.Command {
 		Name: "findings", Short: "cli.cmd.findings.short", Long: "cli.cmd.findings.long", Args: cli.AnyArgs,
 		Flags: []cli.Flag{
 			{Name: "lang", Default: systemLang(), Usage: "cli.flag.lang"},
+			// A rosmarops://fix/<id> link opens the window on that finding.
+			{Name: linkFindingFlag, Hidden: true},
 		},
 		Before: integrityCheck,
 		Run:    runFindings,
@@ -44,6 +47,25 @@ func runFindings(inv cli.Invocation) error {
 	stPath, err := state.StatePath()
 	if err != nil {
 		return fmt.Errorf("resolve state path: %w", err)
+	}
+	// From a link: the window opens on that finding only when it is in the
+	// last review and has a fix recipe; otherwise it says so and opens
+	// nothing. Opening changes nothing: only «Fix it» in the window writes.
+	if id := inv.Flags[linkFindingFlag]; id != "" {
+		if !linkFindingFixable(inv.Flags["lang"], cfgPath, id) {
+			cat, err := catalog.Load(inv.Flags["lang"])
+			if err != nil {
+				cat, _ = catalog.Load(catalog.DefaultLang)
+			}
+			if !guard.IsFindingID(id) {
+				fmt.Fprintln(os.Stdout, cat.Text("guard.link.invalid", nil))
+			} else {
+				fmt.Fprintln(os.Stdout, cat.Text("guard.cli.no_recipe", map[string]string{"id": id}))
+			}
+			pauseOwnConsole(cat)
+			return nil
+		}
+		defer offerFocusInWindow(id)()
 	}
 	// `rosmarops findings` always shows (no «only when new» gate).
 	offerDismissAfterReport(inv.Flags["lang"], cfgPath, stPath, false, time.Now())

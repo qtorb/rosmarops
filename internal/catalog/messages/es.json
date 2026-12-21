@@ -1467,6 +1467,7 @@
   "guard.undo.refused": "No se ha deshecho nada: este ajuste cambió después del arreglo.",
   "guard.cli.help": "rosmarops fix <aviso> cambia un ajuste del agente para arreglar ese aviso, después de preguntarte. rosmarops fix --undo <aviso> lo deja como estaba.",
   "guard.cli.no_recipe": "RosmarOps no tiene un arreglo con un clic para {id}. El informe explica cómo arreglarlo a mano.",
+  "guard.link.invalid": "RosmarOps no puede abrir este enlace. No se ha cambiado nada.",
   "guard.undo.nothing": "No hay nada que deshacer en {id}.",
   "guard.fix.refused.locked": "No se ha cambiado nada: otro programa tiene {file} abierto. Cierra {agent} y vuelve a probar.",
   "guard.fix.refused.outside_home": "{file} está fuera de tu carpeta de usuario, así que RosmarOps no lo cambia. Puedes arreglarlo a mano.",
