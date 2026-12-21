@@ -62,6 +62,7 @@
 .rmap-fig .fxt{fill:var(--grn-bg);stroke:var(--grnfill);stroke-width:1}.rmap-fig .fxt-t{font-size:12px;font-weight:600;fill:var(--grn)}
 .rmap-panel .gfix{background:var(--fixtint);border:1px solid var(--fixdot);border-radius:12px;padding:14px 16px;margin:8px 0 0;display:grid;gap:10px}
 .rmap-panel .gfix p{display:flex;gap:10px;align-items:flex-start;margin:0;font-size:15px;line-height:1.45;color:var(--ink)}
+.rmap-panel .gfix p.gfgo{align-items:center}.rmap-panel .gfix p.gfop{display:block;font-size:14px;color:var(--mut)}.rmap-panel .gfix p.gflead{display:block}
 .rmap-panel .gfix svg{flex:none;margin-top:2px}.rmap-panel .gfix .fd0{fill:var(--fixon)}.rmap-panel .gfix .fd1{fill:var(--fixdot)}
 .rmap{--okline:#8A867D;--fixdot:#2346B8;--fixon:#FFFFFF;--fixtint:#E6ECFB}
 @media (prefers-color-scheme:dark){.rmap{--fixdot:#8FB1FF;--fixon:#1D1C1A;--fixtint:#1A2240}}
