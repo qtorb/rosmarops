@@ -409,8 +409,8 @@ func scoredAgentsOf(v V2) []*index.AgentIndex {
 }
 
 // agentOfFinding resolves the agent whose score a finding moves — the single
-// rule the report (agentScore) and the space view (svAgentOfToday,
-// findingWeightAndAfter) share (CTO-30 A1). A machine finding (cred_in_git)
+// rule the report (agentScore) and the space view (findingWeightAndAfter)
+// share (CTO-30 A1). A machine finding (cred_in_git)
 // is in every agent's score and resolves to the lowest-scored agent, ties by
 // name, exactly as the report's card does; any other finding resolves to the
 // agent of its first evidence node. Returns false when no scored agent matches.
@@ -1483,6 +1483,7 @@ func HTMLKeys() []string {
 		"html.card.button", "html.card.counts", "html.card.counts.one", "html.card.method",
 		"html.none",
 		"html.meta.projects.one", "html.meta.projects.other", // BV-158: the step-1 projects/limit line
+		"html.meta.projects.nolimit.one", "html.meta.projects.nolimit.other",
 		"html.limit.one", "html.limit.other", "html.limit.reached",
 		"html.knowledge.reviewed", "html.knowledge.old", // BV-148
 		"html.today.reach",

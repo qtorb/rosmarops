@@ -608,6 +608,8 @@
   "html.memory.title": "Memory",
   "html.meta.projects.one": "1 project checked · {minutes}-minute limit",
   "html.meta.projects.other": "{projects} projects checked · {minutes}-minute limit",
+  "html.meta.projects.nolimit.one": "1 project checked",
+  "html.meta.projects.nolimit.other": "{projects} projects checked",
   "html.more.agents": "Your agents",
   "html.more.analysis": "How this analysis was made",
   "html.more.title": "More information",

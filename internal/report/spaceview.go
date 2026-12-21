@@ -899,62 +899,65 @@ func svChanges(v V2, ctxs map[string]htmlCtx) []SVChange {
 	return out
 }
 
-// svTopAction is the one thing to do today and the score it would give, from
-// the index projection of the agent today's finding belongs to; null when there
-// is no today action, no such scored agent or no projection for it.
+// svTopAction is the one thing to do today and the score it would give: the
+// computer's score now and once today's action is applied (TodayFigures), the
+// same score the space shows for the computer. One fix shows one rise; null
+// when there is no today action or no score to show.
 func svTopAction(v V2) *SVTopAction {
-	if v.Today.FindingID == "" || v.Today.ActionID == "" {
+	from, to, ok := TodayFigures(v)
+	if !ok {
 		return nil
 	}
-	ai := svAgentOfToday(v)
-	if ai == nil || ai.Value == nil || ai.Projection == nil {
-		return nil
-	}
-	return &SVTopAction{FindingID: v.Today.FindingID, ScoreFrom: *ai.Value, ScoreTo: ai.Projection.Value}
+	return &SVTopAction{FindingID: v.Today.FindingID, ScoreFrom: from, ScoreTo: to}
 }
 
-// TodayFigures are the before/after scores the report shows for today's action:
-// today's finding resolved to its agent by the one shared rule (agentOfFinding),
-// then that agent's current score and its projection for today's action. ok is
-// false when there is no today finding, no scored agent for it, or that agent
-// has no projection. svTopAction is built from the same resolution, so the two
-// must agree; this exported form lets the full-machine test compare the space
-// against the report's own code, not a copy of it (CTO-30 A3 / §4 point 4).
+// TodayFigures are the computer's score now and once today's action is
+// applied. The computer's score is the lowest of its agents' (index.machine);
+// after the action each agent the action touches takes its projection and the
+// rest keep their score, and the computer takes the lowest again. When the
+// computer has no score because an agent was not evaluated, the figures are
+// those of the lowest-scored evaluated agent, the score the report's first
+// screen shows then (sheetScore). to equals from when the action does not move
+// that score. ok is false when there is no today action, its finding is not in
+// the report, or there is no score to show.
 func TodayFigures(v V2) (from, to int, ok bool) {
-	// Resolve through agentOfFinding directly — the report's path (agentScore),
-	// not svAgentOfToday — so a test comparing the space's top action against
-	// this function catches the space resolving a different agent than the
-	// report.
-	for i := range v.Findings {
-		if v.Findings[i].ID != v.Today.FindingID {
-			continue
+	if v.Today.FindingID == "" || v.Today.ActionID == "" {
+		return 0, 0, false
+	}
+	if _, found := todayFinding(v); !found {
+		return 0, 0, false
+	}
+	after := func(a *index.AgentIndex) int {
+		if a.Projection != nil {
+			return a.Projection.Value
 		}
-		ai, ok := agentOfFinding(v, v.Findings[i])
-		if !ok || ai.Value == nil || ai.Projection == nil {
+		return *a.Value
+	}
+	if m := v.Index.Machine.Value; m != nil {
+		low := -1
+		for i := range v.Index.Agents {
+			a := &v.Index.Agents[i]
+			if a.Value == nil {
+				continue
+			}
+			if s := after(a); low < 0 || s < low {
+				low = s
+			}
+		}
+		if low < 0 {
 			return 0, 0, false
 		}
-		return *ai.Value, ai.Projection.Value, true
+		return *m, max(low, *m), true
 	}
-	return 0, 0, false
-}
-
-// svAgentOfToday resolves the agent whose score today's finding moves, through
-// the one function the report also uses (agentOfFinding). BV-203 point 9: the
-// agent is resolved from today's finding, never from v.Today.ActionID, which is
-// a hash of the action's content (code, file, key, value, locations) and so
-// does not identify an agent. A machine finding (cred_in_git) is in every
-// agent's score and resolves to the lowest-scored agent, ties by name, exactly
-// as the report's card does — so on Albert's machine it is «8 to 9» (Claude
-// Code, the lowest), not «21 to 25» (whichever agent happened to come first in
-// the index). Returns nil when no scored agent matches.
-func svAgentOfToday(v V2) *index.AgentIndex {
-	for i := range v.Findings {
-		if v.Findings[i].ID == v.Today.FindingID {
-			ai, _ := agentOfFinding(v, v.Findings[i])
-			return ai
-		}
+	s := scoredAgentsOf(v)
+	if len(s) == 0 {
+		return 0, 0, false
 	}
-	return nil
+	low := after(s[0])
+	for _, a := range s[1:] {
+		low = min(low, after(a))
+	}
+	return *s[0].Value, max(low, *s[0].Value), true
 }
 
 // SchemaErrorFields extracts the field paths from a space-view schema-validation

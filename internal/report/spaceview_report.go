@@ -207,7 +207,13 @@ func svCounts(c htmlCtx) string {
 // is appended, so the space says the score leaves them out — without changing
 // the space-view schema.
 func svMeta(c htmlCtx) string {
-	meta := c.cat.Plural("html.meta.projects", c.v.repos, map[string]string{
+	key := "html.meta.projects"
+	if c.v.limitMinutes <= 0 {
+		// No time limit is known for this run (a report read back without
+		// one): the line says how many projects, never «a 0-minute limit».
+		key = "html.meta.projects.nolimit"
+	}
+	meta := c.cat.Plural(key, c.v.repos, map[string]string{
 		"projects": strconv.Itoa(c.v.repos), "minutes": strconv.Itoa(c.v.limitMinutes),
 	})
 	if len(c.v.Dismissed) > 0 {
@@ -284,7 +290,7 @@ func svStep2Title(c htmlCtx) string {
 }
 
 // svStep2Lines are the action card's lines below the steps (html.go
-// renderStep2): the score projection when the action raises it, and the
+// renderStep2): the computer's score projection when the action raises it, and the
 // «after» line of the action. For a bespoke rule, the fix steps themselves.
 func svStep2Lines(c htmlCtx) []string {
 	v := c.v
@@ -300,14 +306,11 @@ func svStep2Lines(c htmlCtx) []string {
 		return nil
 	}
 	var lines []string
-	if s, ok := c.agentScore(f); ok && s.Value != nil && s.Projection != nil &&
-		s.Projection.Value > *s.Value && a.Completeness != rules.CompletenessPartial {
-		key := "html.today.projection"
-		if len(v.Index.Scope.Evaluated) > 1 {
-			key = "html.today.projection.agent"
-		}
-		lines = append(lines, c.cat.Text(key, map[string]string{
-			"agent": s.Agent, "now": strconv.Itoa(*s.Value), "then": strconv.Itoa(s.Projection.Value),
+	// One rise for one fix: the computer's score, the same figures as
+	// top_action, never the agent's own.
+	if now, then, ok := TodayFigures(v); ok && then > now && a.Completeness != rules.CompletenessPartial {
+		lines = append(lines, c.cat.Text("html.today.projection", map[string]string{
+			"now": strconv.Itoa(now), "then": strconv.Itoa(then),
 		}))
 	}
 	after := map[string]string{
