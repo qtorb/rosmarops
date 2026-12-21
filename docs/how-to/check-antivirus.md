@@ -18,7 +18,14 @@ Before the release, a pull request that changes the scan or its window can be ch
    - Run `rosmarops network scan` on a private home network and press «Scan my network». Defender must not block or quarantine it. Windows Defender Firewall may ask whether to allow it; that is expected, and the ADR says so.
    - With a second network adapter active as well (a VPN, or a second network card on another network), run the scan again and watch the other adapter with Wireshark or `pktmon`: neither the mDNS query (224.0.0.251, UDP 5353) nor the SSDP search (239.255.255.250, UDP 1900) may leave on it.
 2. **At least two other antivirus products.** Each on its own Windows computer or virtual machine, with its definitions up to date: for example Bitdefender, Kaspersky, ESET or Avast. Scan the file and run the same network scan; neither may flag or block it.
-3. **Record the result** in the release's checklist: the products, their definition versions, the date and the SHA-256 of what was checked. A release whose files changed after the check is checked again.
+3. **The «Fix it» link, when the release carries it** (since v0.26.0, [ADR 0077](../decisions/0077-fix-link-opens-the-window.md)). Windows opens `rosmarops://` links only with RosmarOps installed from its package, so this step uses the test MSIX: before the tag, the `rosmarops-msix-<version>` artifact of the pull request's `msix` review build; after it, the same artifact of the Store build. Trust its `.cer` (Local Machine, Trusted People) and install the `-test.msix`. On each computer of steps 1 and 2:
+   - Run a review (`rosmarops run`) on a test account where Claude Code has a finding «Fix it» can fix, and open the HTML report.
+   - Press «Fix it» under that finding. The browser asks whether to open RosmarOps; allow it. RosmarOps's findings window opens on that finding and shows the exact change. No file has changed yet.
+   - Open an invented link, for example from Run (Win+R): `rosmarops://fix/f_0000000000000000`, and a malformed one: `rosmarops://fix/x`. Each opens a console that says «This is not a link RosmarOps can open. Nothing was changed.» and waits for Enter; no window opens.
+   - In the findings window, press «Fix it» and confirm. It shows «Done. …»; the agent's settings file has the one new setting, and `~/.rosmarops/guard/log.jsonl` has one new line.
+   - Press «Undo». It shows «Undone. The setting is back as it was before the fix.»; the file is back as it was, and the log has a second line.
+   - No product may flag, block or quarantine `rosmarops.exe`, the window's PowerShell script or the write. If one does, look in its own history (on Defender: Windows Security > Virus & threat protection > Protection history, or `Get-MpThreatDetection` in PowerShell), and check whether Controlled folder access or the product's ransomware protection blocked the write to the settings file.
+4. **Record the result** in the release's checklist: the products, their definition versions, the date and the SHA-256 of what was checked. A release whose files changed after the check is checked again.
 
 ## If a product flags it
 
