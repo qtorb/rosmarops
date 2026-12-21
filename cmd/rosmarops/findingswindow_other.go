@@ -45,3 +45,7 @@ func offerFixInWindow(*fixOffer) func() { return func() {} }
 
 // offerIntroInWindow does nothing here: there is no map window.
 func offerIntroInWindow(string) func() { return func() {} }
+
+// offerFocusInWindow does nothing here: the console list has no panel to open
+// on one finding, and the link is only registered on Windows.
+func offerFocusInWindow(string) func() { return func() {} }

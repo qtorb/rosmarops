@@ -27,6 +27,7 @@ on:
       - "cmd/rosmarops/findingswindow*.go"
       - "cmd/rosmarops/mapwindow*.go"
       - "cmd/rosmarops/findings.go"
+      - "cmd/rosmarops/link*.go"
       - "cmd/rosmarops/fixafterreview_windows_test.go"
       - "cmd/rosmarops/testdata/mapreview/**"
       - ".gitattributes"
@@ -140,7 +141,7 @@ jobs:
       # Every capture must land; a failed capture fails the job (no
       # continue-on-error). The upload runs even on failure so whatever was
       # captured is still available for diagnosis.
-      - name: Findings window (map) screenshots (EN/ES, 100% and 150%, first and smallest size, chosen line, fixed, refused, intro)
+      - name: Findings window (map) screenshots (EN/ES, 100% and 150%, first and smallest size, chosen line, fixed, refused, intro, opened from a link)
         env:
           ROSMAROPS_FINDINGS_WINDOW_SHOT_DIR: ${{ github.workspace }}\findings-shots
         run: |
