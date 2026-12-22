@@ -10,7 +10,7 @@ A finding can be fixed this way when its recommended fix is one of these, in you
 |---|---|---|---|
 | Claude Code | `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR/settings.json`) | adds `Edit(//path)` to `permissions.ask` | «ask you before it edits {target}» |
 | Claude Code | same | adds `Read(//path)` to `permissions.ask` | «ask you before it reads {target}» |
-| Claude Code | same | `permissions.blockReadsOutsideWorkingDirectories`: `true` | «not read files outside the folder of the project you open» |
+| Claude Code | same | `permissions.blockReadsOutsideWorkingDirectories`: `true` | «refuse to open files outside the folder of the project you open with its file tools. Its shell commands can still read them: they ask you first, or in auto mode its classifier decides» |
 | Claude Code | same | `permissions.defaultMode`: `"default"` | «ask you before every change it makes (manual mode)» |
 | Grok Build (ex Cursor) | `~/.cursor/sandbox.json` | `readBoundary`: `"workspace"` | «only read inside the folder you are working in» |
 

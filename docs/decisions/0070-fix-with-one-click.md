@@ -20,6 +20,8 @@ Signed by the owner on 2026-12-16 (Guard v1 and its texts). Invariant 2 in [CLAU
 | `manual_default_mode` | Claude Code | same | `permissions.defaultMode` | `"default"` |
 | `sandbox_read_boundary_workspace` | Grok Build (ex Cursor) | `~/.cursor/sandbox.json` | `readBoundary` | `"workspace"` |
 
+`block_reads_outside` does not stop every read: Claude Code's file tools refuse files outside the project, and its shell commands can still read them after asking the person, or after its classifier decides in auto mode. Since v0.26.0 the text RosmarOps shows before applying it says so: «refuse to open files outside the folder of the project you open with its file tools. Its shell commands can still read them: they ask you first, or in auto mode its classifier decides».
+
 A finding gets a recipe only when its best action is one of these and names exactly that file. The value comes from the code, never from the report.
 
 **When.** Only when the person presses «Fix it» on that finding in RosmarOps's own findings window (`rosmarops findings`, Windows), or runs `rosmarops fix <id>` in a console and answers `y`. Both first show which file changes and what it adds or changes. Never from `run`, `session-check`, `statusline`, the weekly task, the Claude Code plugin or the HTML report: the HTML only shows the command (`guard.html.console`). Without a console, `rosmarops fix` writes nothing.
