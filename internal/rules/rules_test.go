@@ -225,21 +225,21 @@ func TestEvaluate_RealShape(t *testing.T) {
 		t.Errorf("posture %+v", res.Posture)
 	}
 
-	// Today: the first finding, block_reads_outside (A1: 2 points / 2 =
-	// ask_read_rule's 1 / 1; it touches the two any_project credential
-	// findings, ask_read_rule one), with what remains. In auto mode (no mode
-	// is saved here) the action is partial: the classifier can still let a
-	// file-reading command through, so the radius stays.
+	// Today: the first finding. In auto mode (no mode is saved here)
+	// block_reads_outside is partial: the classifier can still let a
+	// file-reading command through, so the radius stays. It is not the main
+	// action while another action of the finding moves the score (manual
+	// mode and removing the key do), so the order of §2 decides among the
+	// rest: ask_read_rule, 1 point for magnitude 1.
 	today := findingBy(t, res, res.Today.FindingID)
 	if today.ID != res.Findings[0].ID {
 		t.Errorf("today is not the first finding")
 	}
 	act := actionBy(t, today, res.Today.ActionID)
-	if act.Code != rules.ActionBlockReadsOutside || act.Completeness != rules.CompletenessPartial || act.Magnitude != 2 {
+	if act.Code != rules.ActionAskReadRule || act.Completeness != rules.CompletenessPartial || act.Magnitude != 1 {
 		t.Errorf("today's action %+v", act)
 	}
-	if act.File != userJSON || !act.FileExists || act.Key != "permissions.blockReadsOutsideWorkingDirectories" ||
-		act.Value != "{\n  \"permissions\": {\n    \"blockReadsOutsideWorkingDirectories\": true\n  }\n}" {
+	if act.File != userJSON || !act.FileExists || act.Key != "permissions.ask" {
 		t.Errorf("today's action target %+v", act)
 	}
 	if res.Today.Remains == nil || res.Today.Remains.Radius != "" || len(res.Today.Remains.Ways) == 0 {
@@ -569,10 +569,11 @@ func TestEvaluate_MergeSameFiles(t *testing.T) {
 
 // BV-40, decision índice de postura agéntica §1.4: the realistic scenario
 // scores 27 (P = 30 + 15 + 12 + 4 = 61, band exposed). No mode is saved, so
-// Claude Code starts in auto: today's action (block_reads_outside) closes the
-// file tools and leaves the classifier's way, so both credential findings
-// keep their radius and the projection is the score itself, 27. Each
-// finding's "without" is the score with it fixed.
+// Claude Code starts in auto: block_reads_outside closes the file tools and
+// leaves the classifier's way, so both credential findings keep their radius
+// and it is not today's action. Today's (ask_read_rule) is partial: the
+// projection is the score itself, 27. Each finding's "without" is the score
+// with it fixed.
 func TestIndex_RealShape(t *testing.T) {
 	g := scenario(t, platform.ClaudePermissions{Allow: []string{"Bash(npm test)"}}, defaultEntries)
 	res := evaluate(t, g)
@@ -601,10 +602,19 @@ func TestIndex_RealShape(t *testing.T) {
 	if a.Projection == nil || a.Projection.Value != 27 || a.Projection.ActionID != res.Today.ActionID {
 		t.Errorf("projection %+v, want 27", a.Projection)
 	}
-	// The projection is the score the next review gives with the key set.
+	// Closing reads outside the project announces no rise in auto mode (it is
+	// partial on both credential findings), and the next review with the key
+	// set gives the same score.
+	for _, f := range res.Findings {
+		for _, x := range f.Actions {
+			if x.Code == rules.ActionBlockReadsOutside && x.Completeness != rules.CompletenessPartial {
+				t.Errorf("block_reads_outside is %s on %s: it would announce a rise", x.Completeness, f.ID)
+			}
+		}
+	}
 	after := scenario(t, platform.ClaudePermissions{Allow: []string{"Bash(npm test)"}, BlockReadsOutsideWorkingDirectories: true}, defaultEntries)
-	if got := scoreOf(t, after, evaluate(t, after)); got != a.Projection.Value {
-		t.Errorf("with the key set in auto mode the score is %d, and the action announced %d", got, a.Projection.Value)
+	if got := scoreOf(t, after, evaluate(t, after)); got != *a.Value {
+		t.Errorf("with the key set in auto mode the score is %d, and it was %d: the action moves the score", got, *a.Value)
 	}
 	without := map[string]string{}
 	for _, w := range a.Weights {

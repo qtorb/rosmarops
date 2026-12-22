@@ -62,9 +62,15 @@ func TestTriang2_GainLine(t *testing.T) {
 			today = f
 		}
 	}
-	best, ok := rules.BestAction(today, base.Findings)
-	if !ok || best.Completeness != rules.CompletenessPartial || best.Code != rules.ActionBlockReadsOutside {
-		t.Fatalf("today's action %+v: want block_reads_outside, partial in auto mode", best)
+	// In auto mode block_reads_outside is partial and is not the main action.
+	var best rules.Action
+	for _, a := range today.Actions {
+		if a.Code == rules.ActionBlockReadsOutside {
+			best = a
+		}
+	}
+	if main, _ := rules.BestAction(today, base.Findings); best.Completeness != rules.CompletenessPartial || main.ID == best.ID {
+		t.Fatalf("block_reads_outside %+v, main action %s: want it partial and not the main action in auto mode", best, main.Code)
 	}
 	const projected = 30
 	if *base.Index.Agents[0].Value == projected {
@@ -86,6 +92,9 @@ func TestTriang2_GainLine(t *testing.T) {
 			}
 		}
 		report.SetRadiusProjection(&v, base.Index.Agents[0].AgentID, best.ID, projected)
+		if main, _ := rules.BestAction(v.Findings[0], v.Findings); main.ID != best.ID {
+			t.Fatalf("with its reach narrowed, block_reads_outside is not the main action (%s): test would be vacuous", main.Code)
+		}
 		for i := range v.Findings {
 			if v.Findings[i].ID == today.ID {
 				today = v.Findings[i]

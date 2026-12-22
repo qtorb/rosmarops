@@ -1,6 +1,6 @@
 {
   "product": "claude-code",
-  "version": "2026-12-22",
+  "version": "2026-12-18",
   "session_files": [".credentials.json"],
   "settings_commands": [
     {

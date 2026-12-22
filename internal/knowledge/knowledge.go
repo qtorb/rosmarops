@@ -61,7 +61,7 @@ const (
 // Version is the version of the embedded Claude Code base. It must equal the
 // "version" field of claude-code.json (checked by tests) and is recorded as
 // provenance.knowledge_version in the graph.
-const Version = "2026-12-22"
+const Version = "2026-12-18"
 
 // CursorVersion is the version of the embedded Cursor base (cursor.json).
 const CursorVersion = "2026-11-22"
@@ -117,7 +117,7 @@ const GrokBotVersion = "2026-12-18"
 // older than it, warns that the program may be out of date (compared offline
 // against the run's own local date). It is not before any embedded base's
 // Version (checked by tests).
-const ReviewedOn = "2026-12-22"
+const ReviewedOn = "2026-12-18"
 
 // Composite is the knowledge_version recorded in the graph's and the
 // report's provenance: every embedded base as product@version, sorted by

@@ -57,18 +57,13 @@ type Env func(string) string
 // chooses which recipe and, for an ask rule, which files. The file must be
 // the agent's own user settings file in this home folder.
 func PlanFor(f rules.Finding, home string, env Env) (Plan, error) {
-	var recipes []rules.Action
-	for _, a := range f.Actions {
-		if IsRecipe(a.Code) {
-			recipes = append(recipes, a)
-		}
-	}
-	if len(recipes) == 0 || home == "" {
+	if home == "" {
 		return Plan{}, ErrNoFix
 	}
-	g := f
-	g.Actions = recipes
-	a, _ := rules.BestAction(g, []rules.Finding{g})
+	a, ok := rules.BestActionAmong(f, []rules.Finding{f}, func(a rules.Action) bool { return IsRecipe(a.Code) })
+	if !ok {
+		return Plan{}, ErrNoFix
+	}
 	want := userFile(a.Code, home, env)
 	if want == "" || graph.CanonicalPath(a.File) != graph.CanonicalPath(want) {
 		return Plan{}, ErrNoFix

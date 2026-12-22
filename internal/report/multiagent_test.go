@@ -209,11 +209,12 @@ func TestRenderHTML_MultiAgentReading(t *testing.T) {
 // with «Fix it», its line and the command (now «If the button doesn't open
 // RosmarOps…») first in the box, above the instructions and «by hand»
 // (checked: only that move and that text);
-// with «Block reads outside» as a partial action, since in auto mode the
-// classifier's way keeps the reach: its «after» line says other ways remain,
+// with «ask before it reads» as the main action of the Supabase finding,
+// since in auto mode «block reads outside» leaves its reach as it is and
+// is not the main action while another one moves the score: the fix box
+// and «Fix it» carry that rule, its «after» line says other ways remain,
 // and the score line is the one of a finding that goes away (checked: only
-// those two lines of that finding, in the list and in the map's data), and
-// the knowledge review date of that reading, 22 December 2026;
+// that finding, in the list and in the map's data);
 // before, at 7b41e35 with the changes of BV-51 and BV-54). A change to it
 // is a change to review.
 func TestRenderHTML_OneAgentUnchanged(t *testing.T) {

@@ -31,10 +31,12 @@ This decision replaces the reason [ADR 0055](0055-knowledge-review-december-2026
   - its «after» line is the one of a partial action («This reduces the risk but does not remove it: other ways remain. Your score does not change until the warning disappears.»);
   - `today.remains` carries no `radius`;
   - the space's `top_action` ([ADR 0078](0078-one-rise-for-one-fix.md)) uses the same projection, so its `score_to` equals `score_from`.
-  The action keeps its place in the order of a finding's actions.
+- **«Block reads outside» is not the main action while another one moves the score** (signed by the owner on 22 December 2026). Where it leaves a finding's reach as it is, Claude Code's `block_reads_outside` is the finding's main action, and today's, only when no other action of the finding removes the finding or narrows its reach. Otherwise the usual order decides among the other actions. The window and `rosmarops fix` decide with the same list of actions as the report (`rules.BestActionAmong`), so they offer the fix the report explains.
 - **Factory score of Claude Code: 31, unchanged.** With no mode saved Claude Code starts in auto. There its file tools read outside the working directories without asking, and the terminal's commands reach them when the classifier lets them.
 
-The knowledge file's version is 2026-12-22. `graph.v2` and `report.v2` do not change: no new enum value, and `remains.radius` was already optional.
+The knowledge file's version and the review date (`ReviewedOn`) stay at 2026-12-18: only Claude Code was read again, and both dates move with the next full review of the agents (signed by the owner on 22 December 2026). The two entries carry their own reading date, 2026-12-22, in their `verified` text.
+
+`graph.v2` and `report.v2` do not change: no new enum value, and `remains.radius` was already optional.
 
 ## What is not known
 
@@ -59,4 +61,5 @@ The documentation does not say these, and RosmarOps assumes none of them:
 - The factory scores, the sandbox template scores and the exposure classes published with each release do not change.
 - In auto mode nothing changes in the findings or the score. What changes is what the report says about «Block reads outside the project»: no announced rise, and the partial action's «after» line.
 - In Claude Code, an action that only narrows the reach is now rare: wherever something reads outside the project without asking, a startup file or the classifier keeps the reach. The action still closes the file tools.
+- On the realistic test computer in auto mode, today's action goes from «block reads outside» to «ask before it reads» the file of the key. That one is partial too and announces no rise; the actions that move the score there (manual mode, taking the key off the computer) are larger changes and keep their place in the order.
 - `TestIndex_RealShape` checks that the score announced for today's action is the score of the next review with the setting on. `TestInfer_BashReadOnlyStaysInsideWhereTheModeAsks` and `TestInfer_AutoBlockReadsLeavesTheClassifierWay` check the lines.

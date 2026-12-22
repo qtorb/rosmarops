@@ -2,6 +2,7 @@ package rules
 
 import (
 	"encoding/json"
+	"slices"
 	"sort"
 	"strings"
 
@@ -506,6 +507,26 @@ func BestAction(f Finding, fs []Finding) (Action, bool) {
 	return bestAction(f, fs), true
 }
 
+// BestActionAmong is BestAction limited to the actions of f that only
+// accepts, such as the ones RosmarOps can apply itself. What decides whether
+// an action that leaves the reach as it is competes is still the finding's
+// whole list, so the pick agrees with BestAction whenever BestAction's own
+// pick is accepted. ok is false when only accepts none.
+func BestActionAmong(f Finding, fs []Finding, only func(Action) bool) (Action, bool) {
+	g := f
+	g.Actions = nil
+	moves := slices.ContainsFunc(f.Actions, raisesScore)
+	for _, a := range f.Actions {
+		if only(a) && !(moves && keptReach(a)) {
+			g.Actions = append(g.Actions, a)
+		}
+	}
+	if len(g.Actions) == 0 {
+		return Action{}, false
+	}
+	return bestAction(g, fs), true
+}
+
 func bestAction(f Finding, fs []Finding) Action {
 	touches := map[string]int{}
 	for _, g := range fs {
@@ -513,13 +534,33 @@ func bestAction(f Finding, fs []Finding) Action {
 			touches[a.ID]++
 		}
 	}
-	best := f.Actions[0]
-	for _, a := range f.Actions[1:] {
+	// An action that closes reads outside the project and leaves the
+	// finding's reach as it is does not move the score. It is the finding's
+	// main action only when no other action of the finding moves it.
+	actions := f.Actions
+	if slices.ContainsFunc(actions, raisesScore) {
+		actions = slices.DeleteFunc(slices.Clone(actions), keptReach)
+	}
+	best := actions[0]
+	for _, a := range actions[1:] {
 		if better(a, best, touches) {
 			best = a
 		}
 	}
 	return best
+}
+
+// raisesScore reports an action that changes the score of its finding's
+// agent: it removes the finding or narrows its reach.
+func raisesScore(a Action) bool {
+	return a.Completeness == CompletenessFull || a.Completeness == CompletenessRadiusOnly
+}
+
+// keptReach reports Claude Code's «block reads outside» on a finding whose
+// reach stays: the knowledge base has it as radius_only and here it is
+// partial.
+func keptReach(a Action) bool {
+	return a.Completeness == CompletenessPartial && a.Code == ActionBlockReadsOutside
 }
 
 // better reports whether a beats b as today's action.
