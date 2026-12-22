@@ -130,3 +130,32 @@ func TestTitleBefore(t *testing.T) {
 		}
 	}
 }
+
+// An action that closes reads outside the project on a finding whose reach
+// stays is the main action only when no other action moves the score.
+func TestPickToday_KeptReachYieldsToAnActionThatMovesTheScore(t *testing.T) {
+	kept := Action{ID: "a_block", Code: ActionBlockReadsOutside, Completeness: CompletenessPartial, Magnitude: 2, points: 2, files: 1}
+	ask := act("a_ask", CompletenessPartial, 3, 1, 1) // 1/3
+	mode := act("a_mode", CompletenessFull, 3, 2, 1)  // 2/3
+	other := act("a_other", CompletenessPartial, 3, 1, 1)
+
+	// Alone with partial actions, its 2/2 wins as before.
+	if got := pickToday([]Finding{{ID: "f_1", Radius: RadiusAnyProject, Actions: []Action{ask, kept, other}}}); got.ActionID != "a_block" {
+		t.Errorf("no action moves the score: got %s, want a_block", got.ActionID)
+	}
+	// With an action that removes the finding, it is out; the order decides
+	// among the rest.
+	f := Finding{ID: "f_1", Radius: RadiusAnyProject, Actions: []Action{ask, kept, mode}}
+	if got := pickToday([]Finding{f}); got.ActionID != "a_mode" {
+		t.Errorf("an action moves the score: got %s, want a_mode", got.ActionID)
+	}
+	if a, ok := BestAction(f, []Finding{f}); !ok || a.ID != "a_mode" {
+		t.Errorf("main action %s, want a_mode", a.ID)
+	}
+	// The same action where it narrows the reach competes as always.
+	narrows := kept
+	narrows.Completeness = CompletenessRadiusOnly
+	if got := pickToday([]Finding{{ID: "f_1", Radius: RadiusAnyProject, Actions: []Action{ask, narrows, mode}}}); got.ActionID != "a_block" {
+		t.Errorf("it narrows the reach: got %s, want a_block", got.ActionID)
+	}
+}

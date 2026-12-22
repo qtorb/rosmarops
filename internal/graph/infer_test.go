@@ -191,18 +191,51 @@ var (
 
 // With no settings: the read-only Bash commands reach both credentials, the
 // file tools the one inside the working root; nothing writes.
-// In Manual mode (defaultMode "default"): the read-only Bash commands reach
-// both credentials, the file tools the one inside the working root; nothing
-// writes.
+// In Manual mode (defaultMode "default"): the read-only Bash commands and the
+// file tools reach the credential inside the working root. The one outside it
+// is not reached: there most read-only commands prompt, and a prompt draws no
+// reach. Nothing writes.
 func TestInfer_DefaultReaches(t *testing.T) {
 	es := inferredEdges(t, inferGraph(t, settingsOf(userFile(platform.ClaudePermissions{DefaultMode: "default"}))))
 	want := []inferred{
-		{graph.EdgeReaches, claudeJSON, "shell_readonly_bash_commands", readsBash},
 		{graph.EdgeReaches, repoMCPJSON, "read_in_working_dirs", readsFiles},
 		{graph.EdgeReaches, repoMCPJSON, "shell_readonly_bash_commands", readsBash},
 	}
 	if !reflect.DeepEqual(es, want) {
 		t.Errorf("got %+v\nwant %+v", es, want)
+	}
+}
+
+// The modes that ask outside the working directories: the read-only Bash
+// commands reach the credential inside the project and not the one outside.
+func TestInfer_BashReadOnlyStaysInsideWhereTheModeAsks(t *testing.T) {
+	for _, mode := range []string{"default", "acceptEdits", "plan", "dontAsk"} {
+		es := inferredEdges(t, inferGraph(t, settingsOf(userFile(platform.ClaudePermissions{DefaultMode: mode}))))
+		if got := edgesTo(es, graph.EdgeReaches, claudeJSON); len(got) != 0 {
+			t.Errorf("%s: the credential outside the project is reached: %+v", mode, got)
+		}
+		if got := vias(edgesTo(es, graph.EdgeReaches, repoMCPJSON)); !contains(got, "shell_readonly_bash_commands") {
+			t.Errorf("%s: the read-only Bash commands do not reach the credential inside the project: %v", mode, got)
+		}
+	}
+}
+
+// In auto mode with blockReadsOutsideWorkingDirectories in force, the file
+// tools refuse the credential outside the project, and a file-reading command
+// still reaches it when the classifier lets it: nobody is asked.
+func TestInfer_AutoBlockReadsLeavesTheClassifierWay(t *testing.T) {
+	for _, mode := range []string{"auto", ""} {
+		es := inferredEdges(t, inferGraph(t, settingsOf(userFile(platform.ClaudePermissions{DefaultMode: mode, BlockReadsOutsideWorkingDirectories: true}))))
+		got := edgesTo(es, graph.EdgeReaches, claudeJSON)
+		if len(got) != 1 || got[0].via != "shell_readonly_bash_commands" || !contains(got[0].assumptions, assumeAuto) {
+			t.Errorf("mode %q: want only the read-only Bash way, with the classifier's assumption, got %+v", mode, got)
+		}
+	}
+	// bypassPermissions with the key: the commands Claude Code recognizes
+	// prompt, so nothing reaches the credential outside.
+	es := inferredEdges(t, inferGraph(t, settingsOf(userFile(platform.ClaudePermissions{DefaultMode: "bypassPermissions", BlockReadsOutsideWorkingDirectories: true}))))
+	if got := edgesTo(es, graph.EdgeReaches, claudeJSON); len(got) != 0 {
+		t.Errorf("bypassPermissions with the key: the credential outside is reached: %+v", got)
 	}
 }
 

@@ -2,6 +2,7 @@ package rules
 
 import (
 	"encoding/json"
+	"slices"
 	"sort"
 	"strings"
 
@@ -280,13 +281,41 @@ func applyCuts(act *Action, m knowledge.Mitigation, f Finding, covered func(way)
 	default:
 		act.Completeness = m.Completeness
 	}
+	// A radius-only action closes reads outside the working directories.
+	// Where a way of the finding keeps its any_project radius whatever that
+	// boundary says, the radius stays and so does the score: the action is
+	// partial, and nothing announces a rise. Its points, which only order
+	// the actions, stay as they were.
+	if act.Completeness == CompletenessRadiusOnly && keepsRadius(f) {
+		act.Completeness = CompletenessPartial
+	}
 	act.points = pointsOf(*act, f)
 	return true
 }
 
-// pointsOf are an action's reduction points on its finding.
+// keepsRadius reports that some way of the finding reaches the credential
+// from any project whether or not reads outside the working directories are
+// closed.
+func keepsRadius(f Finding) bool {
+	if len(f.legs) == 0 {
+		return false
+	}
+	for _, w := range f.legs[0] {
+		if w.keeps {
+			return true
+		}
+	}
+	return false
+}
+
+// pointsOf are an action's reduction points on its finding. An action that
+// only narrows the reach keeps its two points on an any_project finding
+// where the reach stays and it is partial: the points only order the
+// actions, and a report file says the same with its code and completeness.
 func pointsOf(a Action, f Finding) int {
-	if a.Completeness == CompletenessFull || a.Completeness == CompletenessRadiusOnly && f.Radius == RadiusAnyProject {
+	narrows := a.Completeness == CompletenessRadiusOnly ||
+		a.Completeness == CompletenessPartial && (a.Code == ActionBlockReadsOutside || a.Code == ActionSandboxReadBoundary)
+	if a.Completeness == CompletenessFull || narrows && f.Radius == RadiusAnyProject {
 		return 2 // A1: a radius action is complete for any_project
 	}
 	return 1
@@ -509,6 +538,26 @@ func BestAction(f Finding, fs []Finding) (Action, bool) {
 	return bestAction(f, fs), true
 }
 
+// BestActionAmong is BestAction limited to the actions of f that only
+// accepts, such as the ones RosmarOps can apply itself. What decides whether
+// an action that leaves the reach as it is competes is still the finding's
+// whole list, so the pick agrees with BestAction whenever BestAction's own
+// pick is accepted. ok is false when only accepts none.
+func BestActionAmong(f Finding, fs []Finding, only func(Action) bool) (Action, bool) {
+	g := f
+	g.Actions = nil
+	moves := slices.ContainsFunc(f.Actions, raisesScore)
+	for _, a := range f.Actions {
+		if only(a) && !(moves && keptReach(a)) {
+			g.Actions = append(g.Actions, a)
+		}
+	}
+	if len(g.Actions) == 0 {
+		return Action{}, false
+	}
+	return bestAction(g, fs), true
+}
+
 func bestAction(f Finding, fs []Finding) Action {
 	touches := map[string]int{}
 	for _, g := range fs {
@@ -516,13 +565,33 @@ func bestAction(f Finding, fs []Finding) Action {
 			touches[a.ID]++
 		}
 	}
-	best := f.Actions[0]
-	for _, a := range f.Actions[1:] {
+	// An action that closes reads outside the project and leaves the
+	// finding's reach as it is does not move the score. It is the finding's
+	// main action only when no other action of the finding moves it.
+	actions := f.Actions
+	if slices.ContainsFunc(actions, raisesScore) {
+		actions = slices.DeleteFunc(slices.Clone(actions), keptReach)
+	}
+	best := actions[0]
+	for _, a := range actions[1:] {
 		if better(a, best, touches) {
 			best = a
 		}
 	}
 	return best
+}
+
+// raisesScore reports an action that changes the score of its finding's
+// agent: it removes the finding or narrows its reach.
+func raisesScore(a Action) bool {
+	return a.Completeness == CompletenessFull || a.Completeness == CompletenessRadiusOnly
+}
+
+// keptReach reports Claude Code's «block reads outside» on a finding whose
+// reach stays: the knowledge base has it as radius_only and here it is
+// partial.
+func keptReach(a Action) bool {
+	return a.Completeness == CompletenessPartial && a.Code == ActionBlockReadsOutside
 }
 
 // better reports whether a beats b as today's action.

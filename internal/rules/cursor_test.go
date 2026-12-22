@@ -72,7 +72,8 @@ func cursorFindings(g graph.Graph, res rules.Result) []rules.Finding {
 // §2.4, K2: Cursor reads the Supabase keys through Auto-review's shell and
 // sends through Auto-review: cred_read_and_send red, any_project, confidence
 // medium (the mode is a premise). Its actions are Cursor's:
-// sandbox_read_boundary_workspace (radius only, ~/.cursor/sandbox.json,
+// sandbox_read_boundary_workspace (~/.cursor/sandbox.json; partial here,
+// since a startup file written outside the project keeps the radius,
 // {"readBoundary": "workspace"} without a permissions wrapper) and
 // remove_from_disk; none of Claude Code's.
 func TestEvaluateCursor_ReadAndSendWithItsActions(t *testing.T) {
@@ -98,7 +99,7 @@ func TestEvaluateCursor_ReadAndSendWithItsActions(t *testing.T) {
 	if !ok || len(codes) != 2 || codes[rules.ActionRemoveFromDisk].Code == "" {
 		t.Fatalf("actions %v", sb.Actions)
 	}
-	if a.File != cursorDir+"/sandbox.json" || a.Completeness != rules.CompletenessRadiusOnly || strings.Contains(a.Value, "permissions") ||
+	if a.File != cursorDir+"/sandbox.json" || a.Completeness != rules.CompletenessPartial || strings.Contains(a.Value, "permissions") ||
 		strings.Join(strings.Fields(a.Value), "") != `{"readBoundary":"workspace"}` {
 		t.Errorf("read boundary action %+v", a)
 	}

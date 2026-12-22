@@ -1074,7 +1074,7 @@
   "cc.P2.does.2": "Lanzar cuatro órdenes dentro del sandbox: npm run lint, npm run test, git status y git diff",
   "cc.P2.no.1": "Leer fuera de tus proyectos, también desde la terminal",
   "cc.P2.no.2": "Ejecutar órdenes fuera del sandbox",
-  "cc.P2.nc": "Lo que la terminal lea de tu proyecto puede salir hacia github.com o registry.npmjs.org. Los hooks y los servidores MCP locales funcionan fuera del sandbox.",
+  "cc.P2.nc": "Lo que la terminal lea de tu proyecto puede salir hacia github.com o registry.npmjs.org. Los hooks y los servidores MCP locales funcionan fuera del sandbox. Lo que una orden deje en la carpeta .git de tu proyecto puede ejecutarse después fuera del sandbox. La documentación de Claude Code dice que su sandbox no es una frontera de seguridad.",
   "gp.grok.P2.does.1": "Lanzar cuatro órdenes dentro del sandbox: npm run lint, npm run test, git status y git diff",
   "gp.grok.P2.no.1": "Leer fuera del proyecto, también desde la terminal",
   "gp.grok.P2.nc": "RosmarOps cuenta la regla: su documentación dice que corta la búsqueda en internet. En macOS, el sandbox no corta la red de las órdenes.",

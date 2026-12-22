@@ -11,8 +11,11 @@ import (
 // project's settings counts only in that project's sessions. With that
 // project alone the read-only Bash commands do not reach the credential
 // outside it; with a second project, whose sessions are not blocked, they do.
+// In bypassPermissions, where the key is what makes those commands prompt; in
+// auto mode the classifier reviews them with the key or without it.
 func TestBV237ProjectBlockReadsOnlyInItsProject(t *testing.T) {
-	settings := settingsOf(projectFile(platform.ClaudePermissions{BlockReadsOutsideWorkingDirectories: true}))
+	settings := settingsOf(userFile(platform.ClaudePermissions{DefaultMode: "bypassPermissions"}),
+		projectFile(platform.ClaudePermissions{BlockReadsOutsideWorkingDirectories: true}))
 	reachesOutside := func(roots []string) bool {
 		f, _, err := graph.FromScan(inferScan(), settings, testSalt, scanTime)
 		if err != nil {

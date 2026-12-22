@@ -113,6 +113,24 @@ func (s claudeSession) blocksReadsOutside(inForce []Node) bool {
 	return false
 }
 
+// bashReadsOutside reports whether the read-only Bash commands read a file
+// outside the session's working directories without a person. In auto mode
+// they do, with blockReadsOutsideWorkingDirectories in force or not: the
+// classifier reviews a file-reading command instead of prompting
+// (permission-modes, read 2026-12-22). In bypassPermissions they do while that
+// key is not in force; with it, the file-reading commands Claude Code
+// recognizes prompt. In every other mode most of them prompt outside the
+// working directories (permissions, "Read-only commands", read 2026-12-22).
+func (s claudeSession) bashReadsOutside(blockReads bool) bool {
+	switch s.mode {
+	case permissionModeAuto:
+		return true
+	case permissionModeBypass:
+		return !blockReads
+	}
+	return false
+}
+
 // sandboxDenies reports f is under one of the session's sandbox denyRead
 // paths (~/ resolved against home).
 func (s claudeSession) sandboxDenies(f, home string) bool {

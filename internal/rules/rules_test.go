@@ -225,22 +225,24 @@ func TestEvaluate_RealShape(t *testing.T) {
 		t.Errorf("posture %+v", res.Posture)
 	}
 
-	// Today: the first finding, block_reads_outside (A1: 2 points / 2 =
-	// ask_read_rule's 1 / 1; it touches the two any_project credential
-	// findings, ask_read_rule one), with what remains.
+	// Today: the first finding. In auto mode (no mode is saved here)
+	// block_reads_outside is partial: the classifier can still let a
+	// file-reading command through, so the radius stays. It is not the main
+	// action while another action of the finding moves the score (manual
+	// mode and removing the key do), so the order of §2 decides among the
+	// rest: ask_read_rule, 1 point for magnitude 1.
 	today := findingBy(t, res, res.Today.FindingID)
 	if today.ID != res.Findings[0].ID {
 		t.Errorf("today is not the first finding")
 	}
 	act := actionBy(t, today, res.Today.ActionID)
-	if act.Code != rules.ActionBlockReadsOutside || act.Completeness != rules.CompletenessRadiusOnly || act.Magnitude != 2 {
+	if act.Code != rules.ActionAskReadRule || act.Completeness != rules.CompletenessPartial || act.Magnitude != 1 {
 		t.Errorf("today's action %+v", act)
 	}
-	if act.File != userJSON || !act.FileExists || act.Key != "permissions.blockReadsOutsideWorkingDirectories" ||
-		act.Value != "{\n  \"permissions\": {\n    \"blockReadsOutsideWorkingDirectories\": true\n  }\n}" {
+	if act.File != userJSON || !act.FileExists || act.Key != "permissions.ask" {
 		t.Errorf("today's action target %+v", act)
 	}
-	if res.Today.Remains == nil || res.Today.Remains.Radius != rules.RadiusSameProject || len(res.Today.Remains.Ways) == 0 {
+	if res.Today.Remains == nil || res.Today.Remains.Radius != "" || len(res.Today.Remains.Ways) == 0 {
 		t.Errorf("remains %+v", res.Today.Remains)
 	}
 
@@ -254,7 +256,7 @@ func TestEvaluate_RealShape(t *testing.T) {
 	for _, a := range sr.Actions {
 		codes = append(codes, a.Code+"/"+a.Completeness)
 	}
-	if !reflect.DeepEqual(codes, []string{"ask_read_rule/partial", "block_reads_outside/radius_only", "manual_default_mode/full", "remove_from_disk/full"}) {
+	if !reflect.DeepEqual(codes, []string{"ask_read_rule/partial", "block_reads_outside/partial", "manual_default_mode/full", "remove_from_disk/full"}) {
 		t.Errorf("service_role actions %v", codes)
 	}
 	for _, a := range sr.Actions {
@@ -354,7 +356,9 @@ func TestEvaluate_TemplatesOnly(t *testing.T) {
 }
 
 // No way out (Manual mode, no shell "*"): a high credential is
-// cred_readable yellow; medium and low go to posture.
+// cred_readable yellow, from its own project only, since in Manual mode the
+// read-only Bash commands prompt outside the working directories; medium and
+// low go to posture.
 func TestEvaluate_NoEgress(t *testing.T) {
 	res := evaluate(t, scenario(t, platform.ClaudePermissions{DefaultMode: "default"}, defaultEntries))
 	var got []string
@@ -362,7 +366,7 @@ func TestEvaluate_NoEgress(t *testing.T) {
 		got = append(got, summary(f))
 	}
 	sort.Strings(got)
-	if len(got) != 1 || !strings.HasPrefix(got[0], "cred_readable yellow high any_project ") {
+	if len(got) != 1 || !strings.HasPrefix(got[0], "cred_readable yellow high same_project ") {
 		t.Errorf("findings:\n%s", strings.Join(got, "\n"))
 	}
 	if res.Posture[0].ByClass[rules.ClassMedium] != 1 || res.Posture[0].ByClass[rules.ClassLow] != 1 {
@@ -564,9 +568,12 @@ func TestEvaluate_MergeSameFiles(t *testing.T) {
 }
 
 // BV-40, decision índice de postura agéntica §1.4: the realistic scenario
-// scores 27 (P = 30 + 15 + 12 + 4 = 61, band exposed); today's action
-// (block_reads_outside) takes both credential findings to same_project
-// (P = 47): 30. Each finding's "without" is the score with it fixed.
+// scores 27 (P = 30 + 15 + 12 + 4 = 61, band exposed). No mode is saved, so
+// Claude Code starts in auto: block_reads_outside closes the file tools and
+// leaves the classifier's way, so both credential findings keep their radius
+// and it is not today's action. Today's (ask_read_rule) is partial: the
+// projection is the score itself, 27. Each finding's "without" is the score
+// with it fixed.
 func TestIndex_RealShape(t *testing.T) {
 	g := scenario(t, platform.ClaudePermissions{Allow: []string{"Bash(npm test)"}}, defaultEntries)
 	res := evaluate(t, g)
@@ -592,8 +599,22 @@ func TestIndex_RealShape(t *testing.T) {
 	if a.Value == nil || *a.Value != 27 || a.Band != index.BandExposed {
 		t.Fatalf("score %v %s, want 27 exposed", a.Value, a.Band)
 	}
-	if a.Projection == nil || a.Projection.Value != 30 || a.Projection.ActionID != res.Today.ActionID {
-		t.Errorf("projection %+v, want 30", a.Projection)
+	if a.Projection == nil || a.Projection.Value != 27 || a.Projection.ActionID != res.Today.ActionID {
+		t.Errorf("projection %+v, want 27", a.Projection)
+	}
+	// Closing reads outside the project announces no rise in auto mode (it is
+	// partial on both credential findings), and the next review with the key
+	// set gives the same score.
+	for _, f := range res.Findings {
+		for _, x := range f.Actions {
+			if x.Code == rules.ActionBlockReadsOutside && x.Completeness != rules.CompletenessPartial {
+				t.Errorf("block_reads_outside is %s on %s: it would announce a rise", x.Completeness, f.ID)
+			}
+		}
+	}
+	after := scenario(t, platform.ClaudePermissions{Allow: []string{"Bash(npm test)"}, BlockReadsOutsideWorkingDirectories: true}, defaultEntries)
+	if got := scoreOf(t, after, evaluate(t, after)); got != *a.Value {
+		t.Errorf("with the key set in auto mode the score is %d, and it was %d: the action moves the score", got, *a.Value)
 	}
 	without := map[string]string{}
 	for _, w := range a.Weights {
@@ -667,4 +688,28 @@ func TestAskReadRule_PathNotPlainNotProposed(t *testing.T) {
 	if !found {
 		t.Fatal("no finding with the backtick path — test would be vacuous")
 	}
+}
+
+// scoreOf is the score of the one evaluated agent of g.
+func scoreOf(t *testing.T, g graph.Graph, res rules.Result) int {
+	t.Helper()
+	var agents []index.Agent
+	for _, n := range g.Nodes {
+		if n.Kind == graph.KindAgent && n.Type == graph.AgentAIClient {
+			agents = append(agents, index.Agent{ID: n.ID, Name: n.Name, Product: n.Platform, ConfigDir: n.ConfigPath})
+		}
+	}
+	medium := map[string]int{}
+	for a, c := range res.MediumReadable {
+		medium[a] = len(c)
+	}
+	idx := index.Compute(index.Input{
+		GraphBuilt: true, Agents: agents, Inference: map[string]bool{"claude-code": true},
+		Findings: res.Findings, Today: res.Today, MediumReadable: medium, Repos: 4,
+		RulesVersion: rules.Version, KnowledgeVersion: knowledge.Version,
+	})
+	if len(idx.Agents) != 1 || idx.Agents[0].Value == nil {
+		t.Fatalf("agents %+v", idx.Agents)
+	}
+	return *idx.Agents[0].Value
 }

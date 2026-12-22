@@ -14,6 +14,8 @@ A finding can be fixed this way when its recommended fix is one of these, in you
 | Claude Code | same | `permissions.defaultMode`: `"default"` | «ask you before every change it makes (manual mode)» |
 | Grok Build (ex Cursor) | `~/.cursor/sandbox.json` | `readBoundary`: `"workspace"` | «only read inside the folder you are working in» |
 
+Where «block reads outside» leaves a finding's reach as it is, the report says so. That happens when Claude Code is in auto mode, where its classifier can still let a shell command read outside the project, or when the agent can write a file that runs later outside the project. The setting still closes the file tools, but the report announces no better score for it, and the line under the fix reads «This reduces the risk but does not remove it: other ways remain.» ([ADR 0080](../decisions/0080-claude-code-outside-the-project.md)).
+
 `{target}` is the file or folder the finding is about, with your home shown as `~`. For other findings, the report's «How to fix it» box still tells you what to change by hand. The HTML report never changes anything. Under a finding that can be fixed this way, in the list and in the map's panel for that finding, it shows first:
 
 1. a «Fix it» button. It is a plain link to `rosmarops://fix/<finding id>`, so it works with JavaScript off. It carries only the finding's id, never the change. With RosmarOps from the Microsoft Store (see «From the report or your space» below), it opens RosmarOps's own window, which looks the finding up in its own last report and shows you the exact change; nothing is written until you press «Fix it» there. Where nothing handles those links, the browser does nothing or says it cannot open it; use the command below.
