@@ -244,7 +244,7 @@ func TestGuardFixScope(t *testing.T) {
 	t.Run("an unknown finding writes nothing", func(t *testing.T) {
 		before := snapshot(t, g.root)
 		out := g.fix(t, nil, "", nil, "f_0000000000000000")
-		if want := g.cat.Text("guard.cli.no_recipe", map[string]string{"id": "f_0000000000000000"}); !strings.Contains(out, want) {
+		if want := g.cat.Text("guard.link.not_found", nil); !strings.Contains(out, want) {
 			t.Errorf("no text %q:\n%s", want, out)
 		}
 		if changes := changedPaths(before, snapshot(t, g.root)); len(changes) > 0 {

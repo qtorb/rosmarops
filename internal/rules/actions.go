@@ -281,10 +281,6 @@ func applyCuts(act *Action, m knowledge.Mitigation, f Finding, covered func(way)
 	default:
 		act.Completeness = m.Completeness
 	}
-	act.points = 1
-	if act.Completeness == CompletenessFull || act.Completeness == CompletenessRadiusOnly && f.Radius == RadiusAnyProject {
-		act.points = 2 // A1: a radius action is complete for any_project
-	}
 	// A radius-only action closes reads outside the working directories.
 	// Where a way of the finding keeps its any_project radius whatever that
 	// boundary says, the radius stays and so does the score: the action is
@@ -293,6 +289,7 @@ func applyCuts(act *Action, m knowledge.Mitigation, f Finding, covered func(way)
 	if act.Completeness == CompletenessRadiusOnly && keepsRadius(f) {
 		act.Completeness = CompletenessPartial
 	}
+	act.points = pointsOf(*act, f)
 	return true
 }
 
@@ -309,6 +306,40 @@ func keepsRadius(f Finding) bool {
 		}
 	}
 	return false
+}
+
+// pointsOf are an action's reduction points on its finding. An action that
+// only narrows the reach keeps its two points on an any_project finding
+// where the reach stays and it is partial: the points only order the
+// actions, and a report file says the same with its code and completeness.
+func pointsOf(a Action, f Finding) int {
+	narrows := a.Completeness == CompletenessRadiusOnly ||
+		a.Completeness == CompletenessPartial && (a.Code == ActionBlockReadsOutside || a.Code == ActionSandboxReadBoundary)
+	if a.Completeness == CompletenessFull || narrows && f.Radius == RadiusAnyProject {
+		return 2 // A1: a radius action is complete for any_project
+	}
+	return 1
+}
+
+// RestoreOrder gives the actions of findings read back from a report file
+// the two figures that order them, which the file does not carry: the
+// reduction points and the number of files the person changes. Both come
+// from what the file has (the action's completeness and code, and the
+// finding's reach and locations), so BestAction picks the same action for a
+// finding read from disk as it picked when the report was built. Without
+// them every action ties and the lowest id wins, and «Fix it» would apply
+// another change than the one the report explains.
+func RestoreOrder(fs []Finding) {
+	for i := range fs {
+		for j := range fs[i].Actions {
+			a := &fs[i].Actions[j]
+			a.points = pointsOf(*a, fs[i])
+			a.files = 1
+			if a.Code == ActionRemoveFromDisk {
+				a.files = len(credFilesOf(fs[i]))
+			}
+		}
+	}
 }
 
 // codexHasTrustedProject reports a trusted project layer in the Codex scan:
