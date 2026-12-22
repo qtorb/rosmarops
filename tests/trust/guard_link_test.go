@@ -196,7 +196,7 @@ func TestGuardLinkOpensWithoutWriting(t *testing.T) {
 		args []string
 		text string
 	}{
-		{"an invented id", []string{"rosmarops://fix/f_0000000000000000"}, g.cat.Text("guard.cli.no_recipe", map[string]string{"id": "f_0000000000000000"})},
+		{"an invented id", []string{"rosmarops://fix/f_0000000000000000"}, g.cat.Text("guard.link.not_found", nil)},
 		{"a trailing slash", []string{link + "/"}, g.cat.Text("guard.link.invalid", nil)},
 		{"a query", []string{link + "?apply=yes"}, g.cat.Text("guard.link.invalid", nil)},
 		{"a fragment", []string{link + "#fix"}, g.cat.Text("guard.link.invalid", nil)},
@@ -241,7 +241,7 @@ func TestGuardLinkOpensWithoutWriting(t *testing.T) {
 		}
 		before := snapshot(t, g.root)
 		out, trace := g.linkRun(t, true, "rosmarops://fix/"+other)
-		if want := g.cat.Text("guard.cli.no_recipe", map[string]string{"id": other}); !strings.Contains(out, want) {
+		if want := g.cat.Text("guard.link.not_found", nil); !strings.Contains(out, want) {
 			t.Errorf("no text %q:\n%s", want, out)
 		}
 		if changes := changedPaths(before, snapshot(t, g.root)); len(changes) > 0 {

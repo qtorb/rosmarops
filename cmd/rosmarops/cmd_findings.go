@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"time"
@@ -57,9 +58,12 @@ func runFindings(inv cli.Invocation) error {
 			if err != nil {
 				cat, _ = catalog.Load(catalog.DefaultLang)
 			}
-			if !guard.IsFindingID(id) {
+			switch _, err := lastReviewFinding(id); {
+			case !guard.IsFindingID(id):
 				fmt.Fprintln(os.Stdout, cat.Text("guard.link.invalid", nil))
-			} else {
+			case errors.Is(err, errNotInReview):
+				fmt.Fprintln(os.Stdout, cat.Text("guard.link.not_found", nil))
+			default:
 				fmt.Fprintln(os.Stdout, cat.Text("guard.cli.no_recipe", map[string]string{"id": id}))
 			}
 			pauseOwnConsole(cat)

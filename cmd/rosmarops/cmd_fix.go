@@ -46,7 +46,7 @@ func runFix(inv cli.Invocation) error {
 	id := inv.Args[0]
 	f, err := lastReviewFinding(id)
 	if errors.Is(err, errNotInReview) {
-		fmt.Fprintln(os.Stdout, cat.Text("guard.cli.no_recipe", map[string]string{"id": id}))
+		fmt.Fprintln(os.Stdout, cat.Text("guard.link.not_found", nil))
 		return nil
 	}
 	if err != nil {
