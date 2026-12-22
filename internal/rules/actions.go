@@ -284,7 +284,30 @@ func applyCuts(act *Action, m knowledge.Mitigation, f Finding, covered func(way)
 	if act.Completeness == CompletenessFull || act.Completeness == CompletenessRadiusOnly && f.Radius == RadiusAnyProject {
 		act.points = 2 // A1: a radius action is complete for any_project
 	}
+	// A radius-only action closes reads outside the working directories.
+	// Where a way of the finding keeps its any_project radius whatever that
+	// boundary says, the radius stays and so does the score: the action is
+	// partial, and nothing announces a rise. Its points, which only order
+	// the actions, stay as they were.
+	if act.Completeness == CompletenessRadiusOnly && keepsRadius(f) {
+		act.Completeness = CompletenessPartial
+	}
 	return true
+}
+
+// keepsRadius reports that some way of the finding reaches the credential
+// from any project whether or not reads outside the working directories are
+// closed.
+func keepsRadius(f Finding) bool {
+	if len(f.legs) == 0 {
+		return false
+	}
+	for _, w := range f.legs[0] {
+		if w.keeps {
+			return true
+		}
+	}
+	return false
 }
 
 // codexHasTrustedProject reports a trusted project layer in the Codex scan:

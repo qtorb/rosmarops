@@ -472,8 +472,15 @@ func union(ids, add []string) []string {
 // applies when its condition holds for at least one f:
 //   - the file tools (read_in_working_dirs): f inside a working root and not
 //     R(f);
-//   - Bash read-only commands: not B, and f inside a working root or
-//     blockReadsOutsideWorkingDirectories not in force;
+//   - Bash read-only commands: not B, and f inside a working root. Outside
+//     the working roots they run without a person only in the modes that do
+//     not ask there: in bypassPermissions while
+//     blockReadsOutsideWorkingDirectories is not in force, and in auto with or
+//     without it, where the classifier reviews them instead of a person
+//     (auto_classifier_permits). In the other modes most of them prompt
+//     outside the working directories (permissions, "Read-only commands",
+//     read 2026-12-22); the page does not name the ones that do not, and a
+//     prompt draws no reach;
 //   - bypassPermissions: f inside a working root or blockReads not in force;
 //   - auto: f inside a working root or blockReads not in force. Since
 //     2.1.339 auto no longer asks before its first read outside the working
@@ -564,7 +571,7 @@ func (in inference) readWays(files []string) []inferredWay {
 			cov := covered[f]
 			// The read-only Bash commands: not on a covered file, nor on a
 			// sandbox denyRead path of an effective sandbox.
-			if bash && cov == nil && (inside || !blockReads) && !(eff && s.sandboxDenies(f, in.home)) {
+			if bash && cov == nil && (inside || s.bashReadsOutside(blockReads)) && !(eff && s.sandboxDenies(f, in.home)) {
 				var extra []string
 				// CTO-27 §3 / BV-208: in auto mode the read-only Bash commands
 				// can also wait for the classifier's review.

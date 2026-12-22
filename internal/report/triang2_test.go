@@ -47,32 +47,52 @@ func TestTriang2_Rotation(t *testing.T) {
 // §15.3: the score line of each row by its action's completeness; a
 // radius_only row has the projection of step 2 for that same action; a
 // finding with no action says html.fix.none.
+//
+// No machine of these fixtures has an action that only narrows the reach: in
+// Claude Code, wherever something reads outside the project a startup file or
+// the auto classifier keeps the radius, and the action is partial. So the
+// radius_only row is drawn from today's finding with its action marked so and
+// a projection of its own.
 func TestTriang2_GainLine(t *testing.T) {
 	g := v2Graph(t)
 	base := buildV2(t, &g, report.Build("t", nil, nil, 0, 0, 0, 0, nil))
-	if base.Index.Agents[0].Projection == nil {
-		t.Fatal("no projection: test would be vacuous")
-	}
-	proj := base.Index.Agents[0].Projection
 	var today rules.Finding
 	for _, f := range base.Findings {
 		if f.ID == base.Today.FindingID {
 			today = f
 		}
 	}
-	if a, ok := rules.BestAction(today, base.Findings); !ok || a.Completeness != rules.CompletenessRadiusOnly || a.ID != proj.ActionID {
-		t.Fatalf("today's action %+v is not radius_only: test would be vacuous", a)
+	best, ok := rules.BestAction(today, base.Findings)
+	if !ok || best.Completeness != rules.CompletenessPartial || best.Code != rules.ActionBlockReadsOutside {
+		t.Fatalf("today's action %+v: want block_reads_outside, partial in auto mode", best)
+	}
+	const projected = 30
+	if *base.Index.Agents[0].Value == projected {
+		t.Fatal("the projection equals the score: test would be vacuous")
 	}
 	for _, lang := range []string{"en", "es"} {
 		cat, _ := catalog.Load(lang)
 		now := strconv.Itoa(*base.Index.Agents[0].Value)
 
-		// radius_only: today's finding as a row (no today) carries step 2's
-		// projection.
+		// radius_only: today's finding as a row (no today) carries that
+		// action's projection.
 		v := cloneV2(base)
 		v.Today = rules.Today{Code: rules.TodayNothingUrgent}
+		for i := range v.Findings {
+			for j := range v.Findings[i].Actions {
+				if v.Findings[i].Actions[j].ID == best.ID {
+					v.Findings[i].Actions[j].Completeness = rules.CompletenessRadiusOnly
+				}
+			}
+		}
+		report.SetRadiusProjection(&v, base.Index.Agents[0].AgentID, best.ID, projected)
+		for i := range v.Findings {
+			if v.Findings[i].ID == today.ID {
+				today = v.Findings[i]
+			}
+		}
 		row := rowFor(renderHTML(t, lang, v), today)
-		want := htmlEscape(cat.Text("html.gain", map[string]string{"now": now, "then": strconv.Itoa(proj.Value)}))
+		want := htmlEscape(cat.Text("html.gain", map[string]string{"now": now, "then": strconv.Itoa(projected)}))
 		if row == "" || !strings.Contains(row, `<p class="gain">`+want+`</p>`) {
 			t.Errorf("%s radius_only: no %q in %s", lang, want, row)
 		}

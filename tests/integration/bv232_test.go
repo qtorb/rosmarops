@@ -173,36 +173,49 @@ var b232Sandbox = platform.ClaudeSandbox{
 	DenyRead: []string{"~/.aws"},
 }
 
-// §1, Claude Code: an effective sandbox with ~/.aws in denyRead cuts the
-// terminal's read of ~/.aws/credentials on Linux, and the score rises; on
-// native Windows the same settings change nothing.
+// §1, Claude Code: in an effective sandbox every command runs without asking
+// and reads what the sandbox lets it; with ~/.aws in denyRead the terminal's
+// read of ~/.aws/credentials is cut on Linux, and the score rises; on native
+// Windows the same settings change nothing.
+//
+// Without a sandbox, in Manual mode, nothing reaches ~/.aws/credentials: the
+// read-only commands prompt outside the working directories.
 //
 // BV-249 §4: with «auto» available it writes a startup file and reaches
-// every credential whatever the sandbox (rule b-iii), so both machines
+// every credential whatever the sandbox (rule b-iii), so the machines
 // disable auto to isolate the sandbox.
 func TestBV232_ClaudeSandbox(t *testing.T) {
 	noAuto := platform.ClaudePermissions{DisableAutoMode: "disable", DisableAutoModePointer: "/permissions/disableAutoMode"}
-	sandboxed := noAuto
+	open, sandboxed := noAuto, noAuto
+	open.Sandbox = b232Sandbox
+	open.Sandbox.DenyRead = nil
 	sandboxed.Sandbox = b232Sandbox
-	without := b232Machine{files: []platform.ClaudeSettingsFile{b232User(noAuto)}}
+	none := b232Machine{files: []platform.ClaudeSettingsFile{b232User(noAuto)}}
+	without := b232Machine{files: []platform.ClaudeSettingsFile{b232User(open)}}
 	with := b232Machine{files: []platform.ClaudeSettingsFile{b232User(sandboxed)}}
 
+	linuxNone := none.run(t, "linux")
+	if v := linuxNone.reachVias("claude-code", b232AWS); len(v) != 0 {
+		t.Errorf("Manual mode, no sandbox: ~/.aws/credentials is reached: %v", v)
+	}
 	linuxOff, linuxOn := without.run(t, "linux"), with.run(t, "linux")
 	if v := linuxOff.reachVias("claude-code", b232AWS); len(v) == 0 {
-		t.Fatal("without sandbox: no way reaches ~/.aws/credentials")
+		t.Fatal("sandbox without denyRead: no way reaches ~/.aws/credentials")
 	}
 	if v := linuxOn.reachVias("claude-code", b232AWS); len(v) != 0 {
 		t.Errorf("Linux, effective sandbox: ~/.aws/credentials still reached: %v", v)
 	}
 	if a, b := linuxOff.score(t, "claude-code"), linuxOn.score(t, "claude-code"); b <= a {
-		t.Errorf("Linux: score with sandbox %d, without %d: want higher", b, a)
+		t.Errorf("Linux: score with denyRead %d, without %d: want higher", b, a)
 	}
-	winOff, winOn := without.run(t, "windows"), with.run(t, "windows")
-	if a, b := winOff.score(t, "claude-code"), winOn.score(t, "claude-code"); a != b {
-		t.Errorf("Windows: sandbox moved the score %d -> %d; it does not exist there", a, b)
-	}
-	if v := winOn.reachVias("claude-code", b232AWS); len(v) == 0 {
-		t.Error("Windows: the sandbox cut a way; it does not exist there")
+	winNone, winOff, winOn := none.run(t, "windows"), without.run(t, "windows"), with.run(t, "windows")
+	for name, r := range map[string]b232Result{"without denyRead": winOff, "with denyRead": winOn} {
+		if a, b := winNone.score(t, "claude-code"), r.score(t, "claude-code"); a != b {
+			t.Errorf("Windows, sandbox %s: it moved the score %d -> %d; it does not exist there", name, a, b)
+		}
+		if a, b := winNone.reachVias("claude-code", b232AWS), r.reachVias("claude-code", b232AWS); len(a) != len(b) {
+			t.Errorf("Windows, sandbox %s: it changed the ways %v -> %v; it does not exist there", name, a, b)
+		}
 	}
 	// Without failIfUnavailable the sandbox is not taken for sure.
 	unsure := b232Sandbox
@@ -210,7 +223,7 @@ func TestBV232_ClaudeSandbox(t *testing.T) {
 	unsurePerms := noAuto
 	unsurePerms.Sandbox = unsure
 	m := b232Machine{files: []platform.ClaudeSettingsFile{b232User(unsurePerms)}}
-	if a, b := linuxOff.score(t, "claude-code"), m.run(t, "linux").score(t, "claude-code"); a != b {
+	if a, b := linuxNone.score(t, "claude-code"), m.run(t, "linux").score(t, "claude-code"); a != b {
 		t.Errorf("sandbox without failIfUnavailable moved the score %d -> %d", a, b)
 	}
 }
@@ -241,16 +254,17 @@ func TestBV232_GrokSandbox(t *testing.T) {
 
 // §2: a Read deny cuts the terminal's recognized commands; a program the agent
 // launches still reads the file on Windows, even with a sandbox configured,
-// and only an effective sandbox closes it.
+// and only an effective sandbox closes it. The file is the project's .env: in
+// Manual mode the terminal reads without asking only inside the project.
 func TestBV232_ReadDenyAndTerminal(t *testing.T) {
-	deny := []string{"Read(~/.aws/**)"}
+	deny := []string{"Read(~/src/app/**)"}
 	plain := b232Machine{files: []platform.ClaudeSettingsFile{b232User(platform.ClaudePermissions{DefaultMode: "default"})}}
 	denied := b232Machine{files: []platform.ClaudeSettingsFile{b232User(platform.ClaudePermissions{DefaultMode: "default", Deny: deny})}}
 	a, b := plain.run(t, "windows"), denied.run(t, "windows")
-	if !anyContains(a.reachVias("claude-code", b232AWS), "") {
-		t.Fatal("without deny: ~/.aws/credentials not reached")
+	if !anyContains(a.reachVias("claude-code", b232Env), "") {
+		t.Fatal("without deny: the project's .env is not reached")
 	}
-	if v := b.reachVias("claude-code", b232AWS); len(v) != 0 {
+	if v := b.reachVias("claude-code", b232Env); len(v) != 0 {
 		t.Errorf("deny, default mode: the terminal's way stays open: %v", v)
 	}
 	if sa, sb := a.score(t, "claude-code"), b.score(t, "claude-code"); sb <= sa {
@@ -259,11 +273,11 @@ func TestBV232_ReadDenyAndTerminal(t *testing.T) {
 	// A program the agent launches without a person (a Bash allow) still
 	// reads it on Windows, with the sandbox configured: read_deny_partial.
 	prog := b232Machine{files: []platform.ClaudeSettingsFile{b232User(platform.ClaudePermissions{DefaultMode: "default", Deny: deny, Allow: []string{"Bash"}, Sandbox: b232Sandbox})}}
-	if v := prog.run(t, "windows").reachVias("claude-code", b232AWS); !anyContains(v, graph.AssumeReadDenyPartial) {
+	if v := prog.run(t, "windows").reachVias("claude-code", b232Env); !anyContains(v, graph.AssumeReadDenyPartial) {
 		t.Errorf("Windows, sandbox configured: the launched program's way is closed: %v", v)
 	}
 	// On Linux the effective sandbox (Read deny rules merged in) closes it.
-	if v := prog.run(t, "linux").reachVias("claude-code", b232AWS); len(v) != 0 {
+	if v := prog.run(t, "linux").reachVias("claude-code", b232Env); len(v) != 0 {
 		t.Errorf("Linux, effective sandbox: the launched program's way stays open: %v", v)
 	}
 }

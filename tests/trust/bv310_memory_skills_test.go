@@ -171,16 +171,18 @@ func TestBV310HermesContainerGain(t *testing.T) {
 // autoMemoryEnabled false, no edge. The other modes do not change.
 func TestBV310ClaudeAutoMemory(t *testing.T) {
 	ownInstr := fsFinding{Code: rules.RuleOwnInstructionsWritable, Weight: 4}
-	credReadable := fsFinding{Code: rules.RuleCredReadable, Weight: 12}
-	// Before: 74 open_gaps B, no finding.
+	// In Manual mode and in plan the credential outside every project is not
+	// reached: there the read-only commands prompt (permissions, "Read-only
+	// commands", read 2026-12-22). Before that reading these three were 73,
+	// 74 and 74, open_gaps B, with a cred_readable finding of weight 12.
 	bv310Check(t, "default + memory", bv310Claude(t, "default", false), knowledge.ClaudeCodeProduct,
-		bv310Want{73, "open_gaps", "B", []fsFinding{credReadable, ownInstr}})
+		bv310Want{76, "open_gaps", "A", []fsFinding{ownInstr}})
 	off := bv310Claude(t, "default", true)
 	bv310Check(t, "default + memory, autoMemoryEnabled false", off, knowledge.ClaudeCodeProduct,
-		bv310Want{74, "open_gaps", "B", []fsFinding{credReadable}})
-	// plan is not documented: unchanged.
+		bv310Want{99, "contained", "A", nil})
+	// plan is not documented: the memory adds nothing.
 	bv310Check(t, "plan + memory", bv310Claude(t, "plan", false), knowledge.ClaudeCodeProduct,
-		bv310Want{74, "open_gaps", "B", []fsFinding{credReadable}})
+		bv310Want{99, "contained", "A", nil})
 	// The factory mode (auto) is unchanged: 31 exposed, and the memory adds no
 	// location (only Manual mode is documented).
 	auto := bv310Claude(t, "", false)

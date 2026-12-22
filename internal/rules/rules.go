@@ -574,11 +574,15 @@ func (p Posture) Creds() []string { return p.creds }
 // way is one element a finding stands on: an inferred edge, or an egress
 // path (a capability: no edge exists for "can send it out").
 type way struct {
-	id          string // edge id, or capability id for egress
-	code        string // file_tools, bash_read_only, mode_auto, ..., egress_*
-	cap         string // the capability it goes through
-	target      string // the edge's credential or resource; empty for egress
-	radius      string // reaches only
+	id     string // edge id, or capability id for egress
+	code   string // file_tools, bash_read_only, mode_auto, ..., egress_*
+	cap    string // the capability it goes through
+	target string // the edge's credential or resource; empty for egress
+	radius string // reaches only
+	// keeps: the any_project radius of this way does not depend on reads
+	// outside the working directories being open, so closing them (a
+	// radius-only action) leaves it as it is.
+	keeps       bool
 	assumptions []string
 }
 
@@ -1705,6 +1709,13 @@ func readScopeOutsideProject(c graph.Node) bool {
 // Bash read-only commands or bypassPermissions, or a read capability whose
 // scope is outside the project (M2), without
 // blockReadsOutsideWorkingDirectories in force (§1 b).
+//
+// Claude Code's read-only Bash commands leave the project only in the modes
+// that do not ask there (permissions, "Read-only commands", read 2026-12-22):
+// bypassPermissions, and auto, where the classifier reviews them with
+// blockReadsOutsideWorkingDirectories in force or not. In the other modes
+// they prompt outside the working directories, so their way stays in its
+// project.
 func (v *agentView) edgeWay(e graph.Edge, nodes map[string]graph.Node, base knowledge.Base) way {
 	if e.Source == envReachSource { // BV-251: loaded by its own environment
 		return way{id: e.ID, cap: v.node.ID, target: e.To, code: envReachSource, radius: RadiusSameProject}
@@ -1717,12 +1728,21 @@ func (v *agentView) edgeWay(e graph.Edge, nodes map[string]graph.Node, base know
 	w := way{id: e.ID, cap: capID, target: e.To, code: v.wayCode(capNode, base), assumptions: e.Assumptions}
 	if e.Type == graph.EdgeReaches {
 		w.radius = RadiusSameProject
-		outside := w.code == "bash_read_only" || w.code == "mode_bypass" ||
+		bash := w.code == "bash_read_only"
+		claude := v.node.Platform == knowledge.ClaudeCodeProduct
+		if bash && claude && v.mode != modeAuto && v.mode != modeBypass {
+			bash = false
+		}
+		outside := bash || w.code == "mode_bypass" ||
 			w.code == "mode_auto_review" || w.code == "allowlist_shell" ||
 			readScopeOutsideProject(capNode)
-		// BV-249 (b-iii): a startup file written outside the project reaches
-		// every credential of the computer.
-		if outside && !v.blockReads || w.code == "mode_run_everything" || slices.Contains(e.Assumptions, graph.AssumeStartupFileRunsLater) {
+		// The ways the boundary does not close: Claude Code's read-only Bash
+		// commands in auto mode, which the classifier reviews; Cursor's «run
+		// everything»; and a startup file written outside the project, which
+		// reaches every credential of the computer.
+		w.keeps = bash && claude && v.mode == modeAuto || w.code == "mode_run_everything" ||
+			slices.Contains(e.Assumptions, graph.AssumeStartupFileRunsLater)
+		if outside && !v.blockReads || w.keeps {
 			w.radius = RadiusAnyProject
 		}
 	}

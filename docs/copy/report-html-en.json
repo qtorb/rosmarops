@@ -830,7 +830,7 @@
   "cc.P2.does.2": "Run four commands inside the sandbox: npm run lint, npm run test, git status and git diff",
   "cc.P2.no.1": "Read outside your projects, from the terminal too",
   "cc.P2.no.2": "Run commands outside the sandbox",
-  "cc.P2.nc": "What the terminal reads from your project can go out to github.com or registry.npmjs.org. Hooks and local MCP servers run outside the sandbox.",
+  "cc.P2.nc": "What the terminal reads from your project can go out to github.com or registry.npmjs.org. Hooks and local MCP servers run outside the sandbox. What a command leaves in your project's .git folder can run later outside the sandbox. Claude Code's documentation says its sandbox is not a security boundary.",
   "gp.grok.P2.does.1": "Run four commands inside the sandbox: npm run lint, npm run test, git status and git diff",
   "gp.grok.P2.no.1": "Read outside the project, from the terminal too",
   "gp.grok.P2.nc": "RosmarOps counts the rule: its documentation says it blocks web search. On macOS, the sandbox doesn't cut the network for commands.",

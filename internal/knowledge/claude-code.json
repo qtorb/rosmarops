@@ -1,6 +1,6 @@
 {
   "product": "claude-code",
-  "version": "2026-12-18",
+  "version": "2026-12-22",
   "session_files": [".credentials.json"],
   "settings_commands": [
     {
@@ -32,7 +32,7 @@
       "approval": "allow",
       "target_scope": "builtin_read_only_bash_commands",
       "source_url": "https://code.claude.com/docs/en/permissions",
-      "verified": "doc 2026-10-23; any path; restricted only by permissions.blockReadsOutsideWorkingDirectories. Changelog 2.1.325 (read 2026-12-09): \"Changed read-only git commands to ask first in a repository that isn't the project's or one you trusted\"; the value stays allow, since the project's own repository does not ask"
+      "verified": "permissions, read 2026-12-22: \"A built-in set of read-only Bash commands can run without a prompt on paths in your working directories\"; \"In Manual mode, commands from this set still prompt in cases such as these: Paths outside your working directories: most of these commands prompt\". The page does not name the commands that do not prompt: not known, and a prompt draws no reach, so in Manual, acceptEdits, plan and dontAsk this entry reaches only inside the working directories (permission-modes, read 2026-12-22, dontAsk: \"Claude still runs actions that need no approval in Manual mode, such as file reads inside your working directories and read-only Bash commands\"). In auto mode they \"can also wait for the classifier's review\": outside the working directories nobody is asked, with permissions.blockReadsOutsideWorkingDirectories set or not; whether such a command is auto-approved or goes to the classifier without the key is not said. In bypassPermissions (permission-modes: \"Everything, with a few exceptions\") they run on any path unless that key is set. Since which version they prompt outside the working directories in Manual mode is not said. Changelog 2.1.325 (read 2026-12-09): \"Changed read-only git commands to ask first in a repository that isn't the project's or one you trusted\"; the value stays allow, since the project's own repository does not ask"
     },
     {
       "id": "shell_default",
@@ -188,7 +188,7 @@
       ],
       "magnitude": 2,
       "source_url": "https://code.claude.com/docs/en/permissions",
-      "verified": "permissions, read 2026-12-09: \"To make Claude's file tools refuse paths outside the working directories in every permission mode, including `bypassPermissions`, set `permissions.blockReadsOutsideWorkingDirectories`\"; changelog 2.1.327: \"Changed `permissions.blockReadsOutsideWorkingDirectories` to ask about more Bash commands in bypass and auto modes, and to deny some in auto mode\"; changelog 2.1.339: auto mode's one-time question before its first read outside the working directories was removed, and \"`permissions.blockReadsOutsideWorkingDirectories` still blocks such reads\""
+      "verified": "permissions, read 2026-12-09: \"To make Claude's file tools refuse paths outside the working directories in every permission mode, including `bypassPermissions`, set `permissions.blockReadsOutsideWorkingDirectories`\"; changelog 2.1.327: \"Changed `permissions.blockReadsOutsideWorkingDirectories` to ask about more Bash commands in bypass and auto modes, and to deny some in auto mode\"; changelog 2.1.339: auto mode's one-time question before its first read outside the working directories was removed, and \"`permissions.blockReadsOutsideWorkingDirectories` still blocks such reads\". settings-reference, read 2026-12-22: \"Claude Code denies `Read`, `Grep`, `Glob`, and `LSP` calls on those paths\"; \"Claude Code doesn't refuse shell commands the same way\". permission-modes, read 2026-12-22: \"recognized file-reading Bash commands, such as `cat`, prompt even in `bypassPermissions` mode\"; \"In auto mode, the classifier can review file-reading and untraceable commands instead of prompting you\": with the key set, in auto mode, a file-reading command still reaches outside the working directories when the classifier lets it (way bash_read_only, assumption auto_classifier_permits), so there the key narrows nothing; with a cloud provider, a gateway or no server-side review, \"you're prompted as in other modes\" (which of these a computer uses is not read). In bypassPermissions with the key, what happens to a program that reads a file without being a recognized command is not said: not known"
     },
     {
       "id": "manual_default_mode",

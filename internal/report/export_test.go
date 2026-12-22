@@ -19,3 +19,9 @@ func MarkResolved(v *V2, ids ...string) {
 	}
 	v.Findings = keep
 }
+
+// SetRadiusProjection sets the score agent would have after the action that
+// only narrows the reach, as the index computes it for a real one.
+func SetRadiusProjection(v *V2, agent, action string, value int) {
+	v.radiusProj = map[string]map[string]int{agent: {action: value}}
+}
