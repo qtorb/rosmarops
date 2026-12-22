@@ -280,11 +280,37 @@ func applyCuts(act *Action, m knowledge.Mitigation, f Finding, covered func(way)
 	default:
 		act.Completeness = m.Completeness
 	}
-	act.points = 1
-	if act.Completeness == CompletenessFull || act.Completeness == CompletenessRadiusOnly && f.Radius == RadiusAnyProject {
-		act.points = 2 // A1: a radius action is complete for any_project
-	}
+	act.points = pointsOf(*act, f)
 	return true
+}
+
+// pointsOf are an action's reduction points on its finding.
+func pointsOf(a Action, f Finding) int {
+	if a.Completeness == CompletenessFull || a.Completeness == CompletenessRadiusOnly && f.Radius == RadiusAnyProject {
+		return 2 // A1: a radius action is complete for any_project
+	}
+	return 1
+}
+
+// RestoreOrder gives the actions of findings read back from a report file
+// the two figures that order them, which the file does not carry: the
+// reduction points and the number of files the person changes. Both come
+// from what the file has (the action's completeness and code, and the
+// finding's reach and locations), so BestAction picks the same action for a
+// finding read from disk as it picked when the report was built. Without
+// them every action ties and the lowest id wins, and «Fix it» would apply
+// another change than the one the report explains.
+func RestoreOrder(fs []Finding) {
+	for i := range fs {
+		for j := range fs[i].Actions {
+			a := &fs[i].Actions[j]
+			a.points = pointsOf(*a, fs[i])
+			a.files = 1
+			if a.Code == ActionRemoveFromDisk {
+				a.files = len(credFilesOf(fs[i]))
+			}
+		}
+	}
 }
 
 // codexHasTrustedProject reports a trusted project layer in the Codex scan:

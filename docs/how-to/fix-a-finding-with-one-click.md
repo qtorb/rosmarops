@@ -41,7 +41,7 @@ The console still asks before a fix, as below.
 A link `rosmarops://fix/<finding id>` opens RosmarOps on your computer on that finding ([ADR 0077](../decisions/0077-fix-link-opens-the-window.md)). It works only with RosmarOps from the Microsoft Store, whose package tells Windows to open these links with RosmarOps; RosmarOps itself never writes the registry. With winget or the zip, the report keeps showing the command.
 
 1. Open the link. Your browser may ask whether to open RosmarOps; that is the browser's question, not RosmarOps's.
-2. RosmarOps checks that the finding is in your last review and has a one-click fix. If it is not, it says «RosmarOps has no one-click fix for {id}. The report shows how to fix it by hand.» and opens nothing. Any other link, or a link with anything more, gets «This is not a link RosmarOps can open. Nothing was changed.»
+2. RosmarOps checks that the finding is in your last review and has a one-click fix. If it is not in the last review, it says «This finding is not in the last review of this computer. Nothing was changed.»; if it is there and has no one-click fix, «RosmarOps has no one-click fix for {id}. The report shows how to fix it by hand.». In both cases it opens nothing. Any other link, or a link with anything more, gets «This is not a link RosmarOps can open. Nothing was changed.»
 3. The findings window opens on that finding, with the panel that says which file changes and what. Opening it changes nothing.
 4. Press «Fix it» to apply it, as above; close the window or press «Not now» to leave everything as it was.
 
@@ -85,4 +85,5 @@ If this computer is connected to your space, the encrypted results package says,
 | «RosmarOps cannot change {file} without losing part of it, such as its comments. You can fix it by hand.» | The file has comments or trailing commas, a key twice, or the key holds something unexpected. |
 | «Nothing was undone: this setting changed after the fix.» | You, or something else, changed the key after the fix; Undo would overwrite that, so it does nothing. |
 | «There is nothing to undo for {id}.» | There is no fix of that finding in the log. |
-| «RosmarOps has no one-click fix for {id}. The report shows how to fix it by hand.» | The finding has no fix recipe, or it is not in the last review. |
+| «RosmarOps has no one-click fix for {id}. The report shows how to fix it by hand.» | The finding is in the last review and has no fix recipe. |
+| «This finding is not in the last review of this computer. Nothing was changed.» | The id is not in the last review: run a review and use its report. |

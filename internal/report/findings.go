@@ -122,6 +122,9 @@ func ReadV2(dataDir string, repoRoots []string, limitMinutes int) (V2, error) {
 	if err := json.Unmarshal(raw, &v); err != nil {
 		return V2{}, fmt.Errorf("parse %s: %w", V2FileName, err)
 	}
+	// The file does not carry what orders a finding's actions.
+	rules.RestoreOrder(v.Findings)
+	rules.RestoreOrder(v.Dismissed)
 	v.repoRoots = repoRoots
 	v.repos = len(repoRoots)
 	v.limitMinutes = limitMinutes
