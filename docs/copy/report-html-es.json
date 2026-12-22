@@ -1497,7 +1497,7 @@
   "guard.html.console.button": "Si el botón no abre RosmarOps, ejecuta: rosmarops fix {id}",
   "guard.recipe.ask_edit_rule": "te pregunte antes de editar {target}",
   "guard.recipe.ask_read_rule": "te pregunte antes de leer {target}",
-  "guard.recipe.block_reads_outside": "no lea ficheros fuera de la carpeta del proyecto que abres",
+  "guard.recipe.block_reads_outside": "no abra con sus herramientas de ficheros lo que está fuera de la carpeta del proyecto que abres. Sus órdenes de consola aún pueden leerlo: te preguntan antes o, en modo auto, decide su clasificador",
   "guard.recipe.manual_default_mode": "te pregunte antes de cada cambio que haga (modo manual)",
   "guard.recipe.sandbox_read_boundary_workspace": "solo lea dentro de la carpeta en la que trabajas"
 }

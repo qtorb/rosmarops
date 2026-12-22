@@ -54,13 +54,27 @@ func mapSample(t *testing.T, lang string) (dismissWindowConfig, *mapWindowSessio
 		t.Fatal(err)
 	}
 	o := &fixOffer{cat: cat, now: time.Now, plans: map[string]guard.Plan{}}
+	var fixable []string
 	for id, f := range wm.Findings {
 		if f.Fixable {
-			o.plans[id] = guard.Plan{
-				FindingID: id, Recipe: rules.ActionBlockReadsOutside, Agent: "Claude Code", Home: home, Path: path,
-				Change: guard.Change{Key: "permissions.blockReadsOutsideWorkingDirectories", Value: true},
-			}
+			fixable = append(fixable, id)
 		}
+	}
+	sort.Strings(fixable)
+	// Two recipes, so the sample has both kinds of panel: the first fixable
+	// finding gets the recipe with the longest text, which pins the buttons
+	// at the bottom of the panel on a small screen; the others get a short
+	// one, whose buttons stay in the panel's flow.
+	for i, id := range fixable {
+		plan := guard.Plan{
+			FindingID: id, Recipe: rules.ActionManualDefaultMode, Agent: "Claude Code", Home: home, Path: path,
+			Change: guard.Change{Key: "permissions.defaultMode", Value: "default"},
+		}
+		if i == 0 {
+			plan.Recipe = rules.ActionBlockReadsOutside
+			plan.Change = guard.Change{Key: "permissions.blockReadsOutsideWorkingDirectories", Value: true}
+		}
+		o.plans[id] = plan
 	}
 	if len(o.plans) == 0 {
 		t.Fatal("no fixable finding in the sample review: the blue dot is not tested")
