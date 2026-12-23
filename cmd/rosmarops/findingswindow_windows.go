@@ -118,11 +118,18 @@ type dismissWindowConfig struct {
 	TallyROne   string `json:"tally_r_one"`
 	TallyROther string `json:"tally_r_other"`
 	// Guard: «Fix it» and «Undo».
-	FixButton string        `json:"fix_button"`
-	Undo      string        `json:"undo"`
-	No        string        `json:"no"`
-	Save      string        `json:"save"`
-	Cards     []dismissCard `json:"cards"`
+	FixButton string `json:"fix_button"`
+	Undo      string `json:"undo"`
+	// Check is «Check it now», beside «Undo» on a finding just fixed; empty
+	// when the window cannot fix. Checked is what the review it ran found,
+	// shown above the findings when the window opens again, and CheckedFewer
+	// whether findings went away.
+	Check        string        `json:"check,omitempty"`
+	Checked      string        `json:"checked,omitempty"`
+	CheckedFewer bool          `json:"checked_fewer,omitempty"`
+	No           string        `json:"no"`
+	Save         string        `json:"save"`
+	Cards        []dismissCard `json:"cards"`
 	// Problems are the list's rows, one per problem; empty, the list has one
 	// row per finding.
 	Problems     []windowProblem `json:"problems,omitempty"`
@@ -276,6 +283,9 @@ func dismissWindowConfigFrom(cat catalog.Catalog, cards []report.FindingCard) di
 		card.FixLabel, card.FixNote, card.Fixable, card.Applied = fc.Label, fc.Note, fc.Fixable, fc.Applied
 		out.Cards = append(out.Cards, card)
 	}
+	if windowFix != nil {
+		out.Check = cat.Text("guard.fix.check", nil)
+	}
 	return out
 }
 
@@ -357,6 +367,11 @@ func showDismiss(cards []report.FindingCard, cat catalog.Catalog, mapOf func() r
 		cfg.Problems = windowProblemsFrom(windowProblems())
 	}
 	cfg.Focus = windowFocus
+	if windowChecked.Text != "" {
+		// After «Check it now» the window opens on all the findings: the one
+		// it was opened for may be gone.
+		cfg.Checked, cfg.CheckedFewer, cfg.Focus = windowChecked.Text, windowChecked.Fewer, ""
+	}
 	sess := &mapWindowSession{fix: fix, m: m, statePath: windowState}
 	if _, err := stdin.Write([]byte(dismissWindowInput(cfg) + "\n")); err != nil {
 		_ = cmd.Process.Kill()

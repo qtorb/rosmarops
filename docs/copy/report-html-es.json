@@ -1509,5 +1509,10 @@
   "guard.reduce.done": "Aplicado. El aviso sigue: mira abajo por qué.",
   "guard.fix.confirm.many": "Este único cambio arregla {n} avisos.",
   "guard.fix.done.many": "Hecho. Este único cambio arregla {n} avisos. {agent} usa el ajuste nuevo la próxima vez que lo abras.",
-  "finding.why.shell": "{agent} aún puede cambiarlo con órdenes de consola que tiene permitido ejecutar sin preguntar. Esos permisos están en: {files}."
+  "finding.why.shell": "{agent} aún puede cambiarlo con órdenes de consola que tiene permitido ejecutar sin preguntar. Esos permisos están en: {files}.",
+  "finding.why.shell.more": "{files} y {n} más",
+  "guard.reduce.done.plain": "Aplicado. El aviso sigue: este cambio reduce la exposición, pero no lo quita.",
+  "guard.fix.check": "Comprobarlo ahora",
+  "guard.fix.checked": "Comprobado otra vez: {n} avisos menos.",
+  "guard.fix.checked.none": "Comprobado otra vez: los avisos son los mismos."
 }

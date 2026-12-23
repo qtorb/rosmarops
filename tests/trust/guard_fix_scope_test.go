@@ -269,7 +269,7 @@ func TestGuardFixScope(t *testing.T) {
 		out := g.fixTraced(t, wrap, id)
 		// This recipe keeps reads inside the project: it lowers the exposure
 		// and the finding stays, so the answer is «Applied», never «Done».
-		if !strings.Contains(out, g.cat.Text("guard.reduce.done", nil)) {
+		if !strings.Contains(out, g.cat.Text("guard.reduce.done.plain", nil)) {
 			t.Errorf("no applied text:\n%s", out)
 		}
 		if strings.Contains(out, g.cat.Text("guard.fix.done", map[string]string{"agent": "Claude Code"})) {

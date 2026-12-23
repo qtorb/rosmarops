@@ -169,7 +169,8 @@ var staticKeys = []string{
 	// A change already made, one that only lowers the exposure, one change
 	// for several findings, and why a finding still stands.
 	"guard.applied", "guard.applied.read", "guard.reduce.button", "guard.reduce.confirm", "guard.reduce.done",
-	"guard.fix.confirm.many", "guard.fix.done.many", "finding.why.shell",
+	"guard.fix.confirm.many", "guard.fix.done.many", "finding.why.shell", "finding.why.shell.more",
+	"guard.reduce.done.plain", "guard.fix.check", "guard.fix.checked", "guard.fix.checked.none",
 }
 
 // mcpExternalKeys are the catalog codes of mcp_external_action (BV-117/

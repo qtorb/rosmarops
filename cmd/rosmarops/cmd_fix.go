@@ -129,12 +129,16 @@ func appliedText(cat catalog.Catalog, p guard.Plan) string {
 
 // doneText says how an applied change went: «Done» only when the finding
 // goes away with it (for n findings when the one change fixes several);
-// otherwise that it was applied and the finding stays.
-func doneText(cat catalog.Catalog, p guard.Plan, kind string, n int) string {
+// otherwise that it was applied and the finding stays. why says whether the
+// finding shows, below this text, the line about console commands: only
+// then does the text point the person to it.
+func doneText(cat catalog.Catalog, p guard.Plan, kind string, n int, why bool) string {
 	params := fixParams(cat, p)
 	switch {
-	case kind == guard.OfferReduce:
+	case kind == guard.OfferReduce && why:
 		return cat.Text("guard.reduce.done", params)
+	case kind == guard.OfferReduce:
+		return cat.Text("guard.reduce.done.plain", params)
 	case n > 1:
 		params["n"] = strconv.Itoa(n)
 		return cat.Text("guard.fix.done.many", params)
@@ -151,7 +155,9 @@ func commitFix(cat catalog.Catalog, pp *guard.Prepared, now time.Time, kind stri
 		}
 		return "", err
 	}
-	return doneText(cat, pp.Plan, kind, 1), nil
+	// The console shows nothing below this line, so it never says «see why
+	// below».
+	return doneText(cat, pp.Plan, kind, 1, false), nil
 }
 
 // undoFix undoes the last fix of the plan's finding and returns its text.
@@ -250,7 +256,10 @@ type fixOffer struct {
 	// pressed is, for a finding fixed together with another one by the same
 	// change, the finding whose fix was pressed: Undo undoes that one.
 	pressed map[string]string
-	now     func() time.Time
+	// why are the findings that show, below the fix's own text, the line
+	// about console commands allowed without asking.
+	why map[string]bool
+	now func() time.Time
 }
 
 // newFixOffer is the offer for the findings of the last review v.
@@ -405,7 +414,7 @@ func (o *fixOffer) handle(line string) (fixReply, bool) {
 	if o.kind(id) == guard.OfferReduce {
 		// The change is made and can be undone, but the finding stays: it
 		// is not drawn as fixed.
-		return fixReply{Text: doneText(o.cat, p, guard.OfferReduce, 1), Undo: guard.HasFix(p.Home, id, p.Path), State: "reduced"}, true
+		return fixReply{Text: doneText(o.cat, p, guard.OfferReduce, 1, o.why[id]), Undo: guard.HasFix(p.Home, id, p.Path), State: "reduced"}, true
 	}
 	also := o.together(id)
 	if o.pressed == nil {
@@ -414,7 +423,7 @@ func (o *fixOffer) handle(line string) (fixReply, bool) {
 	for _, other := range also {
 		o.pressed[other] = id
 	}
-	return fixReply{Text: doneText(o.cat, p, guard.OfferFix, 1+len(also)), Undo: guard.HasFix(p.Home, id, p.Path), State: "done", Also: also}, true
+	return fixReply{Text: doneText(o.cat, p, guard.OfferFix, 1+len(also), false), Undo: guard.HasFix(p.Home, id, p.Path), State: "done", Also: also}, true
 }
 
 // fixCard is what the window shows about fixing one finding.

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -126,7 +128,9 @@ func TestFixOfferReduce(t *testing.T) {
 		t.Errorf("the body does not name the file: %q", c.Body)
 	}
 	r, ok := o.handle("fix f_1")
-	if !ok || r.State != "reduced" || r.Text != "Applied. The notice stays: see why below." || !r.Undo || len(r.Also) != 0 {
+	// The finding shows no line about console commands below: the text does
+	// not point to one.
+	if !ok || r.State != "reduced" || r.Text != "Applied. The notice stays: this change lowers the exposure but does not remove it." || !r.Undo || len(r.Also) != 0 {
 		t.Fatalf("fix = %+v, %v", r, ok)
 	}
 	if got, _ := os.ReadFile(path); !strings.Contains(string(got), "Edit(//h/.codex/config.toml)") {
@@ -138,6 +142,101 @@ func TestFixOfferReduce(t *testing.T) {
 	}
 	if got, _ := os.ReadFile(path); strings.Contains(string(got), "Edit(") {
 		t.Fatalf("the rule is still there after Undo: %s", got)
+	}
+	// With that line below the text, it says where to look.
+	o.why = map[string]bool{"f_1": true}
+	if r, ok = o.handle("fix f_1"); !ok || r.State != "reduced" || r.Text != "Applied. The notice stays: see why below." {
+		t.Fatalf("fix on a finding with the line below = %+v, %v", r, ok)
+	}
+}
+
+// «Check it now»: the window closes asking for a review, the review runs,
+// and the window opens again on what it found with the line that says how
+// many findings fewer there are. Nothing is saved on the way.
+func TestCheckItNowRunsAReviewAndOpensAgain(t *testing.T) {
+	cat, _ := catalog.Load("en")
+	card := func(id string) report.FindingCard { return report.FindingCard{ID: id} }
+	offers := []dismissOffer{
+		{cat: cat, cards: []report.FindingCard{card("f_1"), card("f_2"), card("f_3")}},
+		{cat: cat, cards: []report.FindingCard{card("f_3")}},
+		{cat: cat, cards: []report.FindingCard{card("f_3")}},
+	}
+	loads, reviews, shown := 0, 0, 0
+	var lines []checkedLine
+	prevOffer, prevReview, prevUI := dismissOfferHook, reviewAgainHook, dismissUIHook
+	defer func() {
+		dismissOfferHook, reviewAgainHook, dismissUIHook = prevOffer, prevReview, prevUI
+		windowChecked, windowCheckAsked = checkedLine{}, false
+	}()
+	dismissOfferHook = func(string, string, bool) (dismissOffer, bool) { loads++; return offers[loads-1], true }
+	reviewAgainHook = func(lang string) error {
+		if lang != "en" {
+			t.Errorf("the review ran in %q", lang)
+		}
+		reviews++
+		return nil
+	}
+	dismissUIHook = func(cards []report.FindingCard, _ catalog.Catalog, _ func() report.WindowMap) (findingChoice, bool) {
+		shown++
+		lines = append(lines, windowChecked)
+		if want := len(offers[shown-1].cards); len(cards) != want {
+			t.Errorf("window %d shows %d findings, want %d", shown, len(cards), want)
+		}
+		// The person presses «Check it now» in the first two windows and
+		// «Not now» in the third.
+		windowCheckAsked = shown < 3
+		return findingChoice{}, false
+	}
+	offerDismissAfterReport("en", filepath.Join(t.TempDir(), "config.json"), "", false, time.Now())
+	if shown != 3 || reviews != 2 || loads != 3 {
+		t.Fatalf("windows %d, reviews %d, reads %d; want 3, 2, 3", shown, reviews, loads)
+	}
+	want := []checkedLine{{}, {Text: "Checked again: 2 fewer notices.", Fewer: true}, {Text: "Checked again: the notices are the same."}}
+	for i := range want {
+		if lines[i] != want[i] {
+			t.Errorf("window %d says %+v, want %+v", i+1, lines[i], want[i])
+		}
+	}
+	if windowChecked != (checkedLine{}) || windowCheckAsked {
+		t.Errorf("the line or the request outlived the windows: %+v, %v", windowChecked, windowCheckAsked)
+	}
+}
+
+// A review that does not finish after «Check it now» opens no window again.
+func TestCheckItNowReviewFails(t *testing.T) {
+	cat, _ := catalog.Load("en")
+	shown := 0
+	prevOffer, prevReview, prevUI := dismissOfferHook, reviewAgainHook, dismissUIHook
+	defer func() {
+		dismissOfferHook, reviewAgainHook, dismissUIHook = prevOffer, prevReview, prevUI
+		windowChecked, windowCheckAsked = checkedLine{}, false
+	}()
+	dismissOfferHook = func(string, string, bool) (dismissOffer, bool) {
+		return dismissOffer{cat: cat, cards: []report.FindingCard{{ID: "f_1"}}}, true
+	}
+	reviewAgainHook = func(string) error { return errors.New("no") }
+	dismissUIHook = func([]report.FindingCard, catalog.Catalog, func() report.WindowMap) (findingChoice, bool) {
+		shown++
+		windowCheckAsked = true
+		return findingChoice{}, false
+	}
+	offerDismissAfterReport("en", filepath.Join(t.TempDir(), "config.json"), "", false, time.Now())
+	if shown != 1 {
+		t.Fatalf("%d windows after a review that did not finish, want 1", shown)
+	}
+}
+
+// The window's last line «check» asks for a review only in a window that
+// can fix; it is never a «save».
+func TestWindowCheckLine(t *testing.T) {
+	defer func() { windowCheckAsked = false }()
+	var reply bytes.Buffer
+	if _, saved := driveMapWindow(strings.NewReader("check\n"), &mapWindowSession{fix: &fixOffer{}}, &reply); saved || !windowCheckAsked {
+		t.Fatalf("check in a window that can fix: saved %v, asked %v", saved, windowCheckAsked)
+	}
+	windowCheckAsked = false
+	if _, saved := driveMapWindow(strings.NewReader("check\n"), &mapWindowSession{}, &reply); saved || windowCheckAsked {
+		t.Fatalf("check in a window that cannot fix: saved %v, asked %v", saved, windowCheckAsked)
 	}
 }
 

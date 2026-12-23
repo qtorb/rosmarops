@@ -1581,6 +1581,8 @@ function Render-Panel {
   if ($script:focusTo -ne $null -and -not $script:canvas.Focused) { [void]$script:focusTo.Focus() }
 }
 function Panel-All {
+  # What the review "Check it now" ran found, above everything.
+  if ($cfg.checked) { Add-Block (New-StatusBox ([string]$cfg.checked) ([bool]$cfg.checked_fewer)) 16 }
   Add-Block (CapsLabel (T 'map.level1')) 0
   $u = 0; $r = 0
   foreach ($c in $cardOrder) { if ((CardSev $c) -eq 'red') { $u++ } else { $r++ } }
@@ -1736,6 +1738,13 @@ function Panel-Finding($fid) {
     Arm-Press $u 'undo' $fid
     $btns += $u
     if ($st -eq 'done') { $script:focusTo = $u }
+    # "Check it now": the window closes, a review runs and the window opens
+    # again on what it found.
+    if ($st -eq 'done' -and $cfg.check) {
+      $ck = New-Btn ([string]$cfg.check) 'secondary' $false
+      Arm-Press $ck 'check' $fid
+      $btns += $ck
+    }
   } else {
     if ($st -eq 'reduced') {
       # The change is made and the finding stays: Undo, and the finding's
@@ -1891,6 +1900,13 @@ function Press-Ok($b) {
 # made-up answer never reaches the program.
 function Send-Fix($op, $fid) {
   if (-not $fid) { return }
+  if ($op -eq 'check') {
+    if ($shot -or $selftest) { return }
+    $script:result = 'check'
+    try { [Console]::Out.WriteLine('check'); [Console]::Out.Flush() } catch { }
+    $form.Close()
+    return
+  }
   $line = $null
   if ($shot -and $shotReply) { $line = $shotReply }
   else {
@@ -2382,5 +2398,5 @@ if ($selftest) {
 }
 
 [void]$form.ShowDialog()
-if ($script:result -ne 'save' -and -not $shot -and -not $selftest) { [Console]::Out.WriteLine('cancel'); [Console]::Out.Flush() }
+if ($script:result -ne 'save' -and $script:result -ne 'check' -and -not $shot -and -not $selftest) { [Console]::Out.WriteLine('cancel'); [Console]::Out.Flush() }
 `

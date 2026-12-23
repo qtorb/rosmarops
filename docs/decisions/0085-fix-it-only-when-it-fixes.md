@@ -15,7 +15,7 @@ The finding was right. The button was not.
 A finding with a fix recipe gets one of three offers (`guard.OfferFor`):
 
 - **Fix.** The change makes the finding go away at the next review. Only this is «Fix it», only this counts as fixable (the blue dot, «{n} fixable», `fixable` in the space package), and only this answers «Done».
-- **Lower the exposure.** The change helps but the finding stays. The button is «Apply it». Before the change RosmarOps says «This lowers the exposure but does not remove the notice.», and after it «Applied. The notice stays: see why below.». It is not counted as fixable anywhere. It is logged and undone like a fix.
+- **Lower the exposure.** The change helps but the finding stays. The button is «Apply it». Before the change RosmarOps says «This lowers the exposure but does not remove the notice.», and after it «Applied. The notice stays: see why below.» when the finding shows the line about console commands below, and otherwise «Applied. The notice stays: this change lowers the exposure but does not remove it.» (the console always says the second: it shows nothing below). It is not counted as fixable anywhere. It is logged and undone like a fix.
 - **Already applied.** The agent's file already holds everything the recipe would write. There is no button, no `rosmarops fix`, no `fixable`. For the two recipes that add an ask rule, the finding says «Already applied: {agent} asks you before editing this with its file tools.» (or «…before reading this…»).
 
 How RosmarOps knows which one it is:
@@ -29,6 +29,8 @@ One change that fixes several findings says so: «This one change fixes {n} noti
 
 A window opened from a `rosmarops://fix/<finding id>` link does not show the foot's «Not now» and «Save» while there is nothing to save.
 
+After «Done» the window offers «Check it now» beside «Undo». It closes the window, runs a normal review in the console (`rosmarops run`, with its usual progress lines and its usual rules for what it asks and what it sends: nothing is sent that would not be sent by any other review), and opens the window again on what that review found, with «Checked again: {n} fewer notices.» or «Checked again: the notices are the same.» above the findings. `{n}` is the difference in the number of findings the window lists. A choice of «Lo asumo» or «Descartar» not yet saved is lost, as with «Not now».
+
 ## Consequences
 
 - Fewer findings are «fixable» than before, and the count is now true: pressing «Fix it» makes the finding go away.
@@ -36,6 +38,6 @@ A window opened from a `rosmarops://fix/<finding id>` link does not show the foo
 - Nothing new is written. The fix log records the same as before. To know whether a change is already applied, RosmarOps reads the same agent file the recipe would write, at the time of the review and when the window opens.
 - Nothing new leaves the computer. In the encrypted space package, `fixable` is now false for a change that only lowers the exposure or is already applied, and the finding's text carries the line about console commands, with the paths of the settings files (the package already carried the paths of the files a finding is about). No schema changes.
 - The line about console commands names the settings file of a project when the permission is in a project's `.claude/settings.local.json`. The report already named such files when they were themselves what a finding was about; now it also names them as the place of a permission.
-- With more than three such files the line names three. There is no signed text yet to say how many more there are.
-- A change that lowers the exposure for another reason than console commands (for example, the agent can be switched to its automatic mode) says «see why below» and has no such line yet.
+- With more than three such files the line names three and says how many more there are: «{files} and {n} more».
+- «Check it now» starts a review from the findings window. That review is `rosmarops run` itself, as a process of its own: it never opens a window and never fixes anything.
 - When the main recipe is already applied and the finding has a second recipe, the second one is not offered with a button; the report still explains it in words.

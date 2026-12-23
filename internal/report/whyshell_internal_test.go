@@ -36,10 +36,14 @@ func TestShellWhyFiles(t *testing.T) {
 	if text := c.whyShellText(f); text != want {
 		t.Errorf("text = %q", text)
 	}
-	// More than three files: three are named.
+	// More than three files: three are named, and how many more there are.
 	f.Evidence.Edges = []string{"e1", "e3", "e6", "e7"}
-	if text := c.whyShellText(f); strings.Count(text, "settings") != 3 || strings.Contains(text, "p4") {
+	text := c.whyShellText(f)
+	if strings.Count(text, "settings") != 3 || strings.Contains(text, "p4") {
 		t.Errorf("more than three files named: %q", text)
+	}
+	if !strings.HasSuffix(text, "/.claude/settings.json and 1 more.") {
+		t.Errorf("the line does not say how many more files there are: %q", text)
 	}
 	// Another kind of finding, or one that does not rest on them: no line.
 	other := f

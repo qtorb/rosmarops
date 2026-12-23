@@ -1279,5 +1279,10 @@
   "guard.reduce.done": "Applied. The notice stays: see why below.",
   "guard.fix.confirm.many": "This one change fixes {n} notices.",
   "guard.fix.done.many": "Done. This one change fixes {n} notices. {agent} uses the new setting the next time you open it.",
-  "finding.why.shell": "{agent} can still change it with console commands it is allowed to run without asking. Those permissions are in: {files}."
+  "finding.why.shell": "{agent} can still change it with console commands it is allowed to run without asking. Those permissions are in: {files}.",
+  "finding.why.shell.more": "{files} and {n} more",
+  "guard.reduce.done.plain": "Applied. The notice stays: this change lowers the exposure but does not remove it.",
+  "guard.fix.check": "Check it now",
+  "guard.fix.checked": "Checked again: {n} fewer notices.",
+  "guard.fix.checked.none": "Checked again: the notices are the same."
 }

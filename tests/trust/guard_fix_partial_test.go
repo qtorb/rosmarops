@@ -85,7 +85,7 @@ func TestFixThatOnlyLowersExposureIsNotOfferedAgain(t *testing.T) {
 	if !strings.Contains(out, cat.Text("guard.reduce.confirm", nil)) {
 		t.Errorf("no «does not remove the notice» before the question:\n%s", out)
 	}
-	if !strings.Contains(out, cat.Text("guard.reduce.done", nil)) {
+	if !strings.Contains(out, cat.Text("guard.reduce.done.plain", nil)) {
 		t.Errorf("no «Applied. The notice stays» after it:\n%s", out)
 	}
 	if strings.Contains(out, "Done.") {

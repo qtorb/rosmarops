@@ -1230,16 +1230,18 @@ func shellSourcesOf(g *graph.Graph) map[string]string {
 // whyShellText is the line that says a finding still stands because of
 // console commands the agent may run without asking, and in which settings
 // files those permissions are (finding.why.shell); "" when it does not
-// apply. It names at most shellWhyMaxFiles files.
+// apply. It names at most shellWhyMaxFiles files and says how many more
+// there are.
 func (c htmlCtx) whyShellText(f rules.Finding) string {
 	files := c.shellWhyFiles(f)
 	if len(files) == 0 {
 		return ""
 	}
-	if len(files) > shellWhyMaxFiles {
-		files = files[:shellWhyMaxFiles]
+	names := listNames(c.cat, files)
+	if more := len(files) - shellWhyMaxFiles; more > 0 {
+		names = c.cat.Text("finding.why.shell.more", map[string]string{"files": listNames(c.cat, files[:shellWhyMaxFiles]), "n": strconv.Itoa(more)})
 	}
-	return c.cat.Text("finding.why.shell", map[string]string{"agent": untrusted.PlainText(f.Params.Agent), "files": listNames(c.cat, files)})
+	return c.cat.Text("finding.why.shell", map[string]string{"agent": untrusted.PlainText(f.Params.Agent), "files": names})
 }
 
 // howOnlyActions are the actions with nothing to paste (BV-229 §2): their

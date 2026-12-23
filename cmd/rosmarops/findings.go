@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -62,24 +63,112 @@ func offerDismissAfterReport(lang, cfgPath, stPath string, onlyIfNew bool, now t
 	if !ok {
 		return
 	}
-	// «Fix it» in the window, both from `rosmarops findings` and after a
-	// review the person started with a double click. Opening the window
-	// changes nothing: the fix engine runs only when the person presses
-	// «Fix it» or «Undo» there. The review itself never writes an agent file.
-	defer offerFixInWindow(o.fix)()
-	// The map window shows «How to read the map» the first time it opens,
-	// and records here that it was seen.
-	defer offerIntroInWindow(stPath)()
-	// The window lists problems, as the report does: one row for the
-	// findings one change fixes.
-	defer offerProblemsInWindow(o.problems)()
-	choice, saved := dismissUIHook(o.cards, o.cat, o.windowMap)
-	if !saved {
-		return // «Not now» or closed: nothing changes
+	for {
+		// «Fix it» in the window, both from `rosmarops findings` and after a
+		// review the person started with a double click. Opening the window
+		// changes nothing: the fix engine runs only when the person presses
+		// «Fix it» or «Undo» there. The review itself never writes an agent
+		// file. The map window shows «How to read the map» the first time it
+		// opens, and records that it was seen. It lists problems, as the
+		// report does: one row for the findings one change fixes.
+		choice, saved := func() (findingChoice, bool) {
+			defer offerFixInWindow(o.fix)()
+			defer offerIntroInWindow(stPath)()
+			defer offerProblemsInWindow(o.problems)()
+			return dismissUIHook(o.cards, o.cat, o.windowMap)
+		}()
+		if !saved && takeCheckAsked() {
+			// «Check it now»: a normal review, then the window again on
+			// what that review found, saying how many findings fewer.
+			next, line, again := checkAgain(o, lang, cfgPath)
+			if !again {
+				if line.Text != "" {
+					fmt.Fprintln(os.Stdout, line.Text)
+				}
+				return
+			}
+			o, windowChecked = next, line
+			continue
+		}
+		windowChecked = checkedLine{}
+		if !saved {
+			return // «Not now» or closed: nothing changes
+		}
+		if err := saveFindingChoice(cfgPath, o.reportDir, stPath, o.cfg.AllowList, o.cards, choice, now.Local().Format("2006-01-02")); err != nil {
+			slog.Warn("dismiss: the choice could not be saved", "err", err)
+		}
+		return
 	}
-	if err := saveFindingChoice(cfgPath, o.reportDir, stPath, o.cfg.AllowList, o.cards, choice, now.Local().Format("2006-01-02")); err != nil {
-		slog.Warn("dismiss: the choice could not be saved", "err", err)
+}
+
+// checkedLine is what the findings window says, when it opens again, about
+// the review «Check it now» ran: the text, and whether findings went away.
+type checkedLine struct {
+	Text  string
+	Fewer bool
+}
+
+// windowChecked is the line the next findings window shows above its
+// findings; empty when no «Check it now» review came before it.
+var windowChecked checkedLine
+
+// windowCheckAsked is set by the findings window when the person pressed
+// «Check it now» in it: the window closed to let a review run.
+var windowCheckAsked bool
+
+// takeCheckAsked says whether the window that just closed asked for a
+// review, and forgets it.
+func takeCheckAsked() bool {
+	asked := windowCheckAsked
+	windowCheckAsked = false
+	return asked
+}
+
+// reviewAgainHook runs the review «Check it now» asks for; tests replace it.
+var reviewAgainHook = reviewAgain
+
+// reviewAgain runs `rosmarops run` in this console and waits for it: a
+// normal review, with its usual progress lines and its usual rules for what
+// it asks and what it sends. Nothing is passed to it but the language.
+func reviewAgain(lang string) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("resolve the program's own path: %w", err)
 	}
+	args := []string{"run"}
+	if lang != "" {
+		args = append(args, "--lang", lang)
+	}
+	cmd := exec.Command(exe, args...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("review: %w", err)
+	}
+	return nil
+}
+
+// checkAgain runs a review after «Check it now» and reads its findings. It
+// returns them with the line that says how many findings fewer there are
+// than in o, and whether there is a window to open again: false when the
+// review did not finish (no line) or left nothing to show (the line is
+// still returned, for the console).
+func checkAgain(o dismissOffer, lang, cfgPath string) (dismissOffer, checkedLine, bool) {
+	if err := reviewAgainHook(lang); err != nil {
+		slog.Warn("check it now: the review did not finish", "err", err)
+		return dismissOffer{}, checkedLine{}, false
+	}
+	next, ok := dismissOfferHook(lang, cfgPath, false)
+	line := checkedText(o.cat, len(o.cards), len(next.cards))
+	return next, line, ok
+}
+
+// checkedText is the line after «Check it now»: how many findings fewer the
+// new review has, or that they are the same.
+func checkedText(cat catalog.Catalog, before, after int) checkedLine {
+	if n := before - after; n > 0 {
+		return checkedLine{Text: cat.Text("guard.fix.checked", map[string]string{"n": strconv.Itoa(n)}), Fewer: true}
+	}
+	return checkedLine{Text: cat.Text("guard.fix.checked.none", nil)}
 }
 
 // dismissOfferHook reads the last review for the findings UI; tests replace
@@ -188,7 +277,12 @@ func loadDismissOffer(lang, cfgPath string, onlyIfNew bool) (dismissOffer, bool)
 	if onlyIfNew && !anyNewCard(cards) {
 		return dismissOffer{}, false // after a review, only when something is new (BV-184 point 3)
 	}
-	return dismissOffer{cat: cat, cfg: cfg, reportDir: reportDir, cards: cards, v: v, home: home, fix: newFixOffer(cat, v, home)}, true
+	fix := newFixOffer(cat, v, home)
+	fix.why = map[string]bool{}
+	for _, c := range cards {
+		fix.why[c.ID] = c.Why != ""
+	}
+	return dismissOffer{cat: cat, cfg: cfg, reportDir: reportDir, cards: cards, v: v, home: home, fix: fix}, true
 }
 
 // saveFindingChoice writes the lists after the person saved (BV-236 §5,
