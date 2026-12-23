@@ -71,6 +71,10 @@ Check the candidate with Microsoft Defender and at least two other antivirus pro
 
 A pull request that changes `packaging/msix/`, `msix.yml` or `tools/winres/` also runs this workflow, as a review build.
 
+A review build packages the branch's code, not a release. Its package version is `X.Y.Z.0` and its program says `X.Y.Z-pr<number>`, where `X.Y.Z` is the last released tag the branch has and `<number>` is the pull request's; the run fails if the branch does not have the last release. In your space the computer shows as `X.Y.Z`.
+
+A test package has the same package identity as the Store's (`AlbertGarciaPujadas.RosmarOps`, same publisher), so Windows keeps only one of them: installing a test package takes the place of the RosmarOps installed from the Store. To go back to the published one, uninstall RosmarOps in Windows Settings («Apps», «Installed apps») and install it again from the Microsoft Store. The first run of a test package asks you to confirm that RosmarOps changed: a program that says `X.Y.Z-pr<number>` is never accepted as a Store update on its own.
+
 ## 6. winget
 
 Do sections 6 and 7 for every version, patch versions included, as soon as the release is published: a version is not finished until its winget manifests are submitted and the Homebrew formula points to it. Before v0.26.0 the Homebrew formula had stayed at v0.23.0 for three versions, and winget had never been submitted.

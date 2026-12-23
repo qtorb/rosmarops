@@ -4,7 +4,9 @@
 #   - workflow_dispatch (from master only): the Store build. The exe is built
 #     from the released tag's source (a second checkout of refs/tags/v<version>).
 #   - pull_request (packaging paths): a review build from the PR branch, so a
-#     reviewer and Albert can sideload the test package before merge.
+#     reviewer and Albert can sideload the test package before merge. Its exe
+#     says «X.Y.Z-pr<number>», X.Y.Z being the last released tag the branch
+#     has: code of today must not present itself as an old version.
 #
 # Two jobs. `build` runs on ubuntu-24.04 and builds the windows exes with exactly
 # release.yml's recipe and host (CGO off, -trimpath, -ldflags, winres .syso),
@@ -39,15 +41,15 @@ jobs:
     permissions:
       contents: read
     env:
-      VERSION: ${{ inputs.version || '0.11.0' }}
+      INPUT_VERSION: ${{ inputs.version }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
       GOTOOLCHAIN: local
       GH_TOKEN: ${{ github.token }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
-      - name: Check the request (version; dispatch only from master)
+      - name: Check the request (dispatch only from master)
         run: |
-          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "version must be X.Y.Z, got '$VERSION'"; exit 1
-          fi
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.ref }}" != "refs/heads/master" ]; then
             echo "Run the Store build (workflow_dispatch) from master only, got '${{ github.ref }}'."; exit 1
           fi
@@ -55,10 +57,50 @@ jobs:
       # Primary checkout: the ref the workflow runs on (master on dispatch, the
       # PR branch on a PR). It carries the winres tool used for every .syso.
       # Done first (before src/ exists) so its clean does not remove the tag
-      # checkout below.
+      # checkout below. The whole history and the tags, so that a review build
+      # can find the last released tag the branch has.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Version to package
+        # VERSION is the released version X.Y.Z: the tag that is checked out and
+        # reproduced, and the package version X.Y.Z.0. EXE_VERSION is what the
+        # packaged exe says. A Store build takes VERSION from the request and
+        # its exe says the same. A review build has no released version of its
+        # own: VERSION is the last released tag its branch has, and its exe
+        # says X.Y.Z-pr<number>, so nobody takes it for a release.
+        id: version
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            version="$INPUT_VERSION"
+            exe_version="$version"
+          else
+            tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
+            version="${tag#v}"
+            exe_version="$version-pr$PR_NUMBER"
+          fi
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "version must be X.Y.Z, got '$version'"; exit 1
+          fi
+          if [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
+            if ! printf '%s' "$PR_NUMBER" | grep -Eq '^[0-9]+$'; then
+              echo "a review build needs the pull request number, got '$PR_NUMBER'"; exit 1
+            fi
+            # A branch that does not have the last release would package code
+            # older than what people run under a version that looks current.
+            last=$(git tag --list 'v[0-9]*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed 's/^v//' | sort -V | tail -n 1)
+            if [ "$(printf '%s\n%s\n' "$version" "$last" | sort -V | tail -n 1)" != "$version" ]; then
+              echo "the branch's last released tag is v$version, older than the last release v$last: merge master into the branch"; exit 1
+            fi
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "EXE_VERSION=$exe_version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "packaging v$version; the packaged exe says $exe_version" | tee -a "$GITHUB_STEP_SUMMARY"
 
       # The released tag's source, for the reproducibility check and (on a Store
       # build) the packaged exe. Checked out before Go is set up so we can read
@@ -135,7 +177,8 @@ jobs:
       - name: Build the packaged exes (x64 and arm64)
         # Store build packages the released tag's source; the PR review build
         # packages the branch (so the test package carries the alias behaviour
-        # under review). The x64 Store exe is the verified reproduction above.
+        # under review) and says EXE_VERSION. The x64 Store exe is the verified
+        # reproduction above; on a Store build EXE_VERSION is VERSION.
         run: |
           set -euo pipefail
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then pkgsrc="src"; else pkgsrc="."; fi
@@ -143,11 +186,11 @@ jobs:
           if [ "$pkgsrc" = "src" ]; then
             cp "$RUNNER_TEMP/repro-x64.exe" dist-exe/x64/rosmarops.exe
           else
-            GOOS=linux GOARCH=amd64 go run ./tools/winres -version "$VERSION" -ico "$pkgsrc/assets/windows/rosmarops.ico" -out "$pkgsrc/cmd/rosmarops/rsrc_windows_amd64.syso"
-            ( cd "$pkgsrc" && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-X main.version=$VERSION" -o "$OLDPWD/dist-exe/x64/rosmarops.exe" ./cmd/rosmarops )
+            GOOS=linux GOARCH=amd64 go run ./tools/winres -version "$EXE_VERSION" -ico "$pkgsrc/assets/windows/rosmarops.ico" -out "$pkgsrc/cmd/rosmarops/rsrc_windows_amd64.syso"
+            ( cd "$pkgsrc" && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-X main.version=$EXE_VERSION" -o "$OLDPWD/dist-exe/x64/rosmarops.exe" ./cmd/rosmarops )
           fi
-          GOOS=linux GOARCH=amd64 go run ./tools/winres -version "$VERSION" -arch arm64 -ico "$pkgsrc/assets/windows/rosmarops.ico" -out "$pkgsrc/cmd/rosmarops/rsrc_windows_arm64.syso"
-          ( cd "$pkgsrc" && CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -trimpath -ldflags="-X main.version=$VERSION" -o "$OLDPWD/dist-exe/arm64/rosmarops.exe" ./cmd/rosmarops )
+          GOOS=linux GOARCH=amd64 go run ./tools/winres -version "$EXE_VERSION" -arch arm64 -ico "$pkgsrc/assets/windows/rosmarops.ico" -out "$pkgsrc/cmd/rosmarops/rsrc_windows_arm64.syso"
+          ( cd "$pkgsrc" && CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -trimpath -ldflags="-X main.version=$EXE_VERSION" -o "$OLDPWD/dist-exe/arm64/rosmarops.exe" ./cmd/rosmarops )
           ls -l dist-exe/x64 dist-exe/arm64
           # BV-222 (CTO-41 §2.2, point 1): the arm64 exe of the Store package
           # must equal the published Windows arm64 exe, when the release has
@@ -181,7 +224,7 @@ jobs:
     permissions:
       contents: read
     env:
-      VERSION: ${{ inputs.version || '0.11.0' }}
+      VERSION: ${{ needs.build.outputs.version }}
     steps:
       - name: Package version
         shell: pwsh
