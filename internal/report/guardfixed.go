@@ -7,16 +7,18 @@ import (
 	"github.com/qtorb/rosmarops/internal/rules"
 )
 
-// guardPlans reports whether Guard has a fix for finding f on this computer:
-// a fix recipe that applies to the agent's own settings file in this home
-// folder (guard.PlanFor), the same test «Fix it», `rosmarops fix` and the
-// report use. It only reads.
+// guardPlans reports whether «Fix it» makes finding f go away on this
+// computer: a fix recipe that applies to the agent's own settings file in
+// this home folder, not yet made, that removes the finding (guard.OfferFor),
+// the same test «Fix it», `rosmarops fix` and the report use. A change that
+// only lowers the exposure, or one already in the file, is not a fix. It
+// only reads.
 func guardPlans(f rules.Finding, home string) bool {
 	if home == "" {
 		return false
 	}
-	_, err := guard.OfferFor(f, home, os.Getenv)
-	return err == nil
+	o, err := guard.OfferFor(f, home, os.Getenv)
+	return err == nil && o.Kind == guard.OfferFix
 }
 
 // guardFixedResolved are the findings that went away since the last check

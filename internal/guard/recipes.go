@@ -58,6 +58,11 @@ type Plan struct {
 	// Targets are the files an ask rule names, as the person reads them
 	// (with ~ for the home folder): the {target} of the recipe's text.
 	Targets []string
+	// Removes says the finding goes away once the change is made: the
+	// review worked out that the action closes, on its own, every way of
+	// one of the things the finding needs. When it is false the change only
+	// lowers the exposure and the finding stays.
+	Removes bool
 }
 
 // Env reads an environment variable.
@@ -85,6 +90,7 @@ func PlanFor(f rules.Finding, home string, env Env) (Plan, error) {
 		return Plan{}, ErrNoFix
 	}
 	p := Plan{FindingID: f.ID, Recipe: a.Code, Agent: f.Params.Agent, Home: home, Path: want}
+	p.Removes = a.Completeness == rules.CompletenessFull
 	switch a.Code {
 	case rules.ActionAskEditRule, rules.ActionAskReadRule:
 		tool := "Edit"
@@ -116,27 +122,6 @@ func PlanFor(f rules.Finding, home string, env Env) (Plan, error) {
 			return Plan{}, ErrNoFix
 		}
 		p.Change, _ = tomlChange(a.Code)
-	}
-	return p, nil
-}
-
-// OfferFor is PlanFor for the places that offer a fix with one click: the
-// findings window, `rosmarops fix`, the report and the space package. It
-// refuses a fix that is already in the file: every rule the recipe would add
-// is there, or the key already holds its value. The notice can stay after a
-// fix (another way to the same thing is still open), and offering the same
-// change again would tell the person, at every review, that there is
-// something left to fix with one click when there is not. A file Guard
-// cannot read is still offered: the window says why it cannot change it.
-// What tells a finished fix apart (the log, Undo, the findings that went
-// away) keeps using PlanFor. It only reads.
-func OfferFor(f rules.Finding, home string, env Env) (Plan, error) {
-	p, err := PlanFor(f, home, env)
-	if err != nil {
-		return Plan{}, err
-	}
-	if pp, err := Prepare(p); err == nil && pp.none {
-		return Plan{}, ErrNoFix
 	}
 	return p, nil
 }

@@ -27,7 +27,9 @@ import (
 //     that finding, after reading in the panel which file changes and what.
 //     The answer is a fixReply as base64 JSON.
 //
-// Then it ends with «save» and the three lists, or «cancel».
+// Then it ends with «save» and the three lists, «cancel», or «check»: the
+// person pressed «Check it now» on a finding just fixed, and the window
+// closed so a review can run; it opens again on what that review found.
 
 // mapWindowSession is what answers the window while it is open.
 type mapWindowSession struct {
@@ -107,6 +109,10 @@ func driveMapWindow(out io.Reader, s *mapWindowSession, reply io.Writer) (findin
 		first, _ = r.ReadString('\n')
 	}
 	noteSelfTestShown(first, "findings", findingsSelfTestEnv)
+	if strings.TrimRight(first, "\r\n") == "check" && s != nil && s.fix != nil {
+		windowCheckAsked = true
+		return findingChoice{}, false
+	}
 	if strings.TrimRight(first, "\r\n") != "save" {
 		return findingChoice{}, false
 	}

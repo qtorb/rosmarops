@@ -1271,5 +1271,18 @@
   "guard.recipe.block_reads_outside": "refuse to open files outside the folder of the project you open with its file tools. Its shell commands can still read them: they ask you first, or in auto mode its classifier decides",
   "guard.recipe.codex_workspace_sandbox": "ask you before editing outside the project it is working in",
   "guard.recipe.manual_default_mode": "ask you before every change it makes (manual mode)",
-  "guard.recipe.sandbox_read_boundary_workspace": "only read inside the folder you are working in"
+  "guard.recipe.sandbox_read_boundary_workspace": "only read inside the folder you are working in",
+  "guard.applied": "Already applied: {agent} asks you before editing this with its file tools.",
+  "guard.applied.read": "Already applied: {agent} asks you before reading this with its file tools.",
+  "guard.reduce.button": "Apply it",
+  "guard.reduce.confirm": "This lowers the exposure but does not remove the notice.",
+  "guard.reduce.done": "Applied. The notice stays: see why below.",
+  "guard.fix.confirm.many": "This one change fixes {n} notices.",
+  "guard.fix.done.many": "Done. This one change fixes {n} notices. {agent} uses the new setting the next time you open it.",
+  "finding.why.shell": "{agent} can still change it with console commands it is allowed to run without asking. Those permissions are in: {files}.",
+  "finding.why.shell.more": "{files} and {n} more",
+  "guard.reduce.done.plain": "Applied. The notice stays: this change lowers the exposure but does not remove it.",
+  "guard.fix.check": "Check it now",
+  "guard.fix.checked": "Checked again: {n} fewer notices.",
+  "guard.fix.checked.none": "Checked again: the notices are the same."
 }

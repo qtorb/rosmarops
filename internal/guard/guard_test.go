@@ -285,19 +285,19 @@ func TestOfferForRefusesAFixAlreadyInTheFile(t *testing.T) {
 	f := rules.Finding{ID: "f_x", Params: rules.Params{Agent: "Claude Code"}, Actions: []rules.Action{
 		{Code: rules.ActionAskEditRule, File: settings, Key: "permissions.ask", Rules: []string{rule, other}, Completeness: rules.CompletenessPartial, Magnitude: 1},
 	}}
-	if _, err := OfferFor(f, h, env); err != nil {
-		t.Fatalf("no settings file yet: the fix is offered: %v", err)
+	if o, err := OfferFor(f, h, env); err != nil || !o.CanApply() {
+		t.Fatalf("no settings file yet: the fix is offered: %+v, %v", o, err)
 	}
 	if err := os.MkdirAll(filepath.Dir(settings), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	write(t, settings, `{"permissions": {"ask": [`+strconvQuote(rule)+`]}}`+"\n")
-	if _, err := OfferFor(f, h, env); err != nil {
-		t.Fatalf("one of the two rules is missing: the fix is offered: %v", err)
+	if o, err := OfferFor(f, h, env); err != nil || !o.CanApply() {
+		t.Fatalf("one of the two rules is missing: the fix is offered: %+v, %v", o, err)
 	}
 	write(t, settings, `{"permissions": {"ask": [`+strconvQuote(rule)+`, `+strconvQuote(other)+`]}}`+"\n")
-	if _, err := OfferFor(f, h, env); !errors.Is(err, ErrNoFix) {
-		t.Fatalf("both rules are in the file and the fix was offered again: %v", err)
+	if o, err := OfferFor(f, h, env); err != nil || o.Kind != OfferApplied || o.CanApply() {
+		t.Fatalf("both rules are in the file and the fix was offered again: %+v, %v", o, err)
 	}
 	if _, err := PlanFor(f, h, env); err != nil {
 		t.Fatalf("PlanFor must still find it, for Undo: %v", err)

@@ -166,6 +166,11 @@ var staticKeys = []string{
 	"guard.map.fixable", "guard.map.count", "guard.map.count.one", "guard.map.fixed", "guard.map.others", "guard.map.by_hand",
 	"guard.map.before", "guard.map.after", "guard.fix.how_by_hand", "guard.legend.red", "guard.legend.amber", "guard.legend.blue",
 	"guard.legend.green", "guard.legend.reopen", "guard.intro.title", "guard.intro.body", "guard.intro.ok", "guard.html.console.lead",
+	// A change already made, one that only lowers the exposure, one change
+	// for several findings, and why a finding still stands.
+	"guard.applied", "guard.applied.read", "guard.reduce.button", "guard.reduce.confirm", "guard.reduce.done",
+	"guard.fix.confirm.many", "guard.fix.done.many", "finding.why.shell", "finding.why.shell.more",
+	"guard.reduce.done.plain", "guard.fix.check", "guard.fix.checked", "guard.fix.checked.none",
 }
 
 // mcpExternalKeys are the catalog codes of mcp_external_action (BV-117/

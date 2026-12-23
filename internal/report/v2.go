@@ -149,6 +149,11 @@ type V2 struct {
 	// memory only; nil when the report is read back, and then there is no
 	// map, unless LoadMapGraph reads the review's own graph back.
 	mapNodes map[string]graph.Node
+	// shellSources are, by edge id, the settings file of each edge that
+	// rests on console commands the agent may run without asking
+	// (shellSourcesOf). In memory only; nil when the report is read back
+	// without its graph.
+	shellSources map[string]string
 	// mapServices are, for a graph read back from its file (which does not
 	// keep a server's catalog match), the catalog services of its MCP
 	// servers by node id (LoadMapGraph). nil for the review's own graph.
@@ -739,6 +744,7 @@ func BuildV2(in V2Input) (V2, rules.Result) {
 	v.Index, v.radiusProj, ii = buildIndexInput(in, res, v)
 	v.indexIn = &ii
 	v.credServices = credServicesOf(in.Graph)
+	v.shellSources = shellSourcesOf(in.Graph)
 	v.historyMissing = in.PriorRuns && !in.HistoryReset && len(in.History) == 0 // B8
 	v.AgentsOverview = agentsOverview(res.AgentsOverview, v.Index)
 	// BV-235: the classes from the six axes, and the factory pass (R0′, R1).

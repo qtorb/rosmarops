@@ -306,10 +306,16 @@ $script:fixState = @{}
 $script:fixText = @{}
 $keepRefusals = @('fix.refused.managed', 'fix.refused.link', 'fix.refused.format', 'fix.refused.outside_home')
 $byHandRefusals = @('fix.refused.link', 'fix.refused.format', 'fix.refused.outside_home')
-function IsDone($id) { $s = $script:fixState[$id]; return ($s -eq 'done' -or $s -eq 'undo.refused' -or $s -eq 'undo.nothing') }
+# A change that only lowers the exposure ("reduced") leaves its finding as
+# it was: it is never drawn as fixed, whatever its Undo answers later.
+$script:reduced = @{}
+function IsDone($id) { if ($script:reduced[$id]) { return $false }; $s = $script:fixState[$id]; return ($s -eq 'done' -or $s -eq 'undo.refused' -or $s -eq 'undo.nothing') }
+# "Fixable" (the blue dot, the chip and the header's count) is only a
+# finding whose change makes it go away; one whose change only lowers the
+# exposure has its button, under another name, and nothing else.
 function CanFix($id) {
   $c = $cards[$id]
-  if ($c -eq $null -or -not $c.fix) { return $false }
+  if ($c -eq $null -or -not $c.fix -or -not $c.fixable) { return $false }
   if (IsDone $id) { return $false }
   return -not ($keepRefusals -contains $script:fixState[$id])
 }
@@ -917,6 +923,17 @@ $form.CancelButton = $no
 
 $script:anyRotatable = $false
 foreach ($c in $cardOrder) { if ($c.rotatable) { $script:anyRotatable = $true } }
+# A window opened on a finding to fix it (a rosmarops:// link) does not show
+# the footer's tally, "Not now" and "Save" while there is nothing to save:
+# no choice that differs from the one the window opened with.
+function Show-Footer {
+  $on = $true
+  if ([string]$cfg.focus) {
+    $on = $false
+    foreach ($c in $cardOrder) { if ([string]$script:choice[$c.id] -ne [string]$c.state) { $on = $true; break } }
+  }
+  $tally.Visible = $on; $no.Visible = $on; $save.Visible = $on
+}
 function Update-Count {
   $na = 0; $nd = 0; $nr = 0
   foreach ($k in $script:choice.Keys) {
@@ -924,6 +941,7 @@ function Update-Count {
     elseif ($script:choice[$k] -eq 'dismissed') { $nd++ }
     elseif ($script:choice[$k] -eq 'rotated') { $nr++ }
   }
+  Show-Footer
   if ($na -eq 0 -and $nd -eq 0 -and $nr -eq 0) { $tally.Text = $cfg.tally_none; return }
   if ($na -eq 1) { $ta = $cfg.tally_a_one } else { $ta = ($cfg.tally_a_other -replace '\{n\}', $na) }
   if ($nd -eq 1) { $td = $cfg.tally_d_one } else { $td = ($cfg.tally_d_other -replace '\{n\}', $nd) }
@@ -1563,6 +1581,8 @@ function Render-Panel {
   if ($script:focusTo -ne $null -and -not $script:canvas.Focused) { [void]$script:focusTo.Focus() }
 }
 function Panel-All {
+  # What the review "Check it now" ran found, above everything.
+  if ($cfg.checked) { Add-Block (New-StatusBox ([string]$cfg.checked) ([bool]$cfg.checked_fewer)) 16 }
   Add-Block (CapsLabel (T 'map.level1')) 0
   $u = 0; $r = 0
   foreach ($c in $cardOrder) { if ((CardSev $c) -eq 'red') { $u++ } else { $r++ } }
@@ -1673,9 +1693,13 @@ function Panel-Finding($fid) {
   Add-Block (Para ([string]$c.title) $Fonts.title $Colors.ink (17 * 1.3)) 16
   if (-not $done) {
     Add-Block (New-Runs @(@{ t = ([string]$cfg.what_label + ' '); font = $Fonts.bodySemi; color = $Colors.muted }, @{ t = [string]$c.what; font = $Fonts.body; color = $Colors.body }) (InnerW) (14 * 1.45)) 16
-    if ((CanFix $fid) -or ($c.fix -and -not ($keepRefusals -contains $st))) { Add-Block (New-Pieces) 16 }
+    # Why the finding still stands; after a change that left it standing,
+    # the line goes under the box that says so.
+    if ($c.why -and $st -ne 'reduced') { Add-Block (Para ([string]$c.why) $Fonts.body $Colors.body (14 * 1.45)) 16 }
+    if ($c.applied) { Add-Block (Para ([string]$c.applied) $Fonts.body $Colors.body (14 * 1.45)) 16 }
+    if ($c.fixable -and ((CanFix $fid) -or ($c.fix -and -not ($keepRefusals -contains $st)))) { Add-Block (New-Pieces) 16 }
     if ($st -eq 'undone' -and $script:fixText[$fid]) { $sb = New-StatusBox $script:fixText[$fid] $false; Add-Block $sb 16; $script:announce = $sb }
-    if ($c.fix -and -not ($keepRefusals -contains $st)) {
+    if ($c.fix -and $st -ne 'reduced' -and -not ($keepRefusals -contains $st)) {
       $body = [string]$c.fix_body; $file = [string]$c.fix_file
       $runs = @()
       $k = -1; if ($file) { $k = $body.IndexOf($file) }
@@ -1685,6 +1709,9 @@ function Panel-Finding($fid) {
         $runs += @{ t = $body.Substring($k + $file.Length); font = $Fonts.body; color = $Colors.body }
       } else { $runs += @{ t = $body; font = $Fonts.body; color = $Colors.body } }
       Add-Block (New-Runs $runs (InnerW) (14 * 1.45)) 16
+      # One more line under it: the one change fixes several findings, or
+      # it does not remove this one.
+      if ($c.fix_note) { Add-Block (Para ([string]$c.fix_note) $Fonts.body $Colors.body (14 * 1.45)) 16 }
     }
   }
   if ($st -and $st -ne 'undone' -and $script:fixText[$fid]) {
@@ -1692,6 +1719,7 @@ function Panel-Finding($fid) {
     Add-Block $sb 16
     $script:announce = $sb
   }
+  if ($st -eq 'reduced' -and $c.why) { Add-Block (Para ([string]$c.why) $Fonts.body $Colors.body (14 * 1.45)) 16 }
   if ($byHandRefusals -contains $st) {
     $hl = New-Link (T 'guard.fix.how_by_hand') { $script:howOpen = -not $script:howOpen; Render-Panel; Focus-How }
     Add-Block $hl 8
@@ -1710,9 +1738,24 @@ function Panel-Finding($fid) {
     Arm-Press $u 'undo' $fid
     $btns += $u
     if ($st -eq 'done') { $script:focusTo = $u }
+    # "Check it now": the window closes, a review runs and the window opens
+    # again on what it found.
+    if ($st -eq 'done' -and $cfg.check) {
+      $ck = New-Btn ([string]$cfg.check) 'secondary' $false
+      Arm-Press $ck 'check' $fid
+      $btns += $ck
+    }
   } else {
-    if ($c.fix) {
-      $fx = New-Btn $cfg.fix_button 'primary' $false
+    if ($st -eq 'reduced') {
+      # The change is made and the finding stays: Undo, and the finding's
+      # own choices as before.
+      $u = New-Btn $cfg.undo 'secondary' $false
+      Arm-Press $u 'undo' $fid
+      $btns += $u
+      $script:focusTo = $u
+    } elseif ($c.fix) {
+      $lbl = [string]$cfg.fix_button; if ($c.fix_label) { $lbl = [string]$c.fix_label }
+      $fx = New-Btn $lbl 'primary' $false
       $fx.Enabled = -not ($keepRefusals -contains $st)
       Arm-Press $fx 'fix' $fid
       $btns += $fx
@@ -1857,6 +1900,13 @@ function Press-Ok($b) {
 # made-up answer never reaches the program.
 function Send-Fix($op, $fid) {
   if (-not $fid) { return }
+  if ($op -eq 'check') {
+    if ($shot -or $selftest) { return }
+    $script:result = 'check'
+    try { [Console]::Out.WriteLine('check'); [Console]::Out.Flush() } catch { }
+    $form.Close()
+    return
+  }
   $line = $null
   if ($shot -and $shotReply) { $line = $shotReply }
   else {
@@ -1870,6 +1920,11 @@ function Send-Fix($op, $fid) {
   if (-not $state) { $state = 'error' }
   $script:fixState[$fid] = $state
   $script:fixText[$fid] = [string]$ans.text
+  if ($state -eq 'reduced') { $script:reduced[$fid] = $true } elseif ($state -eq 'undone') { $script:reduced.Remove($fid) }
+  # The other findings the same change fixed, or that its Undo put back.
+  foreach ($x in @($ans.also)) {
+    if ($x) { $script:fixState[[string]$x] = $state; $script:fixText[[string]$x] = [string]$ans.text }
+  }
   $script:sel = @{ type = 'finding'; id = $fid; fid = $fid }
   $canvas.Invalidate()
   Update-Fixable
@@ -2343,5 +2398,5 @@ if ($selftest) {
 }
 
 [void]$form.ShowDialog()
-if ($script:result -ne 'save' -and -not $shot -and -not $selftest) { [Console]::Out.WriteLine('cancel'); [Console]::Out.Flush() }
+if ($script:result -ne 'save' -and $script:result -ne 'check' -and -not $shot -and -not $selftest) { [Console]::Out.WriteLine('cancel'); [Console]::Out.Flush() }
 `
