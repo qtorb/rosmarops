@@ -2,7 +2,7 @@
 
 **See what your AI agents can do on your computer without asking you, and how one agent can change another.**
 
-Free and open source (AGPL-3.0). It runs on your computer and only reads. Nothing leaves your computer unless you approve it first. Each agent it evaluates gets an Agent Posture Score out of 100.
+Free and open source (AGPL-3.0). It runs on your computer and reads your settings. It changes one only when you ask, after showing you the change. Nothing leaves your computer unless you approve it first. Each agent it evaluates gets an Agent Posture Score out of 100.
 
 RosmarOps also measures, in public, how much control products that put AI agents to work give you: seven yes-or-no criteria, each answer with its source, and each vendor notified 14 days before publishing. See the [Control Baseline](https://rosmarops.com/observatory/control-baseline/).
 
