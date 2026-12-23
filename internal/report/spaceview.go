@@ -40,6 +40,11 @@ type SpaceView struct {
 	// none, so the space can tell «none» from «no source». Never the value the
 	// fix log keeps.
 	GuardFixed []SVGuardFixed `json:"guard_fixed"`
+	// Issues are the report's problems: the findings one change fixes are
+	// one problem, by the report's own two rules, each with the title the
+	// report gives it. findings[].issue names each finding's problem. Always
+	// written, [] when there is no finding to group.
+	Issues []SVIssue `json:"issues"`
 	// TeamRepositories are the clones of team repositories this check
 	// reached, one entry per clone, sorted by remote then commit: the clean
 	// remote, HEAD's commit and whether an agent file differs from it, with
@@ -208,8 +213,11 @@ type SVFinding struct {
 	// Fixable is true when Guard has a fix recipe for the finding that applies
 	// on this computer at the time of the review (guard.PlanFor). Always
 	// present, false otherwise.
-	Fixable bool              `json:"fixable"`
-	Text    map[string]SVText `json:"text"`
+	Fixable bool `json:"fixable"`
+	// Issue is the key of the finding's problem in issues[]; absent for a
+	// finding the person accepted, which is in no problem.
+	Issue string            `json:"issue,omitempty"`
+	Text  map[string]SVText `json:"text"`
 }
 
 // SVGuardFixed is one finding fixed with RosmarOps and still fixed, with the
@@ -325,6 +333,11 @@ func BuildSpaceView(v V2, g *graph.Graph, home, version string) (SpaceView, erro
 		CardSVG:          svCard(v, cardCtx),
 		Report:           buildReport(v, ctxs, home),
 		ComputerName:     svComputerName(hostname()),
+	}
+	issues, of := svIssues(v, ctxs)
+	sv.Issues = issues
+	for i := range sv.Findings {
+		sv.Findings[i].Issue = of[sv.Findings[i].ID]
 	}
 	return sv, nil
 }
@@ -1047,10 +1060,13 @@ func SchemaErrorFields(err error) []string {
 
 // RenderSpaceViewJSON serialises sv and validates it against the embedded
 // space-view v1 schema: an invalid view is an error, never sealed.
-// guard_fixed is always written, [] when there is none.
+// guard_fixed and issues are always written, [] when there is none.
 func RenderSpaceViewJSON(sv SpaceView) ([]byte, error) {
 	if sv.GuardFixed == nil {
 		sv.GuardFixed = []SVGuardFixed{}
+	}
+	if sv.Issues == nil {
+		sv.Issues = []SVIssue{}
 	}
 	data, err := json.Marshal(sv)
 	if err != nil {

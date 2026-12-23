@@ -1,0 +1,142 @@
+package report
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"html"
+	"strconv"
+	"strings"
+
+	"github.com/qtorb/rosmarops/internal/catalog"
+	"github.com/qtorb/rosmarops/internal/index"
+	"github.com/qtorb/rosmarops/internal/rules"
+)
+
+// One problem, one row, outside the HTML report too: the findings window and
+// the space package group the findings by the same two rules the report's
+// first screen uses (groupIssues), and name each problem with the title the
+// report gives it. Grouping changes what is listed, never what is counted:
+// the findings, their ids, the score and the class stay per finding.
+
+// Problem is one problem as the findings window lists it: its key, the
+// worst level of its findings, the report's title for it, and its findings
+// in the report's order.
+type Problem struct {
+	Key      string
+	Severity string // rules.SeverityRed or rules.SeverityYellow
+	Title    string
+	// CountText is «{n} findings», written as the report's first screen
+	// writes it on a narrow page; empty for a problem of one finding.
+	CountText string
+	Findings  []string
+}
+
+// Problems groups cards, the findings window's own, into problems. The
+// findings still open, the accepted ones and the dismissed ones are grouped
+// apart, so a row never mixes findings the person left in different lists,
+// and each row's title counts only its own findings. The rows come in the
+// cards' order: open, accepted, dismissed.
+func Problems(v V2, cat catalog.Catalog, home string, cards []FindingCard) []Problem {
+	c := htmlCtx{v: v, cat: cat, home: home, score: map[string]*index.AgentIndex{}, rows: credRows(v)}
+	byID := map[string]rules.Finding{}
+	for _, f := range v.Findings {
+		byID[f.ID] = f
+	}
+	for _, f := range v.Dismissed {
+		byID[f.ID] = f
+	}
+	sets := map[string][]rules.Finding{}
+	var order []string
+	for _, card := range cards {
+		f, ok := byID[card.ID]
+		if !ok {
+			continue
+		}
+		set := card.Group
+		if set == CardGroupNew || set == CardGroupRest {
+			set = "open"
+		}
+		if _, seen := sets[set]; !seen {
+			order = append(order, set)
+		}
+		sets[set] = append(sets[set], f)
+	}
+	var out []Problem
+	for _, set := range order {
+		for _, is := range groupIssues(sets[set], v.credServices) {
+			p := Problem{Key: set + "/" + is.key, Severity: issueSeverity(is), Title: c.issueTitleText(is)}
+			for _, f := range is.findings {
+				p.Findings = append(p.Findings, f.ID)
+			}
+			if n := len(p.Findings); n > 1 {
+				p.CountText = strconv.Itoa(n) + " " + lowerFirst(cat.Text("html.r3.col.count", nil))
+			}
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// issueSeverity is the worst level of a problem's findings.
+func issueSeverity(is issue) string {
+	if is.red() {
+		return rules.SeverityRed
+	}
+	return rules.SeverityYellow
+}
+
+// issueTitleText is a problem's title as the report's first screen writes
+// it, as plain text.
+func (c htmlCtx) issueTitleText(is issue) string {
+	return html.UnescapeString(c.issueTitle(is))
+}
+
+// SVIssue is one problem of the space package: its key, its kind, the worst
+// level of its findings, how many findings it has and the report's title for
+// it in every language of the package.
+type SVIssue struct {
+	Key      string                 `json:"key"`
+	Kind     string                 `json:"kind"`
+	Severity string                 `json:"severity"`
+	Count    int                    `json:"count"`
+	Text     map[string]SVIssueText `json:"text"`
+}
+
+// SVIssueText is a problem's text in one language: its title, in the shape
+// a finding's text has.
+type SVIssueText struct {
+	Title string `json:"title"`
+}
+
+// svIssueKey is a problem's key as the package carries it: the report's own
+// (cfg:<agent>, svc:<service>, one:<finding>), but for a project. A
+// project's key in the report is the address of the person's project at the
+// service, which the package has never carried, so the package carries its
+// fingerprint: the first 16 hexadecimal characters of its SHA-256.
+func svIssueKey(is issue) string {
+	if p, ok := strings.CutPrefix(is.key, "proj:"); ok {
+		sum := sha256.Sum256([]byte(p))
+		return "proj:" + hex.EncodeToString(sum[:8])
+	}
+	return is.key
+}
+
+// svIssues are the package's problems, in the report's order, and each
+// finding's problem by finding id. As in the report, only the findings the
+// person has not accepted are in a problem.
+func svIssues(v V2, ctxs map[string]htmlCtx) ([]SVIssue, map[string]string) {
+	out := []SVIssue{}
+	of := map[string]string{}
+	c := svPickCtx(ctxs)
+	for _, is := range groupIssues(c.pendingFindings(), v.credServices) {
+		si := SVIssue{Key: svIssueKey(is), Kind: is.kind, Severity: issueSeverity(is), Count: len(is.findings), Text: map[string]SVIssueText{}}
+		for lang, lc := range ctxs {
+			si.Text[lang] = SVIssueText{Title: clipRunes(lc.issueTitleText(is), svMax200)}
+		}
+		for _, f := range is.findings {
+			of[f.ID] = si.Key
+		}
+		out = append(out, si)
+	}
+	return out, of
+}

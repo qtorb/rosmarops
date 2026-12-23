@@ -10,6 +10,12 @@ On top of that commit, `team_repositories[].files` and
 them: the app's main does not have them yet. When BA-141 is merged, replace
 this file from the app's commit, byte for byte, and update the commit above.
 
+Also on top of that commit, `issues[]` and `findings[].issue` are added as
+the program writes them (problems, one row each): the app's main does not have
+them yet. The app's schema is closed, so until the app accepts both fields a
+package that carries them is refused whole. When the app merges them, replace
+this file from the app's commit, byte for byte, and update the commit above.
+
 `TestAppSpaceViewContract` validates the program's space-view packages against
 it, with no network. When the app changes its copy, replace this file from the
 new commit and update the commit above.

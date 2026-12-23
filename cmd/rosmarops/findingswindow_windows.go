@@ -46,6 +46,38 @@ type dismissCard struct {
 	FixFile string `json:"fix_file"`
 }
 
+// windowProblem is one row of the window's list: a problem, with the
+// report's title for it and its findings (cards) in the report's order.
+// Count is «{n} findings», empty for a problem of one finding, whose row is
+// the finding's own.
+type windowProblem struct {
+	ID       string   `json:"id"`
+	Sev      string   `json:"sev"` // "red" or "yellow"
+	Title    string   `json:"title"`
+	Count    string   `json:"count"`
+	Findings []string `json:"findings"`
+}
+
+// windowProblemsFrom are ps as the window draws them.
+func windowProblemsFrom(ps []report.Problem) []windowProblem {
+	out := make([]windowProblem, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, windowProblem{ID: p.Key, Sev: p.Severity, Title: p.Title, Count: p.CountText, Findings: p.Findings})
+	}
+	return out
+}
+
+// windowProblems gives the problems of the findings window being shown, or
+// is nil: the window then lists one row per finding.
+var windowProblems func() []report.Problem
+
+// offerProblemsInWindow makes the next findings window list the problems of
+// (one row per problem), and returns the function that takes it back.
+func offerProblemsInWindow(of func() []report.Problem) func() {
+	windowProblems = of
+	return func() { windowProblems = nil }
+}
+
 // dismissWindowConfig is everything the window draws, all text from the
 // catalog, passed as base64 JSON on the first stdin line (BV-184 §4).
 type dismissWindowConfig struct {
@@ -76,13 +108,16 @@ type dismissWindowConfig struct {
 	TallyROne   string `json:"tally_r_one"`
 	TallyROther string `json:"tally_r_other"`
 	// Guard: «Fix it» and «Undo».
-	FixButton    string        `json:"fix_button"`
-	Undo         string        `json:"undo"`
-	No           string        `json:"no"`
-	Save         string        `json:"save"`
-	Cards        []dismissCard `json:"cards"`
-	Icon         string        `json:"icon"`
-	IconFallback string        `json:"iconfallback"`
+	FixButton string        `json:"fix_button"`
+	Undo      string        `json:"undo"`
+	No        string        `json:"no"`
+	Save      string        `json:"save"`
+	Cards     []dismissCard `json:"cards"`
+	// Problems are the list's rows, one per problem; empty, the list has one
+	// row per finding.
+	Problems     []windowProblem `json:"problems,omitempty"`
+	Icon         string          `json:"icon"`
+	IconFallback string          `json:"iconfallback"`
 	// EncProbe is a fixed string with non-ASCII characters used only by the
 	// self-test to check the UTF-8 pipeline end to end.
 	EncProbe string `json:"enc_probe"`
@@ -306,6 +341,9 @@ func showDismiss(cards []report.FindingCard, cat catalog.Catalog, mapOf func() r
 	fix := windowFix
 	cfg, m := withMap(dismissWindowConfigFrom(cat, cards), mapOf, fix != nil)
 	cfg.IntroSeen = introSeen(windowState)
+	if windowProblems != nil {
+		cfg.Problems = windowProblemsFrom(windowProblems())
+	}
 	cfg.Focus = windowFocus
 	sess := &mapWindowSession{fix: fix, m: m, statePath: windowState}
 	if _, err := stdin.Write([]byte(dismissWindowInput(cfg) + "\n")); err != nil {

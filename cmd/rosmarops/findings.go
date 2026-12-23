@@ -70,6 +70,9 @@ func offerDismissAfterReport(lang, cfgPath, stPath string, onlyIfNew bool, now t
 	// The map window shows «How to read the map» the first time it opens,
 	// and records here that it was seen.
 	defer offerIntroInWindow(stPath)()
+	// The window lists problems, as the report does: one row for the
+	// findings one change fixes.
+	defer offerProblemsInWindow(o.problems)()
 	choice, saved := dismissUIHook(o.cards, o.cat, o.windowMap)
 	if !saved {
 		return // «Not now» or closed: nothing changes
@@ -121,6 +124,18 @@ func (o dismissOffer) windowMap() report.WindowMap {
 		slog.Info("map: not available for the window", "err", err)
 	}
 	return report.BuildWindowMap(v, o.cat, o.home, reportHome(), windowMapWidth)
+}
+
+// problems are the last review's findings grouped into problems for the
+// window (report.Problems), with the review's own graph when it can be read:
+// it says which service each key opens. Without it every key's finding is a
+// problem of its own. It only reads.
+func (o dismissOffer) problems() []report.Problem {
+	v := o.v
+	if err := v.LoadMapGraph(report.DataDir(o.reportDir)); err != nil {
+		slog.Info("findings: the review's graph was not read; keys are not grouped by service", "err", err)
+	}
+	return report.Problems(v, o.cat, o.home, o.cards)
 }
 
 // loadDismissOffer reads the last review's findings for the UI; false when
