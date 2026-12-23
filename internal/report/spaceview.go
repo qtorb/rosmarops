@@ -220,8 +220,9 @@ type SVFinding struct {
 	// agents[].groups; absent for a rule in no group.
 	Group string `json:"group,omitempty"`
 	// Fixable is true when Guard has a fix recipe for the finding that applies
-	// on this computer at the time of the review (guard.PlanFor). Always
-	// present, false otherwise.
+	// on this computer at the time of the review, is not yet made and makes
+	// the finding go away (guard.OfferFor). Always present, false otherwise:
+	// also for a change that only lowers the exposure.
 	Fixable bool `json:"fixable"`
 	// Issue is the key of the finding's problem in issues[]; absent for a
 	// finding the person accepted, which is in no problem.

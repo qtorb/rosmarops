@@ -58,6 +58,11 @@ type Plan struct {
 	// Targets are the files an ask rule names, as the person reads them
 	// (with ~ for the home folder): the {target} of the recipe's text.
 	Targets []string
+	// Removes says the finding goes away once the change is made: the
+	// review worked out that the action closes, on its own, every way of
+	// one of the things the finding needs. When it is false the change only
+	// lowers the exposure and the finding stays.
+	Removes bool
 }
 
 // Env reads an environment variable.
@@ -85,6 +90,7 @@ func PlanFor(f rules.Finding, home string, env Env) (Plan, error) {
 		return Plan{}, ErrNoFix
 	}
 	p := Plan{FindingID: f.ID, Recipe: a.Code, Agent: f.Params.Agent, Home: home, Path: want}
+	p.Removes = a.Completeness == rules.CompletenessFull
 	switch a.Code {
 	case rules.ActionAskEditRule, rules.ActionAskReadRule:
 		tool := "Edit"

@@ -24,6 +24,7 @@ type dismissCard struct {
 	Sev   string `json:"sev"`   // "red" or "yellow"
 	Title string `json:"title"` // the finding's title
 	What  string `json:"what"`  // the report's «what it means»
+	Why   string `json:"why"`   // why the finding still stands, or empty
 	When  string `json:"when"`  // findings.when.<rule>
 	New   bool   `json:"new"`   // a new finding
 	Since string `json:"since"` // the localized «open since» sentence; empty when New
@@ -44,6 +45,15 @@ type dismissCard struct {
 	Fix     bool   `json:"fix"`
 	FixBody string `json:"fix_body"`
 	FixFile string `json:"fix_file"`
+	// FixLabel is the button's name: «Fix it» only when the change makes
+	// the finding go away (Fixable), and then it counts as fixable and has
+	// the blue dot; another name when it only lowers the exposure. FixNote
+	// is one more line under FixBody.
+	FixLabel string `json:"fix_label"`
+	FixNote  string `json:"fix_note"`
+	Fixable  bool   `json:"fixable"`
+	// Applied says the change is already in the file: no button.
+	Applied string `json:"applied"`
 }
 
 // windowProblem is one row of the window's list: a problem, with the
@@ -256,12 +266,14 @@ func dismissWindowConfigFrom(cat catalog.Catalog, cards []report.FindingCard) di
 			sub = cat.Text("findings.sub.since", map[string]string{"date": c.Since})
 		}
 		card := dismissCard{
-			ID: c.ID, Sev: c.Severity, Title: c.Title, What: c.WhatItMeans, When: c.WhenApplies,
+			ID: c.ID, Sev: c.Severity, Title: c.Title, What: c.WhatItMeans, Why: c.Why, When: c.WhenApplies,
 			New: c.New, Since: sub, Agent: c.Agent, Group: c.Group,
 			State:     cardState(c.Group),
 			Rotatable: c.CredID != "", WhenRotated: c.WhenRotated,
 		}
-		card.FixBody, card.FixFile, card.Fix = windowFix.confirm(c.ID)
+		fc := windowFix.card(c.ID)
+		card.Fix, card.FixBody, card.FixFile = fc.Offer, fc.Body, fc.File
+		card.FixLabel, card.FixNote, card.Fixable, card.Applied = fc.Label, fc.Note, fc.Fixable, fc.Applied
 		out.Cards = append(out.Cards, card)
 	}
 	return out

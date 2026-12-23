@@ -59,7 +59,7 @@ func TestMapWindowSession(t *testing.T) {
 	}
 	var fr fixReply
 	decodeReply(t, lines[2], &fr)
-	if fr != (fixReply{}) {
+	if fr.Text != "" || fr.Undo || fr.State != "" || len(fr.Also) != 0 {
 		t.Errorf("a fix without «Fix it» did something: %+v", fr)
 	}
 	back, err := state.LoadState(stPath)

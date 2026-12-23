@@ -174,7 +174,14 @@ func loadDismissOffer(lang, cfgPath string, onlyIfNew bool) (dismissOffer, bool)
 		slog.Info("dismiss: last review not read; not offering", "err", err)
 		return dismissOffer{}, false
 	}
-	cards := report.FindingCards(v, cat, home)
+	// The cards' texts are written with the review's own graph when it can
+	// be read: a finding then says in which settings files the console
+	// permissions it rests on are.
+	withGraph := v
+	if err := withGraph.LoadMapGraph(report.DataDir(reportDir)); err != nil {
+		slog.Info("findings: the review's graph was not read; the cards do not say where the console permissions are", "err", err)
+	}
+	cards := report.FindingCards(withGraph, cat, home)
 	if len(cards) == 0 {
 		return dismissOffer{}, false // nothing to dismiss or to recover
 	}

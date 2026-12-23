@@ -28,18 +28,46 @@ func mapData(t *testing.T, page string) map[string]any {
 	return out
 }
 
-// guardFinding is the golden page's finding that `rosmarops fix` fixes
-// with one click.
+// guardFinding is a finding of the golden page that `rosmarops fix` fixes
+// with one click. The page's own recipes only lower the exposure, so the
+// test makes the first one a fix the way the review does: its action closes
+// every way of the finding (completeness full). It changes that finding in
+// v and returns it.
 func guardFinding(t *testing.T, v report.V2) rules.Finding {
 	t.Helper()
-	for _, f := range v.Findings {
-		if a, ok := rules.BestAction(f, v.Findings); ok && guard.IsRecipe(a.Code) {
-			if _, err := guard.PlanFor(f, "/h", os.Getenv); err == nil {
-				return f
+	for i, f := range v.Findings {
+		a, ok := rules.BestAction(f, v.Findings)
+		if !ok || !guard.IsRecipe(a.Code) {
+			continue
+		}
+		p, err := guard.PlanFor(f, "/h", os.Getenv)
+		if err != nil {
+			continue
+		}
+		for j := range f.Actions {
+			if f.Actions[j].Code == p.Recipe {
+				v.Findings[i].Actions[j].Completeness = rules.CompletenessFull
 			}
 		}
+		if o, err := guard.OfferFor(v.Findings[i], "/h", os.Getenv); err != nil || o.Kind != guard.OfferFix || o.Plan.Recipe != p.Recipe {
+			t.Fatalf("%s: a complete %s is not a fix: %+v, %v", f.ID, p.Recipe, o, err)
+		}
+		return v.Findings[i]
 	}
 	t.Fatal("no finding with a one-click fix")
+	return rules.Finding{}
+}
+
+// reduceFinding is a finding of the golden page whose recipe only lowers
+// the exposure: the finding stays after it.
+func reduceFinding(t *testing.T, v report.V2) rules.Finding {
+	t.Helper()
+	for _, f := range v.Findings {
+		if o, err := guard.OfferFor(f, "/h", os.Getenv); err == nil && o.Kind == guard.OfferReduce {
+			return f
+		}
+	}
+	t.Fatal("no finding whose recipe only lowers the exposure")
 	return rules.Finding{}
 }
 

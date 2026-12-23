@@ -17,6 +17,18 @@ A finding can be fixed this way when its recommended fix is one of these, in you
 
 The Codex fix is offered only when that file is what removes the sandbox: its own `sandbox_mode` line says `danger-full-access`. It is not offered when a project you trust sets `danger-full-access` in its own `.codex/config.toml` (RosmarOps never changes a project's file), when the file also names `default_permissions`, or when `approval_policy` is `never` (Codex would then not ask, whatever the sandbox). In those cases the report still tells you what to change by hand. RosmarOps changes only the value on that line: comments, other keys and a `sandbox_mode` inside a profile stay as they are. It never widens a setting: if the line no longer says `danger-full-access` when you press «Fix it», nothing is written.
 
+## «Fix it», «Apply it» and «Already applied»
+
+Not every one of these changes makes the finding go away, and RosmarOps tells you which is which ([ADR 0085](../decisions/0085-fix-it-only-when-it-fixes.md)):
+
+- **«Fix it»** is only for a change that makes the finding go away at the next review. Only these are counted as fixable and marked with the blue dot.
+- **«Apply it»** is for a change that helps but leaves the finding standing. Before it, RosmarOps says «This lowers the exposure but does not remove the notice.»; after it, «Applied. The notice stays: see why below.». You can undo it the same way.
+- **Already applied.** When the agent's file already has the change, there is no button and `rosmarops fix` changes nothing. For a rule that asks before editing, the finding says «Already applied: {agent} asks you before editing this with its file tools.»; for one that asks before reading, «Already applied: {agent} asks you before reading this with its file tools.».
+
+The usual reason a finding stands after «Apply it»: the agent is allowed to run console commands without asking, and with them it can still change the file. The finding then says «{agent} can still change it with console commands it is allowed to run without asking. Those permissions are in: {files}.», where `{files}` are the settings files those permissions are in (at most three). To make the finding go away, remove or narrow those permissions in those files.
+
+When one change fixes several findings, RosmarOps says «This one change fixes {n} notices.» before, and «Done. This one change fixes {n} notices. {agent} uses the new setting the next time you open it.» after. The window marks all of them as fixed, and «Undo» on any of them puts all of them back.
+
 `{target}` is the file or folder the finding is about, with your home shown as `~`. For other findings, the report's «How to fix it» box still tells you what to change by hand. The HTML report never changes anything. Under a finding that can be fixed this way, in the list and in the map's panel for that finding, it shows first:
 
 1. a «Fix it» button. It is a plain link to `rosmarops://fix/<finding id>`, so it works with JavaScript off. It carries only the finding's id, never the change. With RosmarOps from the Microsoft Store (see «From the report or your space» below), it opens RosmarOps's own window, which looks the finding up in its own last report and shows you the exact change; nothing is written until you press «Fix it» there. Where nothing handles those links, the browser does nothing or says it cannot open it; use the command below.
@@ -48,7 +60,7 @@ A link `rosmarops://fix/<finding id>` opens RosmarOps on your computer on that f
 1. Open the link. Your browser may ask whether to open RosmarOps; that is the browser's question, not RosmarOps's.
 2. RosmarOps checks that the finding is in your last review and has a one-click fix. If it is not in the last review, it says «This finding is not in the last review of this computer. Nothing was changed.»; if it is there and has no one-click fix, «RosmarOps has no one-click fix for {id}. The report shows how to fix it by hand.». In both cases it opens nothing. Any other link, or a link with anything more, gets «This is not a link RosmarOps can open. Nothing was changed.»
 3. The findings window opens on that finding, with the panel that says which file changes and what. Opening it changes nothing.
-4. Press «Fix it» to apply it, as above; close the window or press «Not now» to leave everything as it was.
+4. Press «Fix it» (or «Apply it») to apply it, as above; close the window to leave everything as it was. The foot's «Not now» and «Save» are not shown in a window opened from a link until you choose «Lo asumo» or «Descartar» on a finding.
 
 The link carries only the finding's id. What changes is always worked out by RosmarOps from your own last review, never from the link, so a page that imitates the link cannot change anything: the change still needs your «Fix it» in the window.
 
@@ -76,7 +88,7 @@ rosmarops fix <finding id> --undo
 
 ## What your space sees
 
-If this computer is connected to your space, the encrypted results package says, for each finding, whether «Fix it» can fix it on this computer (`fixable`), and lists the findings you fixed with «Fix it» that are gone since the last check and still fixed (`guard_fixed`). A fix you undid is not listed. Both are always there, `false` and an empty list when there is nothing. RosmarOps only checks whether the log has the fix; the log itself, and the previous value it keeps, never leave your computer.
+If this computer is connected to your space, the encrypted results package says, for each finding, whether «Fix it» makes it go away on this computer (`fixable`; false for a change that only lowers the exposure or is already applied), and lists the findings you fixed with «Fix it» that are gone since the last check and still fixed (`guard_fixed`). A fix you undid is not listed. Both are always there, `false` and an empty list when there is nothing. RosmarOps only checks whether the log has the fix; the log itself, and the previous value it keeps, never leave your computer.
 
 ## When it does not change anything
 
@@ -91,4 +103,5 @@ If this computer is connected to your space, the encrypted results package says,
 | «Nothing was undone: this setting changed after the fix.» | You, or something else, changed the key after the fix; Undo would overwrite that, so it does nothing. |
 | «There is nothing to undo for {id}.» | There is no fix of that finding in the log. |
 | «RosmarOps has no one-click fix for {id}. The report shows how to fix it by hand.» | The finding is in the last review and has no fix recipe. |
+| «Already applied: {agent} asks you before editing this with its file tools.» | The rule is already in the agent's file. Nothing to do. |
 | «This finding is not in the last review of this computer. Nothing was changed.» | The id is not in the last review: run a review and use its report. |

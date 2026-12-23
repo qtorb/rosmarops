@@ -22,6 +22,10 @@ type FindingCard struct {
 	Severity    string // rules.SeverityRed or rules.SeverityYellow
 	Title       string // the finding's title, as the report shows it
 	WhatItMeans string // the report's «what it means» text for this finding
+	// Why is the line that says the finding rests on console commands the
+	// agent may run without asking, and in which settings files those
+	// permissions are; empty when it does not apply.
+	Why         string
 	WhenApplies string // findings.when.<rule> (or .default)
 	New         bool   // memory verdict «new»: not in the last checked run
 	Since       string // the localized «open since» date; empty when New
@@ -64,7 +68,7 @@ func FindingCards(v V2, cat catalog.Catalog, home string) []FindingCard {
 		}
 		fc := FindingCard{
 			ID: f.ID, Severity: f.Severity, Group: group,
-			Title: c.titleText(f), WhatItMeans: c.impactText(f),
+			Title: c.titleText(f), WhatItMeans: c.impactBase(f), Why: c.whyShellText(f),
 			WhenApplies: cat.Text(whenKey, whenParams(f)), Agent: f.Params.Agent,
 		}
 		if f.Rule == rules.RuleCredInGit && f.Params.CredID != "" {

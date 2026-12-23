@@ -60,6 +60,7 @@ func (v *V2) LoadMapGraph(dataDir string) error {
 	// The service each key opens, which groups the keys' findings into
 	// problems as the report does.
 	v.credServices = credServicesOf(&g)
+	v.shellSources = shellSourcesOf(&g)
 	return nil
 }
 
