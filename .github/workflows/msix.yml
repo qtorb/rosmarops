@@ -17,7 +17,9 @@
 # third-party tool is installed and no secret is used. Per architecture (x64 and
 # arm64) it writes an unsigned .msix (for the Store) and a test-cert-signed .msix
 # plus its .cer (to sideload); the test certificate is made in the job and never
-# stored in the repo.
+# stored in the repo. The test package has its own package name
+# (AlbertGarciaPujadas.RosmarOps.Test), so it installs beside the Store's
+# RosmarOps instead of taking its place.
 name: msix
 
 on:
@@ -332,9 +334,25 @@ jobs:
             & $env:MAKEAPPX pack /o /d $stage /p $unsigned
             if ($LASTEXITCODE -ne 0) { throw "makeappx failed for $arch" }
 
-            # A signed copy for sideloading, plus the public .cer to trust it.
+            # The test package to sideload, plus the public .cer to trust it.
+            # Same files, but its own package name, so Windows installs it
+            # beside the Store's RosmarOps and never in its place. The
+            # publisher stays: it has to equal the test certificate's subject.
+            # The Store packages above are packed from the manifest untouched.
+            $storeName = 'AlbertGarciaPujadas.RosmarOps'
+            $testName = 'AlbertGarciaPujadas.RosmarOps.Test'
+            $idAttr = "Name=`"$storeName`""
+            if (([regex]::Matches($raw, [regex]::Escape($idAttr))).Count -ne 1) { throw "manifest must have $idAttr exactly once" }
+            $raw.Replace($idAttr, "Name=`"$testName`"") | Set-Content $manifestPath -NoNewline
+            [xml]$tdoc = Get-Content $manifestPath -Raw
+            $tid = $tdoc.Package.Identity
+            if ($tid.Name -ne $testName -or $tid.Publisher -ne $publisher -or $tid.Version -ne $env:PKGVERSION -or $tid.ProcessorArchitecture -ne $arch) {
+              throw "test manifest identity is '$($tid.Name)' '$($tid.Publisher)' $($tid.Version) $($tid.ProcessorArchitecture)"
+            }
+            Write-Output "test manifest validated for $arch ($($tid.Name) $($tid.Version))"
             $test = "dist/msix/rosmarops-$env:VERSION-$arch-test.msix"
-            Copy-Item $unsigned $test
+            & $env:MAKEAPPX pack /o /d $stage /p $test
+            if ($LASTEXITCODE -ne 0) { throw "makeappx failed for the $arch test package" }
             & $env:SIGNTOOL sign /fd SHA256 /a /f $pfx /p ([System.Net.NetworkCredential]::new('', $pwd).Password) $test
             if ($LASTEXITCODE -ne 0) { throw "signtool failed for $arch" }
             Export-Certificate -Cert "Cert:\CurrentUser\My\$($cert.Thumbprint)" -FilePath "dist/msix/rosmarops-$env:VERSION-$arch-test.cer" | Out-Null
