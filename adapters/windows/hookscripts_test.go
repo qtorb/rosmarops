@@ -1,6 +1,7 @@
 package windows_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -110,5 +111,69 @@ func TestResolveHookScripts_ForcedExclusion(t *testing.T) {
 	f := readProjectSettings(t, root, body)
 	if len(f.HookScripts) != 0 {
 		t.Errorf("forced-exclusion path resolved to %+v, want none", f.HookScripts)
+	}
+}
+
+// hookCommand is a project settings document with one PreToolUse command.
+func hookCommand(t *testing.T, command string) string {
+	t.Helper()
+	b, err := json.Marshal(command)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return `{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":` + string(b) + `}]}]}}`
+}
+
+// The usual way to name a script of the project is from Claude Code's
+// variable for the project's root. Both ways of writing it, with double
+// quotes and without, resolve to the file inside the project.
+func TestResolveHookScripts_ProjectDirVariable(t *testing.T) {
+	for _, command := range []string{
+		`$CLAUDE_PROJECT_DIR/.claude/hooks/check.sh`,
+		`"$CLAUDE_PROJECT_DIR"/.claude/hooks/check.sh`,
+		`"$CLAUDE_PROJECT_DIR/.claude/hooks/check.sh"`,
+		`${CLAUDE_PROJECT_DIR}/.claude/hooks/check.sh`,
+		`"${CLAUDE_PROJECT_DIR}"/.claude/hooks/check.sh`,
+		`"${CLAUDE_PROJECT_DIR}/.claude/hooks/check.sh"`,
+		`bash "$CLAUDE_PROJECT_DIR"/.claude/hooks/check.sh --strict`,
+		`cd /tmp && python3 ${CLAUDE_PROJECT_DIR}/.claude/hooks/check.sh`,
+	} {
+		root := t.TempDir()
+		writeHookFile(t, filepath.Join(root, ".claude", "hooks", "check.sh"), []byte("#!/bin/sh\n"))
+		f := readProjectSettings(t, root, hookCommand(t, command))
+		if len(f.HookScripts) != 1 {
+			t.Errorf("%s: HookScripts = %+v, want one", command, f.HookScripts)
+			continue
+		}
+		if hs := f.HookScripts[0]; hs.Pointer != "/hooks/PreToolUse/0/hooks/0/command" || hs.Path != ".claude/hooks/check.sh" || hs.Size != 10 {
+			t.Errorf("%s: HookScript = %+v", command, hs)
+		}
+	}
+}
+
+// The variable changes how the path is read, not what counts: a file that
+// does not exist, a path that leaves the project, a folder that is always
+// skipped, a variable a shell would not expand, and a longer name all
+// resolve to nothing.
+func TestResolveHookScripts_ProjectDirVariableNoCandidate(t *testing.T) {
+	root := t.TempDir()
+	writeHookFile(t, filepath.Join(root, ".claude", "hooks", "check.sh"), []byte("x"))
+	writeHookFile(t, filepath.Join(root, "node_modules", "pkg", "run.js"), []byte("x"))
+	writeHookFile(t, filepath.Join(filepath.Dir(root), "outside.sh"), []byte("x"))
+	t.Cleanup(func() { _ = os.Remove(filepath.Join(filepath.Dir(root), "outside.sh")) })
+	for _, command := range []string{
+		`"$CLAUDE_PROJECT_DIR"/.claude/hooks/missing.sh`,
+		`${CLAUDE_PROJECT_DIR}/.claude/hooks/missing.sh`,
+		`$CLAUDE_PROJECT_DIR/../outside.sh`,
+		`"$CLAUDE_PROJECT_DIR"/node_modules/pkg/run.js`,
+		`'$CLAUDE_PROJECT_DIR/.claude/hooks/check.sh'`,
+		`$CLAUDE_PROJECT_DIRS/.claude/hooks/check.sh`,
+		`cd "$CLAUDE_PROJECT_DIR"`,
+		`echo $CLAUDE_PROJECT_DIR`,
+	} {
+		f := readProjectSettings(t, root, hookCommand(t, command))
+		if len(f.HookScripts) != 0 {
+			t.Errorf("%s: HookScripts = %+v, want none", command, f.HookScripts)
+		}
 	}
 }

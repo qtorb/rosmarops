@@ -411,7 +411,7 @@ func resolveHookScripts(s settingsFile, root string) []platform.HookScript {
 	add := func(pointer, command string) {
 		// The first token that resolves to a regular file inside the project
 		// wins: a command such as "node x.js || bun x.js" names one script.
-		for _, tok := range splitCommand(command) {
+		for _, tok := range splitCommand(expandProjectDir(command)) {
 			if rel, size, ok := repoScriptCandidate(tok, root); ok {
 				out = append(out, platform.HookScript{Pointer: pointer, Path: rel, Size: size})
 				return
@@ -442,6 +442,77 @@ func resolveHookScripts(s settingsFile, root string) []platform.HookScript {
 		add("/customHeadersHelper", s.CustomHeadersHelper)
 	}
 	return out
+}
+
+// projectDirVars are the two ways a command writes Claude Code's variable
+// for the project's root, the usual way to name a script of the project.
+var projectDirVars = []string{"${CLAUDE_PROJECT_DIR}", "$CLAUDE_PROJECT_DIR"}
+
+// expandProjectDir rewrites a path written from the project's root with
+// $CLAUDE_PROJECT_DIR or ${CLAUDE_PROJECT_DIR} as the same path relative to
+// that root, so the command names the file the way repoScriptCandidate
+// checks it: "$CLAUDE_PROJECT_DIR"/.claude/hooks/x.sh becomes
+// .claude/hooks/x.sh. The variable counts where a shell would expand it:
+// bare or inside double quotes, never inside single quotes, and never as
+// the start of a longer name. Whether the file exists is still checked
+// afterwards.
+func expandProjectDir(cmd string) string {
+	if !strings.Contains(cmd, "CLAUDE_PROJECT_DIR") {
+		return cmd
+	}
+	var out strings.Builder
+	single, double := false, false
+	for i := 0; i < len(cmd); {
+		c := cmd[i]
+		switch {
+		case c == '\'' && !double:
+			single = !single
+		case c == '"' && !single:
+			double = !double
+		case c == '$' && !single:
+			if n := projectDirVarLen(cmd[i:]); n > 0 {
+				j := i + n
+				// The quote that closes "$CLAUDE_PROJECT_DIR" before the path.
+				if j < len(cmd) && cmd[j] == '"' && double {
+					double = false
+					j++
+				}
+				k := j
+				for k < len(cmd) && (cmd[k] == '/' || cmd[k] == '\\') {
+					k++
+				}
+				out.WriteByte(' ')
+				if k == j {
+					// The root itself, not a path under it: nothing to name.
+					i = j
+					continue
+				}
+				i = k
+				continue
+			}
+		}
+		out.WriteByte(c)
+		i++
+	}
+	return out.String()
+}
+
+// projectDirVarLen is the length of the project variable s starts with, or
+// 0 when s starts with none, or with a longer name such as
+// $CLAUDE_PROJECT_DIRS.
+func projectDirVarLen(s string) int {
+	for _, v := range projectDirVars {
+		if !strings.HasPrefix(s, v) {
+			continue
+		}
+		if !strings.HasSuffix(v, "}") && len(s) > len(v) {
+			if c := s[len(v)]; c == '_' || (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') {
+				return 0
+			}
+		}
+		return len(v)
+	}
+	return 0
 }
 
 // splitCommand breaks a command into tokens: quotes are dropped and the shell
