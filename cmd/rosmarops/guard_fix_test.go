@@ -86,7 +86,7 @@ func TestEveryRecipeHasItsText(t *testing.T) {
 			}
 		}
 	}
-	if len(guard.Recipes) != 5 {
+	if len(guard.Recipes) != 6 {
 		t.Errorf("recipes = %v; each new recipe needs the owner's sign-off", guard.Recipes)
 	}
 }
