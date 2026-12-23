@@ -32,4 +32,4 @@ Before this decision the settings reader already read such a rule without an err
 
 - RosmarOps does not say what a parameter rule protects. A person who wrote one sees the same findings as before; the rule is in the technical JSON only.
 - The value of a parameter rule is not interpreted: no wildcard matching, no check that the tool or the parameter exists.
-- Claude Code's knowledge base and the date the report shows («Agent knowledge reviewed on») move to 2026-12-23. Only the permissions page was read on that day, not the whole weekly review.
+- The date the report shows («Agent knowledge reviewed on», `knowledge.ReviewedOn`) and the version of Claude Code's knowledge base do not move. That date is the last whole weekly review, it is shown to the person and it guards a release; on 2026-12-23 only the permissions page was read. That reading is noted here and next to the code (`ScopeMCPToolParameter` in `internal/graph/permissions.go`), with its address and date.
