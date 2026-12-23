@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	windows "github.com/qtorb/rosmarops/adapters/windows"
 	"github.com/qtorb/rosmarops/internal/graph"
@@ -176,5 +177,48 @@ func TestReadClaudeSettings_CustomHeadersHelperIsExecutable(t *testing.T) {
 	pf := readProjectSettings(t, root, `{"customHeadersHelper": "node scripts/headers.js"}`)
 	if len(pf.HookScripts) != 1 || pf.HookScripts[0].Pointer != "/customHeadersHelper" || pf.HookScripts[0].Path != "scripts/headers.js" {
 		t.Errorf("project customHeadersHelper script: %+v", pf.HookScripts)
+	}
+}
+
+// A settings file with rules on one parameter of an MCP tool, mixed with
+// rules on whole tools and a badly formed one, is read whole: every rule
+// reaches the graph builder as written, and the review goes on.
+func TestReadClaudeSettings_MCPParameterRules(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	writeFile(t, path, `{"permissions": {
+		"allow": ["mcp__github"],
+		"ask":   ["mcp__github__merge_pull_request(repo:acme*)", "mcp__github__push(branch:main"],
+		"deny":  ["mcp__github__create_pull_request(repo:acme-private*)", "mcp__github__delete_repository"]
+	}}`)
+	file := windows.ReadClaudeSettings(path, platform.MCPScopeUser, "", "/cfg")
+	if file.Status != platform.MCPSourceRead {
+		t.Fatalf("status %q: %s", file.Status, file.Reason)
+	}
+	want := platform.ClaudePermissions{
+		Allow: []string{"mcp__github"},
+		Ask:   []string{"mcp__github__merge_pull_request(repo:acme*)", "mcp__github__push(branch:main"},
+		Deny:  []string{"mcp__github__create_pull_request(repo:acme-private*)", "mcp__github__delete_repository"},
+	}
+	if !reflect.DeepEqual(file.Permissions, want) {
+		t.Fatalf("permissions:\n got %+v\nwant %+v", file.Permissions, want)
+	}
+	frag, stats := graph.FromClaudeSettings(platform.ClaudeSettingsScan{Files: []platform.ClaudeSettingsFile{file}}, time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC))
+	got := map[string]string{}
+	for _, n := range frag.Nodes {
+		if n.Kind == graph.KindCapability && n.Type == graph.CapInvokeMCPTool {
+			got[n.Rule] = n.Approval + " " + n.TargetScope + " " + fmt.Sprint(n.InForce)
+		}
+	}
+	wantCaps := map[string]string{
+		"mcp__github":                    "allow mcp__github true",
+		"mcp__github__delete_repository": "deny mcp__github__delete_repository true",
+		"mcp__github__create_pull_request(repo:acme-private*)": "deny " + graph.ScopeMCPToolParameter + " true",
+		"mcp__github__merge_pull_request(repo:acme*)":          "ask " + graph.ScopeMCPToolParameter + " true",
+	}
+	if !reflect.DeepEqual(got, wantCaps) {
+		t.Errorf("capabilities:\n got %v\nwant %v", got, wantCaps)
+	}
+	if stats.Malformed != 1 {
+		t.Errorf("malformed rules: %d, want 1", stats.Malformed)
 	}
 }

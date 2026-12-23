@@ -174,6 +174,8 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 **Fix link.** A link `rosmarops://fix/<finding id>` that a report or the space can show. On a computer with RosmarOps from the Microsoft Store it opens the findings window on that finding, with its panel open; it never applies anything by itself, and a finding not in the last review, or without a fix, opens nothing. See [the decision](decisions/0077-fix-link-opens-the-window.md).
 
+**Parameter rule (Claude Code).** A deny or ask rule on one parameter of one MCP tool, `mcp__<server>__<tool>(param:value)`: it blocks, or asks about, only the calls with that value. RosmarOps reads it, keeps it as written in the graph with the code `mcp_tool_parameter`, and does not count it as a rule on the whole tool: the tool still counts as allowed, asked or denied by the other rules and the mode.
+
 **Fix recipe.** A change RosmarOps may make for a finding, fixed in the code with a stable code, its agent, its file and the exact key and value: `ask_edit_rule`, `ask_read_rule`, `block_reads_outside`, `manual_default_mode` (Claude Code's user `settings.json`) `sandbox_read_boundary_workspace` (`~/.cursor/sandbox.json`) and `codex_workspace_sandbox` (Codex's user `config.toml`). A new recipe needs the owner's sign-off.
 
 **Fix log.** `~/.rosmarops/guard/log.jsonl`: one line per fix or undo with the time, the finding and recipe codes, the file, the key, its previous value (or that it did not exist) or the entries added, and the file's SHA-256 before and after. Never any other part of the file. Kept 400 days.
