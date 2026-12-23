@@ -12,6 +12,7 @@
     "host_id": { "type": "string", "pattern": "^[0-9a-f]{16,64}$" },
     "computer_name": { "type": "string", "minLength": 1, "maxLength": 60, "pattern": "^[^\u0000-\u001f\u007f]+$" },
     "os": { "enum": ["windows", "macos", "linux"] },
+    "channel": { "enum": ["store", "homebrew", "other"] },
     "agents": {
       "type": "array",
       "items": {

@@ -2,6 +2,10 @@
 
 Changes to the schemas in this folder that keep their version: the values an enum accepts grow, and a reader of the earlier file still reads every file written before. A change that removes or renames a value, or a field, makes a new version.
 
+## Install channel in the space package (space-view.v1)
+
+- **2026-12-23**: `schema_version` stays `space-view.v1`. Adds the optional `channel` at the root: `store`, `homebrew` or `other`, how this copy of the program was installed. It is the detection the usage statistics already use, without their value `internal`: an installation marked as the team's sends its real channel. A package written before still validates. A space whose own schema is closed and does not have the field yet refuses a package that carries it. The embedded copy in `internal/schemas/v2/` carries the same change.
+
 ## Repository review (graph.v2, report.v2)
 
 - **2026-12-23**: no `schema_version` goes up; every field is optional and absent in a review of a computer, so a file written before still validates ([ADR 0080](../../docs/decisions/0080-repository-review.md)). They are written only by `rosmarops repo`. `graph.v2` adds, at the root, `mode`, whose only value is `repository`: the graph is of one repository folder read as trusted. `report.v2` adds, at the root, `mode` (`repository`), `integrity` (`checked_by_caller`: RosmarOps did not compare its binary with an earlier run) and `assumed` (a list whose only value is `folder_trusted`); and the value `repository_review` in `index.machine.unavailable` and `index.agents[].unavailable`, the reason a repository review has no score. A link that leads outside the folder uses the existing `coverage.sources_failed`, with the reason `link_outside_folder`. The embedded copies in `internal/schemas/v2/` are the same files.

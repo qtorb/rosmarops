@@ -168,6 +168,10 @@ type V2 struct {
 	// ("windows", "macos", "linux"): the macOS preview's texts, paths and
 	// sections (decision 2026-10-29, macOS vista previa).
 	OS string `json:"-"`
+	// InstallChannel is how this copy of the program was installed ("store",
+	// "homebrew" or "other"), as the command worked it out for this run. It
+	// is not part of the report: only the space package carries it.
+	InstallChannel string `json:"-"`
 	// engineVersion is the program's version, for the sheet's «Program»
 	// (BV-236 §1); empty when the report is read back.
 	engineVersion string
