@@ -19,6 +19,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/schemas"
 	"github.com/qtorb/rosmarops/internal/schemaval"
 	"github.com/qtorb/rosmarops/internal/untrusted"
+	"github.com/qtorb/rosmarops/internal/usage"
 )
 
 // SpaceView mirrors schemas/v2/space-view.v1.schema.json (BV-119/BV-122,
@@ -76,6 +77,14 @@ type SpaceView struct {
 	// as untrusted text, like an agent's name. It only travels inside the
 	// sealed results package; absent when the system gives none.
 	ComputerName string `json:"computer_name,omitempty"`
+
+	// Channel is how this copy of the program was installed: "store" (the
+	// Microsoft Store's package), "homebrew" or "other". The space uses it
+	// to offer the right way to update: a download offered to somebody who
+	// installed from the Store leaves them with two copies. It is always the
+	// real channel, also on an installation marked as the team's. Omitted
+	// when the command did not work it out.
+	Channel string `json:"channel,omitempty"`
 }
 
 // SVSince is «since the last check» as the report computes it: whether this run
@@ -333,6 +342,7 @@ func BuildSpaceView(v V2, g *graph.Graph, home, version string) (SpaceView, erro
 		CardSVG:          svCard(v, cardCtx),
 		Report:           buildReport(v, ctxs, home),
 		ComputerName:     svComputerName(hostname()),
+		Channel:          svChannel(v.InstallChannel),
 	}
 	issues, of := svIssues(v, ctxs)
 	sv.Issues = issues
@@ -356,6 +366,17 @@ var hostname = func() string {
 
 // svComputerMax is computer_name's maxLength in space-view.v1.
 const svComputerMax = 60
+
+// svChannel keeps an install channel only when it is one of the three the
+// format has; anything else is left out, so a wrong value never makes the
+// whole package unreadable.
+func svChannel(c string) string {
+	switch c {
+	case usage.ChannelStore, usage.ChannelHomebrew, usage.ChannelOther:
+		return c
+	}
+	return ""
+}
 
 // svComputerName is the system's name for this computer made safe for the
 // package: plain text (control and deceptive characters shown as ⟨U+XXXX⟩,
