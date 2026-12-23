@@ -11,7 +11,7 @@ Date: 2026-12-23
 Proposed for Albert's decision (CTO-100). Only official sources: each product's own documentation, changelog and source code at its latest tag.
 
 - **No value changes in this review.** No approval, scope, score, class, finding code, text or schema changes. Each file records what was read today in its `verified` texts, and each product's version moves to 23 December 2026, except Claude Code's.
-- **Claude Code.** Its file is not changed here. What it says about reading outside the working directories was read on 22 December and is in [0080](0080-claude-code-outside-the-project.md). The changelog from 2.1.352 to 2.1.356 was read: 2.1.354 sends local files to connectors, after a question before the first file to each one, and no default this file records changes.
+- **Claude Code.** Its file is not changed here. What it says about reading outside the working directories was read on 22 December and is in ADR 0080, which arrives with its own pull request. The changelog from 2.1.352 to 2.1.356 was read: 2.1.354 sends local files to connectors, after a question before the first file to each one, and no default this file records changes.
 - **Sources that moved.**
   - Grok Build (ex Cursor): cursor.com/docs now redirects to docs.grok.com/build/agents-window, with the same sentences. The file keeps the cursor.com addresses, which still open, and says where they lead.
   - Kilo Code: read at v7.11.2. The default block is at lines 136 to 158 of `agent.ts`, not 119 to 136; the links now say so.
