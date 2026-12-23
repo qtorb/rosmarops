@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"os/user"
 	"path/filepath"
 	"sort"
@@ -15,6 +14,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/graph"
 	"github.com/qtorb/rosmarops/internal/platform"
 	"github.com/qtorb/rosmarops/internal/plistsubset"
+	"github.com/qtorb/rosmarops/internal/readscope"
 )
 
 // claudeDesktopPolicyKey is Claude Desktop's policy key on Windows
@@ -40,7 +40,7 @@ var claudeDesktopPolicies = []string{"isLocalDevMcpEnabled", "isDesktopExtension
 
 // ListClaudeDesktop implements platform.Platform.
 func (w *WindowsPlatform) ListClaudeDesktop(ctx context.Context) (platform.ClaudeDesktopScan, error) {
-	home, err := os.UserHomeDir()
+	home, err := readscope.UserHomeDir()
 	if err != nil {
 		return platform.ClaudeDesktopScan{}, err
 	}
@@ -95,7 +95,7 @@ func ReadClaudeDesktop(ctx context.Context, l agentdirs.Layout, home string, env
 	}
 	if scan.Managed.Path == "" {
 		for _, f := range managedFiles {
-			if _, err := os.Lstat(f); err != nil {
+			if _, err := readscope.Lstat(f); err != nil {
 				continue
 			}
 			scan.Managed = readClaudeDesktopFile(f, readAdmin)
@@ -111,7 +111,7 @@ func ReadClaudeDesktop(ctx context.Context, l agentdirs.Layout, home string, env
 func claudeDesktopExtensions(dirs []string) []string {
 	seen := map[string]bool{}
 	for _, d := range dirs {
-		entries, err := os.ReadDir(filepath.Join(d, claudeDesktopExtensionsDir))
+		entries, err := readscope.ReadDir(filepath.Join(d, claudeDesktopExtensionsDir))
 		if err != nil {
 			continue
 		}

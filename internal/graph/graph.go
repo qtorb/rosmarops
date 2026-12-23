@@ -88,13 +88,20 @@ const (
 // to a variant are left empty. Node and Edge implement json.Marshaler (see
 // encode.go) so that encoding emits only the fields of their variant.
 type Graph struct {
-	SchemaVersion int        `json:"schema_version"`
-	GeneratedAt   string     `json:"generated_at"`
-	Coverage      Coverage   `json:"coverage"`
-	Provenance    Provenance `json:"provenance"`
-	Nodes         []Node     `json:"nodes"`
-	Edges         []Edge     `json:"edges"`
+	SchemaVersion int    `json:"schema_version"`
+	GeneratedAt   string `json:"generated_at"`
+	// Mode is ModeRepository for the graph of one repository folder read as
+	// trusted (`rosmarops repo`); empty for the graph of a computer.
+	Mode       string     `json:"mode,omitempty"`
+	Coverage   Coverage   `json:"coverage"`
+	Provenance Provenance `json:"provenance"`
+	Nodes      []Node     `json:"nodes"`
+	Edges      []Edge     `json:"edges"`
 }
+
+// ModeRepository marks a graph, and its report, as a review of one
+// repository folder and not of a computer.
+const ModeRepository = "repository"
 
 // Coverage records what was read, what failed and which agents were seen but
 // cannot be read yet.

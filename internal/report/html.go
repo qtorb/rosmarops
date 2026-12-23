@@ -1712,6 +1712,10 @@ var LegacyHTMLKeys = map[string]bool{
 	// are translated into Spanish since 0.11.0 (release note v0.11.0, part B),
 	// so they are no longer allowed to fall back.
 	"report.intel_stamp": true,
+	// `rosmarops repo`: its help texts are signed in English only; the
+	// other languages fall back to English until the owner supplies them.
+	"cli.cmd.repo.short": true,
+	"cli.flag.repo_out":  true,
 	// BV-102: the macOS preview's texts; ES/CA fall back to English until
 	// the owner supplies translations (decision 2026-10-29, point 5).
 	"html.assume.scope.macos":    true,

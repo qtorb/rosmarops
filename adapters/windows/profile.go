@@ -9,6 +9,7 @@ import (
 
 	"github.com/qtorb/rosmarops/internal/hash"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 )
 
 // profilePathsResponse mirrors the JSON produced by the PowerShell command
@@ -84,7 +85,7 @@ func (w *WindowsPlatform) ListShellProfiles(ctx context.Context) ([]platform.She
 // simply has not created a profile for that scope).
 // Returns empty string on other I/O errors, logging a debug message.
 func hashProfileFile(path string) (string, error) {
-	if _, err := os.Stat(path); os.IsNotExist(err) {
+	if _, err := readscope.Stat(path); os.IsNotExist(err) {
 		return "", nil
 	}
 	sha, err := hash.File(path)

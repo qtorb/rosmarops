@@ -36,15 +36,22 @@ const V2FileName = "report.v2.json"
 // legible, §6, E9). It carries no prose: the Markdown takes its texts from
 // the message catalog.
 type V2 struct {
-	SchemaVersion int             `json:"schema_version"`
-	GeneratedAt   string          `json:"generated_at"`
-	Provenance    V2Provenance    `json:"provenance"`
-	Status        string          `json:"status"`
-	Today         rules.Today     `json:"today"`
-	Index         index.Index     `json:"index"`
-	Memory        memory.Root     `json:"memory"`
-	Findings      []rules.Finding `json:"findings"`
-	Posture       []rules.Posture `json:"posture"`
+	SchemaVersion int    `json:"schema_version"`
+	GeneratedAt   string `json:"generated_at"`
+	// Mode, Integrity and Assumed are set only by a repository review
+	// (`rosmarops repo`, see BuildRepositoryV2): what was reviewed is one
+	// folder, the caller checked the binary, and the folder was read as
+	// trusted.
+	Mode       string          `json:"mode,omitempty"`
+	Integrity  string          `json:"integrity,omitempty"`
+	Assumed    []string        `json:"assumed,omitempty"`
+	Provenance V2Provenance    `json:"provenance"`
+	Status     string          `json:"status"`
+	Today      rules.Today     `json:"today"`
+	Index      index.Index     `json:"index"`
+	Memory     memory.Root     `json:"memory"`
+	Findings   []rules.Finding `json:"findings"`
+	Posture    []rules.Posture `json:"posture"`
 	// Dismissed are the findings the person marked «No me afecta» (BV-184,
 	// allow_list.dismissed) that still appeared this run: moved out of
 	// Findings so they do not count in the score, kept here (structured, no

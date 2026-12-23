@@ -8,9 +8,10 @@
 package agentdirs
 
 import (
-	"os"
 	"path/filepath"
 	"runtime"
+
+	"github.com/qtorb/rosmarops/internal/readscope"
 )
 
 // Layout is the folder layout of an operating system. The zero value is
@@ -82,12 +83,12 @@ const (
 	N8N              = "n8n" // BV-175: detected by its user folder
 )
 
-// Env reads environment variables; os.LookupEnv outside tests.
+// Env reads environment variables; readscope.LookupEnv outside tests.
 type Env func(string) (string, bool)
 
 func lookup(env Env) Env {
 	if env == nil {
-		return os.LookupEnv
+		return readscope.LookupEnv
 	}
 	return env
 }
@@ -95,13 +96,13 @@ func lookup(env Env) Env {
 // isDir reports a folder (os.Stat: a link to a folder counts, as it does
 // for the agent).
 func isDir(p string) bool {
-	info, err := os.Stat(p)
+	info, err := readscope.Stat(p)
 	return err == nil && info.IsDir()
 }
 
 // exists reports any entry at p (os.Lstat, not followed).
 func exists(p string) bool {
-	_, err := os.Lstat(p)
+	_, err := readscope.Lstat(p)
 	return err == nil
 }
 

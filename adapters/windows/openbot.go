@@ -1,11 +1,11 @@
 package windows
 
 import (
-	"os"
 	"path/filepath"
 
 	"github.com/qtorb/rosmarops/internal/agentdirs"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 )
 
 // OpenBot Desktop at rest (CopilotKit/OpenBot at 5e5bf0b, read as data). It
@@ -69,6 +69,6 @@ func ReadOpenBot(l agentdirs.Layout, home string, env agentdirs.Env) *platform.O
 
 // isRegularNoLink reports a regular file at p, not a link.
 func isRegularNoLink(p string) bool {
-	info, err := os.Lstat(p)
+	info, err := readscope.Lstat(p)
 	return err == nil && info.Mode().IsRegular()
 }

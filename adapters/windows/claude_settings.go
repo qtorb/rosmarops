@@ -17,6 +17,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/jsonc"
 	"github.com/qtorb/rosmarops/internal/jsonkeys"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 	"github.com/qtorb/rosmarops/internal/scan/repos"
 	"github.com/qtorb/rosmarops/internal/scan/secrets"
 )
@@ -125,7 +126,7 @@ var controlKeys = map[string]bool{"managedSourcesBehavior": true, "wslInheritsWi
 // Trust comes from ~/.claude.json, which stays in the home directory: the
 // documentation does not say CLAUDE_CONFIG_DIR moves it.
 func (w *WindowsPlatform) ListClaudeSettings(ctx context.Context, repoRoots []string) (platform.ClaudeSettingsScan, error) {
-	home, err := os.UserHomeDir()
+	home, err := readscope.UserHomeDir()
 	if err != nil {
 		return platform.ClaudeSettingsScan{}, fmt.Errorf("resolve home dir: %w", err)
 	}
@@ -156,7 +157,7 @@ func (w *WindowsPlatform) ListClaudeSettings(ctx context.Context, repoRoots []st
 	// VS Code's user folder, where Claude Code's VS Code mode lives: the same
 	// folder Copilot's reader uses (copilotVSCodeUserDir), so off Windows it is
 	// VS Code's own path for this system, not the Windows one.
-	vscodeUser := copilotVSCodeUserDir(w.layout, home, agentdirs.Env(os.LookupEnv))
+	vscodeUser := copilotVSCodeUserDir(w.layout, home, agentdirs.Env(readscope.LookupEnv))
 	scan.VSCode = readVSCodeMode(filepath.Join(vscodeUser, "settings.json"), dir)
 	if w.managed != nil {
 		w.managed.read(ctx, dir, &scan)
@@ -190,7 +191,7 @@ func (m *managedLocations) read(ctx context.Context, configDir string, scan *pla
 	// (managed-settings, "Split a file-based policy across teams").
 	files := []platform.ClaudeSettingsFile{managed(filepath.Join(m.dir, "managed-settings.json"))}
 	dropIn := filepath.Join(m.dir, "managed-settings.d")
-	entries, err := os.ReadDir(dropIn)
+	entries, err := readscope.ReadDir(dropIn)
 	switch {
 	case err == nil:
 		var names []string
@@ -225,7 +226,7 @@ func (m *managedLocations) read(ctx context.Context, configDir string, scan *pla
 	scan.ManagedMCP = &mcp
 
 	// The legacy path is not read by Claude Code: existence only, never opened.
-	if _, err := os.Lstat(m.legacy); m.legacy != "" && err == nil {
+	if _, err := readscope.Lstat(m.legacy); m.legacy != "" && err == nil {
 		scan.LegacyManagedPath = m.legacy
 	}
 }
@@ -543,7 +544,7 @@ func repoScriptCandidate(tok, root string) (string, int64, bool) {
 			return "", 0, false
 		}
 	}
-	info, err := os.Lstat(filepath.Join(root, clean))
+	info, err := readscope.Lstat(filepath.Join(root, clean))
 	if err != nil || !info.Mode().IsRegular() {
 		return "", 0, false // missing, a directory, or a symlink
 	}
@@ -591,7 +592,7 @@ func readProjectTrust(path string) []platform.ProjectTrust {
 // readBounded reads a file of at most MaxConfigBytes (invariant 6). It
 // returns the content, or the missing/failed status with a coded reason.
 func readBounded(path string) ([]byte, platform.MCPSourceStatus, string) {
-	info, err := os.Stat(path)
+	info, err := readscope.Stat(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, platform.MCPSourceMissing, ""
@@ -604,7 +605,7 @@ func readBounded(path string) ([]byte, platform.MCPSourceStatus, string) {
 		return nil, platform.MCPSourceFailed, graph.Reason(graph.ReasonSizeLimitExceeded,
 			fmt.Sprintf("%d bytes > %d (invariant 6)", info.Size(), MaxConfigBytes))
 	}
-	raw, err := os.ReadFile(path)
+	raw, err := readscope.ReadFile(path)
 	if err != nil {
 		slog.Warn("claude settings: could not read", "path", path, "err", err)
 		return nil, platform.MCPSourceFailed, graph.Reason(graph.ReasonReadError, err.Error())

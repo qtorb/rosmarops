@@ -62,6 +62,24 @@
       },
       "description": "How your agents work (decision 2026-10-25, cómo trabajan tus agentes, cálculo, T10): one element per detected agent, empty without a graph. Codes only; texts come from the catalog."
     },
+    "mode": {
+      "const": "repository",
+      "description": "Only in a repository review (`rosmarops repo`): what was reviewed is one repository folder, not a computer. Absent in a review of a computer."
+    },
+    "integrity": {
+      "const": "checked_by_caller",
+      "description": "Only in a repository review: RosmarOps did not compare its own binary with an earlier run, because it keeps no state there; whoever ran it checks the binary."
+    },
+    "assumed": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "folder_trusted"
+        ]
+      },
+      "description": "Only in a repository review: what the review took as given. folder_trusted: the repository's own rules, MCP servers and hooks are read as in force, as they are once somebody trusts the folder."
+    },
     "notification_unavailable": {
       "enum": [
         "disabled_for_application",
@@ -1076,7 +1094,8 @@
               "enum": [
                 "coverage",
                 "not_applicable",
-                "agents_not_evaluated"
+                "agents_not_evaluated",
+                "repository_review"
               ]
             },
             "band": {
@@ -1231,7 +1250,8 @@
           "enum": [
             "coverage",
             "not_applicable",
-            "agents_not_evaluated"
+            "agents_not_evaluated",
+            "repository_review"
           ]
         },
         "band": {

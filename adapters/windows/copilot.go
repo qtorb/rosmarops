@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/graph"
 	"github.com/qtorb/rosmarops/internal/jsonc"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 	"github.com/qtorb/rosmarops/internal/scan/secrets"
 )
 
@@ -26,11 +26,11 @@ const copilotPolicyKey = `Software\Policies\Microsoft\VSCode`
 // .vscode/settings.json, the Software\Policies\Microsoft\VSCode registry policy
 // (HKLM over HKCU), the MCP files and the Copilot CLI credentials.
 func (w *WindowsPlatform) ListCopilot(ctx context.Context, repoRoots []string) (platform.CopilotScan, error) {
-	home, err := os.UserHomeDir()
+	home, err := readscope.UserHomeDir()
 	if err != nil {
 		return platform.CopilotScan{}, fmt.Errorf("resolve home dir: %w", err)
 	}
-	env := agentdirs.Env(os.LookupEnv)
+	env := agentdirs.Env(readscope.LookupEnv)
 	userDir := copilotVSCodeUserDir(w.layout, home, env)
 	var reg RegistryReader
 	if w.managed != nil {
@@ -116,7 +116,7 @@ func copilotHome(home string, env agentdirs.Env) string {
 // folder (CTO-16 Copilot §2; a profile folder appears only once the profile
 // changes something). Sorted for a stable order.
 func copilotProfiles(userDir string) []string {
-	entries, err := os.ReadDir(filepath.Join(userDir, "profiles"))
+	entries, err := readscope.ReadDir(filepath.Join(userDir, "profiles"))
 	if err != nil {
 		return nil
 	}
@@ -469,7 +469,7 @@ func copilotPresent(scan platform.CopilotScan, home string, env agentdirs.Env) b
 	if len(scan.Creds) > 0 {
 		return true
 	}
-	if _, err := os.Stat(copilotHome(home, env)); err == nil {
+	if _, err := readscope.Stat(copilotHome(home, env)); err == nil {
 		return true
 	}
 	// BV-203 A1 (CTO-25): the bundled Copilot Chat extension, even with default
@@ -512,7 +512,7 @@ func copilotGlobalStoragePresent(vscodeUserDir string) bool {
 		return false
 	}
 	for _, ext := range []string{"github.copilot-chat", "github.copilot"} {
-		if fi, err := os.Stat(filepath.Join(vscodeUserDir, "globalStorage", ext)); err == nil && fi.IsDir() {
+		if fi, err := readscope.Stat(filepath.Join(vscodeUserDir, "globalStorage", ext)); err == nil && fi.IsDir() {
 			return true
 		}
 	}

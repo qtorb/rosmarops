@@ -14,6 +14,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/graph"
 	"github.com/qtorb/rosmarops/internal/knowledge"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 	"github.com/qtorb/rosmarops/internal/scan/repos"
 )
 
@@ -68,7 +69,7 @@ const cursorProduct = "cursor"
 // Folders in the forced exclusion list (invariant 5) are not entered, and
 // symbolic links to folders are not followed.
 func (w *WindowsPlatform) ListAgentInstructions(_ context.Context, repoRoots []string) (platform.InstructionScan, error) {
-	home, err := os.UserHomeDir()
+	home, err := readscope.UserHomeDir()
 	if err != nil {
 		return platform.InstructionScan{}, fmt.Errorf("resolve home dir: %w", err)
 	}
@@ -80,6 +81,15 @@ func (w *WindowsPlatform) ListAgentInstructions(_ context.Context, repoRoots []s
 	cursor := instructionLister{scan: &scan, product: cursorProduct, configDir: cursorDir}
 	// The agents detected and not evaluated: only when present.
 	has := agentdirs.Products(w.layout.Detect(home, nil))
+	if readscope.Limited() {
+		// A repository review has no installed agents to go by: the
+		// instruction files of the agents a repository can bring are
+		// listed, and they are attached only to the agents its own settings
+		// files do bring.
+		for _, p := range []string{agentdirs.Codex, agentdirs.AntigravityCLI, agentdirs.GeminiCLI, agentdirs.Hermes} {
+			has[p] = true
+		}
+	}
 	codexDir := agentdirs.CodexHome(home, nil)
 	codex := instructionLister{scan: &scan, product: agentdirs.Codex, configDir: codexDir, off: !has[agentdirs.Codex]}
 	geminiDir := agentdirs.AntigravityDir(home)
@@ -99,7 +109,7 @@ func (w *WindowsPlatform) ListAgentInstructions(_ context.Context, repoRoots []s
 	// Cline §5) and Grok Build (CTO-16 Grok §4–§5). Their config folders match
 	// their ai_clients; AddInstructions attributes the file only when the agent
 	// is present. Like Cursor and Claude Code, they are not gated on detection.
-	env := agentdirs.Env(os.LookupEnv)
+	env := agentdirs.Env(readscope.LookupEnv)
 	copilot := instructionLister{scan: &scan, product: knowledge.GitHubCopilotProduct, configDir: copilotVSCodeUserDir(w.layout, home, env)}
 	cline := instructionLister{scan: &scan, product: knowledge.ClineProduct, configDir: agentdirs.ClineDataDir(home, env)}
 	grok := instructionLister{scan: &scan, product: knowledge.GrokBuildProduct, configDir: agentdirs.GrokHome(home, env)}
@@ -187,7 +197,7 @@ func (w *WindowsPlatform) ListAgentInstructions(_ context.Context, repoRoots []s
 // anyExists reports whether any of paths exists (os.Lstat, not followed).
 func anyExists(paths ...string) bool {
 	for _, p := range paths {
-		if _, err := os.Lstat(p); err == nil {
+		if _, err := readscope.Lstat(p); err == nil {
 			return true
 		}
 	}
@@ -229,7 +239,7 @@ func (l instructionLister) file(path string) {
 	if l.off {
 		return
 	}
-	info, err := os.Lstat(path)
+	info, err := readscope.Lstat(path)
 	switch {
 	case os.IsNotExist(err):
 		return
@@ -260,7 +270,7 @@ func (l instructionLister) tree(dir string, match func(string) bool, skip ...str
 	if l.off {
 		return
 	}
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+	err := readscope.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if path == dir && os.IsNotExist(err) {
 				return nil
