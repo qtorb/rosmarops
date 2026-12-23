@@ -99,9 +99,15 @@ func TestRepoCommand_WritesOnlyItsTwoResults(t *testing.T) {
 	if len(rep.Findings) == 0 {
 		t.Error("no finding in a repository that has them")
 	}
+	// The command reviews the folder its path leads to (on macOS the
+	// temporary folder is itself behind a link).
+	realDir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, f := range rep.Findings {
 		for _, loc := range f.Evidence.Locations {
-			if !strings.HasPrefix(loc, dir+string(filepath.Separator)) {
+			if !strings.HasPrefix(loc, realDir+string(filepath.Separator)) {
 				t.Errorf("%s: location outside the folder: %s", f.Rule, loc)
 			}
 		}
