@@ -18,8 +18,9 @@
 # arm64) it writes an unsigned .msix (for the Store) and a test-cert-signed .msix
 # plus its .cer (to sideload); the test certificate is made in the job and never
 # stored in the repo. The test package has its own package name
-# (AlbertGarciaPujadas.RosmarOps.Test), so it installs beside the Store's
-# RosmarOps instead of taking its place.
+# (AlbertGarciaPujadas.RosmarOps.Test), shown name («RosmarOps (test)») and
+# command (rosmarops-test), so it installs beside the Store's RosmarOps
+# instead of taking its place.
 name: msix
 
 on:
@@ -335,21 +336,42 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "makeappx failed for $arch" }
 
             # The test package to sideload, plus the public .cer to trust it.
-            # Same files, but its own package name, so Windows installs it
-            # beside the Store's RosmarOps and never in its place. The
-            # publisher stays: it has to equal the test certificate's subject.
-            # The Store packages above are packed from the manifest untouched.
+            # Same files, but its own package name, shown name and command, so
+            # Windows installs it beside the Store's RosmarOps, never in its
+            # place, and `rosmarops` stays the Store's. The publisher stays:
+            # it has to equal the test certificate's subject. The Store
+            # packages above are packed from the manifest untouched.
             $storeName = 'AlbertGarciaPujadas.RosmarOps'
             $testName = 'AlbertGarciaPujadas.RosmarOps.Test'
-            $idAttr = "Name=`"$storeName`""
-            if (([regex]::Matches($raw, [regex]::Escape($idAttr))).Count -ne 1) { throw "manifest must have $idAttr exactly once" }
-            $raw.Replace($idAttr, "Name=`"$testName`"") | Set-Content $manifestPath -NoNewline
+            $testShown = 'RosmarOps (test)'
+            $testAlias = 'rosmarops-test.exe'
+            $swaps = @(
+              @{ from = "Name=`"$storeName`"";                to = "Name=`"$testName`"" },
+              @{ from = '<DisplayName>RosmarOps</DisplayName>'; to = "<DisplayName>$testShown</DisplayName>" },
+              @{ from = 'DisplayName="RosmarOps"';            to = "DisplayName=`"$testShown`"" },
+              @{ from = 'ShortName="RosmarOps"';              to = "ShortName=`"$testShown`"" },
+              @{ from = 'Alias="rosmarops.exe"';              to = "Alias=`"$testAlias`"" }
+            )
+            $traw = $raw
+            foreach ($sw in $swaps) {
+              if (([regex]::Matches($traw, [regex]::Escape($sw.from))).Count -ne 1) { throw "manifest must have $($sw.from) exactly once" }
+              $traw = $traw.Replace($sw.from, $sw.to)
+            }
+            $traw | Set-Content $manifestPath -NoNewline
+            # A test package with the Store's identity would take the place of
+            # the installed RosmarOps, and with its alias it would answer to
+            # `rosmarops`: neither may ever be packed.
             [xml]$tdoc = Get-Content $manifestPath -Raw
             $tid = $tdoc.Package.Identity
+            $talias = $tdoc.SelectSingleNode('//uap3:AppExecutionAlias/desktop:ExecutionAlias', $nsm).Alias
+            if ($tid.Name -eq $storeName) { throw "the test manifest has the Store's package name '$storeName'" }
+            if ($talias -eq 'rosmarops.exe') { throw "the test manifest has the Store's alias 'rosmarops.exe'" }
             if ($tid.Name -ne $testName -or $tid.Publisher -ne $publisher -or $tid.Version -ne $env:PKGVERSION -or $tid.ProcessorArchitecture -ne $arch) {
               throw "test manifest identity is '$($tid.Name)' '$($tid.Publisher)' $($tid.Version) $($tid.ProcessorArchitecture)"
             }
-            Write-Output "test manifest validated for $arch ($($tid.Name) $($tid.Version))"
+            if ($talias -ne $testAlias) { throw "test manifest alias is '$talias', want '$testAlias'" }
+            if ($tdoc.Package.Properties.DisplayName -ne $testShown) { throw "test manifest shown name is '$($tdoc.Package.Properties.DisplayName)', want '$testShown'" }
+            Write-Output "test manifest validated for $arch ($($tid.Name) $($tid.Version), $testShown, $talias)"
             $test = "dist/msix/rosmarops-$env:VERSION-$arch-test.msix"
             & $env:MAKEAPPX pack /o /d $stage /p $test
             if ($LASTEXITCODE -ne 0) { throw "makeappx failed for the $arch test package" }
