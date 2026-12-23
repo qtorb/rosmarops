@@ -368,3 +368,87 @@ func TestProductDefaults_OnlyForClaudeCodeClients(t *testing.T) {
 		t.Errorf("Grok Build (ex Cursor) got Claude Code defaults: %+v", f.Nodes)
 	}
 }
+
+// A deny or ask rule on one parameter of one MCP tool
+// (https://code.claude.com/docs/en/permissions#match-a-parameter-on-an-mcp-tool)
+// is kept as written, in force, with a code as its target and never the name
+// of a tool or a server; the forms Claude Code skips are kept as not in
+// force; a rule with no closing parenthesis is counted, not kept. A rule on
+// a whole tool or server reads as before.
+func TestFromClaudeSettings_MCPParameterRules(t *testing.T) {
+	const (
+		denyParam = "mcp__github__create_pull_request(repo:acme-private*)"
+		askParam  = "mcp__github__merge_pull_request( Repo : acme* )"
+		whole     = "mcp__github__delete_repository"
+		server    = "mcp__stripe"
+		everyTool = "mcp__stripe__*"
+	)
+	f, stats := fromSettings(userFile(platform.ClaudePermissions{
+		Allow: []string{"mcp__github", "mcp__github__list_issues(repo:acme)"},
+		Ask:   []string{askParam, "mcp__stripe__refund", "mcp__github__push(branch:main"},
+		Deny: []string{
+			denyParam, whole, server, everyTool,
+			"mcp__github(repo:x)", "mcp__github__*(repo:x)", "mcp__github__get_*(repo:x)",
+			"mcp__github__fork(acme)", "mcp__github__fork(:acme)", "mcp__github__(repo:x)",
+		},
+	}))
+	for _, c := range []struct {
+		rule, approval, target, reason string
+	}{
+		// The whole rule, as before.
+		{"mcp__github", graph.ApprovalAllow, "mcp__github", ""},
+		{whole, graph.ApprovalDeny, whole, ""},
+		{server, graph.ApprovalDeny, server, ""},
+		{everyTool, graph.ApprovalDeny, everyTool, ""},
+		{"mcp__stripe__refund", graph.ApprovalAsk, "mcp__stripe__refund", ""},
+		// One parameter of one tool.
+		{denyParam, graph.ApprovalDeny, graph.ScopeMCPToolParameter, ""},
+		{askParam, graph.ApprovalAsk, graph.ScopeMCPToolParameter, ""},
+		// What Claude Code skips when it loads the file.
+		{"mcp__github__list_issues(repo:acme)", graph.ApprovalAllow, graph.ScopeMCPToolParameter, graph.ReasonRuleNeverMatches},
+		{"mcp__github(repo:x)", graph.ApprovalDeny, graph.ScopeMCPToolParameter, graph.ReasonRuleNeverMatches},
+		{"mcp__github__*(repo:x)", graph.ApprovalDeny, graph.ScopeMCPToolParameter, graph.ReasonRuleNeverMatches},
+		{"mcp__github__get_*(repo:x)", graph.ApprovalDeny, graph.ScopeMCPToolParameter, graph.ReasonRuleNeverMatches},
+		{"mcp__github__fork(acme)", graph.ApprovalDeny, graph.ScopeMCPToolParameter, graph.ReasonRuleNeverMatches},
+		{"mcp__github__fork(:acme)", graph.ApprovalDeny, graph.ScopeMCPToolParameter, graph.ReasonRuleNeverMatches},
+		{"mcp__github__(repo:x)", graph.ApprovalDeny, graph.ScopeMCPToolParameter, graph.ReasonRuleNeverMatches},
+	} {
+		n := capByRule(t, f, c.rule)
+		if n.Type != graph.CapInvokeMCPTool || n.Approval != c.approval || n.TargetScope != c.target {
+			t.Errorf("%s: type %q approval %q target %q, want invoke_mcp_tool %q %q", c.rule, n.Type, n.Approval, n.TargetScope, c.approval, c.target)
+		}
+		if n.InForce != (c.reason == "") || n.NotInForceReason != c.reason {
+			t.Errorf("%s: in_force %v reason %q, want reason %q", c.rule, n.InForce, n.NotInForceReason, c.reason)
+		}
+	}
+	// The badly formed rule does not stop the reading: it is counted.
+	if stats.Malformed != 1 || len(stats.Unmodeled) != 0 {
+		t.Errorf("stats: %+v, want one malformed rule and nothing unmodeled", stats)
+	}
+	// No parameter rule can pass for a rule on a tool or a server.
+	for _, n := range capabilities(f, graph.BasisConfigured) {
+		if strings.Contains(n.Rule, "(") && strings.HasPrefix(n.TargetScope, "mcp__") {
+			t.Errorf("%s: its target %q names a tool or a server", n.Rule, n.TargetScope)
+		}
+	}
+	// Two rules on two parameters of one tool are two capabilities.
+	g, _ := fromSettings(userFile(platform.ClaudePermissions{Deny: []string{"mcp__gh__pr(repo:a)", "mcp__gh__pr(base:main)"}}))
+	if a, b := capByRule(t, g, "mcp__gh__pr(repo:a)"), capByRule(t, g, "mcp__gh__pr(base:main)"); a.ID == b.ID {
+		t.Errorf("two parameter rules share the id %s", a.ID)
+	}
+}
+
+// A secret written as the value of a parameter rule is redacted like any
+// other rule's.
+func TestFromClaudeSettings_SecretInMCPParameterRuleIsRedacted(t *testing.T) {
+	const secret = "ghp_FAKEFAKEFAKEFAKEFAKEFAKEFAKEFAKE1234"
+	f, _ := fromSettings(userFile(platform.ClaudePermissions{Deny: []string{"mcp__github__call(token:" + secret + ")"}}))
+	for _, n := range f.Nodes {
+		if strings.Contains(n.Rule+n.TargetScope+n.ID+n.Source, secret) {
+			t.Fatalf("the secret is in the graph: %+v", n)
+		}
+	}
+	if got := len(capabilities(f, graph.BasisConfigured)); got != 1 {
+		t.Fatalf("capabilities: %d, want 1", got)
+	}
+}

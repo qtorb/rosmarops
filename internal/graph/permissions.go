@@ -329,6 +329,15 @@ func (c capContext) rule(raw, list string, index int, patterns []secrets.Pattern
 	}
 	target := scopeAll
 	switch {
+	case typ == CapInvokeMCPTool && parens:
+		// A rule on one parameter of one MCP tool only matches the calls
+		// with that value. It is never a rule on the whole tool, so its
+		// target is this code and not a tool or server name: nothing that
+		// asks «is this tool, or this server, denied?» can count it.
+		target = ScopeMCPToolParameter
+		if list == ApprovalAllow || !mcpParameterRule(tool, spec) {
+			neverMatches = true // Claude Code skips it when it loads the file
+		}
 	case typ == CapInvokeMCPTool:
 		target = rule
 	case parens:
@@ -399,6 +408,27 @@ func mapTool(tool string, parens bool) (typ string, neverMatches, modeled bool) 
 	default:
 		return "", false, false
 	}
+}
+
+// ScopeMCPToolParameter is the target_scope of a Claude Code deny or ask rule
+// on one parameter of one MCP tool, mcp__<server>__<tool>(param:value): the
+// rule covers part of the tool's calls, and the capability's rule field holds
+// it as written
+// (https://code.claude.com/docs/en/permissions#match-a-parameter-on-an-mcp-tool,
+// read 2026-12-23; Claude Code 2.1.352 or later).
+const ScopeMCPToolParameter = "mcp_tool_parameter"
+
+// mcpParameterRule reports whether a deny or ask rule with parentheses names
+// one MCP tool and one parameter. Claude Code skips the others when it loads
+// the file: a whole server (mcp__github(repo:x)), a tool pattern
+// (mcp__github__*(repo:x)) and a specifier with no parameter name.
+func mcpParameterRule(tool, spec string) bool {
+	server, name, ok := strings.Cut(strings.TrimPrefix(tool, "mcp__"), "__")
+	if !ok || server == "" || name == "" || strings.Contains(tool, "*") {
+		return false
+	}
+	param, _, ok := strings.Cut(spec, ":")
+	return ok && strings.TrimSpace(param) != ""
 }
 
 // canonicalRule trims a rule and collapses runs of internal whitespace, so

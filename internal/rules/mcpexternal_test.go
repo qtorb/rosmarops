@@ -19,6 +19,7 @@ type mcpSrv struct {
 	name, service, category string
 	readOnly                bool
 	rule                    string // "", "allow" or "deny" on mcp__<name>
+	param                   string // "", "ask" or "deny": a rule on one parameter of one of its tools
 	scope                   string // applies_in: "user" (default) or "project:..."
 	approval                string // the loads edge's approval_state (BV-274)
 }
@@ -60,6 +61,17 @@ func mcpEval(t *testing.T, srvs []mcpSrv) rules.Result {
 				Approval: approval, TargetScope: "mcp__" + s.name, InForce: true, Basis: graph.BasisConfigured, DiscoveredAt: seen,
 			})
 			edges = append(edges, graph.Edge{ID: "has_" + s.name, Type: graph.EdgeHas, From: mcpClient, To: cid})
+		}
+		if s.param != "" {
+			// As the settings reader writes it: the rule as written, and a
+			// code in place of a tool or server name.
+			cid := "cap_param_" + s.name
+			nodes = append(nodes, graph.Node{
+				ID: cid, Kind: graph.KindCapability, Type: graph.CapInvokeMCPTool,
+				Approval: s.param, TargetScope: graph.ScopeMCPToolParameter, Rule: "mcp__" + s.name + "__pay(account:acme*)",
+				InForce: true, Basis: graph.BasisConfigured, DiscoveredAt: seen,
+			})
+			edges = append(edges, graph.Edge{ID: "has_param_" + s.name, Type: graph.EdgeHas, From: mcpClient, To: cid})
 		}
 	}
 	g := graph.Graph{Nodes: nodes, Edges: edges}
@@ -229,5 +241,39 @@ func TestClassOf_SecretByName(t *testing.T) {
 	c.SecretByName = true
 	if got := rules.ClassOf(c, ""); got != rules.ClassMedium {
 		t.Errorf("a secret by name is %s, want medium", got)
+	}
+}
+
+// A deny or ask rule on one parameter of one tool is not a rule on the whole
+// tool: the server counts exactly as it would without it.
+func TestMCPExternal_ParameterRuleIsNotAWholeToolRule(t *testing.T) {
+	for _, param := range []string{graph.ApprovalDeny, graph.ApprovalAsk} {
+		res := mcpEval(t, []mcpSrv{
+			{name: "stripe", service: "Stripe", category: "money", rule: "allow", param: param},
+			{name: "paypal", service: "PayPal", category: "money", param: param},
+		})
+		plain := mcpEval(t, []mcpSrv{
+			{name: "stripe", service: "Stripe", category: "money", rule: "allow"},
+			{name: "paypal", service: "PayPal", category: "money"},
+		})
+		for _, service := range []string{"Stripe", "PayPal"} {
+			got, ok := mcpFindingBy(res, service)
+			want, wok := mcpFindingBy(plain, service)
+			if !ok || !wok {
+				t.Fatalf("%s %s: finding %v, without the rule %v", param, service, ok, wok)
+			}
+			if got.Severity != want.Severity || got.Params.Disposition != want.Params.Disposition {
+				t.Errorf("%s %s: %s/%s, without the rule %s/%s", param, service,
+					got.Severity, got.Params.Disposition, want.Severity, want.Params.Disposition)
+			}
+		}
+		if s, _ := mcpFindingBy(res, "Stripe"); s.Params.Disposition != rules.MCPApprovalNobody {
+			t.Errorf("%s: an allowed server with a parameter rule: %s, want nobody", param, s.Params.Disposition)
+		}
+	}
+	// A deny of the whole server still closes it.
+	res := mcpEval(t, []mcpSrv{{name: "stripe", service: "Stripe", category: "money", rule: "deny", param: graph.ApprovalAsk}})
+	if f, ok := mcpFindingBy(res, "Stripe"); ok {
+		t.Errorf("a denied server has a finding: %+v", f.Params)
 	}
 }
