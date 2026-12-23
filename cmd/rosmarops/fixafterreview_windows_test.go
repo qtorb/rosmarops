@@ -209,6 +209,7 @@ func reviewOffer(t *testing.T, lang string) (home, settings string, o dismissOff
 	if err := mv.LoadMapGraph(data); err != nil {
 		t.Fatal(err)
 	}
+	recipesFix(&mv)
 	wm := report.BuildWindowMap(mv, cat, "/h", nil, windowMapWidth)
 	fix := &fixOffer{cat: cat, now: time.Now, plans: map[string]guard.Plan{}}
 	for id, f := range wm.Findings {

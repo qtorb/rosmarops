@@ -41,6 +41,7 @@ func mapSample(t *testing.T, lang string) (dismissWindowConfig, *mapWindowSessio
 	if err := v.LoadMapGraph(dir); err != nil {
 		t.Fatal(err)
 	}
+	recipesFix(&v)
 	wm := report.BuildWindowMap(v, cat, "/h", nil, windowMapWidth)
 	if !wm.Available || len(wm.Lines) == 0 {
 		t.Fatalf("the sample review has no map: %+v", wm.Unavailable)

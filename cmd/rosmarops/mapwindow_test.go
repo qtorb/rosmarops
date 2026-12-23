@@ -10,9 +10,61 @@ import (
 	"testing"
 
 	"github.com/qtorb/rosmarops/internal/catalog"
+	"github.com/qtorb/rosmarops/internal/guard"
 	"github.com/qtorb/rosmarops/internal/report"
+	"github.com/qtorb/rosmarops/internal/rules"
 	"github.com/qtorb/rosmarops/internal/state"
 )
+
+// recipesFix makes the recipes of a sample review fixes, the way the review
+// does when a recipe closes every way of its finding (completeness full).
+// The samples' own recipes only lower the exposure, and the window's blue
+// dot, count and «Fix it» are only for a change that makes the finding go
+// away, so the window tests that need them start from this.
+func recipesFix(v *report.V2) {
+	for i := range v.Findings {
+		for j, a := range v.Findings[i].Actions {
+			if guard.IsRecipe(a.Code) {
+				v.Findings[i].Actions[j].Completeness = rules.CompletenessFull
+			}
+		}
+	}
+}
+
+// The window tests' sample reviews have fixable findings once their recipes
+// are fixes, and none before: their recipes only lower the exposure.
+func TestSampleReviewsHaveFixableFindings(t *testing.T) {
+	cat, err := catalog.Load("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join("testdata", "mapreview")
+	count := func(fix bool) int {
+		v, err := report.ReadV2(dir, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := v.LoadMapGraph(dir); err != nil {
+			t.Fatal(err)
+		}
+		if fix {
+			recipesFix(&v)
+		}
+		n := 0
+		for _, f := range report.BuildWindowMap(v, cat, "/h", nil, windowMapWidth).Findings {
+			if f.Fixable {
+				n++
+			}
+		}
+		return n
+	}
+	if n := count(false); n != 0 {
+		t.Errorf("%d findings are fixable with recipes that only lower the exposure", n)
+	}
+	if n := count(true); n == 0 {
+		t.Error("no fixable finding in the sample review once its recipes are fixes")
+	}
+}
 
 // decodeReply reads one base64 JSON answer of the session into v.
 func decodeReply(t *testing.T, line string, v any) {
