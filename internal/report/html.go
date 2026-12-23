@@ -1036,6 +1036,8 @@ func (c htmlCtx) renderFixBox(f rules.Finding, a rules.Action, title, gain strin
 		// hand» block: the action's own .how text, as the box of today.
 		mp := copyParams(p)
 		mp["file"] = userPath(a.File, c.home, c.v.homePrefix())
+		// «Fix it» first, when this one is also a fix RosmarOps applies.
+		c.renderGuardConsole(f, a)
 		c.w(`<p class="how">%s</p>`, c.t(howKey(c.cat, a.Code), mp))
 		c.w(`<div class="after">%s<span>%s</span></div></details>`, icon("green", "var(--grnfill)", 22), c.t(after, p))
 		return

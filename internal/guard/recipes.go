@@ -24,6 +24,17 @@ var Recipes = []string{
 	rules.ActionBlockReadsOutside,
 	rules.ActionManualDefaultMode,
 	rules.ActionSandboxReadBoundary,
+	rules.ActionCodexWorkspaceSandbox,
+}
+
+// tomlChange is the change of a recipe that writes a TOML file: Codex's
+// sandbox_mode, from danger-full-access back to workspace-write. Only that
+// one value is ever replaced, so the fix never widens a narrower setting.
+func tomlChange(recipe string) (Change, bool) {
+	if recipe == rules.ActionCodexWorkspaceSandbox {
+		return Change{Key: rules.CodexSandboxKey, Value: rules.CodexSandboxWorkspace, From: rules.CodexSandboxDanger}, true
+	}
+	return Change{}, false
 }
 
 // IsRecipe reports whether an action code is a fix recipe.
@@ -97,13 +108,22 @@ func PlanFor(f rules.Finding, home string, env Env) (Plan, error) {
 		p.Change = Change{Key: "permissions.defaultMode", Value: "default"}
 	case rules.ActionSandboxReadBoundary:
 		p.Change = Change{Key: "readBoundary", Value: "workspace"}
+	case rules.ActionCodexWorkspaceSandbox:
+		// The review offers the action in words in more cases than the
+		// recipe covers; it names the key only when Codex's own user file is
+		// what sets danger-full-access.
+		if a.Key != rules.CodexSandboxKey {
+			return Plan{}, ErrNoFix
+		}
+		p.Change, _ = tomlChange(a.Code)
 	}
 	return p, nil
 }
 
 // userFile is the one file a recipe writes: Claude Code's user settings
 // (in CLAUDE_CONFIG_DIR, or ~/.claude), or Grok Build's (ex Cursor) user
-// sandbox settings, ~/.cursor/sandbox.json. Never a project's file.
+// sandbox settings, ~/.cursor/sandbox.json, or Codex's user settings
+// (config.toml in CODEX_HOME, or ~/.codex). Never a project's file.
 func userFile(code, home string, env Env) string {
 	switch code {
 	case rules.ActionAskEditRule, rules.ActionAskReadRule, rules.ActionBlockReadsOutside, rules.ActionManualDefaultMode:
@@ -116,6 +136,14 @@ func userFile(code, home string, env Env) string {
 		return filepath.Join(dir, "settings.json")
 	case rules.ActionSandboxReadBoundary:
 		return filepath.Join(home, ".cursor", "sandbox.json")
+	case rules.ActionCodexWorkspaceSandbox:
+		dir := filepath.Join(home, ".codex")
+		if env != nil {
+			if d := env("CODEX_HOME"); d != "" {
+				dir = d
+			}
+		}
+		return filepath.Join(dir, "config.toml")
 	}
 	return ""
 }

@@ -1646,6 +1646,7 @@
   "guard.recipe.ask_edit_rule": "ask you before it edits {target}",
   "guard.recipe.ask_read_rule": "ask you before it reads {target}",
   "guard.recipe.block_reads_outside": "refuse to open files outside the folder of the project you open with its file tools. Its shell commands can still read them: they ask you first, or in auto mode its classifier decides",
+  "guard.recipe.codex_workspace_sandbox": "ask you before editing outside the project it is working in",
   "guard.recipe.manual_default_mode": "ask you before every change it makes (manual mode)",
   "guard.recipe.sandbox_read_boundary_workspace": "only read inside the folder you are working in"
 }

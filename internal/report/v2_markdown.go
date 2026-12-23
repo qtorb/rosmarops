@@ -160,7 +160,7 @@ var staticKeys = []string{
 	"guard.fix.refused.link", "guard.fix.refused.format", "guard.undo.refused", "guard.console.prompt", "guard.html.console", "guard.html.opens", "guard.html.console.button",
 	"guard.cli.help", "guard.cli.no_recipe", "guard.link.invalid", "guard.link.not_found", "guard.undo.nothing", "guard.fix.refused.locked", "guard.fix.refused.outside_home",
 	"guard.recipe.ask_edit_rule", "guard.recipe.ask_read_rule", "guard.recipe.block_reads_outside",
-	"guard.recipe.manual_default_mode", "guard.recipe.sandbox_read_boundary_workspace",
+	"guard.recipe.manual_default_mode", "guard.recipe.sandbox_read_boundary_workspace", "guard.recipe.codex_workspace_sandbox",
 	"guard.map.fixable", "guard.map.count", "guard.map.count.one", "guard.map.fixed", "guard.map.others", "guard.map.by_hand",
 	"guard.map.before", "guard.map.after", "guard.fix.how_by_hand", "guard.legend.red", "guard.legend.amber", "guard.legend.blue",
 	"guard.legend.green", "guard.legend.reopen", "guard.intro.title", "guard.intro.body", "guard.intro.ok", "guard.html.console.lead",
