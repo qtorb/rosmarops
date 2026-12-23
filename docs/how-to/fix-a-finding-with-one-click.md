@@ -1,6 +1,6 @@
 # Fix a finding with one click
 
-For five findings, RosmarOps can make the change the report recommends itself: one setting in one file of Claude Code or Grok Build (ex Cursor). It does it only when you ask, tells you first which file changes and what for, keeps what was there before, and lets you undo it ([ADR 0070](../decisions/0070-fix-with-one-click.md)).
+For six kinds of fix, RosmarOps can make the change the report recommends itself: one setting in one file of Claude Code, Grok Build (ex Cursor) or Codex. It does it only when you ask, tells you first which file changes and what for, keeps what was there before, and lets you undo it ([ADR 0070](../decisions/0070-fix-with-one-click.md)).
 
 ## Which findings
 
@@ -13,6 +13,9 @@ A finding can be fixed this way when its recommended fix is one of these, in you
 | Claude Code | same | `permissions.blockReadsOutsideWorkingDirectories`: `true` | «refuse to open files outside the folder of the project you open with its file tools. Its shell commands can still read them: they ask you first, or in auto mode its classifier decides» |
 | Claude Code | same | `permissions.defaultMode`: `"default"` | «ask you before every change it makes (manual mode)» |
 | Grok Build (ex Cursor) | `~/.cursor/sandbox.json` | `readBoundary`: `"workspace"` | «only read inside the folder you are working in» |
+| Codex | `~/.codex/config.toml` (or `$CODEX_HOME/config.toml`) | `sandbox_mode`: from `"danger-full-access"` to `"workspace-write"` | «ask you before editing outside the project it is working in» |
+
+The Codex fix is offered only when that file is what removes the sandbox: its own `sandbox_mode` line says `danger-full-access`. It is not offered when a project you trust sets `danger-full-access` in its own `.codex/config.toml` (RosmarOps never changes a project's file), when the file also names `default_permissions`, or when `approval_policy` is `never` (Codex would then not ask, whatever the sandbox). In those cases the report still tells you what to change by hand. RosmarOps changes only the value on that line: comments, other keys and a `sandbox_mode` inside a profile stay as they are. It never widens a setting: if the line no longer says `danger-full-access` when you press «Fix it», nothing is written.
 
 `{target}` is the file or folder the finding is about, with your home shown as `~`. For other findings, the report's «How to fix it» box still tells you what to change by hand. The HTML report never changes anything. Under a finding that can be fixed this way, in the list and in the map's panel for that finding, it shows first:
 
