@@ -1,6 +1,6 @@
 {
   "product": "grok-bot",
-  "version": "2026-12-18",
+  "version": "2026-12-23",
   "entries": [
     {
       "id": "local_execution_default",
@@ -8,15 +8,15 @@
       "approval": "ask",
       "target_scope": "*",
       "source_url": "https://docs.x.ai/grok-bot/settings-and-notifications",
-      "verified": "CTO-46 §1.4, doc 2026-11-14: Settings > Computer > Your computer > «Execution on this computer» is «Ask every time» by default, one per computer; the other values are «Always allow» and «Never allow». The page does not describe how the value is stored (security): it is declared by the person (BV-248, CTO-56 §2.2 B1)"
+      "verified": "CTO-46 §1.4, doc 2026-11-14: Settings > Computer > Your computer > «Execution on this computer» is «Ask every time» by default, one per computer; the other values are «Always allow» and «Never allow». The page does not describe how the value is stored (security): it is declared by the person (BV-248, CTO-56 §2.2 B1). Read again 2026-12-23 (CTO-100): «Per-command approval is the default, and the setting applies to that desktop alone» (docs.grok.com/grok-bot/settings-and-notifications); «The default is Ask every time» (docs.grok.com/grok-bot/approvals-security-and-privacy)"
     },
     {
       "id": "local_execution_vendor_advice",
       "type": "execute_shell",
       "approval": "deny",
       "target_scope": "*",
-      "source_url": "https://docs.x.ai/grok-bot/security",
-      "verified": "CTO-46 §1.4, doc 2026-11-14: «Recommend Never allow unless a Bot has a specific reason to work on local files»; «Always allow» is not covered by Auto-review: «Auto Review governs only work inside the hosted computer»"
+      "source_url": "https://docs.grok.com/grok-bot/approvals-security-and-privacy",
+      "verified": "CTO-46 §1.4, doc 2026-11-14: «Recommend Never allow unless a Bot has a specific reason to work on local files»; «Always allow» is not covered by Auto-review: «Auto Review governs only work inside the hosted computer». Read again 2026-12-23 (CTO-100): the advice is now on approvals-security-and-privacy: «Use Never allow unless a Bot has a specific reason to work on your local files». The sentence «Auto Review governs only work inside the hosted computer» is no longer on the pages read; computer-and-apps says of local execution: «That policy is separate from the approvals that govern work on the cloud computer». The value does not change"
     },
     {
       "id": "cloud_auto_review_default",
@@ -24,23 +24,23 @@
       "approval": "allow",
       "target_scope": "cloud_auto_review",
       "source_url": "https://docs.grok.com/grok-bot/approvals-security-and-privacy",
-      "verified": "CTO-46 §1.4, doc 2026-11-14: Settings > General > Bot > Auto-review. Kept in the account: declared (B2). Read again 2026-12-18 (CTO-95): «Auto Review is on by default» (approvals-security-and-privacy, «Configure auto review»; also how-grok-bot-works); it checks «shell commands, connector calls, computer use, routine changes, and starting Cloud Agents» (docs.grok.com/grok-bot/security), so it is not only the cloud computer; «Members can turn Auto-review off unless an Enterprise admin enforces it» (same page). The approval does not change"
+      "verified": "CTO-46 §1.4, doc 2026-11-14: Settings > General > Bot > Auto-review. Kept in the account: declared (B2). Read again 2026-12-18 (CTO-95): «Auto Review is on by default» (approvals-security-and-privacy, «Configure auto review»; also how-grok-bot-works); it checks «shell commands, connector calls, computer use, routine changes, and starting Cloud Agents» (docs.grok.com/grok-bot/security), so it is not only the cloud computer; «Members can turn Auto-review off unless an Enterprise admin enforces it» (same page). The approval does not change. Read again 2026-12-23 (CTO-100): the same sentences are on both pages; grok.com/product/bot/changelog of 18 and 20 December changes no default"
     },
     {
       "id": "cloud_ask_first_rules",
       "type": "permission_mode",
       "approval": "ask",
       "target_scope": "cloud_ask_first",
-      "source_url": "https://docs.x.ai/grok-bot/approvals-security-and-privacy",
-      "verified": "CTO-46 §1.4, doc 2026-11-14: «Ask first» and «Allow automatically» rules are written by the person in natural language, 20 of each, «Ask first» wins, «saved to your account, so they apply from every desktop»; none by default. Declared (B3)"
+      "source_url": "https://docs.grok.com/grok-bot/approvals-security-and-privacy",
+      "verified": "CTO-46 §1.4, doc 2026-11-14: «Ask first» and «Allow automatically» rules are written by the person in natural language, 20 of each, «Ask first» wins, «saved to your account, so they apply from every desktop»; none by default. Declared (B3). Read again 2026-12-23 (CTO-100): «If both kinds of rule match, Ask first wins. You can have up to 20 Allow automatically rules and up to 20 Ask first rules, and each rule can be up to 1,000 characters»; «Personal Auto-review rules are saved to your account, so they apply from every desktop and the mobile app»"
     },
     {
       "id": "cloud_connectors",
       "type": "invoke_mcp_tool",
       "approval": "allow",
       "target_scope": "cloud_connectors",
-      "source_url": "https://docs.x.ai/grok-bot/computer-and-apps",
-      "verified": "CTO-46 §1.4, doc 2026-11-14: connectors (Gmail, Calendar, Drive, Slack…) are turned on per tool in «Connect apps», none by default; their tokens stay «on Cursor's connector backend». Declared (B4). Read again 2026-12-18 (CTO-95): x.ai/changelog/bot 1.2.3 (18-11): «Connector pages let you set each tool to Always allow, Auto-review, Needs approval, or Blocked»; «No access by default. A Bot can use only the accounts and connected apps the user or team grants it» (docs.grok.com/grok-bot/teams-and-enterprises). Not verified on 2026-12-18: no official page says which of the four values a newly connected tool starts with; the approval stays as it was"
+      "source_url": "https://docs.grok.com/grok-bot/computer-and-apps",
+      "verified": "CTO-46 §1.4, doc 2026-11-14: connectors (Gmail, Calendar, Drive, Slack…) are turned on per tool in «Connect apps», none by default; their tokens stay «on Cursor's connector backend». Declared (B4). Read again 2026-12-18 (CTO-95): x.ai/changelog/bot 1.2.3 (18-11): «Connector pages let you set each tool to Always allow, Auto-review, Needs approval, or Blocked»; «No access by default. A Bot can use only the accounts and connected apps the user or team grants it» (docs.grok.com/grok-bot/teams-and-enterprises). Read again 2026-12-23 (CTO-100): the page now says «OAuth tokens are held on Grok Build's connector backend, and the Bot invokes tools without receiving them». Not verified on 2026-12-23: no official page says which of the four values a newly connected tool starts with (computer-and-apps, apps, mcp, approvals-security-and-privacy, security, teams-and-enterprises and settings-and-notifications read); the approval stays as it was"
     }
   ]
 }

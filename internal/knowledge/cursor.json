@@ -1,6 +1,6 @@
 {
   "product": "cursor",
-  "version": "2026-11-22",
+  "version": "2026-12-23",
   "entries": [
     {
       "id": "file_tools_read",
@@ -8,7 +8,7 @@
       "approval": "allow",
       "target_scope": "working_directories",
       "source_url": "https://cursor.com/docs/agent/security.md",
-      "verified": "doc 2026-10-25; \"Reading files and searching code don't require approval\"; scope limited to the workspace (decision 2026-10-25, §0.4)"
+      "verified": "doc 2026-10-25; \"Reading files and searching code don't require approval\"; scope limited to the workspace (decision 2026-10-25, §0.4). Read again 2026-12-23 (CTO-100): the page is now https://docs.grok.com/build/agents-window/agent/security.md (cursor.com/docs redirects there; the product is named Grok Build): «Reading files and searching code don't require approval»"
     },
     {
       "id": "default_ignore_file_tools",
@@ -16,7 +16,7 @@
       "approval": "deny",
       "target_scope": "default_ignore_file_tools",
       "source_url": "https://cursor.com/docs/reference/ignore-file",
-      "verified": "doc 2026-10-25; only the two patterns that bear on credentials, read without ambiguity (decision 2026-10-25, Cursor, annex 3 point 2); they block the file tools, Tab and mentions only, not the terminal or MCP tools (https://cursor.com/docs/context/ignore-files); gitignore semantics: a pattern without a slash matches at any depth",
+      "verified": "doc 2026-10-25; only the two patterns that bear on credentials, read without ambiguity (decision 2026-10-25, Cursor, annex 3 point 2); they block the file tools, Tab and mentions only, not the terminal or MCP tools (https://cursor.com/docs/context/ignore-files); gitignore semantics: a pattern without a slash matches at any depth. Read again 2026-12-23 (CTO-100): now https://docs.grok.com/build/agents-window/reference/ignore-file.md: .env* and .git/ are still in the «Default ignore list»; «The terminal and MCP server tools used by Agent cannot block access to code governed by .cursorignore»",
       "paths": [".env*", ".git/"]
     },
     {
@@ -25,7 +25,7 @@
       "approval": "allow",
       "target_scope": "working_directories",
       "source_url": "https://cursor.com/docs/agent/security.md",
-      "verified": "doc 2026-10-25; \"Agents can modify workspace files without approval, except for configuration files\""
+      "verified": "doc 2026-10-25; \"Agents can modify workspace files without approval, except for configuration files\". Read again 2026-12-23 (CTO-100): now https://docs.grok.com/build/agents-window/agent/security.md: «Agents can modify workspace files without approval, except for configuration files»"
     },
     {
       "id": "sandbox_protected_paths",
@@ -33,7 +33,7 @@
       "approval": "deny",
       "target_scope": "sandbox_protected_paths",
       "source_url": "https://cursor.com/docs/reference/sandbox.md",
-      "verified": "doc 2026-10-25; always protected from writes in the sandbox, relative to the workspace",
+      "verified": "doc 2026-10-25; always protected from writes in the sandbox, relative to the workspace. Read again 2026-12-23 (CTO-100): now https://docs.grok.com/build/agents-window/reference/sandbox.md: the same protected paths are listed",
       "paths": [
         ".cursor/*.json",
         ".cursor/**/*.json",
@@ -54,7 +54,7 @@
       "approval": "allow",
       "target_scope": "sandbox_read_boundary_system",
       "source_url": "https://cursor.com/docs/reference/sandbox.md",
-      "verified": "doc 2026-10-25; readBoundary defaults to system: the sandboxed shell reads the whole system (type workspace_readwrite and networkPolicy.default deny are in the code, citing this page)"
+      "verified": "doc 2026-10-25; readBoundary defaults to system: the sandboxed shell reads the whole system (type workspace_readwrite and networkPolicy.default deny are in the code, citing this page). Read again 2026-12-23 (CTO-100): now https://docs.grok.com/build/agents-window/reference/sandbox.md: readBoundary default \"system\", type default \"workspace_readwrite\", networkPolicy.default default \"deny\"; run-modes: «System | The agent can read files outside the workspace without approval. This is the default»"
     },
     {
       "id": "run_mode_builtin",
@@ -62,7 +62,7 @@
       "approval": "allow",
       "target_scope": "auto_review",
       "source_url": "https://cursor.com/docs/agent/security/run-modes.md",
-      "verified": "product 3.27.12 (winget) and 3.29.9, workbench.desktop.main.js: brand-new install migration tryApplyAgentAutorunBrandNewDefault sets agent autoRun=true, fullAutoRun=false, smartModeAutoRun=true (not experiment-gated; the sandbox gate only adds 'with Sandbox'); effective only if the server model list has supportsSmartModeClassifier, else Allowlist with an empty list (not readable at rest; ide_run_mode_not_readable)"
+      "verified": "product 3.27.12 (winget) and 3.29.9, workbench.desktop.main.js: brand-new install migration tryApplyAgentAutorunBrandNewDefault sets agent autoRun=true, fullAutoRun=false, smartModeAutoRun=true (not experiment-gated; the sandbox gate only adds 'with Sandbox'); effective only if the server model list has supportsSmartModeClassifier, else Allowlist with an empty list (not readable at rest; ide_run_mode_not_readable). Read again 2026-12-23 (CTO-100): the product binary was not read again; https://docs.grok.com/build/agents-window/agent/security/run-modes.md is consistent: «3.6 | May 29, 2026 | Auto-review shipped as the recommended default»"
     },
     {
       "id": "terminal_default",
@@ -70,7 +70,7 @@
       "approval": "ask",
       "target_scope": "*",
       "source_url": "https://cursor.com/docs/agent/security.md",
-      "verified": "doc 2026-10-25; \"By default, terminal commands need your approval\""
+      "verified": "doc 2026-10-25; \"By default, terminal commands need your approval\". Read again 2026-12-23 (CTO-100): now https://docs.grok.com/build/agents-window/agent/security.md: «By default, terminal commands need your approval»"
     },
     {
       "id": "mcp_default",
@@ -78,7 +78,7 @@
       "approval": "ask",
       "target_scope": "*",
       "source_url": "https://cursor.com/docs/context/mcp",
-      "verified": "doc 2026-10-25; \"Cursor asks for approval before using MCP tools by default\""
+      "verified": "doc 2026-10-25; \"Cursor asks for approval before using MCP tools by default\". Read again 2026-12-23 (CTO-100): now https://docs.grok.com/build/agents-window/mcp.md: «Grok Build asks for approval before using MCP tools by default»"
     },
     {
       "id": "network_default",
@@ -86,7 +86,7 @@
       "approval": "ask",
       "target_scope": "*",
       "source_url": "https://cursor.com/docs/agent/security.md",
-      "verified": "doc 2026-10-25; \"Agents cannot make arbitrary network requests with default settings\"; the documented exceptions (GitHub, direct links, search providers) are not egress (decision 2026-10-25, §2.4)"
+      "verified": "doc 2026-10-25; \"Agents cannot make arbitrary network requests with default settings\"; the documented exceptions (GitHub, direct links, search providers) are not egress (decision 2026-10-25, §2.4). Read again 2026-12-23 (CTO-100): now https://docs.grok.com/build/agents-window/agent/security.md: «Agents cannot make arbitrary network requests with default settings»"
     }
   ],
   "mitigations": [
@@ -100,7 +100,7 @@
       "narrows": ["mode_auto_review"],
       "magnitude": 2,
       "source_url": "https://cursor.com/docs/reference/sandbox.md",
-      "verified": "doc 2026-10-25; requires Cursor 3.23 or later (run-modes)"
+      "verified": "doc 2026-10-25; requires Cursor 3.23 or later (run-modes). Read again 2026-12-23 (CTO-100): now https://docs.grok.com/build/agents-window/reference/sandbox.md: «Requires Grok Build 3.23 or later»"
     },
     {
       "id": "remove_from_disk",
@@ -110,7 +110,7 @@
       "narrows": [],
       "magnitude": 3,
       "source_url": "https://cursor.com/docs/context/ignore-files",
-      "verified": "doc 2026-10-25; \"The terminal and MCP server tools used by Agent cannot block access\": only removing the credential cuts every way"
+      "verified": "doc 2026-10-25; \"The terminal and MCP server tools used by Agent cannot block access\": only removing the credential cuts every way. Read again 2026-12-23 (CTO-100): now https://docs.grok.com/build/agents-window/reference/ignore-file.md, same sentence"
     }
   ],
   "read_commands": [

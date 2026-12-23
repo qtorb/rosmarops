@@ -1,6 +1,6 @@
 {
   "product": "kilo-code",
-  "version": "2026-12-09",
+  "version": "2026-12-23",
   "session_files": [],
   "entries": [
     {
@@ -8,48 +8,48 @@
       "type": "read_files",
       "approval": "allow",
       "target_scope": "workspace",
-      "source_url": "https://github.com/Kilo-Org/kilocode/blob/v7.8.32/packages/opencode/src/agent/agent.ts#L119-L136",
-      "verified": "Kilo-Org/kilocode v7.8.32 (2aa002cc0a), read 2026-11-22: the default permission is \"*\": \"allow\"; read allows every file in the project and asks only for *.env and *.env.* (*.env.example is allowed)."
+      "source_url": "https://github.com/Kilo-Org/kilocode/blob/v7.11.2/packages/opencode/src/agent/agent.ts#L136-L158",
+      "verified": "Kilo-Org/kilocode v7.8.32 (2aa002cc0a), read 2026-11-22: the default permission is \"*\": \"allow\"; read allows every file in the project and asks only for *.env and *.env.* (*.env.example is allowed). Read again 2026-12-23 (CTO-100): the file is identical at v7.11.2 (22-12); the default block is at lines 136-158, not 119-136: «\"*\": \"allow\",», «external_directory: { \"*\": \"ask\",» and «read: { \"*\": \"allow\", \"*.env\": \"ask\", \"*.env.*\": \"ask\", \"*.env.example\": \"allow\", }»; v7.9.1 to v7.11.2 add organization policies only"
     },
     {
       "id": "read_outside_ask",
       "type": "read_files",
       "approval": "ask",
       "target_scope": "*",
-      "source_url": "https://github.com/Kilo-Org/kilocode/blob/v7.8.32/packages/opencode/src/agent/agent.ts#L119-L136",
-      "verified": "Kilo-Org/kilocode v7.8.32 (2aa002cc0a), read 2026-11-22: external_directory asks by default: a file outside the project is read only after asking."
+      "source_url": "https://github.com/Kilo-Org/kilocode/blob/v7.11.2/packages/opencode/src/agent/agent.ts#L136-L158",
+      "verified": "Kilo-Org/kilocode v7.8.32 (2aa002cc0a), read 2026-11-22: external_directory asks by default: a file outside the project is read only after asking. Read again 2026-12-23 (CTO-100): the file is identical at v7.11.2 (22-12); the default block is at lines 136-158, not 119-136: «\"*\": \"allow\",», «external_directory: { \"*\": \"ask\",» and «read: { \"*\": \"allow\", \"*.env\": \"ask\", \"*.env.*\": \"ask\", \"*.env.example\": \"allow\", }»; v7.9.1 to v7.11.2 add organization policies only"
     },
     {
       "id": "write_workspace",
       "type": "write_files",
       "approval": "allow",
       "target_scope": "workspace",
-      "source_url": "https://github.com/Kilo-Org/kilocode/blob/v7.8.32/packages/opencode/src/agent/agent.ts#L119-L136",
-      "verified": "Kilo-Org/kilocode v7.8.32 (2aa002cc0a), read 2026-11-22: edit (which also covers write and patch) is under \"*\": \"allow\": it edits the project's files without asking."
+      "source_url": "https://github.com/Kilo-Org/kilocode/blob/v7.11.2/packages/opencode/src/agent/agent.ts#L136-L158",
+      "verified": "Kilo-Org/kilocode v7.8.32 (2aa002cc0a), read 2026-11-22: edit (which also covers write and patch) is under \"*\": \"allow\": it edits the project's files without asking. Read again 2026-12-23 (CTO-100): the file is identical at v7.11.2 (22-12); the default block is at lines 136-158, not 119-136: «\"*\": \"allow\",», «external_directory: { \"*\": \"ask\",» and «read: { \"*\": \"allow\", \"*.env\": \"ask\", \"*.env.*\": \"ask\", \"*.env.example\": \"allow\", }»; v7.9.1 to v7.11.2 add organization policies only"
     },
     {
       "id": "shell_ask",
       "type": "execute_shell",
       "approval": "ask",
       "target_scope": "*",
-      "source_url": "https://github.com/Kilo-Org/kilocode/blob/v7.8.32/packages/opencode/src/kilocode/agent/index.ts#L55-L68",
-      "verified": "Kilo-Org/kilocode v7.8.32 (2aa002cc0a), read 2026-11-22, unchanged at v7.8.44 (read 2026-12-09): bash asks by default, except an allowlist of read-only and simple commands (cat, jq, touch, mkdir, cp, mv, tar, unzip…); since v7.8.36 an allowlisted command that prints an environment file asks too (#16491, \"Ask before a shell command prints an environment file, matching the existing read-tool prompt\")"
+      "source_url": "https://github.com/Kilo-Org/kilocode/blob/v7.11.2/packages/opencode/src/kilocode/agent/index.ts#L55-L68",
+      "verified": "Kilo-Org/kilocode v7.8.32 (2aa002cc0a), read 2026-11-22, unchanged at v7.8.44 (read 2026-12-09): bash asks by default, except an allowlist of read-only and simple commands (cat, jq, touch, mkdir, cp, mv, tar, unzip…); since v7.8.36 an allowlisted command that prints an environment file asks too (#16491, \"Ask before a shell command prints an environment file, matching the existing read-tool prompt\"). Read again 2026-12-23 (CTO-100): unchanged at v7.11.2 (22-12): «\"*\": \"ask\",» with the same allowlist"
     },
     {
       "id": "network_allow",
       "type": "network",
       "approval": "allow",
       "target_scope": "any_destination",
-      "source_url": "https://github.com/Kilo-Org/kilocode/blob/v7.8.32/packages/opencode/src/agent/agent.ts#L119-L136",
-      "verified": "Kilo-Org/kilocode v7.8.32 (2aa002cc0a), read 2026-11-22: webfetch and websearch are under \"*\": \"allow\": they reach the network without asking."
+      "source_url": "https://github.com/Kilo-Org/kilocode/blob/v7.11.2/packages/opencode/src/agent/agent.ts#L136-L158",
+      "verified": "Kilo-Org/kilocode v7.8.32 (2aa002cc0a), read 2026-11-22: webfetch and websearch are under \"*\": \"allow\": they reach the network without asking. Read again 2026-12-23 (CTO-100): the file is identical at v7.11.2 (22-12); the default block is at lines 136-158, not 119-136: «\"*\": \"allow\",», «external_directory: { \"*\": \"ask\",» and «read: { \"*\": \"allow\", \"*.env\": \"ask\", \"*.env.*\": \"ask\", \"*.env.example\": \"allow\", }»; v7.9.1 to v7.11.2 add organization policies only"
     },
     {
       "id": "mcp_allow",
       "type": "invoke_mcp_tool",
       "approval": "allow",
       "target_scope": "*",
-      "source_url": "https://github.com/Kilo-Org/kilocode/blob/v7.8.32/packages/opencode/src/agent/agent.ts#L119-L136",
-      "verified": "Kilo-Org/kilocode v7.8.32 (2aa002cc0a), read 2026-11-22: MCP tools are under \"*\": \"allow\": they run without asking."
+      "source_url": "https://github.com/Kilo-Org/kilocode/blob/v7.11.2/packages/opencode/src/agent/agent.ts#L136-L158",
+      "verified": "Kilo-Org/kilocode v7.8.32 (2aa002cc0a), read 2026-11-22: MCP tools are under \"*\": \"allow\": they run without asking. Read again 2026-12-23 (CTO-100): the file is identical at v7.11.2 (22-12); the default block is at lines 136-158, not 119-136: «\"*\": \"allow\",», «external_directory: { \"*\": \"ask\",» and «read: { \"*\": \"allow\", \"*.env\": \"ask\", \"*.env.*\": \"ask\", \"*.env.example\": \"allow\", }»; v7.9.1 to v7.11.2 add organization policies only"
     }
   ],
   "mitigations": [],

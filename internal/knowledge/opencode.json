@@ -1,6 +1,6 @@
 {
   "product": "opencode",
-  "version": "2026-12-09",
+  "version": "2026-12-23",
   "session_files": [],
   "entries": [
     {
@@ -8,48 +8,48 @@
       "type": "read_files",
       "approval": "allow",
       "target_scope": "workspace",
-      "source_url": "https://github.com/anomalyco/opencode/blob/v1.19.6/packages/opencode/src/agent/agent.ts#L119-L136",
-      "verified": "anomalyco/opencode v1.19.6 (f4e363c829), read 2026-11-22: the default permission is \"*\": \"allow\"; read allows every file in the project and asks only for *.env and *.env.* (*.env.example is allowed)."
+      "source_url": "https://github.com/anomalyco/opencode/blob/v2.6.7/packages/schema/src/agent.ts#L55-L60",
+      "verified": "anomalyco/opencode v1.19.6 (f4e363c829), read 2026-11-22: the default permission is \"*\": \"allow\"; read allows every file in the project and asks only for *.env and *.env.* (*.env.example is allowed). Read again 2026-12-23 (CTO-100): packages/opencode no longer exists in v2; at v2.6.7 (22-12) the default is packages/schema/src/agent.ts:55-60: «{ action: \"*\", resource: \"*\", effect: \"allow\" }», with ask only for «*.env» and «*.env.*»"
     },
     {
       "id": "read_outside_ask",
       "type": "read_files",
       "approval": "allow",
       "target_scope": "*",
-      "source_url": "https://github.com/anomalyco/opencode/blob/v2.5.0/packages/schema/src/agent.ts#L55-L60",
-      "verified": "anomalyco/opencode v2.5.0 (e6b216fd82), read 2026-12-09: the default agent has no external_directory rule, so { action: \"*\", resource: \"*\", effect: \"allow\" } decides and a file outside the project is read without asking; only *.env and *.env.* ask (packages/schema/src/agent.ts:55-60). Asking was removed in commit 36a38058fb, \"feat(core): stop asking for external directory access by default (#53585)\", released in v2.0.25. The id keeps its old name"
+      "source_url": "https://github.com/anomalyco/opencode/blob/v2.6.7/packages/schema/src/agent.ts#L55-L60",
+      "verified": "anomalyco/opencode v2.5.0 (e6b216fd82), read 2026-12-09: the default agent has no external_directory rule, so { action: \"*\", resource: \"*\", effect: \"allow\" } decides and a file outside the project is read without asking; only *.env and *.env.* ask (packages/schema/src/agent.ts:55-60). Asking was removed in commit 36a38058fb, \"feat(core): stop asking for external directory access by default (#53585)\", released in v2.0.25. The id keeps its old name. Read again 2026-12-23 (CTO-100): the file is unchanged at v2.6.7 (22-12), and the default agent still has no external_directory rule"
     },
     {
       "id": "write_workspace",
       "type": "write_files",
       "approval": "allow",
       "target_scope": "workspace",
-      "source_url": "https://github.com/anomalyco/opencode/blob/v1.19.6/packages/opencode/src/agent/agent.ts#L119-L136",
-      "verified": "anomalyco/opencode v1.19.6 (f4e363c829), read 2026-11-22: edit (which also covers write and patch) is under \"*\": \"allow\": it edits the project's files without asking."
+      "source_url": "https://github.com/anomalyco/opencode/blob/v2.6.7/packages/schema/src/agent.ts#L55-L60",
+      "verified": "anomalyco/opencode v1.19.6 (f4e363c829), read 2026-11-22: edit (which also covers write and patch) is under \"*\": \"allow\": it edits the project's files without asking. Read again 2026-12-23 (CTO-100): packages/opencode no longer exists in v2; at v2.6.7 (22-12) the default is packages/schema/src/agent.ts:55-60: «{ action: \"*\", resource: \"*\", effect: \"allow\" }», with ask only for «*.env» and «*.env.*»"
     },
     {
       "id": "shell_allow",
       "type": "execute_shell",
       "approval": "allow",
       "target_scope": "*",
-      "source_url": "https://github.com/anomalyco/opencode/blob/v1.19.6/packages/opencode/src/agent/agent.ts#L119-L136",
-      "verified": "anomalyco/opencode v1.19.6 (f4e363c829), read 2026-11-22: bash is under \"*\": \"allow\": it runs any command without asking."
+      "source_url": "https://github.com/anomalyco/opencode/blob/v2.6.7/packages/schema/src/agent.ts#L55-L60",
+      "verified": "anomalyco/opencode v1.19.6 (f4e363c829), read 2026-11-22: bash is under \"*\": \"allow\": it runs any command without asking. Read again 2026-12-23 (CTO-100): packages/opencode no longer exists in v2; at v2.6.7 (22-12) the default is packages/schema/src/agent.ts:55-60: «{ action: \"*\", resource: \"*\", effect: \"allow\" }», with ask only for «*.env» and «*.env.*»"
     },
     {
       "id": "network_allow",
       "type": "network",
       "approval": "allow",
       "target_scope": "any_destination",
-      "source_url": "https://github.com/anomalyco/opencode/blob/v1.19.6/packages/opencode/src/agent/agent.ts#L119-L136",
-      "verified": "anomalyco/opencode v1.19.6 (f4e363c829), read 2026-11-22: webfetch and websearch are under \"*\": \"allow\": they reach the network without asking."
+      "source_url": "https://github.com/anomalyco/opencode/blob/v2.6.7/packages/schema/src/agent.ts#L55-L60",
+      "verified": "anomalyco/opencode v1.19.6 (f4e363c829), read 2026-11-22: webfetch and websearch are under \"*\": \"allow\": they reach the network without asking. Read again 2026-12-23 (CTO-100): packages/opencode no longer exists in v2; at v2.6.7 (22-12) the default is packages/schema/src/agent.ts:55-60: «{ action: \"*\", resource: \"*\", effect: \"allow\" }», with ask only for «*.env» and «*.env.*»"
     },
     {
       "id": "mcp_allow",
       "type": "invoke_mcp_tool",
       "approval": "allow",
       "target_scope": "*",
-      "source_url": "https://github.com/anomalyco/opencode/blob/v1.19.6/packages/opencode/src/agent/agent.ts#L119-L136",
-      "verified": "anomalyco/opencode v1.19.6 (f4e363c829), read 2026-11-22: MCP tools are under \"*\": \"allow\": they run without asking."
+      "source_url": "https://github.com/anomalyco/opencode/blob/v2.6.7/packages/schema/src/agent.ts#L55-L60",
+      "verified": "anomalyco/opencode v1.19.6 (f4e363c829), read 2026-11-22: MCP tools are under \"*\": \"allow\": they run without asking. Read again 2026-12-23 (CTO-100): packages/opencode no longer exists in v2; at v2.6.7 (22-12) the default is packages/schema/src/agent.ts:55-60: «{ action: \"*\", resource: \"*\", effect: \"allow\" }», with ask only for «*.env» and «*.env.*»"
     }
   ],
   "mitigations": [],
