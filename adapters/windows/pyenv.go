@@ -1,8 +1,9 @@
 package windows
 
 import (
-	"os"
 	"path/filepath"
+
+	"github.com/qtorb/rosmarops/internal/readscope"
 )
 
 // PythonSitePackages returns the site-packages directories to inspect for
@@ -14,7 +15,7 @@ import (
 // untouched. The layout is Windows's (Lib\site-packages); the error is always
 // nil on Windows (macOS returns platform.ErrNotApplicable instead, M1b).
 func (w *WindowsPlatform) PythonSitePackages(repoRoots []string) ([]string, error) {
-	home, err := os.UserHomeDir()
+	home, err := readscope.UserHomeDir()
 	if err != nil {
 		home = ""
 	}
@@ -64,7 +65,7 @@ func (w *WindowsPlatform) PythonSitePackages(repoRoots []string) ([]string, erro
 // envOr returns the environment variable value, or fallback when it is unset
 // or empty.
 func envOr(name, fallback string) string {
-	if v := os.Getenv(name); v != "" {
+	if v := readscope.Getenv(name); v != "" {
 		return v
 	}
 	return fallback

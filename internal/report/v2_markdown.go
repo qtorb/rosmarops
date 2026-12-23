@@ -158,6 +158,8 @@ var staticKeys = []string{
 	"guard.fix.button", "guard.fix.confirm.title", "guard.fix.confirm.body", "guard.fix.confirm.yes", "guard.fix.confirm.no",
 	"guard.fix.done", "guard.fix.undo", "guard.fix.undone", "guard.fix.refused.changed", "guard.fix.refused.managed",
 	"guard.fix.refused.link", "guard.fix.refused.format", "guard.undo.refused", "guard.console.prompt", "guard.html.console", "guard.html.opens", "guard.html.console.button",
+	// `rosmarops repo`: what it says when the folder is not given or is not there.
+	"cli.cmd.repo.no_path", "cli.cmd.repo.path_missing",
 	"guard.cli.help", "guard.cli.no_recipe", "guard.link.invalid", "guard.link.not_found", "guard.undo.nothing", "guard.fix.refused.locked", "guard.fix.refused.outside_home",
 	"guard.recipe.ask_edit_rule", "guard.recipe.ask_read_rule", "guard.recipe.block_reads_outside",
 	"guard.recipe.manual_default_mode", "guard.recipe.sandbox_read_boundary_workspace",

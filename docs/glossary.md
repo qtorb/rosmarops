@@ -132,6 +132,10 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 ## Reports and integrity
 
+**Repository review.** `rosmarops repo <path> --out <folder>`: a review of the agent settings one repository folder carries, for a place with no person's computer, such as a CI runner. It reads only that folder, takes it as trusted, gives findings but no score or class, keeps no state and writes two JSON results. Whoever runs it checks the program first (`integrity: checked_by_caller`) (ADR 0080).
+
+**Link outside the folder.** In a repository review, a symbolic link whose target is not inside the reviewed folder. It is never opened; the results list it with the reason `link_outside_folder`.
+
 **Reports folder.** Where each review writes its pages (`report.html` and one per language) and, in `data/`, everything else it keeps. `~/.rosmarops/reports/` on Windows and macOS, `~/RosmarOps/` on Linux, where a browser installed as a snap cannot open a hidden folder; `report_directory` in the configuration sets another. See [the decision](decisions/0019-linux-reports-findings-hint-problem-fields.md).
 
 **Journey test.** A run of a candidate RosmarOps as a person would, through a terminal with planned answers, on a test computer: R1 the first time, R2 an update from the last published version, R3 a computer with 60 projects. They run before a release is published. Not the same R2 as the factory scores' reference computer (`TestR2FactoryScores`). See [the how-to](how-to/journeys.md).

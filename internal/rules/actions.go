@@ -463,6 +463,10 @@ func sortFindings(fs []Finding) {
 	})
 }
 
+// TodayOf is the finding to deal with first among fs, as a review picks it.
+// For a caller that leaves findings out after the rules ran.
+func TodayOf(fs []Finding) Today { return pickToday(fs) }
+
 // pickToday is the first finding of the ordered list that has at least one
 // action (BV-215: a finding the knowledge base has no action for never leaves
 // step 2 empty while a later one has one) and, among its actions, the largest

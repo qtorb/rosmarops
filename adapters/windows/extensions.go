@@ -13,6 +13,7 @@ import (
 
 	"github.com/qtorb/rosmarops/internal/platform"
 	"github.com/qtorb/rosmarops/internal/proc"
+	"github.com/qtorb/rosmarops/internal/readscope"
 )
 
 // extensionRecord mirrors a single entry in
@@ -42,13 +43,13 @@ type extensionRecord struct {
 //     safer to over-report than to miss an entry).
 //  3. Return a VSCodeExtension for each record with Enabled set accordingly.
 func (w *WindowsPlatform) ListVSCodeExtensions(ctx context.Context) ([]platform.VSCodeExtension, error) {
-	home, err := os.UserHomeDir()
+	home, err := readscope.UserHomeDir()
 	if err != nil {
 		return nil, fmt.Errorf("resolve home dir: %w", err)
 	}
 
 	jsonPath := filepath.Join(home, ".vscode", "extensions", "extensions.json")
-	raw, err := os.ReadFile(jsonPath)
+	raw, err := readscope.ReadFile(jsonPath)
 	if err != nil {
 		if os.IsNotExist(err) {
 			// VS Code not installed or no extensions — not an error.

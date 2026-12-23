@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"sort"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/graph"
 	"github.com/qtorb/rosmarops/internal/jsonc"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 	"github.com/qtorb/rosmarops/internal/scan/secrets"
 )
 
@@ -20,11 +20,11 @@ import (
 // (JSONC), ~/.gemini/trustedFolders.json, and each layer's mcpServers. Its
 // credentials by fingerprint come through credfiles, not here.
 func (w *WindowsPlatform) ListGemini(_ context.Context, repoRoots []string) (platform.GeminiScan, error) {
-	home, err := os.UserHomeDir()
+	home, err := readscope.UserHomeDir()
 	if err != nil {
 		return platform.GeminiScan{}, fmt.Errorf("resolve home dir: %w", err)
 	}
-	env := agentdirs.Env(os.LookupEnv)
+	env := agentdirs.Env(readscope.LookupEnv)
 	sysSettings, sysDefaults := geminiSystemPaths(w.layout, env)
 	return ReadGemini(home, env, repoRoots, sysSettings, sysDefaults), nil
 }

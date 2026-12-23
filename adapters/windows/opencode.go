@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/agentdirs"
 	"github.com/qtorb/rosmarops/internal/jsonc"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 	"github.com/qtorb/rosmarops/internal/scan/secrets"
 )
 
@@ -60,7 +60,7 @@ var (
 
 // ListOpenCode implements platform.Platform.
 func (w *WindowsPlatform) ListOpenCode(_ context.Context, repoRoots []string) ([]platform.OpenCodeScan, error) {
-	home, err := os.UserHomeDir()
+	home, err := readscope.UserHomeDir()
 	if err != nil {
 		return nil, fmt.Errorf("resolve home dir: %w", err)
 	}
@@ -123,7 +123,7 @@ func ReadOpenCode(l agentdirs.Layout, home string, env agentdirs.Env, repoRoots 
 		readLegacyMCP(def.product, dir, platform.MCPScopeUser, global, "", servers, &order, &scan)
 	}
 	if !scan.Present {
-		if info, err := os.Stat(dir); err == nil && info.IsDir() {
+		if info, err := readscope.Stat(dir); err == nil && info.IsDir() {
 			scan.Present = true
 		}
 	}

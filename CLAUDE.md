@@ -46,6 +46,7 @@ These cannot be violated by any code you write. They are the product.
    - the Guard folder `~/.rosmarops/guard/` (the fix log), and the one agent settings file a fix names, under the rule below.
    No other `os.Create`, `os.WriteFile`, `os.OpenFile`, `os.Rename`, `os.Remove` or `os.MkdirAll` calls outside these paths.
    RosmarOps never writes, creates or changes the permissions of the company configuration, the administrator fingerprint list, or their folders.
+   In repository mode (`rosmarops repo <path> --out <folder>`) the only write target is the folder given with `--out`; it writes neither `state.json` nor `config.json`.
 
    <!-- Albert signed the «Fix it» link (rosmarops://fix/<finding id>) on 2026-12-21 (BA-142, on top of Guard v1). -->
    **Fix with one click, only when the person asks for it.** RosmarOps writes to an AI agent's settings file only to apply a fix recipe, and only when the person presses «Fix it» on that finding at that moment, in RosmarOps's own window (including the one it opens after a review the person started) or in the console (`rosmarops fix`), after reading the text that says which file changes and what it adds or changes: never on its own, never scheduled, never by the review itself (`run` never writes an agent file), `session-check`, `statusline`, the weekly task, the plugin or the HTML report. The HTML report and the person's space may show a `rosmarops://fix/<finding id>` link. The link only opens RosmarOps's own findings window on that finding, and only if the finding is in RosmarOps's latest report on this computer; it never applies a fix, which still needs "Fix it" in that window. The link carries only the finding id. The protocol is registered only in the MSIX package manifest; RosmarOps never writes it into the Windows registry.
@@ -85,6 +86,8 @@ These cannot be violated by any code you write. They are the product.
    Neither the list nor the Store ever accepts a version older than `state.engine_version`, or the same version with a different SHA-256. With the company configuration in use and no user configuration, a lost or missing state is accepted as a first run only if the binary passes the list or the Store check. An accepted change records the new references and how it was accepted (`binary_accepted_via`), and the report says so.
 
    The company configuration (`company.json`, same folders) is read only if it passes the same ownership check; otherwise it is ignored and the report says so. When it is the configuration in use, a change to it is recorded and reported, not aborted. Signed releases (Authenticode, Apple) will add a signature check; until then these are the only automatic paths.
+
+   `repo` (repository mode) neither reads nor writes the state and does not compare the binary with any earlier run: it is meant for a throwaway runner where the caller has already checked the binary's SHA-256 against the release. Its report says so (`integrity: checked_by_caller`).
 
    `session-check` and `statusline` check integrity like every command, but on a mismatch they never ask and never write: they print one line saying RosmarOps changed and that running it confirms the change, and exit 0. The next `rosmarops run` handles it as today.
 
