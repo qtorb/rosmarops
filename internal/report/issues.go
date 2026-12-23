@@ -181,8 +181,17 @@ func credsOf(f rules.Finding) []string {
 // that name none apart, one finding each, so projects never mix. A problem
 // the signed texts cannot word (a key of an unknown service, a key no agent
 // reads, a project not identified among several) stays one finding each,
-// with its own text.
+// with its own text. Two or more agents that can change other agents'
+// settings are then one row (mergeConfigIssues).
 func issuesOf(fs []rules.Finding, svc map[string]credService) []issue {
+	return mergeConfigIssues(groupIssues(fs, svc))
+}
+
+// groupIssues are the problems the two rules give, sorted, before any row
+// joins several of them: one per service or project, one per agent that can
+// change other agents' settings, and one per finding of its own. Their keys
+// (svc:, proj:, cfg:, one:) name a problem outside the report too.
+func groupIssues(fs []rules.Finding, svc map[string]credService) []issue {
 	var out []issue
 	at := map[string]int{}
 	add := func(key string, mk func() issue, f rules.Finding) {
@@ -259,7 +268,7 @@ func issuesOf(fs []rules.Finding, svc map[string]credService) []issue {
 		final = append(final, is)
 	}
 	sortIssues(final)
-	return mergeConfigIssues(final)
+	return final
 }
 
 // sortIssues orders the problems: urgent first, then the ones with more

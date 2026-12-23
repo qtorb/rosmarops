@@ -5,9 +5,11 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/qtorb/rosmarops/internal/catalog"
 	"github.com/qtorb/rosmarops/internal/report"
 	"github.com/qtorb/rosmarops/internal/state"
 )
@@ -123,5 +125,64 @@ func TestMapWindowNamesFolded(t *testing.T) {
 	const want = "foreach ($n in @($MapData.folded)) { if ($n) { $NodeById[$n.id] = $n } }"
 	if !strings.Contains(mapWindowScript, want) {
 		t.Errorf("the window script does not name folded elements: lacks %s", want)
+	}
+}
+
+// The window's list has one row per problem: every finding of the sample
+// review is in exactly one row, a row's level is its worst finding's, and
+// only a row of several findings says how many. (The sample is small: the
+// grouping itself is checked on nine agents in tests/trust.)
+func TestWindowProblemsOfTheSampleReview(t *testing.T) {
+	cat, err := catalog.Load("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join("testdata", "mapreview")
+	v, err := report.ReadV2(dir, nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.LoadMapGraph(dir); err != nil {
+		t.Fatal(err)
+	}
+	cards := report.FindingCards(v, cat, "/h")
+	ps := report.Problems(v, cat, "/h", cards)
+	if len(ps) == 0 || len(ps) > len(cards) {
+		t.Fatalf("%d problems for %d findings", len(ps), len(cards))
+	}
+	sev := map[string]string{}
+	for _, c := range cards {
+		sev[c.ID] = c.Severity
+	}
+	in := map[string]string{}
+	for _, p := range ps {
+		if p.Title == "" || strings.ContainsAny(p.Title, "{}<>") {
+			t.Errorf("problem %s: title %q", p.Key, p.Title)
+		}
+		worst := "yellow"
+		for _, id := range p.Findings {
+			if other, dup := in[id]; dup {
+				t.Errorf("finding %s is in %s and in %s", id, other, p.Key)
+			}
+			in[id] = p.Key
+			if sev[id] == "red" {
+				worst = "red"
+			}
+		}
+		if p.Severity != worst {
+			t.Errorf("problem %s is %s and its worst finding is %s", p.Key, p.Severity, worst)
+		}
+		if len(p.Findings) > 1 {
+			if !strings.HasPrefix(p.CountText, strconv.Itoa(len(p.Findings))+" ") {
+				t.Errorf("problem %s of %d findings says %q", p.Key, len(p.Findings), p.CountText)
+			}
+		} else if p.CountText != "" {
+			t.Errorf("problem %s of one finding says %q", p.Key, p.CountText)
+		}
+	}
+	for _, c := range cards {
+		if in[c.ID] == "" {
+			t.Errorf("finding %s is in no problem", c.ID)
+		}
 	}
 }
