@@ -120,6 +120,27 @@ func PlanFor(f rules.Finding, home string, env Env) (Plan, error) {
 	return p, nil
 }
 
+// OfferFor is PlanFor for the places that offer a fix with one click: the
+// findings window, `rosmarops fix`, the report and the space package. It
+// refuses a fix that is already in the file: every rule the recipe would add
+// is there, or the key already holds its value. The notice can stay after a
+// fix (another way to the same thing is still open), and offering the same
+// change again would tell the person, at every review, that there is
+// something left to fix with one click when there is not. A file Guard
+// cannot read is still offered: the window says why it cannot change it.
+// What tells a finished fix apart (the log, Undo, the findings that went
+// away) keeps using PlanFor. It only reads.
+func OfferFor(f rules.Finding, home string, env Env) (Plan, error) {
+	p, err := PlanFor(f, home, env)
+	if err != nil {
+		return Plan{}, err
+	}
+	if pp, err := Prepare(p); err == nil && pp.none {
+		return Plan{}, ErrNoFix
+	}
+	return p, nil
+}
+
 // userFile is the one file a recipe writes: Claude Code's user settings
 // (in CLAUDE_CONFIG_DIR, or ~/.claude), or Grok Build's (ex Cursor) user
 // sandbox settings, ~/.cursor/sandbox.json, or Codex's user settings
