@@ -73,6 +73,8 @@ A pull request that changes `packaging/msix/`, `msix.yml` or `tools/winres/` als
 
 ## 6. winget
 
+Do sections 6 and 7 for every version, patch versions included, as soon as the release is published: a version is not finished until its winget manifests are submitted and the Homebrew formula points to it. Before v0.26.0 the Homebrew formula had stayed at v0.23.0 for three versions, and no winget manifest had been submitted since v0.10.3.
+
 1. Write the manifests for the version, with PowerShell (`pwsh`):
 
    ```

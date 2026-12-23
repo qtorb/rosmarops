@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+
+PackageIdentifier: RosmarOps.RosmarOps
+PackageVersion: 0.26.1
+InstallerType: portable
+Commands:
+- rosmarops
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/qtorb/rosmarops/releases/download/v0.26.1/rosmarops.exe
+  InstallerSha256: EB86795F2BB65E17319DD5350DB8D03B69C6DE870E41424261E9437457DC5F9F
+ManifestType: installer
+ManifestVersion: 1.10.0
