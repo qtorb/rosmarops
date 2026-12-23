@@ -278,6 +278,28 @@ $cardOrder = New-Object System.Collections.ArrayList
 foreach ($c in @($cfg.cards)) { if ($c -ne $null) { $cards[$c.id] = $c; [void]$cardOrder.Add($c) } }
 $script:choice = @{}
 foreach ($c in $cardOrder) { $script:choice[$c.id] = [string]$c.state }
+# The list's rows: one per problem, the findings one change fixes. A problem
+# of one finding is that finding's own row.
+$problems = New-Object System.Collections.ArrayList
+$ProblemById = @{}
+foreach ($p in @($cfg.problems)) {
+  if ($p -eq $null) { continue }
+  $fs = @(@($p.findings) | Where-Object { $_ -and $cards[$_] })
+  if ($fs.Count -eq 0) { continue }
+  $pr = @{ id = [string]$p.id; title = [string]$p.title; ntext = [string]$p.count; findings = $fs }
+  $ProblemById[$pr.id] = $pr
+  [void]$problems.Add($pr)
+}
+# Every finding in a row, also when the program sent no problems or left
+# one out: such a finding is a row of its own.
+$inProblem = @{}
+foreach ($pr in $problems) { foreach ($x in $pr.findings) { $inProblem[$x] = 1 } }
+foreach ($c in $cardOrder) {
+  if ($inProblem[$c.id]) { continue }
+  $pr = @{ id = ('one/' + $c.id); title = [string]$c.title; ntext = ''; findings = @($c.id) }
+  $ProblemById[$pr.id] = $pr
+  [void]$problems.Add($pr)
+}
 # What happened to a fix on each finding in this window: "done", "undone",
 # or the refusal's code; and the program's text for it.
 $script:fixState = @{}
@@ -423,6 +445,7 @@ function LitSets {
   $keys = @()
   if ($script:sel.type -eq 'node') { $keys = @('n:' + $script:sel.id) }
   elseif ($script:sel.type -eq 'finding') { $keys = @('f:' + $script:sel.id) }
+  elseif ($script:sel.type -eq 'problem') { $pr = $ProblemById[$script:sel.id]; if ($pr) { foreach ($x in $pr.findings) { $keys += ('f:' + $x) } } }
   else { foreach ($lid in @($LineById[$script:sel.id].lines)) { $keys += ('l:' + $lid) } }
   foreach ($k in $keys) {
     $s = $MapData.lit.$k
@@ -1300,6 +1323,7 @@ function New-Row($text, $sev, $right, $act) {
   $rtext = ''; $rfont = $Fonts.small; $rcol = $Colors.muted; $rdot = $false
   if ($right -eq 'fix') { $rtext = T 'guard.map.fixable'; $rfont = $Fonts.smallSemi; $rcol = $Colors.onTint; $rdot = $true }
   elseif ($right -eq 'hand') { $rtext = T 'guard.map.by_hand' }
+  elseif ($right) { $rtext = [string]$right }
   $rw = 0; if ($rtext) { $rw = (TextW $rtext $rfont) + 2; if ($rdot) { $rw += (Px 14) } }
   $w = InnerW
   $colW = $w - (Px 12) - (Px 10) - $rw; if ($rw -gt 0) { $colW -= (Px 10) }
@@ -1359,6 +1383,34 @@ function Finding-Rows($ids, $all) {
   }
   if ($shown.Count -lt $list.Count) {
     $script:moreIds = $ids
+    $more = New-Row (Fill (T 'map.more') @{ n = ($list.Count - $shown.Count) }) '' '' { $script:moreAll = $true; Render-Panel; Focus-Row 5 }
+    Add-Block $more 0
+  }
+}
+# The worst level of a problem's findings.
+function ProblemSev($pr) {
+  foreach ($x in $pr.findings) { if ((CardSev $cards[$x]) -eq 'red') { return 'red' } }
+  return 'amb'
+}
+# Rows for problems, in the report's order: a problem of several findings
+# shows how many and opens them; a problem of one finding is its row, as
+# before. Past five rows, the sixth is "+{n} more", which shows the rest.
+function Problem-Rows($skip, $all) {
+  $list = @($problems | Where-Object { -not ($_.findings.Count -eq 1 -and $_.findings[0] -eq $skip) })
+  $shown = $list
+  if (-not $all -and $list.Count -gt 6) { $shown = $list[0..4] }
+  foreach ($pr in $shown) {
+    if ($pr.findings.Count -eq 1) {
+      $fid = $pr.findings[0]
+      $right = 'hand'; if (CanFix $fid) { $right = 'fix' }
+      $row = New-Row $cards[$fid].title (CardSev $cards[$fid]) $right ([scriptblock]::Create("Select-Thing @{ type = 'finding'; id = '" + ($fid -replace "'", "''") + "' }"))
+    } else {
+      $prid = $pr.id
+      $row = New-Row $pr.title (ProblemSev $pr) $pr.ntext ([scriptblock]::Create("Select-Thing @{ type = 'problem'; id = '" + ($prid -replace "'", "''") + "' }"))
+    }
+    Add-Block $row 0
+  }
+  if ($shown.Count -lt $list.Count) {
     $more = New-Row (Fill (T 'map.more') @{ n = ($list.Count - $shown.Count) }) '' '' { $script:moreAll = $true; Render-Panel; Focus-Row 5 }
     Add-Block $more 0
   }
@@ -1500,6 +1552,7 @@ function Render-Panel {
   $s = $script:sel
   if ($s -eq $null) { Panel-All }
   elseif ($s.type -eq 'node') { Panel-Node $s.id }
+  elseif ($s.type -eq 'problem') { Panel-Problem $s.id }
   elseif ($s.type -eq 'line') {
     $fs = @(LineFindings $s.id | Where-Object { $cards[$_] })
     if ($fs.Count -eq 1) { Panel-Finding $fs[0] } else { Panel-Line $s.id }
@@ -1515,10 +1568,45 @@ function Panel-All {
   foreach ($c in $cardOrder) { if ((CardSev $c) -eq 'red') { $u++ } else { $r++ } }
   Add-Block (Para (Fill (T 'map.level1.counts') @{ urgent = $u; review = $r }) $Fonts.title $Colors.ink (17 * 1.3)) 8
   Add-Block (Para $cfg.text $Fonts.body $Colors.body (14 * 1.45)) 8
-  $ids = @(); foreach ($c in $cardOrder) { $ids += $c.id }
   $script:py += (Px 16)
-  Finding-Rows $ids $script:moreAll
+  Problem-Rows $null $script:moreAll
 }
+# The chosen problem: its title, "I accept it" and "Dismiss" for all its
+# findings at once, and its findings, each of which opens as before. A
+# button is pressed while every finding of the problem has its state; inside
+# a finding, its own buttons still change that finding alone.
+function Panel-Problem($prid) {
+  $pr = $ProblemById[$prid]
+  if ($pr -eq $null) { Panel-All; return }
+  Add-Block (New-Chips @((SevChip (ProblemSev $pr)))) 0
+  Add-Block (Para ([string]$pr.title) $Fonts.title $Colors.ink (17 * 1.3)) 16
+  $acc = New-Btn $cfg.accept 'toggle' $true
+  $dis = New-Btn $cfg.dismiss 'toggle' $true
+  $acc.Tag.state = 'accepted'; $dis.Tag.state = 'dismissed'
+  $grp = @($acc, $dis)
+  foreach ($b in $grp) {
+    $all = $true
+    foreach ($x in $pr.findings) { if ($script:choice[$x] -ne $b.Tag.state) { $all = $false } }
+    $b.Checked = $all
+    $b.Tag.group = $grp; $b.Tag.ids = $pr.findings
+    $b.Add_CheckedChanged({
+      param($s, $e)
+      if ($script:inToggle) { return }
+      $script:inToggle = $true
+      if ($s.Checked) {
+        foreach ($o in $s.Tag.group) { if ($o -ne $s) { $o.Checked = $false; $o.Invalidate() } }
+        foreach ($x in $s.Tag.ids) { $script:choice[$x] = $s.Tag.state }
+      } else {
+        foreach ($x in $s.Tag.ids) { if ($script:choice[$x] -eq $s.Tag.state) { $script:choice[$x] = '' } }
+      }
+      $script:inToggle = $false
+      $s.Invalidate(); Update-Count
+    })
+  }
+  $script:actionBtns = $grp
+  $script:innerIds = $pr.findings
+}
+$script:innerIds = $null
 function Panel-Node($id) {
   $n = $NodeById[$id]
   if ($n -eq $null) { Panel-All; return }
@@ -1661,7 +1749,7 @@ function Panel-Finding($fid) {
   $rest = @(); foreach ($o in $cardOrder) { if ($o.id -ne $fid) { $rest += $o.id } }
   if ($rest.Count -gt 0) {
     $script:restStart = $true
-    $script:restIds = $rest
+    $script:restSkip = $fid
   } else { $script:restStart = $false }
 }
 $script:inToggle = $false
@@ -1709,6 +1797,15 @@ function Place-Actions {
   } else {
     $pscroll.Height = $cardPanel.Height - (Px 40)
   }
+  if ($script:innerIds -ne $null) {
+    $innerF = $script:innerIds; $script:innerIds = $null
+    $script:py += (Px 16)
+    $isep = New-Object System.Windows.Forms.Panel
+    $isep.BackColor = $Colors.rule; $isep.Size = New-Object System.Drawing.Size((InnerW), 1)
+    Add-Block $isep 0
+    $script:py += (Px 8)
+    Finding-Rows $innerF $true
+  }
   if ($script:restStart) {
     $script:restStart = $false
     $script:py += (Px 16)
@@ -1717,7 +1814,7 @@ function Place-Actions {
     Add-Block $sep 0
     Add-Block (CapsLabel (T 'guard.map.others')) 16
     $script:py += (Px 8)
-    Finding-Rows $script:restIds $script:moreAll
+    Problem-Rows $script:restSkip $script:moreAll
   }
   # Room at the end so the last row is not glued to the panel's edge.
   $pad = New-Object System.Windows.Forms.Panel
@@ -2201,7 +2298,39 @@ if ($selftest) {
           Out ('CLICKPLAN=' + $fp.X + ',' + $fp.Y + ',0,0,1500')
           $script:waitUntil = [DateTime]::UtcNow.AddSeconds(10)
         }
-        18 { Out ('PHASE=end'); $stt.Stop(); $form.Close() }
+        18 {
+          # The list has one row per problem; a problem of several findings
+          # opens them, and its two buttons mark all of them at once.
+          Out ('PHASE=problems')
+          $script:sel = $null; $script:moreAll = $true; Render-Panel
+          [System.Windows.Forms.Application]::DoEvents()
+          $rows = @($pscroll.Controls | Where-Object { $_ -is [System.Windows.Forms.Button] }).Count
+          $big = $null; foreach ($pr in $problems) { if ($pr.findings.Count -gt 1 -and $big -eq $null) { $big = $pr } }
+          $line = 'PROBLEMS=' + $problems.Count + ' PROWS=' + $rows + ' PBIG=' + ($big -ne $null)
+          if ($big -ne $null) {
+            $before = @{}; foreach ($x in $big.findings) { $before[$x] = $script:choice[$x] }
+            $ta = 0; foreach ($k in @($script:choice.Keys)) { if ($script:choice[$k] -eq 'accepted') { $ta++ } }
+            Select-Thing @{ type = 'problem'; id = $big.id }
+            [System.Windows.Forms.Application]::DoEvents()
+            $inside = @($pscroll.Controls | Where-Object { $_ -is [System.Windows.Forms.Button] }).Count
+            $bs = @($actions.Controls)
+            $acc = $null; foreach ($b in $bs) { if ($b.Tag.state -eq 'accepted') { $acc = $b } }
+            $acc.Checked = $true
+            $na = 0; foreach ($x in $big.findings) { if ($script:choice[$x] -eq 'accepted') { $na++ } }
+            $tb = 0; foreach ($k in @($script:choice.Keys)) { if ($script:choice[$k] -eq 'accepted') { $tb++ } }
+            $tallyOn = ($tally.Text -replace '\s', '_')
+            $acc.Checked = $false
+            $nc = 0; foreach ($x in $big.findings) { if ($script:choice[$x] -eq 'accepted') { $nc++ } }
+            foreach ($x in $big.findings) { $script:choice[$x] = $before[$x] }
+            Update-Count
+            $line += ' PN=' + $big.findings.Count + ' PINSIDE=' + $inside + ' PBTNS=' + $bs.Count + ' PACC=' + $na + ' PTALLYBEFORE=' + $ta + ' PTALLYAFTER=' + $tb + ' PCLEAR=' + $nc
+            Out ('PTALLY=' + $tallyOn)
+            Out ('PCOUNT64=' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$big.ntext)))
+          }
+          Out $line
+          $script:sel = $null; $script:moreAll = $false; Render-Panel
+        }
+        19 { Out ('PHASE=end'); $stt.Stop(); $form.Close() }
       }
     } catch {
       Out ('SELFTESTERR=' + ($_.Exception.Message -replace '\s+', ' ') + ' AT=' + $_.InvocationInfo.ScriptLineNumber + ':' + ($_.InvocationInfo.Line.Trim() -replace '\s+', ' '))

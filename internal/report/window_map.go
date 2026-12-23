@@ -57,6 +57,9 @@ func (v *V2) LoadMapGraph(dataDir string) error {
 		v.mapNodes[n.ID] = n
 	}
 	v.mapServices = mcpServicesOf(*v, v.mapNodes)
+	// The service each key opens, which groups the keys' findings into
+	// problems as the report does.
+	v.credServices = credServicesOf(&g)
 	return nil
 }
 
