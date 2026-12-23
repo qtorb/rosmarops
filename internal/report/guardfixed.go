@@ -15,7 +15,7 @@ func guardPlans(f rules.Finding, home string) bool {
 	if home == "" {
 		return false
 	}
-	_, err := guard.PlanFor(f, home, os.Getenv)
+	_, err := guard.OfferFor(f, home, os.Getenv)
 	return err == nil
 }
 

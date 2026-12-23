@@ -92,3 +92,7 @@ If this computer is connected to your space, the encrypted results package says,
 | «There is nothing to undo for {id}.» | There is no fix of that finding in the log. |
 | «RosmarOps has no one-click fix for {id}. The report shows how to fix it by hand.» | The finding is in the last review and has no fix recipe. |
 | «This finding is not in the last review of this computer. Nothing was changed.» | The id is not in the last review: run a review and use its report. |
+
+## A fix that is already there is not offered again
+
+Some fixes lower the exposure without removing the notice: for example, Claude Code asks before editing a file with its file tools, but can still change it with console commands it may run without asking. The notice stays, and it is right to stay. RosmarOps does not offer that same fix again once it is in the settings file: the window, the report, `rosmarops fix` and the results package for the space stop counting the notice as one it can fix with one click. Undo still works on it.

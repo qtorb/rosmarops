@@ -52,7 +52,13 @@ func runFix(inv cli.Invocation) error {
 	if err != nil {
 		return err
 	}
-	p, err := guard.PlanFor(f, home, os.Getenv)
+	// Undo has to reach a fix that is already in the file, also one Guard no
+	// longer offers because its change removes nothing more.
+	planFor := guard.OfferFor
+	if inv.Flags["undo"] == "true" {
+		planFor = guard.PlanFor
+	}
+	p, err := planFor(f, home, os.Getenv)
 	if errors.Is(err, guard.ErrNoFix) {
 		fmt.Fprintln(os.Stdout, cat.Text("guard.cli.no_recipe", map[string]string{"id": id}))
 		return nil
@@ -189,7 +195,7 @@ var errNotInReview = errors.New("not in the last review")
 // fixable reports whether the window offers «Fix it» on a finding, and with
 // which plan.
 func fixable(f rules.Finding, home string) (guard.Plan, bool) {
-	p, err := guard.PlanFor(f, home, os.Getenv)
+	p, err := guard.OfferFor(f, home, os.Getenv)
 	return p, err == nil
 }
 

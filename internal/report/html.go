@@ -1110,7 +1110,7 @@ func (c htmlCtx) guardFixes(f rules.Finding, a rules.Action) bool {
 	if !guard.IsRecipe(a.Code) || c.home == "" {
 		return false
 	}
-	plan, err := guard.PlanFor(f, c.home, os.Getenv)
+	plan, err := guard.OfferFor(f, c.home, os.Getenv)
 	return err == nil && plan.Recipe == a.Code
 }
 
@@ -1121,7 +1121,7 @@ func (c htmlCtx) guardFixable(f rules.Finding) bool {
 	if c.home == "" {
 		return false
 	}
-	_, err := guard.PlanFor(f, c.home, os.Getenv)
+	_, err := guard.OfferFor(f, c.home, os.Getenv)
 	return err == nil
 }
 
