@@ -220,6 +220,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The test exe below names the last release this code comes after:
+          # that needs the history and its tags.
+          fetch-depth: 0
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version: "1.24.7"
@@ -247,10 +250,17 @@ jobs:
         if: always()
         shell: bash
         env:
-          VER: "0.25.0"
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
+          # The test exe says the last released version this code has in its
+          # history, plus -test.<run>: a fixed number here went stale and made
+          # newer code present itself as an older version. No tag, no exe.
+          tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*') || { echo "no release tag reachable from this commit: the test exe cannot say which version it comes after"; exit 1; }
+          VER="${tag#v}"
+          if ! printf '%s' "$VER" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "the last tag reachable is '$tag', not vX.Y.Z"; exit 1
+          fi
           go run ./tools/winres -version "$VER"
           mkdir -p test-exe
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-X main.version=$VER-test.$GITHUB_RUN_NUMBER" -o test-exe/rosmarops.exe ./cmd/rosmarops
