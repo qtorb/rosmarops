@@ -6,7 +6,7 @@ Since the local network scan ([ADR 0064](../decisions/0064-local-network-scan-on
 
 For every release, on the files that will be published: `rosmarops.exe` and the MSIX packages above all, and the macOS and Linux executables. Take them from the `release-candidate` artifact of `release.yml`'s `build` job, and check them against its `SHA256SUMS.txt`.
 
-Before the release, a pull request that changes the scan or its window can be checked the same way, earlier: the `network-window` job of `diagnostic-windows.yml` builds a test `rosmarops.exe` of the pull request's commit with the release recipe, versioned `<version>-test.<run>`, and keeps it 14 days as the `rosmarops-test-exe` artifact, with its `SHA256SUMS.txt`. It is not a release and is never published; it is for trying the scan at home and for this check.
+Before the release, a pull request that changes the scan or its window can be checked the same way, earlier: the `network-window` job of `diagnostic-windows.yml` builds a test `rosmarops.exe` of the pull request's commit with the release recipe, versioned `<version>-test.<run>`, where `<version>` is the last release the commit has in its history (the job fails if it finds none), and keeps it 14 days as the `rosmarops-test-exe` artifact, with its `SHA256SUMS.txt`. It is not a release and is never published; it is for trying the scan at home and for this check.
 
 `release.yml` does not wait for this check today: `publish` follows `build` and `journeys` on its own. Until a pause is added (an approval on `publish`, a decision for the owner), the check runs while `journeys` runs. A failed check stops the release from being announced, and the version is withdrawn from the Store, winget and Homebrew before they take it.
 
