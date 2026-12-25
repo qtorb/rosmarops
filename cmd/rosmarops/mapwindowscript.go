@@ -733,12 +733,13 @@ function DoubleBuffer($ctrl) {
   try { $ctrl.GetType().GetProperty('DoubleBuffered', $allInst).SetValue($ctrl, $true, $null) } catch { }
 }
 # A white card with a 1 point border and rounded corners, the surface colour
-# around them.
+# around them. The border is the separator colour; the darker line colour is
+# kept for the drawing inside the map.
 function Paint-Card($s, $e, $r) {
   $g = $e.Graphics; Smooth $g
   $g.Clear($Colors.surface)
   $p = RoundRect 0.5 0.5 ($s.Width - 1) ($s.Height - 1) (Px $r)
-  $g.FillPath((Brush $Colors.white), $p); $g.DrawPath((Pen $Colors.line 1), $p)
+  $g.FillPath((Brush $Colors.white), $p); $g.DrawPath((Pen $Colors.rule 1), $p)
 }
 
 # The map's card: its header, the map's room and the legend under it.
@@ -870,7 +871,12 @@ function Paint-Btn($s, $e) {
   $fill = $Colors.white; $tx = $Colors.ink; $border = $Colors.ink; $bw = 1; $font = $Fonts.body; $dash = $false
   if ($st.kind -eq 'primary') { $fill = $Colors.ink; $tx = $Colors.white; $border = $Colors.ink; $font = $Fonts.bodySemi; if ($st.hover) { $fill = $Colors.body; $border = $Colors.body } }
   elseif ($st.kind -eq 'save') { $bw = 2; $font = $Fonts.bodySemi; if ($st.hover) { $fill = $Colors.surface } }
-  else { if ($on) { $fill = $Colors.surface; $bw = 2; $font = $Fonts.bodySemi } elseif ($st.hover) { $fill = $Colors.surface } }
+  else {
+    # A secondary button's border is the control grey (3.6:1 on white); the
+    # chosen one of a pair keeps the ink border, 2 points.
+    $border = $Colors.grey
+    if ($on) { $fill = $Colors.surface; $bw = 2; $border = $Colors.ink; $font = $Fonts.bodySemi } elseif ($st.hover) { $fill = $Colors.surface }
+  }
   if (-not $s.Enabled) { $fill = $Colors.surface; $tx = $Colors.muted; $border = $Colors.grey; $bw = 1; $dash = $true; $font = $Fonts.body; if ($st.kind -eq 'primary') { $font = $Fonts.bodySemi } }
   $inset = (Px 4)
   $p = RoundRect ($inset + $bw / 2) ($inset + $bw / 2) ($w - 2 * $inset - $bw) ($h - 2 * $inset - $bw) (Px 10)
@@ -1498,7 +1504,7 @@ function New-Pieces {
   })
   return $p
 }
-# A chip: 24 high, radius 12, text 13 Semibold, an optional dot of 8.
+# A chip: 24 high, fully round, text 13 Semibold, an optional dot of 8.
 function New-Chips($chips) {
   $p = New-Object System.Windows.Forms.Panel
   $p.BackColor = $Colors.white
@@ -1513,7 +1519,7 @@ function New-Chips($chips) {
     foreach ($c in $s.Tag) {
       $tw = TextW $c.t $Fonts.smallSemi
       $w = $tw + (Px 20); if ($c.dot) { $w += (Px 14) }
-      $rp = RoundRect $x 0 $w ((Px 24) - 1) (Px 12)
+      $rp = RoundRect $x 0 $w ((Px 24) - 1) (Px 999)
       $g.FillPath((Brush $c.bg), $rp)
       if ($c.border) { $g.DrawPath((Pen $c.border 1), $rp) }
       $tx = $x + (Px 10)

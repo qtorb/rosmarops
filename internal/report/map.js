@@ -85,7 +85,10 @@ function drawComputer(){
   var on=!lit||lit.lines[ d.id ],picked=sel&&sel.type!=='node'&&lit&&lit.lines[ d.id ];
   var fx=!!d.fixed&&d.sev==='ok',dot=!!d.fixable&&!fx;
   var g=el('g',{'class':(on?'':'dim ')+(picked?'sel':'')},lg);var w=d.sev==='red'?4:d.sev==='amb'||fx?2.5:1.5;
-  el('path',{d:path,'class':'hit'},g);if(d.sev==='red')el('path',{d:path,'class':'halo','stroke-width':picked?18:10},g);
+  el('path',{d:path,'class':'hit'},g);if(d.sev==='red')el('path',{d:path,'class':'halo','stroke-width':10},g);
+  // Focus: a dashed blue contour; chosen: a solid one. The line keeps its colour.
+  el('path',{d:path,'class':'fo','stroke-width':w+16},g);el('path',{d:path,'class':'fg','stroke-width':w+12},g);
+  if(picked){el('path',{d:path,'class':'so','stroke-width':w+8},g);el('path',{d:path,'class':'sg','stroke-width':w+4},g)}
   var ln=el('path',{d:fx?cutPath(c,18):path,'class':'ln '+(fx?'s-fix':'s-'+d.sev),'stroke-width':picked?w+2:w},g);
   if(fx){ln.setAttribute('stroke-dasharray','2 6');cutBar(c,18,g);fixedTag(c,g)}
   if(dot)fixDot(c,g);
