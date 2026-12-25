@@ -4,7 +4,7 @@
 
   @VERSION@ and @ARCH@ are filled in by the packaging CI job (.github/workflows/
   msix.yml), never by hand: @VERSION@ with the program version plus ".0"
-  (e.g. 0.11.0.0) and @ARCH@ with "x64" or "arm64", one package per architecture.
+  (e.g. 0.26.1.0) and @ARCH@ with "x64" or "arm64", one package per architecture.
 
   Identity values are Albert's Partner Center product identity (public package
   data, not secrets). runFullTrust is required because RosmarOps is a desktop
