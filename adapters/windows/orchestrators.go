@@ -14,6 +14,7 @@ import (
 
 	"github.com/qtorb/rosmarops/internal/agentdirs"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 	"github.com/qtorb/rosmarops/internal/yamlsubset"
 )
 
@@ -27,7 +28,7 @@ import (
 
 // ListOrchestrators implements platform.Platform.
 func (w *WindowsPlatform) ListOrchestrators(_ context.Context, repoRoots []string) (platform.OrchestratorScan, error) {
-	home, err := os.UserHomeDir()
+	home, err := readscope.UserHomeDir()
 	if err != nil {
 		return platform.OrchestratorScan{}, fmt.Errorf("resolve home dir: %w", err)
 	}
@@ -69,7 +70,7 @@ func ReadOrchestrators(l agentdirs.Layout, home, claudeDir string, env agentdirs
 // readSmallJSON decodes path into v: a regular file of at most 2 MB
 // (invariant 6), never a link.
 func readSmallJSON(path string, v any) (platform.MCPSourceStatus, string) {
-	info, err := os.Lstat(path)
+	info, err := readscope.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return platform.MCPSourceMissing, ""
 	}
@@ -82,7 +83,7 @@ func readSmallJSON(path string, v any) (platform.MCPSourceStatus, string) {
 	if info.Size() > yamlsubset.MaxBytes {
 		return platform.MCPSourceFailed, fmt.Sprintf("larger than %d bytes", yamlsubset.MaxBytes)
 	}
-	raw, err := os.ReadFile(path)
+	raw, err := readscope.ReadFile(path)
 	if err != nil {
 		return platform.MCPSourceFailed, fmt.Sprintf("read: %v", err)
 	}
@@ -98,10 +99,10 @@ func readSmallJSON(path string, v any) (platform.MCPSourceStatus, string) {
 // (packages/server/src/server/paseo-home.ts:14-17 at v0.16.2).
 func PaseoHome(home string, env agentdirs.Env) string {
 	if env == nil {
-		env = os.LookupEnv
+		env = readscope.LookupEnv
 	}
 	if v, ok := env("PASEO_HOME"); ok && strings.TrimSpace(v) != "" {
-		if info, err := os.Stat(v); err == nil && info.IsDir() {
+		if info, err := readscope.Stat(v); err == nil && info.IsDir() {
 			return filepath.Clean(v)
 		}
 	}
@@ -163,13 +164,13 @@ type paseoScheduleFile struct {
 // ReadPaseo reads Paseo's folder; nil when there is none.
 func ReadPaseo(home string, env agentdirs.Env) *platform.PaseoScan {
 	base := PaseoHome(home, env)
-	if info, err := os.Stat(base); err != nil || !info.IsDir() {
+	if info, err := readscope.Stat(base); err != nil || !info.IsDir() {
 		return nil
 	}
 	p := &platform.PaseoScan{Home: base, ConfigPath: filepath.Join(base, "config.json")}
 	var cfg paseoConfig
 	p.ConfigStatus, p.Reason = readSmallJSON(p.ConfigPath, &cfg)
-	if info, err := os.Lstat(p.ConfigPath); err == nil {
+	if info, err := readscope.Lstat(p.ConfigPath); err == nil {
 		p.ConfigMode, p.ConfigOwner = fileModeOwner(info)
 	}
 	if p.ConfigStatus == platform.MCPSourceRead {
@@ -186,12 +187,12 @@ func ReadPaseo(home string, env agentdirs.Env) *platform.PaseoScan {
 		sort.Strings(p.APIKeys)
 	}
 	agents := filepath.Join(base, "agents")
-	projects, _ := os.ReadDir(agents)
+	projects, _ := readscope.ReadDir(agents)
 	for _, d := range projects {
 		if !d.IsDir() || d.Type()&os.ModeSymlink != 0 {
 			continue
 		}
-		files, _ := os.ReadDir(filepath.Join(agents, d.Name()))
+		files, _ := readscope.ReadDir(filepath.Join(agents, d.Name()))
 		for _, e := range files {
 			if e.IsDir() || filepath.Ext(e.Name()) != ".json" {
 				continue
@@ -211,7 +212,7 @@ func ReadPaseo(home string, env agentdirs.Env) *platform.PaseoScan {
 			p.Agents = append(p.Agents, a)
 		}
 	}
-	scheds, _ := os.ReadDir(filepath.Join(base, "schedules"))
+	scheds, _ := readscope.ReadDir(filepath.Join(base, "schedules"))
 	for _, e := range scheds {
 		if e.IsDir() || filepath.Ext(e.Name()) != ".json" {
 			continue
@@ -249,7 +250,7 @@ func ReadPaseo(home string, env agentdirs.Env) *platform.PaseoScan {
 // ReadClaudeSquad reads ~/.claude-squad; nil when there is none.
 func ReadClaudeSquad(home string) *platform.ClaudeSquadScan {
 	dir := filepath.Join(home, ".claude-squad")
-	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+	if info, err := readscope.Stat(dir); err != nil || !info.IsDir() {
 		return nil
 	}
 	c := &platform.ClaudeSquadScan{
@@ -287,7 +288,7 @@ func ReadClaudeSquad(home string) *platform.ClaudeSquadScan {
 	} else if s == platform.MCPSourceFailed {
 		c.StateError = reason
 	}
-	if _, err := os.Lstat(c.DaemonPIDPath); err == nil {
+	if _, err := readscope.Lstat(c.DaemonPIDPath); err == nil {
 		c.DaemonPID = true
 	}
 	return c
@@ -334,7 +335,7 @@ func ReadOrca(l agentdirs.Layout, home, claudeDir string, env agentdirs.Env) *pl
 }
 
 func isDirNoLink(p string) bool {
-	info, err := os.Lstat(p)
+	info, err := readscope.Lstat(p)
 	return err == nil && info.IsDir()
 }
 

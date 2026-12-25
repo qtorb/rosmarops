@@ -50,7 +50,8 @@ func pauseOwnConsole(cat catalog.Catalog) {
 
 // linkFindingFixable reports whether the findings window can open on finding
 // id for a link: the id has the form of a finding id, the finding is in the
-// last review and it has a fix recipe. Only then does the window open; it
+// last review and it has a fix recipe (a change to make, or one already
+// made, which the window says). Only then does the window open; it
 // reads the review and writes nothing.
 func linkFindingFixable(lang, cfgPath, id string) bool {
 	if !guard.IsFindingID(id) {
@@ -60,7 +61,7 @@ func linkFindingFixable(lang, cfgPath, id string) bool {
 	if !ok || o.fix == nil {
 		return false
 	}
-	if _, ok := o.fix.plans[id]; !ok {
+	if !o.fix.known(id) {
 		return false
 	}
 	for _, c := range o.cards {

@@ -1499,6 +1499,20 @@
   "guard.recipe.ask_edit_rule": "te pregunte antes de editar {target}",
   "guard.recipe.ask_read_rule": "te pregunte antes de leer {target}",
   "guard.recipe.block_reads_outside": "no abra con sus herramientas de ficheros lo que está fuera de la carpeta del proyecto que abres. Sus órdenes de consola aún pueden leerlo: te preguntan antes o, en modo auto, decide su clasificador",
+  "guard.recipe.codex_workspace_sandbox": "te pregunte antes de editar fuera del proyecto en el que trabaja",
   "guard.recipe.manual_default_mode": "te pregunte antes de cada cambio que haga (modo manual)",
-  "guard.recipe.sandbox_read_boundary_workspace": "solo lea dentro de la carpeta en la que trabajas"
+  "guard.recipe.sandbox_read_boundary_workspace": "solo lea dentro de la carpeta en la que trabajas",
+  "guard.applied": "Ya aplicado: {agent} te pregunta antes de editar esto con sus herramientas de ficheros.",
+  "guard.applied.read": "Ya aplicado: {agent} te pregunta antes de leer esto con sus herramientas de ficheros.",
+  "guard.reduce.button": "Aplicarlo",
+  "guard.reduce.confirm": "Esto reduce la exposición, pero no quita el aviso.",
+  "guard.reduce.done": "Aplicado. El aviso sigue: mira abajo por qué.",
+  "guard.fix.confirm.many": "Este único cambio arregla {n} avisos.",
+  "guard.fix.done.many": "Hecho. Este único cambio arregla {n} avisos. {agent} usa el ajuste nuevo la próxima vez que lo abras.",
+  "finding.why.shell": "{agent} aún puede cambiarlo con órdenes de consola que tiene permitido ejecutar sin preguntar. Esos permisos están en: {files}.",
+  "finding.why.shell.more": "{files} y {n} más",
+  "guard.reduce.done.plain": "Aplicado. El aviso sigue: este cambio reduce la exposición, pero no lo quita.",
+  "guard.fix.check": "Comprobarlo ahora",
+  "guard.fix.checked": "Comprobado otra vez: {n} avisos menos.",
+  "guard.fix.checked.none": "Comprobado otra vez: los avisos son los mismos."
 }

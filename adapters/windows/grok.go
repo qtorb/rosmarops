@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/graph"
 	"github.com/qtorb/rosmarops/internal/jsonkeys"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 	"github.com/qtorb/rosmarops/internal/scan/secrets"
 	"github.com/qtorb/rosmarops/internal/tomlsubset"
 )
@@ -42,7 +42,7 @@ const grokSystemDir = "/etc/grok"
 // macOS and Linux; on Windows Grok reads neither /etc/grok nor Claude Code's
 // managed-settings.json (paths.rs:22-41), and this reader does not either.
 func (w *WindowsPlatform) ListGrok(ctx context.Context, repoRoots []string) (platform.GrokScan, error) {
-	home, err := os.UserHomeDir()
+	home, err := readscope.UserHomeDir()
 	if err != nil {
 		return platform.GrokScan{}, fmt.Errorf("resolve home dir: %w", err)
 	}
@@ -50,7 +50,7 @@ func (w *WindowsPlatform) ListGrok(ctx context.Context, repoRoots []string) (pla
 	if w.layout == agentdirs.MacOSLayout || w.layout == agentdirs.LinuxLayout {
 		system = grokSystemDir
 	}
-	return ReadGrokWith(home, system, agentdirs.Env(os.LookupEnv), repoRoots), nil
+	return ReadGrokWith(home, system, agentdirs.Env(readscope.LookupEnv), repoRoots), nil
 }
 
 // ReadGrok is ListGrok with the home folder, environment and repo roots given,
@@ -65,7 +65,7 @@ func ReadGrokWith(home, system string, env agentdirs.Env, repoRoots []string) pl
 	dir := agentdirs.GrokHome(home, env)
 	scan := platform.GrokScan{ConfigDir: dir}
 	for _, name := range []string{"config.toml", "auth.json"} {
-		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
+		if _, err := readscope.Stat(filepath.Join(dir, name)); err == nil {
 			scan.Exists = true
 			break
 		}
@@ -138,7 +138,7 @@ const maxGrokHookFiles = 100
 // JSON; RosmarOps keeps no key of it (a hook is an executable resource of
 // Grok), and follows no link.
 func grokHookFiles(dir, root string, trusted bool) []platform.GrokHookFile {
-	entries, err := os.ReadDir(dir)
+	entries, err := readscope.ReadDir(dir)
 	if err != nil {
 		return nil
 	}

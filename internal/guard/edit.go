@@ -21,6 +21,9 @@ type Change struct {
 	Key   string   // "permissions.ask", "permissions.defaultMode", "readBoundary", ...
 	Rules []string // entries to add to the list at Key
 	Value any      // the value of a scalar key (bool or string)
+	// From, for a key of a TOML file, is the one value the fix replaces: the
+	// fix changes nothing when the key holds anything else.
+	From string
 }
 
 // Before is the key's value before a fix: whether it existed and, for a key
@@ -86,6 +89,9 @@ func (d doc) parentOf(parent string) (node, int, bool, error) {
 // applyChange makes the recipe's change in src. A file that does not exist
 // is passed as nil and is created with only the change.
 func applyChange(src []byte, c Change) (edited, error) {
+	if c.From != "" {
+		return applyTOML(src, c)
+	}
 	parent, name := split(c.Key)
 	var val any = c.Value
 	if c.Rules != nil {
@@ -218,6 +224,9 @@ func getKey(v any, parent, name string) any {
 // undoChange puts the key back as it was before the fix the record describes,
 // only if the key still holds exactly what the fix left.
 func undoChange(src []byte, r Record) ([]byte, error) {
+	if c, ok := tomlChange(r.Recipe); ok {
+		return undoTOML(src, r, c)
+	}
 	d, err := parse(src)
 	if err != nil {
 		return nil, err
@@ -306,6 +315,50 @@ func undoChange(src []byte, r Record) ([]byte, error) {
 		return nil
 	}); err != nil {
 		return nil, fmt.Errorf("undo: %w", err)
+	}
+	return out, nil
+}
+
+// applyTOML makes a recipe's change in a TOML file: the key goes from the
+// one value the recipe replaces to the recipe's value. A key that already
+// holds the recipe's value needs nothing. A file that is gone, or whose key
+// holds anything else (it changed after the review), is left as it is: the
+// fix would no longer be the change the person read.
+func applyTOML(src []byte, c Change) (edited, error) {
+	to, _ := c.Value.(string)
+	if src == nil || to == "" {
+		return edited{}, ErrChanged
+	}
+	out, cur, ok, err := tomlReplace(src, c.Key, c.From, to)
+	if err != nil {
+		return edited{}, err
+	}
+	if !ok {
+		if cur == to {
+			return edited{}, errNothing
+		}
+		return edited{}, ErrChanged
+	}
+	return edited{out: out, before: Before{Existed: true, Value: c.From}, keyHashAfter: keyHash(to)}, nil
+}
+
+// undoTOML puts a TOML key back to the value the recipe replaced, only while
+// it holds the value the fix set. The log's previous value is used only if it
+// is the one value the recipe replaces.
+func undoTOML(src []byte, r Record, c Change) ([]byte, error) {
+	to, _ := c.Value.(string)
+	if r.Key != c.Key || keyHash(to) != r.KeyHashAfter {
+		return nil, ErrUndoChanged
+	}
+	if prev, _ := r.Before.Value.(string); !r.Before.Existed || prev != c.From {
+		return nil, ErrFormat
+	}
+	out, _, ok, err := tomlReplace(src, c.Key, to, c.From)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, ErrUndoChanged
 	}
 	return out, nil
 }

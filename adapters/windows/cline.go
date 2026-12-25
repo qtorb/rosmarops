@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
 	"github.com/qtorb/rosmarops/internal/agentdirs"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 )
 
 // clineHookEvents are the hook file base names Cline runs (CTO-22 Cline §5,
@@ -25,11 +25,11 @@ var (
 // version and the repository hook files. Its credentials (secrets.json,
 // providers.json) come through credfiles; its MCP through ListMCPServers.
 func (w *WindowsPlatform) ListCline(_ context.Context, repoRoots []string) (platform.ClineScan, error) {
-	home, err := os.UserHomeDir()
+	home, err := readscope.UserHomeDir()
 	if err != nil {
 		return platform.ClineScan{}, fmt.Errorf("resolve home dir: %w", err)
 	}
-	env := agentdirs.Env(os.LookupEnv)
+	env := agentdirs.Env(readscope.LookupEnv)
 	return ReadCline(w.layout, home, env, repoRoots), nil
 }
 
@@ -49,7 +49,7 @@ func ReadCline(layout agentdirs.Layout, home string, env agentdirs.Env, repoRoot
 			dir := filepath.Join(root, filepath.Join(sub...))
 			for _, p := range clineHookFiles(dir) {
 				var size int64
-				if fi, err := os.Stat(p); err == nil {
+				if fi, err := readscope.Stat(p); err == nil {
 					size = fi.Size()
 				}
 				scan.Hooks = append(scan.Hooks, platform.ClineHook{Path: p, Root: root, Size: size})
@@ -115,7 +115,7 @@ func clineExtensionVersion(layout agentdirs.Layout, home string, env agentdirs.E
 	_ = layout
 	_ = env
 	dir := filepath.Join(home, ".vscode", "extensions")
-	entries, err := os.ReadDir(dir)
+	entries, err := readscope.ReadDir(dir)
 	if err != nil {
 		return ""
 	}
@@ -166,7 +166,7 @@ func leadingInt(s string) int {
 // clineHookFiles lists the hook files directly under dir (CTO-22 Cline §5): a
 // file whose base name is a hook event and whose extension is a script one.
 func clineHookFiles(dir string) []string {
-	entries, err := os.ReadDir(dir)
+	entries, err := readscope.ReadDir(dir)
 	if err != nil {
 		return nil
 	}

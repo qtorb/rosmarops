@@ -1113,6 +1113,11 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 		pkgFailed = true
 	}
 	var currentPkg string
+	// The package says how this copy was installed, so the space offers the
+	// right way to update. It is the real channel, also on an installation
+	// marked as the team's, and it does not depend on the usage statistics:
+	// it travels inside the encrypted package the person already sends.
+	v2.InstallChannel = usageChannel(exePath)
 	if stored != nil && built != nil {
 		pkgPath, err := writeResultsPkg(v2, built, homeDir, version,
 			stored.Secret.Key, stored.KitID, kit.KeyID(stored.Secret.Key), pkgNow, dataDir)

@@ -12,13 +12,14 @@ import (
 	"github.com/qtorb/rosmarops/internal/agentdirs"
 	"github.com/qtorb/rosmarops/internal/graph"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 	"github.com/qtorb/rosmarops/internal/yamlsubset"
 )
 
 // ListHermes implements platform.Platform (decision 2026-10-27, agentes
 // nuevos, N2a; LECTURA-100 §4, steps 2, 3 and 5).
 func (w *WindowsPlatform) ListHermes(_ context.Context) (platform.HermesScan, error) {
-	home, err := os.UserHomeDir()
+	home, err := readscope.UserHomeDir()
 	if err != nil {
 		return platform.HermesScan{}, fmt.Errorf("resolve home dir: %w", err)
 	}
@@ -39,7 +40,7 @@ func readHermes(l agentdirs.Layout, home string, env agentdirs.Env) platform.Her
 	hermes := l.HermesHome(home, env)
 	var scan platform.HermesScan
 	dirs := []string{hermes}
-	if entries, err := os.ReadDir(filepath.Join(hermes, "profiles")); err == nil {
+	if entries, err := readscope.ReadDir(filepath.Join(hermes, "profiles")); err == nil {
 		for _, e := range entries {
 			if e.IsDir() && e.Type()&os.ModeSymlink == 0 {
 				dirs = append(dirs, filepath.Join(hermes, "profiles", e.Name()))

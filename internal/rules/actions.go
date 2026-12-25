@@ -207,6 +207,11 @@ func actionsFor(in Input, a *agentView, f Finding, nodes map[string]graph.Node) 
 			act.File = inConfigDir(a.node.ConfigPath, "config.toml")
 			act.FileExists = configExists(in.Graph, act.File)
 			act.Key, act.Value = "", ""
+			// The key is named only when one change of that file is the whole
+			// action: RosmarOps can then make it for the person.
+			if mode == codexDanger && policy != "never" && codexUserSetsDanger(in.Codex) {
+				act.Key = CodexSandboxKey
+			}
 		case ActionCodexUntrustedProject:
 			// Marking a project untrusted only helps when there is a trusted
 			// project whose own .codex settings Codex loads (CTO-16 §2).
@@ -323,6 +328,40 @@ func codexHasTrustedProject(scan platform.CodexScan) bool {
 		}
 	}
 	return false
+}
+
+// Codex's sandbox setting, as its config.toml writes it: the key, the value
+// that removes the sandbox and the value the action puts back
+// (learn.chatgpt.com/docs/config-file/config-reference, read 2026-12-23:
+// sandbox_mode = read-only | workspace-write | danger-full-access).
+const (
+	CodexSandboxKey       = "sandbox_mode"
+	CodexSandboxDanger    = "danger-full-access"
+	CodexSandboxWorkspace = "workspace-write"
+)
+
+// codexUserSetsDanger reports whether Codex's own user config.toml is what
+// removes the sandbox: it was read, its sandbox_mode is danger-full-access,
+// it does not also name a permissions profile (Codex's documentation says not
+// to combine the two), and no trusted project sets danger-full-access too,
+// since changing the user file would leave that project as it is. A project's
+// file is never the one to change.
+func codexUserSetsDanger(scan platform.CodexScan) bool {
+	user := false
+	for _, l := range scan.Layers {
+		if l.Status != platform.MCPSourceRead {
+			continue
+		}
+		switch l.Kind {
+		case platform.CodexLayerUser:
+			user = l.SandboxMode == CodexSandboxDanger && l.DefaultPermissions == ""
+		case platform.CodexLayerProject:
+			if l.Trusted && (l.SandboxMode == CodexSandboxDanger || l.SandboxMode == "" && l.DefaultPermissions == ":danger-full-access") {
+				return false
+			}
+		}
+	}
+	return user
 }
 
 // credFilesOf are the distinct files of a credential finding's locations.
@@ -462,6 +501,10 @@ func sortFindings(fs []Finding) {
 		return a.ID < b.ID
 	})
 }
+
+// TodayOf is the finding to deal with first among fs, as a review picks it.
+// For a caller that leaves findings out after the rules ran.
+func TodayOf(fs []Finding) Today { return pickToday(fs) }
 
 // pickToday is the first finding of the ordered list that has at least one
 // action (BV-215: a finding the knowledge base has no action for never leaves

@@ -375,3 +375,59 @@ func TestCodex_CaseE_ProjectTrustStates(t *testing.T) {
 		t.Errorf("trusted: the project MCP should load")
 	}
 }
+
+// The sandbox action names its key (sandbox_mode), which is what lets
+// RosmarOps make the change for the person, only when Codex's own user file
+// is what removes the sandbox and that one change is the whole action.
+func TestCodex_SandboxActionNamesItsKeyOnlyForTheUserFile(t *testing.T) {
+	creds := []entry{{codexAuth, 1, "OPENAI_API_KEY", openAIKey}}
+	layers := func(userMode, projMode string, trusted bool) []platform.CodexLayer {
+		user := codexLayer(platform.CodexLayerUser, codexConfig, "")
+		user.SandboxMode = userMode
+		proj := codexLayer(platform.CodexLayerProject, codexProjCfg, repoWeb)
+		proj.SandboxMode, proj.Trusted = projMode, trusted
+		return []platform.CodexLayer{user, proj}
+	}
+	never := layers("danger-full-access", "", false)
+	never[0].ApprovalPolicy, never[0].HasApprovalPolicy = "never", true
+	profile := layers("danger-full-access", "", false)
+	profile[0].DefaultPermissions = ":workspace"
+	for _, tc := range []struct {
+		name    string
+		layers  []platform.CodexLayer
+		offered bool // the action is on some finding of Codex
+		key     string
+	}{
+		{"the user file sets the wide value", layers("danger-full-access", "", false), true, rules.CodexSandboxKey},
+		{"the value is already narrow", layers("workspace-write", "", false), false, ""},
+		{"a trusted project sets the wide value", layers("workspace-write", "danger-full-access", true), true, ""},
+		{"the user file and a trusted project both set it", layers("danger-full-access", "danger-full-access", true), true, ""},
+		{"an untrusted project's value is not in force", layers("danger-full-access", "danger-full-access", false), true, rules.CodexSandboxKey},
+		{"Codex never asks: the change alone is not the action", never, true, ""},
+		{"the user file also names a permissions profile", profile, true, ""},
+	} {
+		scan := platform.CodexScan{ConfigDir: codexDir, Exists: true, Layers: tc.layers}
+		_, res, client := codexEvaluate(t, scan, creds)
+		offered := false
+		for _, f := range res.Findings {
+			if len(f.Evidence.Nodes) == 0 || f.Evidence.Nodes[0] != client {
+				continue
+			}
+			for _, a := range f.Actions {
+				if a.Code != rules.ActionCodexWorkspaceSandbox {
+					continue
+				}
+				offered = true
+				if a.Key != tc.key || a.Value != "" {
+					t.Errorf("%s: key %q value %q, want key %q and no value", tc.name, a.Key, a.Value, tc.key)
+				}
+				if a.File != codexConfig {
+					t.Errorf("%s: file %q, want the user file", tc.name, a.File)
+				}
+			}
+		}
+		if offered != tc.offered {
+			t.Errorf("%s: action offered = %v, want %v", tc.name, offered, tc.offered)
+		}
+	}
+}

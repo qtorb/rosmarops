@@ -3,7 +3,6 @@ package windows
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -12,6 +11,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/agentdirs"
 	"github.com/qtorb/rosmarops/internal/graph"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 	"github.com/qtorb/rosmarops/internal/scan/secrets"
 	"github.com/qtorb/rosmarops/internal/tomlsubset"
 )
@@ -28,11 +28,11 @@ const codexPolicyKey = `SOFTWARE\Policies\OpenAI\Codex`
 // RequirementsPath) on Windows, /etc/codex off Windows. Session
 // transcripts (sessions\) are never read.
 func (w *WindowsPlatform) ListCodex(ctx context.Context, repoRoots []string) (platform.CodexScan, error) {
-	home, err := os.UserHomeDir()
+	home, err := readscope.UserHomeDir()
 	if err != nil {
 		return platform.CodexScan{}, fmt.Errorf("resolve home dir: %w", err)
 	}
-	env := agentdirs.Env(os.LookupEnv)
+	env := agentdirs.Env(readscope.LookupEnv)
 	var reg RegistryReader
 	if w.managed != nil {
 		reg = w.managed.registry
@@ -75,7 +75,7 @@ func resolveCodexRequirements(ctx context.Context, layout agentdirs.Layout, env 
 func ReadCodex(home string, env agentdirs.Env, repoRoots []string, requirementsPath string) platform.CodexScan {
 	dir := agentdirs.CodexHome(home, env)
 	scan := platform.CodexScan{ConfigDir: dir}
-	if info, err := os.Stat(dir); err == nil && info.IsDir() {
+	if info, err := readscope.Stat(dir); err == nil && info.IsDir() {
 		scan.Exists = true
 	}
 
@@ -117,7 +117,7 @@ func ReadCodex(home string, env agentdirs.Env, repoRoots []string, requirementsP
 // codexProfiles lists CODEX_HOME/<name>.config.toml files (not config.toml),
 // sorted, so the scan is deterministic.
 func codexProfiles(dir string) []string {
-	entries, err := os.ReadDir(dir)
+	entries, err := readscope.ReadDir(dir)
 	if err != nil {
 		return nil
 	}
@@ -284,7 +284,7 @@ func codexComputerUse(m tomlsubset.Map) *platform.CodexComputerUse {
 // codexHasRules reports a rules/*.rules file under dir (CTO-16 §4,
 // exec_rules_not_evaluated). It opens nothing; only the names.
 func codexHasRules(dir string) bool {
-	entries, err := os.ReadDir(filepath.Join(dir, "rules"))
+	entries, err := readscope.ReadDir(filepath.Join(dir, "rules"))
 	if err != nil {
 		return false
 	}

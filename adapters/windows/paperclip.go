@@ -15,6 +15,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/agentdirs"
 	"github.com/qtorb/rosmarops/internal/graph"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 	"github.com/qtorb/rosmarops/internal/yamlsubset"
 )
 
@@ -43,7 +44,7 @@ var paperclipServiceVars = map[string]bool{
 
 // ListPaperclip implements platform.Platform.
 func (w *WindowsPlatform) ListPaperclip(_ context.Context, repoRoots []string) (platform.PaperclipScan, error) {
-	home, err := os.UserHomeDir()
+	home, err := readscope.UserHomeDir()
 	if err != nil {
 		return platform.PaperclipScan{}, fmt.Errorf("resolve home dir: %w", err)
 	}
@@ -54,10 +55,10 @@ func (w *WindowsPlatform) ListPaperclip(_ context.Context, repoRoots []string) (
 // (packages/shared/src/home-paths.ts:16-20: no XDG, no %APPDATA%).
 func PaperclipHome(home string, env agentdirs.Env) string {
 	if env == nil {
-		env = os.LookupEnv
+		env = readscope.LookupEnv
 	}
 	if v, ok := env("PAPERCLIP_HOME"); ok && strings.TrimSpace(v) != "" {
-		if info, err := os.Stat(v); err == nil && info.IsDir() {
+		if info, err := readscope.Stat(v); err == nil && info.IsDir() {
 			return filepath.Clean(v)
 		}
 	}
@@ -68,7 +69,7 @@ func PaperclipHome(home string, env agentdirs.Env) string {
 func ReadPaperclip(l agentdirs.Layout, home string, env agentdirs.Env, repoRoots []string) platform.PaperclipScan {
 	var scan platform.PaperclipScan
 	base := PaperclipHome(home, env)
-	if info, err := os.Stat(base); err != nil || !info.IsDir() {
+	if info, err := readscope.Stat(base); err != nil || !info.IsDir() {
 		// No Paperclip home: manifests alone are inert (Paperclip reads them
 		// only when it imports them), and npm's cache alone is not a
 		// Paperclip on this computer.
@@ -76,7 +77,7 @@ func ReadPaperclip(l agentdirs.Layout, home string, env agentdirs.Env, repoRoots
 	}
 	scan.Base = base
 	instances := filepath.Join(base, "instances")
-	entries, _ := os.ReadDir(instances)
+	entries, _ := readscope.ReadDir(instances)
 	for _, e := range entries {
 		if !e.IsDir() || e.Type()&os.ModeSymlink != 0 {
 			continue
@@ -133,7 +134,7 @@ func readPaperclipInstance(id, dir string) platform.PaperclipInstance {
 // never opened, never followed.
 func lstatPaperclip(role, path string) platform.PaperclipFile {
 	f := platform.PaperclipFile{Role: role, Path: path, Owner: graph.OwnerUnknown}
-	info, err := os.Lstat(path)
+	info, err := readscope.Lstat(path)
 	if err != nil {
 		return f
 	}
@@ -214,7 +215,7 @@ func readPaperclipVersionFile(path string) (string, platform.MCPSourceStatus, st
 // ~/.npm (%LOCALAPPDATA%\npm-cache on Windows).
 func paperclipNPMCache(l agentdirs.Layout, home string, env agentdirs.Env) []platform.PaperclipPackage {
 	if env == nil {
-		env = os.LookupEnv
+		env = readscope.LookupEnv
 	}
 	cache := filepath.Join(home, ".npm")
 	if l == agentdirs.WindowsLayout {
@@ -227,7 +228,7 @@ func paperclipNPMCache(l agentdirs.Layout, home string, env agentdirs.Env) []pla
 	if v, ok := env("npm_config_cache"); ok && strings.TrimSpace(v) != "" {
 		cache = v
 	}
-	dirs, _ := os.ReadDir(filepath.Join(cache, "_npx"))
+	dirs, _ := readscope.ReadDir(filepath.Join(cache, "_npx"))
 	var out []platform.PaperclipPackage
 	for _, d := range dirs {
 		if !d.IsDir() {
@@ -250,7 +251,7 @@ func paperclipService(l agentdirs.Layout, home string, env agentdirs.Env) *platf
 	switch l {
 	case agentdirs.LinuxLayout:
 		if env == nil {
-			env = os.LookupEnv
+			env = readscope.LookupEnv
 		}
 		cfg := filepath.Join(home, ".config")
 		if v, ok := env("XDG_CONFIG_HOME"); ok && filepath.IsAbs(v) {
@@ -262,7 +263,7 @@ func paperclipService(l agentdirs.Layout, home string, env agentdirs.Env) *platf
 	default:
 		return nil
 	}
-	entries, _ := os.ReadDir(dir)
+	entries, _ := readscope.ReadDir(dir)
 	for _, e := range entries {
 		name := strings.ToLower(e.Name())
 		if e.IsDir() || !strings.Contains(name, "paperclip") || !strings.HasSuffix(name, ext) {

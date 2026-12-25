@@ -24,6 +24,7 @@ type dismissCard struct {
 	Sev   string `json:"sev"`   // "red" or "yellow"
 	Title string `json:"title"` // the finding's title
 	What  string `json:"what"`  // the report's «what it means»
+	Why   string `json:"why"`   // why the finding still stands, or empty
 	When  string `json:"when"`  // findings.when.<rule>
 	New   bool   `json:"new"`   // a new finding
 	Since string `json:"since"` // the localized «open since» sentence; empty when New
@@ -44,6 +45,47 @@ type dismissCard struct {
 	Fix     bool   `json:"fix"`
 	FixBody string `json:"fix_body"`
 	FixFile string `json:"fix_file"`
+	// FixLabel is the button's name: «Fix it» only when the change makes
+	// the finding go away (Fixable), and then it counts as fixable and has
+	// the blue dot; another name when it only lowers the exposure. FixNote
+	// is one more line under FixBody.
+	FixLabel string `json:"fix_label"`
+	FixNote  string `json:"fix_note"`
+	Fixable  bool   `json:"fixable"`
+	// Applied says the change is already in the file: no button.
+	Applied string `json:"applied"`
+}
+
+// windowProblem is one row of the window's list: a problem, with the
+// report's title for it and its findings (cards) in the report's order.
+// Count is «{n} findings», empty for a problem of one finding, whose row is
+// the finding's own.
+type windowProblem struct {
+	ID       string   `json:"id"`
+	Sev      string   `json:"sev"` // "red" or "yellow"
+	Title    string   `json:"title"`
+	Count    string   `json:"count"`
+	Findings []string `json:"findings"`
+}
+
+// windowProblemsFrom are ps as the window draws them.
+func windowProblemsFrom(ps []report.Problem) []windowProblem {
+	out := make([]windowProblem, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, windowProblem{ID: p.Key, Sev: p.Severity, Title: p.Title, Count: p.CountText, Findings: p.Findings})
+	}
+	return out
+}
+
+// windowProblems gives the problems of the findings window being shown, or
+// is nil: the window then lists one row per finding.
+var windowProblems func() []report.Problem
+
+// offerProblemsInWindow makes the next findings window list the problems of
+// (one row per problem), and returns the function that takes it back.
+func offerProblemsInWindow(of func() []report.Problem) func() {
+	windowProblems = of
+	return func() { windowProblems = nil }
 }
 
 // dismissWindowConfig is everything the window draws, all text from the
@@ -76,13 +118,23 @@ type dismissWindowConfig struct {
 	TallyROne   string `json:"tally_r_one"`
 	TallyROther string `json:"tally_r_other"`
 	// Guard: «Fix it» and «Undo».
-	FixButton    string        `json:"fix_button"`
-	Undo         string        `json:"undo"`
+	FixButton string `json:"fix_button"`
+	Undo      string `json:"undo"`
+	// Check is «Check it now», beside «Undo» on a finding just fixed; empty
+	// when the window cannot fix. Checked is what the review it ran found,
+	// shown above the findings when the window opens again, and CheckedFewer
+	// whether findings went away.
+	Check        string        `json:"check,omitempty"`
+	Checked      string        `json:"checked,omitempty"`
+	CheckedFewer bool          `json:"checked_fewer,omitempty"`
 	No           string        `json:"no"`
 	Save         string        `json:"save"`
 	Cards        []dismissCard `json:"cards"`
-	Icon         string        `json:"icon"`
-	IconFallback string        `json:"iconfallback"`
+	// Problems are the list's rows, one per problem; empty, the list has one
+	// row per finding.
+	Problems     []windowProblem `json:"problems,omitempty"`
+	Icon         string          `json:"icon"`
+	IconFallback string          `json:"iconfallback"`
 	// EncProbe is a fixed string with non-ASCII characters used only by the
 	// self-test to check the UTF-8 pipeline end to end.
 	EncProbe string `json:"enc_probe"`
@@ -221,13 +273,18 @@ func dismissWindowConfigFrom(cat catalog.Catalog, cards []report.FindingCard) di
 			sub = cat.Text("findings.sub.since", map[string]string{"date": c.Since})
 		}
 		card := dismissCard{
-			ID: c.ID, Sev: c.Severity, Title: c.Title, What: c.WhatItMeans, When: c.WhenApplies,
+			ID: c.ID, Sev: c.Severity, Title: c.Title, What: c.WhatItMeans, Why: c.Why, When: c.WhenApplies,
 			New: c.New, Since: sub, Agent: c.Agent, Group: c.Group,
 			State:     cardState(c.Group),
 			Rotatable: c.CredID != "", WhenRotated: c.WhenRotated,
 		}
-		card.FixBody, card.FixFile, card.Fix = windowFix.confirm(c.ID)
+		fc := windowFix.card(c.ID)
+		card.Fix, card.FixBody, card.FixFile = fc.Offer, fc.Body, fc.File
+		card.FixLabel, card.FixNote, card.Fixable, card.Applied = fc.Label, fc.Note, fc.Fixable, fc.Applied
 		out.Cards = append(out.Cards, card)
+	}
+	if windowFix != nil {
+		out.Check = cat.Text("guard.fix.check", nil)
 	}
 	return out
 }
@@ -306,7 +363,15 @@ func showDismiss(cards []report.FindingCard, cat catalog.Catalog, mapOf func() r
 	fix := windowFix
 	cfg, m := withMap(dismissWindowConfigFrom(cat, cards), mapOf, fix != nil)
 	cfg.IntroSeen = introSeen(windowState)
+	if windowProblems != nil {
+		cfg.Problems = windowProblemsFrom(windowProblems())
+	}
 	cfg.Focus = windowFocus
+	if windowChecked.Text != "" {
+		// After «Check it now» the window opens on all the findings: the one
+		// it was opened for may be gone.
+		cfg.Checked, cfg.CheckedFewer, cfg.Focus = windowChecked.Text, windowChecked.Fewer, ""
+	}
 	sess := &mapWindowSession{fix: fix, m: m, statePath: windowState}
 	if _, err := stdin.Write([]byte(dismissWindowInput(cfg) + "\n")); err != nil {
 		_ = cmd.Process.Kill()

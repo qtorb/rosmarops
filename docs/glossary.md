@@ -69,7 +69,7 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 - a **v1 finding** (`finding.Finding`), from the older scanners: a new VS Code extension, a new scheduled task, a changed shell profile and similar;
 - a **v2 finding** (`rules.Finding`), from a rule over the graph. This is the product's main kind.
 
-**Problem.** What the report's first screen lists: the findings one change fixes, grouped while the page is drawn. A service's credentials within reach of agents (by project when the credential names one) are one problem; one agent able to change other agents' settings is one problem; any other finding is a problem of its own. Problems exist only in the HTML: the JSON and the counts the program sends are of findings. See [the decision](decisions/0020-report-in-three-blocks.md).
+**Problem.** What the report's first screen lists: the findings one change fixes, grouped while the page is drawn. A service's credentials within reach of agents (by project when the credential names one) are one problem; one agent able to change other agents' settings is one problem; any other finding is a problem of its own. The findings window lists problems too, one row each, and the space package names them (`issues[]`, and `issue` in each finding), with the report's own title ([ADR 0081](decisions/0081-one-problem-one-row.md)). Everything that is counted is still a finding: the score, the class, the tally of the window, `report.v2` and the usage statistics. See [the decision](decisions/0020-report-in-three-blocks.md).
 
 **Rule.** The code that turns a pattern in the graph into v2 findings, such as `cred_read_and_send` or `cred_in_git`. Rules live in `internal/rules`.
 
@@ -132,6 +132,10 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 ## Reports and integrity
 
+**Repository review.** `rosmarops repo <path> --out <folder>`: a review of the agent settings one repository folder carries, for a place with no person's computer, such as a CI runner. It reads only that folder, takes it as trusted, gives findings but no score or class, keeps no state and writes two JSON results. Whoever runs it checks the program first (`integrity: checked_by_caller`) (ADR 0080).
+
+**Link outside the folder.** In a repository review, a symbolic link whose target is not inside the reviewed folder. It is never opened; the results list it with the reason `link_outside_folder`.
+
 **Reports folder.** Where each review writes its pages (`report.html` and one per language) and, in `data/`, everything else it keeps. `~/.rosmarops/reports/` on Windows and macOS, `~/RosmarOps/` on Linux, where a browser installed as a snap cannot open a hidden folder; `report_directory` in the configuration sets another. See [the decision](decisions/0019-linux-reports-findings-hint-problem-fields.md).
 
 **Journey test.** A run of a candidate RosmarOps as a person would, through a terminal with planned answers, on a test computer: R1 the first time, R2 an update from the last published version, R3 a computer with 60 projects. They run before a release is published. Not the same R2 as the factory scores' reference computer (`TestR2FactoryScores`). See [the how-to](how-to/journeys.md).
@@ -162,7 +166,11 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 **Map layout.** Where every element, folder window and line of the map goes for one width, computed by the program, not the page. The report's page carries one for each of 13 widths and draws the closest one, scaled; RosmarOps's window gets one for its own width. See [the decision](decisions/0071-one-map-for-the-report-and-the-window.md).
 
-**Fixable.** On the map the window receives, a finding whose main action is one of the fix recipes, so «Fix it» can apply it; a line is fixable when a finding on it is. The window marks a fixable line with a blue dot and counts them («{n} fixable»), only when it can fix them (`rosmarops findings`). The report marks it too and shows the command. See [the decision](decisions/0071-one-map-for-the-report-and-the-window.md).
+**Fixable.** A finding whose recommended change is one of the fix recipes, is not yet in the agent's file, and makes the finding go away at the next review, so «Fix it» fixes it; a line is fixable when a finding on it is. The window marks a fixable line with a blue dot and counts them («{n} fixable»), only when it can fix them (`rosmarops findings`). The report marks it too and shows the command, and the space package says it (`fixable`). A change that only lowers the exposure is not fixable: see **Apply it**. See [the map decision](decisions/0071-one-map-for-the-report-and-the-window.md) and [«Fix it» only when it fixes](decisions/0085-fix-it-only-when-it-fixes.md).
+
+**Apply it.** The button of a fix recipe whose change lowers the exposure but does not make the finding go away, for example asking before Claude Code's file tools edit a file that it can still change with console commands it may run without asking. RosmarOps says so before («This lowers the exposure but does not remove the notice.») and after («Applied. The notice stays: see why below.»), does not count the finding as fixable, and lets you undo it like a fix.
+
+**Already applied.** A fix recipe whose change is already in the agent's settings file: every rule it would add is there, or the key already holds its value. RosmarOps does not offer it again, in the window, the report, the space package or `rosmarops fix`.
 
 **Fixed (by you).** A finding the person fixed with «Fix it»: its line is drawn green and dotted and labelled «Fixed by you», in the window after the fix, and in the report when the finding went away since the previous review and the fix log shows its fix applied and not undone. Not the same as *Fixed (resolved)*, which a later review decides. See [how to fix a finding with one click](how-to/fix-a-finding-with-one-click.md).
 
@@ -170,7 +178,9 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 **Fix link.** A link `rosmarops://fix/<finding id>` that a report or the space can show. On a computer with RosmarOps from the Microsoft Store it opens the findings window on that finding, with its panel open; it never applies anything by itself, and a finding not in the last review, or without a fix, opens nothing. See [the decision](decisions/0077-fix-link-opens-the-window.md).
 
-**Fix recipe.** A change RosmarOps may make for a finding, fixed in the code with a stable code, its agent, its file and the exact key and value: `ask_edit_rule`, `ask_read_rule`, `block_reads_outside`, `manual_default_mode` (Claude Code's user `settings.json`) and `sandbox_read_boundary_workspace` (`~/.cursor/sandbox.json`). A new recipe needs the owner's sign-off.
+**Parameter rule (Claude Code).** A deny or ask rule on one parameter of one MCP tool, `mcp__<server>__<tool>(param:value)`: it blocks, or asks about, only the calls with that value. RosmarOps reads it, keeps it as written in the graph with the code `mcp_tool_parameter`, and does not count it as a rule on the whole tool: the tool still counts as allowed, asked or denied by the other rules and the mode.
+
+**Fix recipe.** A change RosmarOps may make for a finding, fixed in the code with a stable code, its agent, its file and the exact key and value: `ask_edit_rule`, `ask_read_rule`, `block_reads_outside`, `manual_default_mode` (Claude Code's user `settings.json`) `sandbox_read_boundary_workspace` (`~/.cursor/sandbox.json`) and `codex_workspace_sandbox` (Codex's user `config.toml`). A new recipe needs the owner's sign-off.
 
 **Fix log.** `~/.rosmarops/guard/log.jsonl`: one line per fix or undo with the time, the finding and recipe codes, the file, the key, its previous value (or that it did not exist) or the entries added, and the file's SHA-256 before and after. Never any other part of the file. Kept 400 days.
 

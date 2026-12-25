@@ -14,13 +14,14 @@ import (
 	"github.com/qtorb/rosmarops/internal/agentdirs"
 	"github.com/qtorb/rosmarops/internal/knowledge"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 )
 
 // ListAlwaysOn implements platform.Platform (BV-251, CTO-62 §1, §4).
 // claude is what ListClaudeSettings read: its auto memory keys, in every
 // scope, say where Claude Code's memory is and whether it is on.
 func (w *WindowsPlatform) ListAlwaysOn(_ context.Context, repoRoots []string, claude platform.ClaudeSettingsScan) (platform.AlwaysOnScan, error) {
-	home, err := os.UserHomeDir()
+	home, err := readscope.UserHomeDir()
 	if err != nil {
 		return platform.AlwaysOnScan{}, fmt.Errorf("resolve home dir: %w", err)
 	}
@@ -39,7 +40,7 @@ func readAlwaysOn(l agentdirs.Layout, home, claudeDir string, repoRoots []string
 	clineAlwaysOn(&scan, home, agentdirs.ClineDataDir(home, env), repoRoots)
 	hermes := l.HermesHome(home, env)
 	dirs := []string{hermes}
-	if entries, err := os.ReadDir(filepath.Join(hermes, "profiles")); err == nil {
+	if entries, err := readscope.ReadDir(filepath.Join(hermes, "profiles")); err == nil {
 		for _, e := range entries {
 			if e.IsDir() && e.Type()&os.ModeSymlink == 0 {
 				dirs = append(dirs, filepath.Join(hermes, "profiles", e.Name()))
@@ -255,7 +256,7 @@ func clineAlwaysOn(scan *platform.AlwaysOnScan, home, data string, repoRoots []s
 	for _, name := range subdirs(filepath.Join(data, "connectors")) {
 		pdir := filepath.Join(data, "connectors", name)
 		bots := 0
-		entries, _ := os.ReadDir(pdir)
+		entries, _ := readscope.ReadDir(pdir)
 		for _, e := range entries {
 			if e.Type().IsRegular() && strings.EqualFold(filepath.Ext(e.Name()), ".json") {
 				bots++
@@ -396,7 +397,7 @@ func addMemory(scan *platform.AlwaysOnScan, product, configDir, path string, inR
 // their metadata only (os.Lstat and directory listings; no file is opened).
 // A symbolic link is not followed. ok false when path does not exist.
 func MemoryStat(path string) (files int, size int64, ok bool) {
-	info, err := os.Lstat(path)
+	info, err := readscope.Lstat(path)
 	if err != nil {
 		return 0, 0, false
 	}
@@ -406,7 +407,7 @@ func MemoryStat(path string) (files int, size int64, ok bool) {
 	if !info.IsDir() {
 		return 0, 0, false
 	}
-	files, size = MemoryWalk(os.DirFS(path))
+	files, size = MemoryWalk(readscope.DirFS(path))
 	return files, size, true
 }
 
@@ -450,7 +451,7 @@ func pathJoin(dir, name string) string {
 
 // subdirs are the folder's subfolders, sorted, without symbolic links.
 func subdirs(dir string) []string {
-	entries, err := os.ReadDir(dir)
+	entries, err := readscope.ReadDir(dir)
 	if err != nil {
 		if !os.IsNotExist(err) {
 			slog.Warn("always-on: folder not listed", "path", dir, "err", err)
@@ -494,6 +495,6 @@ func sortedSet(m map[string]bool) []string {
 func intPtr(n int) *int { return &n }
 
 func pathExists(p string) bool {
-	_, err := os.Lstat(p)
+	_, err := readscope.Lstat(p)
 	return err == nil
 }

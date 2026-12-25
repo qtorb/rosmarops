@@ -77,6 +77,7 @@ func newRootCmd() *cli.Command {
 		Subs: []*cli.Command{
 			newInitCmd(),         // cmd_init.go   — skips integrity check
 			newRunCmd(),          // cmd_run.go
+			newRepoCmd(),         // cmd_repo.go — a repository folder; no state, no integrity check
 			newBaselineCmd(),     // cmd_baseline.go — skips integrity check
 			newStatusCmd(),       // cmd_status.go
 			newFindingsCmd(),     // cmd_findings.go — «No me afecta» (BV-184)

@@ -36,15 +36,22 @@ const V2FileName = "report.v2.json"
 // legible, §6, E9). It carries no prose: the Markdown takes its texts from
 // the message catalog.
 type V2 struct {
-	SchemaVersion int             `json:"schema_version"`
-	GeneratedAt   string          `json:"generated_at"`
-	Provenance    V2Provenance    `json:"provenance"`
-	Status        string          `json:"status"`
-	Today         rules.Today     `json:"today"`
-	Index         index.Index     `json:"index"`
-	Memory        memory.Root     `json:"memory"`
-	Findings      []rules.Finding `json:"findings"`
-	Posture       []rules.Posture `json:"posture"`
+	SchemaVersion int    `json:"schema_version"`
+	GeneratedAt   string `json:"generated_at"`
+	// Mode, Integrity and Assumed are set only by a repository review
+	// (`rosmarops repo`, see BuildRepositoryV2): what was reviewed is one
+	// folder, the caller checked the binary, and the folder was read as
+	// trusted.
+	Mode       string          `json:"mode,omitempty"`
+	Integrity  string          `json:"integrity,omitempty"`
+	Assumed    []string        `json:"assumed,omitempty"`
+	Provenance V2Provenance    `json:"provenance"`
+	Status     string          `json:"status"`
+	Today      rules.Today     `json:"today"`
+	Index      index.Index     `json:"index"`
+	Memory     memory.Root     `json:"memory"`
+	Findings   []rules.Finding `json:"findings"`
+	Posture    []rules.Posture `json:"posture"`
 	// Dismissed are the findings the person marked «No me afecta» (BV-184,
 	// allow_list.dismissed) that still appeared this run: moved out of
 	// Findings so they do not count in the score, kept here (structured, no
@@ -142,6 +149,11 @@ type V2 struct {
 	// memory only; nil when the report is read back, and then there is no
 	// map, unless LoadMapGraph reads the review's own graph back.
 	mapNodes map[string]graph.Node
+	// shellSources are, by edge id, the settings file of each edge that
+	// rests on console commands the agent may run without asking
+	// (shellSourcesOf). In memory only; nil when the report is read back
+	// without its graph.
+	shellSources map[string]string
 	// mapServices are, for a graph read back from its file (which does not
 	// keep a server's catalog match), the catalog services of its MCP
 	// servers by node id (LoadMapGraph). nil for the review's own graph.
@@ -161,6 +173,10 @@ type V2 struct {
 	// ("windows", "macos", "linux"): the macOS preview's texts, paths and
 	// sections (decision 2026-10-29, macOS vista previa).
 	OS string `json:"-"`
+	// InstallChannel is how this copy of the program was installed ("store",
+	// "homebrew" or "other"), as the command worked it out for this run. It
+	// is not part of the report: only the space package carries it.
+	InstallChannel string `json:"-"`
 	// engineVersion is the program's version, for the sheet's «Program»
 	// (BV-236 §1); empty when the report is read back.
 	engineVersion string
@@ -728,6 +744,7 @@ func BuildV2(in V2Input) (V2, rules.Result) {
 	v.Index, v.radiusProj, ii = buildIndexInput(in, res, v)
 	v.indexIn = &ii
 	v.credServices = credServicesOf(in.Graph)
+	v.shellSources = shellSourcesOf(in.Graph)
 	v.historyMissing = in.PriorRuns && !in.HistoryReset && len(in.History) == 0 // B8
 	v.AgentsOverview = agentsOverview(res.AgentsOverview, v.Index)
 	// BV-235: the classes from the six axes, and the factory pass (R0′, R1).

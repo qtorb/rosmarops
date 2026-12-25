@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/jsonc"
 	"github.com/qtorb/rosmarops/internal/jsonkeys"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 )
 
 // cursorEnterpriseHooks is Cursor's enterprise hooks file on Windows
@@ -27,7 +27,7 @@ const cursorEnterpriseHooks = `C:\ProgramData\Cursor\hooks.json`
 // <repo>/.cursor/.workspace-trusted. Which files exist is logged (K11, as
 // adjusted).
 func (w *WindowsPlatform) ListCursor(_ context.Context, repoRoots []string) (platform.CursorScan, error) {
-	home, err := os.UserHomeDir()
+	home, err := readscope.UserHomeDir()
 	if err != nil {
 		return platform.CursorScan{}, fmt.Errorf("resolve home dir: %w", err)
 	}
@@ -38,7 +38,7 @@ func (w *WindowsPlatform) ListCursor(_ context.Context, repoRoots []string) (pla
 		enterprise = w.cursorEnterprise
 	case w.layout == agentdirs.LinuxLayout:
 		enterprise = w.cursorEnterprise
-		cliDir = CursorCLIConfigDir(home, os.Getenv)
+		cliDir = CursorCLIConfigDir(home, readscope.Getenv)
 	case runtime.GOOS == "windows":
 		enterprise = cursorEnterpriseHooks // where it exists, as managed settings
 	}
@@ -70,7 +70,7 @@ func ReadCursor(home, enterpriseHooks string, repoRoots []string) platform.Curso
 func ReadCursorWith(home, enterpriseHooks, cliDir string, repoRoots []string) platform.CursorScan {
 	dir := filepath.Join(home, ".cursor")
 	scan := platform.CursorScan{ConfigDir: dir}
-	if info, err := os.Stat(dir); err == nil && info.IsDir() {
+	if info, err := readscope.Stat(dir); err == nil && info.IsDir() {
 		scan.Exists = true
 	}
 	slog.Info("cursor: config folder", "path", dir, "exists", scan.Exists)
@@ -94,7 +94,7 @@ func ReadCursorWith(home, enterpriseHooks, cliDir string, repoRoots []string) pl
 		add(filepath.Join(ws, "cli.json"), platform.CursorCLI, platform.CursorScopeProject, root)
 		add(filepath.Join(ws, "hooks.json"), platform.CursorHooks, platform.CursorScopeProject, root)
 		trusted := filepath.Join(ws, ".workspace-trusted")
-		if _, err := os.Lstat(trusted); err == nil {
+		if _, err := readscope.Lstat(trusted); err == nil {
 			scan.WorkspaceTrusted = append(scan.WorkspaceTrusted, root)
 			slog.Info("cursor: workspace trusted marker", "path", trusted)
 		}
@@ -233,7 +233,7 @@ const maxCursorTeamHooks = 200
 // app writes each command hook to ~/.cursor/managed/team_<team ID>/hooks/»).
 // It only lists names: no file is opened, and no link is followed.
 func cursorTeamHooks(managed string) []string {
-	teams, err := os.ReadDir(managed)
+	teams, err := readscope.ReadDir(managed)
 	if err != nil {
 		return nil
 	}
@@ -243,7 +243,7 @@ func cursorTeamHooks(managed string) []string {
 			continue
 		}
 		dir := filepath.Join(managed, t.Name(), "hooks")
-		entries, err := os.ReadDir(dir)
+		entries, err := readscope.ReadDir(dir)
 		if err != nil {
 			continue
 		}

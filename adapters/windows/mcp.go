@@ -14,6 +14,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/hash"
 	"github.com/qtorb/rosmarops/internal/jsonkeys"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 	"github.com/qtorb/rosmarops/internal/scan/secrets"
 )
 
@@ -128,7 +129,7 @@ var remoteTypes = map[string]bool{"http": true, "streamable-http": true, "sse": 
 // reported in MCPScan.Sources with its outcome, so callers can tell a client
 // that is absent from one that could not be read.
 func (w *WindowsPlatform) ListMCPServers(_ context.Context, repoRoots []string) (platform.MCPScan, error) {
-	home, err := os.UserHomeDir()
+	home, err := readscope.UserHomeDir()
 	if err != nil {
 		return platform.MCPScan{}, fmt.Errorf("resolve home dir: %w", err)
 	}
@@ -191,7 +192,7 @@ func (w *WindowsPlatform) ListMCPServers(_ context.Context, repoRoots []string) 
 	// one Cline ai_client.
 	clineConfigDir := agentdirs.ClineDataDir(home, nil)
 	clineNewMCP := filepath.Join(clineConfigDir, "settings", "cline_mcp_settings.json")
-	if v := os.Getenv("CLINE_MCP_SETTINGS_PATH"); v != "" {
+	if v := readscope.Getenv("CLINE_MCP_SETTINGS_PATH"); v != "" {
 		clineNewMCP = v
 	}
 	newClineExists := fileExists(clineNewMCP)
@@ -260,7 +261,9 @@ func (w *WindowsPlatform) ListMCPServers(_ context.Context, repoRoots []string) 
 	// 6. Antigravity: global and per project. The shared ~/.gemini/config and the
 	// repo .agents/mcp_config.json load for the scored CLI (BV-140, decision 2),
 	// so they are attributed to antigravity-cli.
-	if has[agentdirs.AntigravityCLI] {
+	// In a repository review nothing is installed: the repository's own file
+	// is read whether or not the agent is on the computer.
+	if has[agentdirs.AntigravityCLI] || readscope.Limited() {
 		geminiDir := agentdirs.AntigravityDir(home)
 		add(sourceSpec{
 			path: filepath.Join(geminiDir, "config", "mcp_config.json"), client: agentdirs.AntigravityCLI,
@@ -277,7 +280,7 @@ func (w *WindowsPlatform) ListMCPServers(_ context.Context, repoRoots []string) 
 	// 7. Continue (BV-277, detected and not scored): the MCP servers of its
 	// config.yaml (or config.json when there is none) and of each project's
 	// .continue/mcpServers folder.
-	if has[agentdirs.Continue] {
+	if has[agentdirs.Continue] || readscope.Limited() {
 		for _, spec := range continueSources(agentdirs.ContinueDir(home, nil), repoRoots) {
 			add(spec)
 		}
@@ -306,7 +309,7 @@ type sourceSpec struct {
 // claudeConfigDir is Claude Code's configuration folder: CLAUDE_CONFIG_DIR
 // when set, otherwise <home>/.claude (decision 2026-10-23, Q1).
 func claudeConfigDir(home string) string {
-	if dir := os.Getenv("CLAUDE_CONFIG_DIR"); dir != "" {
+	if dir := readscope.Getenv("CLAUDE_CONFIG_DIR"); dir != "" {
 		return dir
 	}
 	return filepath.Join(home, ".claude")
@@ -321,7 +324,7 @@ func specFor(path, client string, format fileFormat, loadsMCP bool) sourceSpec {
 		configDir: filepath.Dir(path), scope: platform.MCPScopeUser,
 	}
 	if strings.HasPrefix(client, "claude-code") {
-		home, _ := os.UserHomeDir()
+		home, _ := readscope.UserHomeDir()
 		spec.configDir = claudeConfigDir(home)
 	}
 	if client == "claude-code-project" {
@@ -357,7 +360,7 @@ func readMCPFile(spec sourceSpec) ([]platform.MCPServer, platform.MCPSource) {
 	path, client, format, loadsMCP := spec.path, spec.client, spec.format, spec.loadsMCP
 	src := platform.MCPSource{Platform: client, ConfigPath: path, ConfigDir: spec.configDir, LoadsMCP: loadsMCP}
 
-	info, err := os.Stat(path)
+	info, err := readscope.Stat(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			src.Status = platform.MCPSourceMissing
@@ -376,7 +379,7 @@ func readMCPFile(spec sourceSpec) ([]platform.MCPServer, platform.MCPSource) {
 		return nil, src
 	}
 
-	raw, err := os.ReadFile(path)
+	raw, err := readscope.ReadFile(path)
 	if err != nil {
 		slog.Warn("mcp: could not read config", "path", path, "err", err)
 		src.Status = platform.MCPSourceFailed
@@ -555,7 +558,7 @@ func existingProgramFile(s, scopePath string) (string, bool) {
 		}
 		p = filepath.Join(scopePath, filepath.FromSlash(s))
 	}
-	info, err := os.Lstat(p)
+	info, err := readscope.Lstat(p)
 	if err != nil || !info.Mode().IsRegular() {
 		return "", false
 	}
@@ -565,11 +568,11 @@ func existingProgramFile(s, scopePath string) (string, bool) {
 // digestOfFile is hash.Bytes of the file's content, or "unreadable" when it is
 // over the size limit (invariant 6) or cannot be read.
 func digestOfFile(p string) string {
-	info, err := os.Stat(p)
+	info, err := readscope.Stat(p)
 	if err != nil || info.Size() > MaxConfigBytes {
 		return "unreadable"
 	}
-	data, err := os.ReadFile(p)
+	data, err := readscope.ReadFile(p)
 	if err != nil {
 		return "unreadable"
 	}

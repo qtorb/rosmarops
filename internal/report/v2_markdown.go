@@ -158,12 +158,19 @@ var staticKeys = []string{
 	"guard.fix.button", "guard.fix.confirm.title", "guard.fix.confirm.body", "guard.fix.confirm.yes", "guard.fix.confirm.no",
 	"guard.fix.done", "guard.fix.undo", "guard.fix.undone", "guard.fix.refused.changed", "guard.fix.refused.managed",
 	"guard.fix.refused.link", "guard.fix.refused.format", "guard.undo.refused", "guard.console.prompt", "guard.html.console", "guard.html.opens", "guard.html.console.button",
+	// `rosmarops repo`: what it says when the folder is not given or is not there.
+	"cli.cmd.repo.no_path", "cli.cmd.repo.path_missing",
 	"guard.cli.help", "guard.cli.no_recipe", "guard.link.invalid", "guard.link.not_found", "guard.undo.nothing", "guard.fix.refused.locked", "guard.fix.refused.outside_home",
 	"guard.recipe.ask_edit_rule", "guard.recipe.ask_read_rule", "guard.recipe.block_reads_outside",
-	"guard.recipe.manual_default_mode", "guard.recipe.sandbox_read_boundary_workspace",
+	"guard.recipe.manual_default_mode", "guard.recipe.sandbox_read_boundary_workspace", "guard.recipe.codex_workspace_sandbox",
 	"guard.map.fixable", "guard.map.count", "guard.map.count.one", "guard.map.fixed", "guard.map.others", "guard.map.by_hand",
 	"guard.map.before", "guard.map.after", "guard.fix.how_by_hand", "guard.legend.red", "guard.legend.amber", "guard.legend.blue",
 	"guard.legend.green", "guard.legend.reopen", "guard.intro.title", "guard.intro.body", "guard.intro.ok", "guard.html.console.lead",
+	// A change already made, one that only lowers the exposure, one change
+	// for several findings, and why a finding still stands.
+	"guard.applied", "guard.applied.read", "guard.reduce.button", "guard.reduce.confirm", "guard.reduce.done",
+	"guard.fix.confirm.many", "guard.fix.done.many", "finding.why.shell", "finding.why.shell.more",
+	"guard.reduce.done.plain", "guard.fix.check", "guard.fix.checked", "guard.fix.checked.none",
 }
 
 // mcpExternalKeys are the catalog codes of mcp_external_action (BV-117/

@@ -41,6 +41,7 @@ func mapSample(t *testing.T, lang string) (dismissWindowConfig, *mapWindowSessio
 	if err := v.LoadMapGraph(dir); err != nil {
 		t.Fatal(err)
 	}
+	recipesFix(&v)
 	wm := report.BuildWindowMap(v, cat, "/h", nil, windowMapWidth)
 	if !wm.Available || len(wm.Lines) == 0 {
 		t.Fatalf("the sample review has no map: %+v", wm.Unavailable)
@@ -86,6 +87,7 @@ func mapSample(t *testing.T, lang string) (dismissWindowConfig, *mapWindowSessio
 	cfg.Icon = ""
 	cfg.IconFallback = ico
 	cfg.IntroSeen = true
+	cfg.Problems = windowProblemsFrom(report.Problems(v, cat, "/h", report.FindingCards(v, cat, "/h")))
 	return cfg, &mapWindowSession{fix: o, m: m}
 }
 
@@ -366,6 +368,17 @@ func TestMapWindowSelfTest(t *testing.T) {
 		t.Skip("set ROSMAROPS_FINDINGS_WINDOW_SELFTEST_RUN=1 on a Windows runner with a desktop session")
 	}
 	cfg, s := mapSample(t, "es")
+	// The sample review is small and each of its findings is a problem of
+	// its own, so the first two rows are joined here into one problem: what
+	// is checked is the window's row, its panel and its two buttons.
+	if len(cfg.Problems) < 3 {
+		t.Fatalf("the sample review has %d problems, want three or more", len(cfg.Problems))
+	}
+	joined := cfg.Problems[0]
+	joined.ID = "open/test"
+	joined.Findings = append(append([]string{}, cfg.Problems[0].Findings...), cfg.Problems[1].Findings...)
+	joined.Count = strconv.Itoa(len(joined.Findings)) + " avisos"
+	cfg.Problems = append([]windowProblem{joined}, cfg.Problems[2:]...)
 	kv := map[string]string{}
 	env := []string{
 		"ROSMAROPS_FINDINGS_WINDOW_SELFTEST=1",
@@ -411,6 +424,7 @@ func TestMapWindowSelfTest(t *testing.T) {
 		t.Fatalf("the window's self-test raised an error: %s", e)
 	}
 	checkOnlyPressFixes(t, kv, sent)
+	checkProblemRows(t, kv, cfg)
 	if _, ok := kv["CLIENT"]; !ok {
 		t.Fatalf("the window printed no geometry: %v", kv)
 	}
@@ -552,6 +566,47 @@ func checkOnlyPressFixes(t *testing.T, kv map[string]string, sent map[string][]s
 	}
 	if len(sent["real"]) != 1 || !strings.HasPrefix(sent["real"][0], "fix:") {
 		t.Errorf("a real click on the drawn «Fix it» sent %v, want one fix", sent["real"])
+	}
+}
+
+// checkProblemRows checks the list: one row per problem and not per finding,
+// a problem of several findings that opens them with its two buttons, and
+// those buttons marking every finding of the problem while the tally still
+// counts findings.
+func checkProblemRows(t *testing.T, kv map[string]string, cfg dismissWindowConfig) {
+	t.Helper()
+	num := func(k string) int { n, _ := strconv.Atoi(kv[k]); return n }
+	if len(cfg.Problems) == 0 || len(cfg.Problems) >= len(cfg.Cards) {
+		t.Fatalf("the sample has %d problems for %d findings: nothing is grouped", len(cfg.Problems), len(cfg.Cards))
+	}
+	if num("PROBLEMS") != len(cfg.Problems) || num("PROWS") != len(cfg.Problems) {
+		t.Errorf("the list has %d rows for %d problems (the window counts %s)", num("PROWS"), len(cfg.Problems), kv["PROBLEMS"])
+	}
+	if kv["PBIG"] != "True" {
+		t.Fatalf("no problem of several findings in the window")
+	}
+	n := num("PN")
+	if n < 2 || num("PINSIDE") != n {
+		t.Errorf("the problem has %d findings and its panel lists %d", n, num("PINSIDE"))
+	}
+	if num("PBTNS") != 2 {
+		t.Errorf("the problem's panel has %d buttons, want «Lo asumo» and «Descartar»", num("PBTNS"))
+	}
+	if num("PACC") != n {
+		t.Errorf("«Lo asumo» on the problem marked %d of its %d findings", num("PACC"), n)
+	}
+	if num("PCLEAR") != 0 {
+		t.Errorf("taking «Lo asumo» back left %d findings marked", num("PCLEAR"))
+	}
+	if num("PTALLYAFTER") < n || num("PTALLYAFTER") <= num("PTALLYBEFORE") {
+		t.Errorf("the tally went from %d to %d accepted for a problem of %d findings: it must count findings", num("PTALLYBEFORE"), num("PTALLYAFTER"), n)
+	}
+	if !strings.Contains(kv["PTALLY"], strconv.Itoa(num("PTALLYAFTER"))) {
+		t.Errorf("the tally reads %q with %d findings accepted", kv["PTALLY"], num("PTALLYAFTER"))
+	}
+	count, _ := base64.StdEncoding.DecodeString(kv["PCOUNT64"])
+	if !strings.HasPrefix(string(count), strconv.Itoa(n)+" ") {
+		t.Errorf("the problem's row says %q for %d findings", count, n)
 	}
 }
 

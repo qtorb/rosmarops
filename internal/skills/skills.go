@@ -24,6 +24,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/graph"
 	"github.com/qtorb/rosmarops/internal/knowledge"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 	"github.com/qtorb/rosmarops/internal/scan/repos"
 )
 
@@ -98,7 +99,7 @@ type agents struct {
 // and Hermes Agent's differ between Windows and macOS (agentdirs).
 func resolve(l agentdirs.Layout, home string, env agentdirs.Env) agents {
 	if env == nil {
-		env = os.LookupEnv
+		env = readscope.LookupEnv
 	}
 	claudeDir := filepath.Join(home, ".claude")
 	if v, ok := env("CLAUDE_CONFIG_DIR"); ok && v != "" {
@@ -336,7 +337,7 @@ func isLink(m fs.FileMode) bool { return m&(fs.ModeSymlink|fs.ModeIrregular) != 
 // the forced exclusion list (invariant 5), up to MaxSkillsPerFolder. A skill
 // that is a link is kept for resolveLinks.
 func (d *discovery) folder(ctx context.Context, f folder) {
-	info, err := os.Lstat(f.path)
+	info, err := readscope.Lstat(f.path)
 	switch {
 	case os.IsNotExist(err):
 		return
@@ -367,7 +368,7 @@ func (d *discovery) folder(ctx context.Context, f folder) {
 		d.folderDeep(ctx, f, hermes, shallow)
 		return
 	}
-	entries, err := os.ReadDir(f.path)
+	entries, err := readscope.ReadDir(f.path)
 	if err != nil {
 		d.fail(f, f.path, graph.ReasonReadError, err.Error())
 		// ReadDir returns the entries read before the error.
@@ -430,7 +431,7 @@ func (d *discovery) folderDeep(ctx context.Context, f folder, hermes, shallow []
 			stop = true
 			return
 		}
-		entries, err := os.ReadDir(dir)
+		entries, err := readscope.ReadDir(dir)
 		if err != nil {
 			// ReadDir returns the entries read before the error; continue.
 			d.fail(f, dir, graph.ReasonReadError, err.Error())
@@ -541,7 +542,7 @@ func (d *discovery) skill(ctx context.Context, f folder, dir string) *skillFiles
 		sf.failed = append(sf.failed, failure{path, code, detail})
 	}
 	md := filepath.Join(dir, "SKILL.md")
-	info, err := os.Lstat(md)
+	info, err := readscope.Lstat(md)
 	switch {
 	case os.IsNotExist(err):
 		return sf
@@ -551,7 +552,7 @@ func (d *discovery) skill(ctx context.Context, f folder, dir string) *skillFiles
 		sf.listed(md, info, &sf.instructions, failed)
 	}
 	scripts := filepath.Join(dir, "scripts")
-	info, err = os.Lstat(scripts)
+	info, err = readscope.Lstat(scripts)
 	switch {
 	case os.IsNotExist(err):
 		return sf
@@ -565,7 +566,7 @@ func (d *discovery) skill(ctx context.Context, f folder, dir string) *skillFiles
 		return sf
 	}
 	n := 0
-	err = filepath.WalkDir(scripts, func(path string, e fs.DirEntry, err error) error {
+	err = readscope.WalkDir(scripts, func(path string, e fs.DirEntry, err error) error {
 		if d.expired(ctx, f, scripts) {
 			return fs.SkipAll
 		}
