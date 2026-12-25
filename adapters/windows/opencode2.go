@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"os/user"
 	"path/filepath"
 	"sort"
@@ -16,6 +15,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/graph"
 	"github.com/qtorb/rosmarops/internal/jsonc"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 )
 
 // OpenCode 2.x. Source, read at the latest release: anomalyco/opencode
@@ -105,7 +105,7 @@ func readOpenCode2(l agentdirs.Layout, home string, env agentdirs.Env, repoRoots
 		scan.Servers = append(scan.Servers, s)
 	}
 	if !scan.Present {
-		if info, err := os.Stat(dir); err == nil && info.IsDir() {
+		if info, err := readscope.Stat(dir); err == nil && info.IsDir() {
 			scan.Present = true
 		}
 	}
@@ -211,7 +211,7 @@ func openCodePreferences() string {
 	}
 	paths = append(paths, filepath.Join(openCodeMacPrefs, openCodePlist))
 	for _, p := range paths {
-		if info, err := os.Lstat(p); err == nil && !info.IsDir() {
+		if info, err := readscope.Lstat(p); err == nil && !info.IsDir() {
 			return p
 		}
 	}
@@ -219,7 +219,7 @@ func openCodePreferences() string {
 }
 
 func isDirNoFollow(p string) bool {
-	info, err := os.Lstat(p)
+	info, err := readscope.Lstat(p)
 	return err == nil && info.IsDir()
 }
 

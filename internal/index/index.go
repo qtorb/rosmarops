@@ -45,6 +45,10 @@ const (
 	ReasonCoverage           = "coverage"             // the graph or a source of the agent could not be read
 	ReasonNotApplicable      = "not_applicable"       // no AI agent on the machine
 	ReasonAgentsNotEvaluated = "agents_not_evaluated" // machine score: an agent present has no inference
+	// ReasonRepositoryReview: a repository review gives no score or class. A
+	// score measures a computer: its credentials, its projects and what the
+	// person turned on. A repository alone has none of that.
+	ReasonRepositoryReview = "repository_review"
 )
 
 // Comparison statuses (I7).

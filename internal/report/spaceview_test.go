@@ -277,3 +277,41 @@ func TestResultsPackage_NoGraph(t *testing.T) {
 		t.Errorf("a package was written without a graph: %s", path)
 	}
 }
+
+// The space package says how the program was installed: one of the three
+// channels, as the command gave it. Any other value, "internal" included, is
+// left out, and so is an empty one; the package is valid in every case.
+func TestSpaceViewChannel(t *testing.T) {
+	v, _ := buildSpaceViewScenario(t)
+	g := v2Graph(t)
+	for in, want := range map[string]string{
+		"store": "store", "homebrew": "homebrew", "other": "other",
+		"": "", "internal": "", "Store": "", "winget": "",
+	} {
+		v.InstallChannel = in
+		sv, err := report.BuildSpaceView(v, &g, "/h", "0.6.0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sv.Channel != want {
+			t.Errorf("channel %q: the package has %q, want %q", in, sv.Channel, want)
+		}
+		raw, err := report.RenderSpaceViewJSON(sv)
+		if err != nil {
+			t.Fatalf("channel %q: the package is not valid: %v", in, err)
+		}
+		if has := strings.Contains(string(raw), `"channel"`); has != (want != "") {
+			t.Errorf("channel %q: the field is written: %v", in, has)
+		}
+		if want != "" && !strings.Contains(string(raw), `"channel": "`+want+`"`) && !strings.Contains(string(raw), `"channel":"`+want+`"`) {
+			t.Errorf("channel %q: not in the package as written", in)
+		}
+	}
+	// A value outside the three is refused by the schema itself.
+	v.InstallChannel = "store"
+	sv, _ := report.BuildSpaceView(v, &g, "/h", "0.6.0")
+	sv.Channel = "internal"
+	if _, err := report.RenderSpaceViewJSON(sv); err == nil {
+		t.Error("a package with the channel \"internal\" validates")
+	}
+}

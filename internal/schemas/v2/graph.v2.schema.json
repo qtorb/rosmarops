@@ -9,6 +9,10 @@
   "properties": {
     "schema_version": { "type": "integer", "const": 2 },
     "generated_at": { "type": "string", "format": "date-time" },
+    "mode": {
+      "const": "repository",
+      "description": "Only in a repository review (`rosmarops repo`): the graph is of one repository folder, read as trusted, not of a computer. Absent in a review of a computer."
+    },
     "coverage": { "$ref": "#/definitions/coverage" },
     "provenance": { "$ref": "#/definitions/provenance" },
     "nodes": {

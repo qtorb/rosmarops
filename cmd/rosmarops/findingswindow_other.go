@@ -43,6 +43,10 @@ func showDismiss(cards []report.FindingCard, cat catalog.Catalog, _ func() repor
 // `rosmarops fix <id>` in the console.
 func offerFixInWindow(*fixOffer) func() { return func() {} }
 
+// offerProblemsInWindow does nothing here: the console list has one line per
+// finding.
+func offerProblemsInWindow(func() []report.Problem) func() { return func() {} }
+
 // offerIntroInWindow does nothing here: there is no map window.
 func offerIntroInWindow(string) func() { return func() {} }
 

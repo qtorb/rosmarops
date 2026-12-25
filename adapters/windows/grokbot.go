@@ -12,6 +12,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/agentdirs"
 	"github.com/qtorb/rosmarops/internal/graph"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 )
 
 // Grok Bot at rest (BV-248, CTO-57 §4): the app folder for its presence, and
@@ -21,14 +22,14 @@ import (
 
 // ListGrokBot implements platform.Platform.
 func (w *WindowsPlatform) ListGrokBot(_ context.Context) (platform.GrokBotScan, error) {
-	home, err := os.UserHomeDir()
+	home, err := readscope.UserHomeDir()
 	if err != nil {
 		return platform.GrokBotScan{}, fmt.Errorf("resolve home dir: %w", err)
 	}
 	if w.layout == agentdirs.MacOSLayout {
 		return ReadGrokBotMac(home, "/Applications"), nil
 	}
-	return ReadGrokBot(home, os.Getenv("LOCALAPPDATA")), nil
+	return ReadGrokBot(home, readscope.Getenv("LOCALAPPDATA")), nil
 }
 
 // ReadGrokBotMac is ListGrokBot on macOS (BV-274): the app is Grok Bot.app
@@ -40,7 +41,7 @@ func ReadGrokBotMac(home, applications string) platform.GrokBotScan {
 		if dir == "" {
 			continue
 		}
-		if info, err := os.Stat(filepath.Join(dir, "Grok Bot.app")); err == nil && info.IsDir() {
+		if info, err := readscope.Stat(filepath.Join(dir, "Grok Bot.app")); err == nil && info.IsDir() {
 			present = true
 			break
 		}
@@ -72,7 +73,7 @@ type grokBotSettings struct {
 func ReadGrokBot(home, localAppData string) platform.GrokBotScan {
 	present := false
 	if localAppData != "" {
-		if info, err := os.Stat(filepath.Join(localAppData, "Programs", "Grok Bot")); err == nil && info.IsDir() {
+		if info, err := readscope.Stat(filepath.Join(localAppData, "Programs", "Grok Bot")); err == nil && info.IsDir() {
 			present = true
 		}
 	}
@@ -84,7 +85,7 @@ func ReadGrokBot(home, localAppData string) platform.GrokBotScan {
 func readGrokBot(home string, present bool) platform.GrokBotScan {
 	scan := platform.GrokBotScan{Present: present}
 	scan.SettingsPath = filepath.Join(home, ".grokbot", "settings.json")
-	info, err := os.Lstat(scan.SettingsPath)
+	info, err := readscope.Lstat(scan.SettingsPath)
 	switch {
 	case os.IsNotExist(err):
 		scan.Status = platform.MCPSourceMissing

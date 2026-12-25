@@ -278,16 +278,44 @@ $cardOrder = New-Object System.Collections.ArrayList
 foreach ($c in @($cfg.cards)) { if ($c -ne $null) { $cards[$c.id] = $c; [void]$cardOrder.Add($c) } }
 $script:choice = @{}
 foreach ($c in $cardOrder) { $script:choice[$c.id] = [string]$c.state }
+# The list's rows: one per problem, the findings one change fixes. A problem
+# of one finding is that finding's own row.
+$problems = New-Object System.Collections.ArrayList
+$ProblemById = @{}
+foreach ($p in @($cfg.problems)) {
+  if ($p -eq $null) { continue }
+  $fs = @(@($p.findings) | Where-Object { $_ -and $cards[$_] })
+  if ($fs.Count -eq 0) { continue }
+  $pr = @{ id = [string]$p.id; title = [string]$p.title; ntext = [string]$p.count; findings = $fs }
+  $ProblemById[$pr.id] = $pr
+  [void]$problems.Add($pr)
+}
+# Every finding in a row, also when the program sent no problems or left
+# one out: such a finding is a row of its own.
+$inProblem = @{}
+foreach ($pr in $problems) { foreach ($x in $pr.findings) { $inProblem[$x] = 1 } }
+foreach ($c in $cardOrder) {
+  if ($inProblem[$c.id]) { continue }
+  $pr = @{ id = ('one/' + $c.id); title = [string]$c.title; ntext = ''; findings = @($c.id) }
+  $ProblemById[$pr.id] = $pr
+  [void]$problems.Add($pr)
+}
 # What happened to a fix on each finding in this window: "done", "undone",
 # or the refusal's code; and the program's text for it.
 $script:fixState = @{}
 $script:fixText = @{}
 $keepRefusals = @('fix.refused.managed', 'fix.refused.link', 'fix.refused.format', 'fix.refused.outside_home')
 $byHandRefusals = @('fix.refused.link', 'fix.refused.format', 'fix.refused.outside_home')
-function IsDone($id) { $s = $script:fixState[$id]; return ($s -eq 'done' -or $s -eq 'undo.refused' -or $s -eq 'undo.nothing') }
+# A change that only lowers the exposure ("reduced") leaves its finding as
+# it was: it is never drawn as fixed, whatever its Undo answers later.
+$script:reduced = @{}
+function IsDone($id) { if ($script:reduced[$id]) { return $false }; $s = $script:fixState[$id]; return ($s -eq 'done' -or $s -eq 'undo.refused' -or $s -eq 'undo.nothing') }
+# "Fixable" (the blue dot, the chip and the header's count) is only a
+# finding whose change makes it go away; one whose change only lowers the
+# exposure has its button, under another name, and nothing else.
 function CanFix($id) {
   $c = $cards[$id]
-  if ($c -eq $null -or -not $c.fix) { return $false }
+  if ($c -eq $null -or -not $c.fix -or -not $c.fixable) { return $false }
   if (IsDone $id) { return $false }
   return -not ($keepRefusals -contains $script:fixState[$id])
 }
@@ -423,6 +451,7 @@ function LitSets {
   $keys = @()
   if ($script:sel.type -eq 'node') { $keys = @('n:' + $script:sel.id) }
   elseif ($script:sel.type -eq 'finding') { $keys = @('f:' + $script:sel.id) }
+  elseif ($script:sel.type -eq 'problem') { $pr = $ProblemById[$script:sel.id]; if ($pr) { foreach ($x in $pr.findings) { $keys += ('f:' + $x) } } }
   else { foreach ($lid in @($LineById[$script:sel.id].lines)) { $keys += ('l:' + $lid) } }
   foreach ($k in $keys) {
     $s = $MapData.lit.$k
@@ -894,6 +923,17 @@ $form.CancelButton = $no
 
 $script:anyRotatable = $false
 foreach ($c in $cardOrder) { if ($c.rotatable) { $script:anyRotatable = $true } }
+# A window opened on a finding to fix it (a rosmarops:// link) does not show
+# the footer's tally, "Not now" and "Save" while there is nothing to save:
+# no choice that differs from the one the window opened with.
+function Show-Footer {
+  $on = $true
+  if ([string]$cfg.focus) {
+    $on = $false
+    foreach ($c in $cardOrder) { if ([string]$script:choice[$c.id] -ne [string]$c.state) { $on = $true; break } }
+  }
+  $tally.Visible = $on; $no.Visible = $on; $save.Visible = $on
+}
 function Update-Count {
   $na = 0; $nd = 0; $nr = 0
   foreach ($k in $script:choice.Keys) {
@@ -901,6 +941,7 @@ function Update-Count {
     elseif ($script:choice[$k] -eq 'dismissed') { $nd++ }
     elseif ($script:choice[$k] -eq 'rotated') { $nr++ }
   }
+  Show-Footer
   if ($na -eq 0 -and $nd -eq 0 -and $nr -eq 0) { $tally.Text = $cfg.tally_none; return }
   if ($na -eq 1) { $ta = $cfg.tally_a_one } else { $ta = ($cfg.tally_a_other -replace '\{n\}', $na) }
   if ($nd -eq 1) { $td = $cfg.tally_d_one } else { $td = ($cfg.tally_d_other -replace '\{n\}', $nd) }
@@ -1300,6 +1341,7 @@ function New-Row($text, $sev, $right, $act) {
   $rtext = ''; $rfont = $Fonts.small; $rcol = $Colors.muted; $rdot = $false
   if ($right -eq 'fix') { $rtext = T 'guard.map.fixable'; $rfont = $Fonts.smallSemi; $rcol = $Colors.onTint; $rdot = $true }
   elseif ($right -eq 'hand') { $rtext = T 'guard.map.by_hand' }
+  elseif ($right) { $rtext = [string]$right }
   $rw = 0; if ($rtext) { $rw = (TextW $rtext $rfont) + 2; if ($rdot) { $rw += (Px 14) } }
   $w = InnerW
   $colW = $w - (Px 12) - (Px 10) - $rw; if ($rw -gt 0) { $colW -= (Px 10) }
@@ -1359,6 +1401,34 @@ function Finding-Rows($ids, $all) {
   }
   if ($shown.Count -lt $list.Count) {
     $script:moreIds = $ids
+    $more = New-Row (Fill (T 'map.more') @{ n = ($list.Count - $shown.Count) }) '' '' { $script:moreAll = $true; Render-Panel; Focus-Row 5 }
+    Add-Block $more 0
+  }
+}
+# The worst level of a problem's findings.
+function ProblemSev($pr) {
+  foreach ($x in $pr.findings) { if ((CardSev $cards[$x]) -eq 'red') { return 'red' } }
+  return 'amb'
+}
+# Rows for problems, in the report's order: a problem of several findings
+# shows how many and opens them; a problem of one finding is its row, as
+# before. Past five rows, the sixth is "+{n} more", which shows the rest.
+function Problem-Rows($skip, $all) {
+  $list = @($problems | Where-Object { -not ($_.findings.Count -eq 1 -and $_.findings[0] -eq $skip) })
+  $shown = $list
+  if (-not $all -and $list.Count -gt 6) { $shown = $list[0..4] }
+  foreach ($pr in $shown) {
+    if ($pr.findings.Count -eq 1) {
+      $fid = $pr.findings[0]
+      $right = 'hand'; if (CanFix $fid) { $right = 'fix' }
+      $row = New-Row $cards[$fid].title (CardSev $cards[$fid]) $right ([scriptblock]::Create("Select-Thing @{ type = 'finding'; id = '" + ($fid -replace "'", "''") + "' }"))
+    } else {
+      $prid = $pr.id
+      $row = New-Row $pr.title (ProblemSev $pr) $pr.ntext ([scriptblock]::Create("Select-Thing @{ type = 'problem'; id = '" + ($prid -replace "'", "''") + "' }"))
+    }
+    Add-Block $row 0
+  }
+  if ($shown.Count -lt $list.Count) {
     $more = New-Row (Fill (T 'map.more') @{ n = ($list.Count - $shown.Count) }) '' '' { $script:moreAll = $true; Render-Panel; Focus-Row 5 }
     Add-Block $more 0
   }
@@ -1500,6 +1570,7 @@ function Render-Panel {
   $s = $script:sel
   if ($s -eq $null) { Panel-All }
   elseif ($s.type -eq 'node') { Panel-Node $s.id }
+  elseif ($s.type -eq 'problem') { Panel-Problem $s.id }
   elseif ($s.type -eq 'line') {
     $fs = @(LineFindings $s.id | Where-Object { $cards[$_] })
     if ($fs.Count -eq 1) { Panel-Finding $fs[0] } else { Panel-Line $s.id }
@@ -1510,15 +1581,52 @@ function Render-Panel {
   if ($script:focusTo -ne $null -and -not $script:canvas.Focused) { [void]$script:focusTo.Focus() }
 }
 function Panel-All {
+  # What the review "Check it now" ran found, above everything.
+  if ($cfg.checked) { Add-Block (New-StatusBox ([string]$cfg.checked) ([bool]$cfg.checked_fewer)) 16 }
   Add-Block (CapsLabel (T 'map.level1')) 0
   $u = 0; $r = 0
   foreach ($c in $cardOrder) { if ((CardSev $c) -eq 'red') { $u++ } else { $r++ } }
   Add-Block (Para (Fill (T 'map.level1.counts') @{ urgent = $u; review = $r }) $Fonts.title $Colors.ink (17 * 1.3)) 8
   Add-Block (Para $cfg.text $Fonts.body $Colors.body (14 * 1.45)) 8
-  $ids = @(); foreach ($c in $cardOrder) { $ids += $c.id }
   $script:py += (Px 16)
-  Finding-Rows $ids $script:moreAll
+  Problem-Rows $null $script:moreAll
 }
+# The chosen problem: its title, "I accept it" and "Dismiss" for all its
+# findings at once, and its findings, each of which opens as before. A
+# button is pressed while every finding of the problem has its state; inside
+# a finding, its own buttons still change that finding alone.
+function Panel-Problem($prid) {
+  $pr = $ProblemById[$prid]
+  if ($pr -eq $null) { Panel-All; return }
+  Add-Block (New-Chips @((SevChip (ProblemSev $pr)))) 0
+  Add-Block (Para ([string]$pr.title) $Fonts.title $Colors.ink (17 * 1.3)) 16
+  $acc = New-Btn $cfg.accept 'toggle' $true
+  $dis = New-Btn $cfg.dismiss 'toggle' $true
+  $acc.Tag.state = 'accepted'; $dis.Tag.state = 'dismissed'
+  $grp = @($acc, $dis)
+  foreach ($b in $grp) {
+    $all = $true
+    foreach ($x in $pr.findings) { if ($script:choice[$x] -ne $b.Tag.state) { $all = $false } }
+    $b.Checked = $all
+    $b.Tag.group = $grp; $b.Tag.ids = $pr.findings
+    $b.Add_CheckedChanged({
+      param($s, $e)
+      if ($script:inToggle) { return }
+      $script:inToggle = $true
+      if ($s.Checked) {
+        foreach ($o in $s.Tag.group) { if ($o -ne $s) { $o.Checked = $false; $o.Invalidate() } }
+        foreach ($x in $s.Tag.ids) { $script:choice[$x] = $s.Tag.state }
+      } else {
+        foreach ($x in $s.Tag.ids) { if ($script:choice[$x] -eq $s.Tag.state) { $script:choice[$x] = '' } }
+      }
+      $script:inToggle = $false
+      $s.Invalidate(); Update-Count
+    })
+  }
+  $script:actionBtns = $grp
+  $script:innerIds = $pr.findings
+}
+$script:innerIds = $null
 function Panel-Node($id) {
   $n = $NodeById[$id]
   if ($n -eq $null) { Panel-All; return }
@@ -1585,9 +1693,13 @@ function Panel-Finding($fid) {
   Add-Block (Para ([string]$c.title) $Fonts.title $Colors.ink (17 * 1.3)) 16
   if (-not $done) {
     Add-Block (New-Runs @(@{ t = ([string]$cfg.what_label + ' '); font = $Fonts.bodySemi; color = $Colors.muted }, @{ t = [string]$c.what; font = $Fonts.body; color = $Colors.body }) (InnerW) (14 * 1.45)) 16
-    if ((CanFix $fid) -or ($c.fix -and -not ($keepRefusals -contains $st))) { Add-Block (New-Pieces) 16 }
+    # Why the finding still stands; after a change that left it standing,
+    # the line goes under the box that says so.
+    if ($c.why -and $st -ne 'reduced') { Add-Block (Para ([string]$c.why) $Fonts.body $Colors.body (14 * 1.45)) 16 }
+    if ($c.applied) { Add-Block (Para ([string]$c.applied) $Fonts.body $Colors.body (14 * 1.45)) 16 }
+    if ($c.fixable -and ((CanFix $fid) -or ($c.fix -and -not ($keepRefusals -contains $st)))) { Add-Block (New-Pieces) 16 }
     if ($st -eq 'undone' -and $script:fixText[$fid]) { $sb = New-StatusBox $script:fixText[$fid] $false; Add-Block $sb 16; $script:announce = $sb }
-    if ($c.fix -and -not ($keepRefusals -contains $st)) {
+    if ($c.fix -and $st -ne 'reduced' -and -not ($keepRefusals -contains $st)) {
       $body = [string]$c.fix_body; $file = [string]$c.fix_file
       $runs = @()
       $k = -1; if ($file) { $k = $body.IndexOf($file) }
@@ -1597,6 +1709,9 @@ function Panel-Finding($fid) {
         $runs += @{ t = $body.Substring($k + $file.Length); font = $Fonts.body; color = $Colors.body }
       } else { $runs += @{ t = $body; font = $Fonts.body; color = $Colors.body } }
       Add-Block (New-Runs $runs (InnerW) (14 * 1.45)) 16
+      # One more line under it: the one change fixes several findings, or
+      # it does not remove this one.
+      if ($c.fix_note) { Add-Block (Para ([string]$c.fix_note) $Fonts.body $Colors.body (14 * 1.45)) 16 }
     }
   }
   if ($st -and $st -ne 'undone' -and $script:fixText[$fid]) {
@@ -1604,6 +1719,7 @@ function Panel-Finding($fid) {
     Add-Block $sb 16
     $script:announce = $sb
   }
+  if ($st -eq 'reduced' -and $c.why) { Add-Block (Para ([string]$c.why) $Fonts.body $Colors.body (14 * 1.45)) 16 }
   if ($byHandRefusals -contains $st) {
     $hl = New-Link (T 'guard.fix.how_by_hand') { $script:howOpen = -not $script:howOpen; Render-Panel; Focus-How }
     Add-Block $hl 8
@@ -1622,9 +1738,24 @@ function Panel-Finding($fid) {
     Arm-Press $u 'undo' $fid
     $btns += $u
     if ($st -eq 'done') { $script:focusTo = $u }
+    # "Check it now": the window closes, a review runs and the window opens
+    # again on what it found.
+    if ($st -eq 'done' -and $cfg.check) {
+      $ck = New-Btn ([string]$cfg.check) 'secondary' $false
+      Arm-Press $ck 'check' $fid
+      $btns += $ck
+    }
   } else {
-    if ($c.fix) {
-      $fx = New-Btn $cfg.fix_button 'primary' $false
+    if ($st -eq 'reduced') {
+      # The change is made and the finding stays: Undo, and the finding's
+      # own choices as before.
+      $u = New-Btn $cfg.undo 'secondary' $false
+      Arm-Press $u 'undo' $fid
+      $btns += $u
+      $script:focusTo = $u
+    } elseif ($c.fix) {
+      $lbl = [string]$cfg.fix_button; if ($c.fix_label) { $lbl = [string]$c.fix_label }
+      $fx = New-Btn $lbl 'primary' $false
       $fx.Enabled = -not ($keepRefusals -contains $st)
       Arm-Press $fx 'fix' $fid
       $btns += $fx
@@ -1661,7 +1792,7 @@ function Panel-Finding($fid) {
   $rest = @(); foreach ($o in $cardOrder) { if ($o.id -ne $fid) { $rest += $o.id } }
   if ($rest.Count -gt 0) {
     $script:restStart = $true
-    $script:restIds = $rest
+    $script:restSkip = $fid
   } else { $script:restStart = $false }
 }
 $script:inToggle = $false
@@ -1709,6 +1840,15 @@ function Place-Actions {
   } else {
     $pscroll.Height = $cardPanel.Height - (Px 40)
   }
+  if ($script:innerIds -ne $null) {
+    $innerF = $script:innerIds; $script:innerIds = $null
+    $script:py += (Px 16)
+    $isep = New-Object System.Windows.Forms.Panel
+    $isep.BackColor = $Colors.rule; $isep.Size = New-Object System.Drawing.Size((InnerW), 1)
+    Add-Block $isep 0
+    $script:py += (Px 8)
+    Finding-Rows $innerF $true
+  }
   if ($script:restStart) {
     $script:restStart = $false
     $script:py += (Px 16)
@@ -1717,7 +1857,7 @@ function Place-Actions {
     Add-Block $sep 0
     Add-Block (CapsLabel (T 'guard.map.others')) 16
     $script:py += (Px 8)
-    Finding-Rows $script:restIds $script:moreAll
+    Problem-Rows $script:restSkip $script:moreAll
   }
   # Room at the end so the last row is not glued to the panel's edge.
   $pad = New-Object System.Windows.Forms.Panel
@@ -1760,6 +1900,13 @@ function Press-Ok($b) {
 # made-up answer never reaches the program.
 function Send-Fix($op, $fid) {
   if (-not $fid) { return }
+  if ($op -eq 'check') {
+    if ($shot -or $selftest) { return }
+    $script:result = 'check'
+    try { [Console]::Out.WriteLine('check'); [Console]::Out.Flush() } catch { }
+    $form.Close()
+    return
+  }
   $line = $null
   if ($shot -and $shotReply) { $line = $shotReply }
   else {
@@ -1773,6 +1920,11 @@ function Send-Fix($op, $fid) {
   if (-not $state) { $state = 'error' }
   $script:fixState[$fid] = $state
   $script:fixText[$fid] = [string]$ans.text
+  if ($state -eq 'reduced') { $script:reduced[$fid] = $true } elseif ($state -eq 'undone') { $script:reduced.Remove($fid) }
+  # The other findings the same change fixed, or that its Undo put back.
+  foreach ($x in @($ans.also)) {
+    if ($x) { $script:fixState[[string]$x] = $state; $script:fixText[[string]$x] = [string]$ans.text }
+  }
   $script:sel = @{ type = 'finding'; id = $fid; fid = $fid }
   $canvas.Invalidate()
   Update-Fixable
@@ -2201,7 +2353,39 @@ if ($selftest) {
           Out ('CLICKPLAN=' + $fp.X + ',' + $fp.Y + ',0,0,1500')
           $script:waitUntil = [DateTime]::UtcNow.AddSeconds(10)
         }
-        18 { Out ('PHASE=end'); $stt.Stop(); $form.Close() }
+        18 {
+          # The list has one row per problem; a problem of several findings
+          # opens them, and its two buttons mark all of them at once.
+          Out ('PHASE=problems')
+          $script:sel = $null; $script:moreAll = $true; Render-Panel
+          [System.Windows.Forms.Application]::DoEvents()
+          $rows = @($pscroll.Controls | Where-Object { $_ -is [System.Windows.Forms.Button] }).Count
+          $big = $null; foreach ($pr in $problems) { if ($pr.findings.Count -gt 1 -and $big -eq $null) { $big = $pr } }
+          $line = 'PROBLEMS=' + $problems.Count + ' PROWS=' + $rows + ' PBIG=' + ($big -ne $null)
+          if ($big -ne $null) {
+            $before = @{}; foreach ($x in $big.findings) { $before[$x] = $script:choice[$x] }
+            $ta = 0; foreach ($k in @($script:choice.Keys)) { if ($script:choice[$k] -eq 'accepted') { $ta++ } }
+            Select-Thing @{ type = 'problem'; id = $big.id }
+            [System.Windows.Forms.Application]::DoEvents()
+            $inside = @($pscroll.Controls | Where-Object { $_ -is [System.Windows.Forms.Button] }).Count
+            $bs = @($actions.Controls)
+            $acc = $null; foreach ($b in $bs) { if ($b.Tag.state -eq 'accepted') { $acc = $b } }
+            $acc.Checked = $true
+            $na = 0; foreach ($x in $big.findings) { if ($script:choice[$x] -eq 'accepted') { $na++ } }
+            $tb = 0; foreach ($k in @($script:choice.Keys)) { if ($script:choice[$k] -eq 'accepted') { $tb++ } }
+            $tallyOn = ($tally.Text -replace '\s', '_')
+            $acc.Checked = $false
+            $nc = 0; foreach ($x in $big.findings) { if ($script:choice[$x] -eq 'accepted') { $nc++ } }
+            foreach ($x in $big.findings) { $script:choice[$x] = $before[$x] }
+            Update-Count
+            $line += ' PN=' + $big.findings.Count + ' PINSIDE=' + $inside + ' PBTNS=' + $bs.Count + ' PACC=' + $na + ' PTALLYBEFORE=' + $ta + ' PTALLYAFTER=' + $tb + ' PCLEAR=' + $nc
+            Out ('PTALLY=' + $tallyOn)
+            Out ('PCOUNT64=' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$big.ntext)))
+          }
+          Out $line
+          $script:sel = $null; $script:moreAll = $false; Render-Panel
+        }
+        19 { Out ('PHASE=end'); $stt.Stop(); $form.Close() }
       }
     } catch {
       Out ('SELFTESTERR=' + ($_.Exception.Message -replace '\s+', ' ') + ' AT=' + $_.InvocationInfo.ScriptLineNumber + ':' + ($_.InvocationInfo.Line.Trim() -replace '\s+', ' '))
@@ -2214,5 +2398,5 @@ if ($selftest) {
 }
 
 [void]$form.ShowDialog()
-if ($script:result -ne 'save' -and -not $shot -and -not $selftest) { [Console]::Out.WriteLine('cancel'); [Console]::Out.Flush() }
+if ($script:result -ne 'save' -and $script:result -ne 'check' -and -not $shot -and -not $selftest) { [Console]::Out.WriteLine('cancel'); [Console]::Out.Flush() }
 `

@@ -459,8 +459,8 @@ func (oi overviewInputs) cells(v *agentView) []OverviewCell {
 
 // Codex sandbox modes, by permissiveness (CTO-16 §4).
 const (
-	codexDanger    = "danger-full-access"
-	codexWorkspace = "workspace-write"
+	codexDanger    = CodexSandboxDanger
+	codexWorkspace = CodexSandboxWorkspace
 	codexReadOnly  = "read-only"
 )
 

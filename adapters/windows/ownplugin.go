@@ -4,11 +4,11 @@ import (
 	"encoding/json"
 	"log/slog"
 	"math"
-	"os"
 	"path/filepath"
 
 	"github.com/qtorb/rosmarops/internal/graph"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 )
 
 // BV-253 §B (CTO-66 §4.2, decision 2, signed 18-11): RosmarOps recognises its
@@ -32,7 +32,7 @@ const (
 // else <configuration folder>/plugins (code.claude.com/docs/en/plugins,
 // «Find plugins on disk»).
 func pluginsDir(claudeDir string) string {
-	if d := os.Getenv("CLAUDE_CODE_PLUGIN_CACHE_DIR"); d != "" {
+	if d := readscope.Getenv("CLAUDE_CODE_PLUGIN_CACHE_DIR"); d != "" {
 		return d
 	}
 	return filepath.Join(claudeDir, "plugins")
@@ -127,7 +127,7 @@ func ReadOwnPlugin(dir string) bool {
 func ownCopy(p string) bool {
 	// 5. No bin/, and no MCP or LSP servers file in the copy (metadata only).
 	for _, name := range []string{"bin", ".mcp.json", ".lsp.json"} {
-		if _, err := os.Lstat(filepath.Join(p, name)); err == nil {
+		if _, err := readscope.Lstat(filepath.Join(p, name)); err == nil {
 			return false
 		}
 	}

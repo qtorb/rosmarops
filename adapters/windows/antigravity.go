@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/agentdirs"
 	"github.com/qtorb/rosmarops/internal/graph"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 	"github.com/qtorb/rosmarops/internal/scan/secrets"
 )
 
@@ -20,7 +20,7 @@ import (
 // and project hooks, and the credential files by fingerprint. The MCP servers
 // are read by ListMCPServers (client antigravity-cli).
 func (w *WindowsPlatform) ListAntigravity(ctx context.Context, repoRoots []string) (platform.AntigravityScan, error) {
-	home, err := os.UserHomeDir()
+	home, err := readscope.UserHomeDir()
 	if err != nil {
 		return platform.AntigravityScan{}, fmt.Errorf("resolve home dir: %w", err)
 	}
@@ -59,9 +59,9 @@ func ReadAntigravity(home string, repoRoots []string) platform.AntigravityScan {
 	return scan
 }
 
-func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
+func fileExists(p string) bool { _, err := readscope.Stat(p); return err == nil }
 
-func isDirExists(p string) bool { info, err := os.Stat(p); return err == nil && info.IsDir() }
+func isDirExists(p string) bool { info, err := readscope.Stat(p); return err == nil && info.IsDir() }
 
 // readAntigravitySettings reads the CLI settings.json (JSON), bounded and
 // strict (invariant 6).

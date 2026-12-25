@@ -1036,6 +1036,8 @@ func (c htmlCtx) renderFixBox(f rules.Finding, a rules.Action, title, gain strin
 		// hand» block: the action's own .how text, as the box of today.
 		mp := copyParams(p)
 		mp["file"] = userPath(a.File, c.home, c.v.homePrefix())
+		// «Fix it» first, when this one is also a fix RosmarOps applies.
+		c.renderGuardConsole(f, a)
 		c.w(`<p class="how">%s</p>`, c.t(howKey(c.cat, a.Code), mp))
 		c.w(`<div class="after">%s<span>%s</span></div></details>`, icon("green", "var(--grnfill)", 22), c.t(after, p))
 		return
@@ -1077,17 +1079,63 @@ func (c htmlCtx) renderFixBox(f rules.Finding, a rules.Action, title, gain strin
 // the person applies it. Without JavaScript it is still a working link; on a
 // computer where nothing handles rosmarops:// the command below it does the
 // same.
+//
+// «Fix it» is only for a change that makes the finding go away. A change
+// that only lowers the exposure has the same link under another name
+// (guard.reduce.button) and says that the finding stays; a change that is
+// already in the file has no button, only the line that says so.
 func (c htmlCtx) renderGuardConsole(f rules.Finding, a rules.Action) {
-	if c.inMap || !c.guardFixes(f, a) {
-		return // the map's panel shows it in its own block
+	o, ok := c.guardOffer(f)
+	if !ok || o.Plan.Recipe != a.Code {
+		return
 	}
-	console := "guard.html.console" // no button: the command is the way to fix it
-	if u, ok := FixURL(f.ID); ok {
-		c.w(`<p class="fixgo"><a class="fixbtn" href="%s">%s</a></p><p class="how">%s</p>`,
-			html.EscapeString(u), c.t("guard.fix.button", nil), c.t("guard.html.opens", nil))
-		console = "guard.html.console.button" // the command, if the button opens nothing
+	switch o.Kind {
+	case guard.OfferApplied:
+		if key := appliedKey(o.Plan.Recipe); key != "" {
+			c.w(`<p class="how">%s</p>`, c.t(key, map[string]string{"agent": o.Plan.Agent}))
+		}
+	case guard.OfferReduce:
+		// No link, no offer: the command alone would promise a fix.
+		if u, ok := FixURL(f.ID); ok {
+			c.w(`<p class="fixgo"><a class="fixbtn" href="%s">%s</a></p><p class="how">%s</p><p class="how">%s</p><p class="how">%s</p>`,
+				html.EscapeString(u), c.t("guard.reduce.button", nil), c.t("guard.html.opens", nil), c.t("guard.reduce.confirm", nil),
+				c.t("guard.html.console.button", map[string]string{"id": f.ID}))
+		}
+	default:
+		if c.inMap {
+			return // the map's panel shows it in its own block
+		}
+		console := "guard.html.console" // no button: the command is the way to fix it
+		if u, ok := FixURL(f.ID); ok {
+			c.w(`<p class="fixgo"><a class="fixbtn" href="%s">%s</a></p><p class="how">%s</p>`,
+				html.EscapeString(u), c.t("guard.fix.button", nil), c.t("guard.html.opens", nil))
+			console = "guard.html.console.button" // the command, if the button opens nothing
+		}
+		c.w(`<p class="how">%s</p>`, c.t(console, map[string]string{"id": f.ID}))
 	}
-	c.w(`<p class="how">%s</p>`, c.t(console, map[string]string{"id": f.ID}))
+}
+
+// appliedKey is the text that says a recipe's change is already in the file;
+// "" for a recipe with no text for it.
+func appliedKey(recipe string) string {
+	switch recipe {
+	case rules.ActionAskEditRule:
+		return "guard.applied"
+	case rules.ActionAskReadRule:
+		return "guard.applied.read"
+	}
+	return ""
+}
+
+// guardOffer is what RosmarOps offers for finding f in this home folder
+// (guard.OfferFor): the same test the findings window and `rosmarops fix`
+// use. It only reads.
+func (c htmlCtx) guardOffer(f rules.Finding) (guard.Offer, bool) {
+	if c.home == "" {
+		return guard.Offer{}, false
+	}
+	o, err := guard.OfferFor(f, c.home, os.Getenv)
+	return o, err == nil
 }
 
 // FixURL is the link the «Fix it» button opens: rosmarops://fix/ and the
@@ -1101,26 +1149,99 @@ func FixURL(findingID string) (string, bool) {
 	return guard.LinkScheme + "://fix/" + findingID, true
 }
 
-// guardFixes reports whether `rosmarops fix` applies action a of finding f
-// with one click: a is a fix recipe and Guard plans that same recipe for f
-// in this home folder.
-func (c htmlCtx) guardFixes(f rules.Finding, a rules.Action) bool {
-	if !guard.IsRecipe(a.Code) || c.home == "" {
-		return false
-	}
-	plan, err := guard.PlanFor(f, c.home, os.Getenv)
-	return err == nil && plan.Recipe == a.Code
+// guardFixable reports whether «Fix it» makes finding f go away with one
+// click: Guard has a change for it in this home folder, not yet made, that
+// removes the finding. A change that only lowers the exposure, or one that
+// is already in the file, does not count.
+func (c htmlCtx) guardFixable(f rules.Finding) bool {
+	o, ok := c.guardOffer(f)
+	return ok && o.Kind == guard.OfferFix
 }
 
-// guardFixable reports whether `rosmarops fix` and «Fix it» fix finding f
-// with one click: Guard has a plan for it in this home folder, the same
-// test the findings window and the command use.
-func (c htmlCtx) guardFixable(f rules.Finding) bool {
-	if c.home == "" {
-		return false
+// shellWhyRules are the findings about a file an agent can change. When one
+// rests on console commands the agent may run without asking, the finding
+// says so and where those permissions are: asking before the agent's own
+// file tools edit the file does not close that way.
+var shellWhyRules = map[string]bool{
+	rules.RuleForeignAgentConfigWritable:       true,
+	rules.RuleForeignAgentInstructionsWritable: true,
+	rules.RuleOwnInstructionsWritable:          true,
+	rules.RuleOwnConfigWritable:                true,
+}
+
+// shellWhyMaxFiles is how many settings files the line names.
+const shellWhyMaxFiles = 3
+
+// shellWhyFiles are the settings files the console permissions a finding
+// rests on come from: the files of the finding's edges that carry
+// shell_write_unchecked or code_launcher_rule, as the person reads them
+// (~ for the home folder), in order. Never a rule's text: only where it is.
+// Empty without the review's graph, or when no such edge comes from a file.
+func (c htmlCtx) shellWhyFiles(f rules.Finding) []string {
+	if !shellWhyRules[f.Rule] || len(c.v.shellSources) == 0 {
+		return nil
 	}
-	_, err := guard.PlanFor(f, c.home, os.Getenv)
-	return err == nil
+	seen := map[string]bool{}
+	var files []string
+	for _, id := range f.Evidence.Edges {
+		file := c.v.shellSources[id]
+		if file == "" {
+			continue
+		}
+		file = userPath(file, c.home, "~")
+		if file != "" && !seen[file] {
+			seen[file] = true
+			files = append(files, file)
+		}
+	}
+	sort.Strings(files)
+	return files
+}
+
+// shellSourcesOf are, by edge id, the settings files of the graph's edges
+// that carry shell_write_unchecked or code_launcher_rule and come from a
+// file (not from the knowledge base): the file alone, without the place of
+// the rule inside it.
+func shellSourcesOf(g *graph.Graph) map[string]string {
+	if g == nil {
+		return nil
+	}
+	out := map[string]string{}
+	for _, e := range g.Edges {
+		if e.Source == "" || strings.HasPrefix(e.Source, "kb:") {
+			continue
+		}
+		shell := false
+		for _, a := range e.Assumptions {
+			shell = shell || a == graph.AssumeShellWriteUnchecked || a == graph.AssumeCodeLauncherRule
+		}
+		if !shell {
+			continue
+		}
+		file := e.Source
+		if i := strings.Index(file, "#"); i >= 0 {
+			file = file[:i]
+		}
+		out[e.ID] = file
+	}
+	return out
+}
+
+// whyShellText is the line that says a finding still stands because of
+// console commands the agent may run without asking, and in which settings
+// files those permissions are (finding.why.shell); "" when it does not
+// apply. It names at most shellWhyMaxFiles files and says how many more
+// there are.
+func (c htmlCtx) whyShellText(f rules.Finding) string {
+	files := c.shellWhyFiles(f)
+	if len(files) == 0 {
+		return ""
+	}
+	names := listNames(c.cat, files)
+	if more := len(files) - shellWhyMaxFiles; more > 0 {
+		names = c.cat.Text("finding.why.shell.more", map[string]string{"files": listNames(c.cat, files[:shellWhyMaxFiles]), "n": strconv.Itoa(more)})
+	}
+	return c.cat.Text("finding.why.shell", map[string]string{"agent": untrusted.PlainText(f.Params.Agent), "files": names})
 }
 
 // howOnlyActions are the actions with nothing to paste (BV-229 §2): their
@@ -1456,6 +1577,21 @@ func (c htmlCtx) impact(f rules.Finding) string { return html.EscapeString(c.imp
 
 // impactText is the finding's impact (§4).
 func (c htmlCtx) impactText(f rules.Finding) string {
+	out := c.impactBase(f)
+	// A finding that rests on console commands the agent may run without
+	// asking says so, and where those permissions are.
+	if why := c.whyShellText(f); why != "" {
+		if out != "" {
+			out += " "
+		}
+		out += why
+	}
+	return out
+}
+
+// impactBase is impactText without the line that says why the finding still
+// stands, for the window, which shows that line on its own.
+func (c htmlCtx) impactBase(f rules.Finding) string {
 	if f.Rule == rules.RulePackageKnownMalicious {
 		return c.cat.Text("finding.package_known_malicious.why", malParams(f))
 	}
@@ -1710,6 +1846,10 @@ var LegacyHTMLKeys = map[string]bool{
 	// are translated into Spanish since 0.11.0 (release note v0.11.0, part B),
 	// so they are no longer allowed to fall back.
 	"report.intel_stamp": true,
+	// `rosmarops repo`: its help texts are signed in English only; the
+	// other languages fall back to English until the owner supplies them.
+	"cli.cmd.repo.short": true,
+	"cli.flag.repo_out":  true,
 	// BV-102: the macOS preview's texts; ES/CA fall back to English until
 	// the owner supplies translations (decision 2026-10-29, point 5).
 	"html.assume.scope.macos":    true,

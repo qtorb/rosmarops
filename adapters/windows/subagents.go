@@ -6,12 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 	"github.com/qtorb/rosmarops/internal/yamlsubset"
 )
 
@@ -42,10 +42,10 @@ func ReadClaudeSubagents(claudeDir string, repoRoots []string) []platform.Claude
 }
 
 func readSubagentDir(dir, repo, scope string) []platform.ClaudeSubagent {
-	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
+	if info, err := readscope.Lstat(dir); err != nil || !info.IsDir() {
 		return nil
 	}
-	entries, err := os.ReadDir(dir)
+	entries, err := readscope.ReadDir(dir)
 	if err != nil {
 		return []platform.ClaudeSubagent{{Path: dir, Dir: dir, Repo: repo, Scope: scope, Status: platform.MCPSourceFailed, Reason: fmt.Sprintf("list subagents: %v", err)}}
 	}
@@ -68,7 +68,7 @@ func readSubagentDir(dir, repo, scope string) []platform.ClaudeSubagent {
 // readSubagentHeader fills s from the file's header. It reads the file only
 // up to the line that closes the header: the body is never read.
 func readSubagentHeader(s *platform.ClaudeSubagent) error {
-	info, err := os.Lstat(s.Path)
+	info, err := readscope.Lstat(s.Path)
 	if err != nil {
 		return fmt.Errorf("stat subagent: %w", err)
 	}
@@ -78,7 +78,7 @@ func readSubagentHeader(s *platform.ClaudeSubagent) error {
 	if info.Size() > yamlsubset.MaxBytes {
 		return fmt.Errorf("larger than %d bytes", yamlsubset.MaxBytes)
 	}
-	f, err := os.Open(s.Path)
+	f, err := readscope.Open(s.Path)
 	if err != nil {
 		return fmt.Errorf("open subagent: %w", err)
 	}

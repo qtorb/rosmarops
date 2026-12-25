@@ -19,6 +19,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/schemas"
 	"github.com/qtorb/rosmarops/internal/schemaval"
 	"github.com/qtorb/rosmarops/internal/untrusted"
+	"github.com/qtorb/rosmarops/internal/usage"
 )
 
 // SpaceView mirrors schemas/v2/space-view.v1.schema.json (BV-119/BV-122,
@@ -40,6 +41,11 @@ type SpaceView struct {
 	// none, so the space can tell «none» from «no source». Never the value the
 	// fix log keeps.
 	GuardFixed []SVGuardFixed `json:"guard_fixed"`
+	// Issues are the report's problems: the findings one change fixes are
+	// one problem, by the report's own two rules, each with the title the
+	// report gives it. findings[].issue names each finding's problem. Always
+	// written, [] when there is no finding to group.
+	Issues []SVIssue `json:"issues"`
 	// TeamRepositories are the clones of team repositories this check
 	// reached, one entry per clone, sorted by remote then commit: the clean
 	// remote, HEAD's commit and whether an agent file differs from it, with
@@ -71,6 +77,14 @@ type SpaceView struct {
 	// as untrusted text, like an agent's name. It only travels inside the
 	// sealed results package; absent when the system gives none.
 	ComputerName string `json:"computer_name,omitempty"`
+
+	// Channel is how this copy of the program was installed: "store" (the
+	// Microsoft Store's package), "homebrew" or "other". The space uses it
+	// to offer the right way to update: a download offered to somebody who
+	// installed from the Store leaves them with two copies. It is always the
+	// real channel, also on an installation marked as the team's. Omitted
+	// when the command did not work it out.
+	Channel string `json:"channel,omitempty"`
 }
 
 // SVSince is «since the last check» as the report computes it: whether this run
@@ -206,10 +220,14 @@ type SVFinding struct {
 	// agents[].groups; absent for a rule in no group.
 	Group string `json:"group,omitempty"`
 	// Fixable is true when Guard has a fix recipe for the finding that applies
-	// on this computer at the time of the review (guard.PlanFor). Always
-	// present, false otherwise.
-	Fixable bool              `json:"fixable"`
-	Text    map[string]SVText `json:"text"`
+	// on this computer at the time of the review, is not yet made and makes
+	// the finding go away (guard.OfferFor). Always present, false otherwise:
+	// also for a change that only lowers the exposure.
+	Fixable bool `json:"fixable"`
+	// Issue is the key of the finding's problem in issues[]; absent for a
+	// finding the person accepted, which is in no problem.
+	Issue string            `json:"issue,omitempty"`
+	Text  map[string]SVText `json:"text"`
 }
 
 // SVGuardFixed is one finding fixed with RosmarOps and still fixed, with the
@@ -325,6 +343,12 @@ func BuildSpaceView(v V2, g *graph.Graph, home, version string) (SpaceView, erro
 		CardSVG:          svCard(v, cardCtx),
 		Report:           buildReport(v, ctxs, home),
 		ComputerName:     svComputerName(hostname()),
+		Channel:          svChannel(v.InstallChannel),
+	}
+	issues, of := svIssues(v, ctxs)
+	sv.Issues = issues
+	for i := range sv.Findings {
+		sv.Findings[i].Issue = of[sv.Findings[i].ID]
 	}
 	return sv, nil
 }
@@ -343,6 +367,17 @@ var hostname = func() string {
 
 // svComputerMax is computer_name's maxLength in space-view.v1.
 const svComputerMax = 60
+
+// svChannel keeps an install channel only when it is one of the three the
+// format has; anything else is left out, so a wrong value never makes the
+// whole package unreadable.
+func svChannel(c string) string {
+	switch c {
+	case usage.ChannelStore, usage.ChannelHomebrew, usage.ChannelOther:
+		return c
+	}
+	return ""
+}
 
 // svComputerName is the system's name for this computer made safe for the
 // package: plain text (control and deceptive characters shown as ⟨U+XXXX⟩,
@@ -1047,10 +1082,13 @@ func SchemaErrorFields(err error) []string {
 
 // RenderSpaceViewJSON serialises sv and validates it against the embedded
 // space-view v1 schema: an invalid view is an error, never sealed.
-// guard_fixed is always written, [] when there is none.
+// guard_fixed and issues are always written, [] when there is none.
 func RenderSpaceViewJSON(sv SpaceView) ([]byte, error) {
 	if sv.GuardFixed == nil {
 		sv.GuardFixed = []SVGuardFixed{}
+	}
+	if sv.Issues == nil {
+		sv.Issues = []SVIssue{}
 	}
 	data, err := json.Marshal(sv)
 	if err != nil {

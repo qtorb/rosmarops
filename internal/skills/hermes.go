@@ -8,6 +8,7 @@ import (
 
 	"github.com/qtorb/rosmarops/internal/agentdirs"
 	"github.com/qtorb/rosmarops/internal/graph"
+	"github.com/qtorb/rosmarops/internal/readscope"
 	"github.com/qtorb/rosmarops/internal/yamlsubset"
 )
 
@@ -50,7 +51,7 @@ func readHermesTrust(l agentdirs.Layout, home string, env agentdirs.Env) hermesT
 	fail := func(code, detail string) hermesTrust {
 		return hermesTrust{unknown: graph.Reason(code, path+": "+detail)}
 	}
-	info, err := os.Stat(path)
+	info, err := readscope.Stat(path)
 	switch {
 	case os.IsNotExist(err):
 		// No config.yaml: Hermes is not present (agentdirs.Detect).
@@ -60,7 +61,7 @@ func readHermesTrust(l agentdirs.Layout, home string, env agentdirs.Env) hermesT
 	case info.Size() > yamlsubset.MaxBytes:
 		return fail(graph.ReasonSizeLimitExceeded, fmt.Sprintf("%d bytes > %d (invariant 6)", info.Size(), yamlsubset.MaxBytes))
 	}
-	raw, err := os.ReadFile(path)
+	raw, err := readscope.ReadFile(path)
 	if err != nil {
 		return fail(graph.ReasonReadError, err.Error())
 	}
@@ -113,7 +114,7 @@ func readHermesTrust(l agentdirs.Layout, home string, env agentdirs.Env) hermesT
 // os.path.expanduser(os.path.expandvars(entry)) does.
 func expandHermesPath(p, home string, env agentdirs.Env) string {
 	if env == nil {
-		env = os.LookupEnv
+		env = readscope.LookupEnv
 	}
 	var b strings.Builder
 	for i := 0; i < len(p); {

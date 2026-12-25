@@ -209,6 +209,11 @@ func TestRenderHTML_MultiAgentReading(t *testing.T) {
 // with «Fix it», its line and the command (now «If the button doesn't open
 // RosmarOps…») first in the box, above the instructions and «by hand»
 // (checked: only that move and that text);
+// with «Apply it» and «This lowers the exposure but does not remove the
+// notice.» in place of «Fix it» where the change does not remove the
+// finding, which is then not marked as fixable on the map, and the line
+// that says a finding rests on console commands allowed without asking
+// (checked: only those);
 // before, at 7b41e35 with the changes of BV-51 and BV-54). A change to it
 // is a change to review.
 func TestRenderHTML_OneAgentUnchanged(t *testing.T) {

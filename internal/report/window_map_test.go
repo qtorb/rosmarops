@@ -12,10 +12,10 @@ import (
 
 	"github.com/qtorb/rosmarops/internal/catalog"
 	"github.com/qtorb/rosmarops/internal/graph"
+	"github.com/qtorb/rosmarops/internal/guard"
 	"github.com/qtorb/rosmarops/internal/hash"
 	"github.com/qtorb/rosmarops/internal/knowledge"
 	"github.com/qtorb/rosmarops/internal/report"
-	"github.com/qtorb/rosmarops/internal/rules"
 )
 
 // savedReview writes a review the way a run leaves it in the reports' data
@@ -118,8 +118,9 @@ func TestWindowMapIsThePagesMap(t *testing.T) {
 	}
 }
 
-// A finding is fixable when its main action is one of the fix recipes, and
-// a line is fixable when a finding on it is.
+// A finding is fixable when «Fix it» makes it go away: its recipe closes
+// every way of it. One whose recipe only lowers the exposure is not, and a
+// line is fixable when a finding on it is.
 func TestWindowMapFixable(t *testing.T) {
 	dir, _ := savedReview(t)
 	back, err := report.ReadV2(dir, nil, 0)
@@ -130,21 +131,32 @@ func TestWindowMapFixable(t *testing.T) {
 		t.Fatal(err)
 	}
 	cat, _ := catalog.Load("en")
+	// The saved review's recipes only lower the exposure: one becomes a fix.
+	fixed := guardFinding(t, back)
 	wm := report.BuildWindowMap(back, cat, "/h", nil, 704)
-	recipes := []string{rules.ActionAskEditRule, rules.ActionAskReadRule, rules.ActionBlockReadsOutside, rules.ActionManualDefaultMode, rules.ActionSandboxReadBoundary}
-	fixable := 0
+	fixable, reduce := 0, 0
 	for _, f := range back.Findings {
 		w, ok := wm.Findings[f.ID]
 		if !ok {
 			continue
 		}
-		a, has := rules.BestAction(f, back.Findings)
-		if want := has && slices.Contains(recipes, a.Code); w.Fixable != want {
-			t.Errorf("%s (%s): fixable %v, want %v", f.ID, a.Code, w.Fixable, want)
+		o, err := guard.OfferFor(f, "/h", os.Getenv)
+		want := err == nil && o.Kind == guard.OfferFix
+		if w.Fixable != want {
+			t.Errorf("%s (%s): fixable %v, want %v", f.ID, o.Plan.Recipe, w.Fixable, want)
+		}
+		if err == nil && o.Kind == guard.OfferReduce {
+			reduce++
 		}
 		if w.Fixable {
 			fixable++
 		}
+	}
+	if w, ok := wm.Findings[fixed.ID]; ok && !w.Fixable {
+		t.Errorf("%s: its recipe removes it and it is not fixable", fixed.ID)
+	}
+	if reduce == 0 {
+		t.Error("no finding whose recipe only lowers the exposure: the test no longer tests it")
 	}
 	if fixable == 0 {
 		t.Error("no fixable finding in the review: the test no longer tests it")

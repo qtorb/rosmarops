@@ -1,9 +1,8 @@
 package windows
 
 import (
-	"os"
-
 	"github.com/qtorb/rosmarops/internal/agentdirs"
+	"github.com/qtorb/rosmarops/internal/readscope"
 )
 
 // openCodeBrowserProfile is the OpenCode desktop app's browser profile
@@ -13,7 +12,7 @@ import (
 // listed, and a link is not followed.
 func openCodeBrowserProfile(l agentdirs.Layout, home string, env agentdirs.Env) string {
 	for _, p := range []string{l.OpenCodeDesktopDir(home, env), l.OpenCodeBrowserProfileDir(home, env)} {
-		info, err := os.Lstat(p)
+		info, err := readscope.Lstat(p)
 		if err != nil || !info.IsDir() {
 			return ""
 		}

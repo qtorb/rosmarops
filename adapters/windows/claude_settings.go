@@ -17,6 +17,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/jsonc"
 	"github.com/qtorb/rosmarops/internal/jsonkeys"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/readscope"
 	"github.com/qtorb/rosmarops/internal/scan/repos"
 	"github.com/qtorb/rosmarops/internal/scan/secrets"
 )
@@ -125,7 +126,7 @@ var controlKeys = map[string]bool{"managedSourcesBehavior": true, "wslInheritsWi
 // Trust comes from ~/.claude.json, which stays in the home directory: the
 // documentation does not say CLAUDE_CONFIG_DIR moves it.
 func (w *WindowsPlatform) ListClaudeSettings(ctx context.Context, repoRoots []string) (platform.ClaudeSettingsScan, error) {
-	home, err := os.UserHomeDir()
+	home, err := readscope.UserHomeDir()
 	if err != nil {
 		return platform.ClaudeSettingsScan{}, fmt.Errorf("resolve home dir: %w", err)
 	}
@@ -156,7 +157,7 @@ func (w *WindowsPlatform) ListClaudeSettings(ctx context.Context, repoRoots []st
 	// VS Code's user folder, where Claude Code's VS Code mode lives: the same
 	// folder Copilot's reader uses (copilotVSCodeUserDir), so off Windows it is
 	// VS Code's own path for this system, not the Windows one.
-	vscodeUser := copilotVSCodeUserDir(w.layout, home, agentdirs.Env(os.LookupEnv))
+	vscodeUser := copilotVSCodeUserDir(w.layout, home, agentdirs.Env(readscope.LookupEnv))
 	scan.VSCode = readVSCodeMode(filepath.Join(vscodeUser, "settings.json"), dir)
 	if w.managed != nil {
 		w.managed.read(ctx, dir, &scan)
@@ -190,7 +191,7 @@ func (m *managedLocations) read(ctx context.Context, configDir string, scan *pla
 	// (managed-settings, "Split a file-based policy across teams").
 	files := []platform.ClaudeSettingsFile{managed(filepath.Join(m.dir, "managed-settings.json"))}
 	dropIn := filepath.Join(m.dir, "managed-settings.d")
-	entries, err := os.ReadDir(dropIn)
+	entries, err := readscope.ReadDir(dropIn)
 	switch {
 	case err == nil:
 		var names []string
@@ -225,7 +226,7 @@ func (m *managedLocations) read(ctx context.Context, configDir string, scan *pla
 	scan.ManagedMCP = &mcp
 
 	// The legacy path is not read by Claude Code: existence only, never opened.
-	if _, err := os.Lstat(m.legacy); m.legacy != "" && err == nil {
+	if _, err := readscope.Lstat(m.legacy); m.legacy != "" && err == nil {
 		scan.LegacyManagedPath = m.legacy
 	}
 }
@@ -411,7 +412,7 @@ func resolveHookScripts(s settingsFile, root string) []platform.HookScript {
 	add := func(pointer, command string) {
 		// The first token that resolves to a regular file inside the project
 		// wins: a command such as "node x.js || bun x.js" names one script.
-		for _, tok := range splitCommand(command) {
+		for _, tok := range splitCommand(expandProjectDir(command)) {
 			if rel, size, ok := repoScriptCandidate(tok, root); ok {
 				out = append(out, platform.HookScript{Pointer: pointer, Path: rel, Size: size})
 				return
@@ -444,6 +445,77 @@ func resolveHookScripts(s settingsFile, root string) []platform.HookScript {
 	return out
 }
 
+// projectDirVars are the two ways a command writes Claude Code's variable
+// for the project's root, the usual way to name a script of the project.
+var projectDirVars = []string{"${CLAUDE_PROJECT_DIR}", "$CLAUDE_PROJECT_DIR"}
+
+// expandProjectDir rewrites a path written from the project's root with
+// $CLAUDE_PROJECT_DIR or ${CLAUDE_PROJECT_DIR} as the same path relative to
+// that root, so the command names the file the way repoScriptCandidate
+// checks it: "$CLAUDE_PROJECT_DIR"/.claude/hooks/x.sh becomes
+// .claude/hooks/x.sh. The variable counts where a shell would expand it:
+// bare or inside double quotes, never inside single quotes, and never as
+// the start of a longer name. Whether the file exists is still checked
+// afterwards.
+func expandProjectDir(cmd string) string {
+	if !strings.Contains(cmd, "CLAUDE_PROJECT_DIR") {
+		return cmd
+	}
+	var out strings.Builder
+	single, double := false, false
+	for i := 0; i < len(cmd); {
+		c := cmd[i]
+		switch {
+		case c == '\'' && !double:
+			single = !single
+		case c == '"' && !single:
+			double = !double
+		case c == '$' && !single:
+			if n := projectDirVarLen(cmd[i:]); n > 0 {
+				j := i + n
+				// The quote that closes "$CLAUDE_PROJECT_DIR" before the path.
+				if j < len(cmd) && cmd[j] == '"' && double {
+					double = false
+					j++
+				}
+				k := j
+				for k < len(cmd) && (cmd[k] == '/' || cmd[k] == '\\') {
+					k++
+				}
+				out.WriteByte(' ')
+				if k == j {
+					// The root itself, not a path under it: nothing to name.
+					i = j
+					continue
+				}
+				i = k
+				continue
+			}
+		}
+		out.WriteByte(c)
+		i++
+	}
+	return out.String()
+}
+
+// projectDirVarLen is the length of the project variable s starts with, or
+// 0 when s starts with none, or with a longer name such as
+// $CLAUDE_PROJECT_DIRS.
+func projectDirVarLen(s string) int {
+	for _, v := range projectDirVars {
+		if !strings.HasPrefix(s, v) {
+			continue
+		}
+		if !strings.HasSuffix(v, "}") && len(s) > len(v) {
+			if c := s[len(v)]; c == '_' || (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') {
+				return 0
+			}
+		}
+		return len(v)
+	}
+	return 0
+}
+
 // splitCommand breaks a command into tokens: quotes are dropped and the shell
 // operators ||, &&, ; and | become separators, as does whitespace (contract
 // §2.1).
@@ -472,7 +544,7 @@ func repoScriptCandidate(tok, root string) (string, int64, bool) {
 			return "", 0, false
 		}
 	}
-	info, err := os.Lstat(filepath.Join(root, clean))
+	info, err := readscope.Lstat(filepath.Join(root, clean))
 	if err != nil || !info.Mode().IsRegular() {
 		return "", 0, false // missing, a directory, or a symlink
 	}
@@ -520,7 +592,7 @@ func readProjectTrust(path string) []platform.ProjectTrust {
 // readBounded reads a file of at most MaxConfigBytes (invariant 6). It
 // returns the content, or the missing/failed status with a coded reason.
 func readBounded(path string) ([]byte, platform.MCPSourceStatus, string) {
-	info, err := os.Stat(path)
+	info, err := readscope.Stat(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, platform.MCPSourceMissing, ""
@@ -533,7 +605,7 @@ func readBounded(path string) ([]byte, platform.MCPSourceStatus, string) {
 		return nil, platform.MCPSourceFailed, graph.Reason(graph.ReasonSizeLimitExceeded,
 			fmt.Sprintf("%d bytes > %d (invariant 6)", info.Size(), MaxConfigBytes))
 	}
-	raw, err := os.ReadFile(path)
+	raw, err := readscope.ReadFile(path)
 	if err != nil {
 		slog.Warn("claude settings: could not read", "path", path, "err", err)
 		return nil, platform.MCPSourceFailed, graph.Reason(graph.ReasonReadError, err.Error())
