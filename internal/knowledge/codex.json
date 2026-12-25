@@ -1,6 +1,6 @@
 {
   "product": "codex",
-  "version": "2026-12-09",
+  "version": "2026-12-23",
   "session_files": ["auth.json", ".credentials.json"],
   "entries": [
     {
@@ -9,7 +9,7 @@
       "approval": "allow",
       "target_scope": "any_path",
       "source_url": "https://learn.chatgpt.com/docs/agent-approvals-security",
-      "verified": "CTO-16 §4, 2026-11-01: default preset is workspace-write + on-request (Auto); \"commands allowed by the sandbox can run without approval, read accessible files\" — the read reaches everything the user can read"
+      "verified": "CTO-16 §4, 2026-11-01: default preset is workspace-write + on-request (Auto); \"commands allowed by the sandbox can run without approval, read accessible files\" — the read reaches everything the user can read. Read again 2026-12-23 (CTO-100): «With on-request, commands allowed by the sandbox can run without approval, read accessible files, and use network access if enabled»"
     },
     {
       "id": "write_workspace",
@@ -17,7 +17,7 @@
       "approval": "allow",
       "target_scope": "working_directory",
       "source_url": "https://learn.chatgpt.com/docs/agent-approvals-security",
-      "verified": "CTO-16 §4, 2026-11-01: \"Codex can read files, make edits, and run commands in the workspace\""
+      "verified": "CTO-16 §4, 2026-11-01: \"Codex can read files, make edits, and run commands in the workspace\". Read again 2026-12-23 (CTO-100): «Codex can read files, make edits, and run commands in the workspace»"
     },
     {
       "id": "write_outside",
@@ -25,7 +25,7 @@
       "approval": "ask",
       "target_scope": "outside_working_directory",
       "source_url": "https://learn.chatgpt.com/docs/agent-approvals-security",
-      "verified": "CTO-16 §4, 2026-11-01: \"Codex requires approval to edit outside the workspace or to access network\""
+      "verified": "CTO-16 §4, 2026-11-01: \"Codex requires approval to edit outside the workspace or to access network\". Read again 2026-12-23 (CTO-100): «Codex requires approval to edit outside the workspace or to access network». rust-v0.180.0 (23-12): «Eligible `workspace-write` sessions now default to automatic approval review, while respecting explicit reviewer choices and managed policies. (#68884)» (codex-rs/core/src/config/mod.rs:4783-4803: with no reviewer set, ApprovalsReviewer::AutoReview when the provider is OpenAI's own, GuardianApproval is on and the permissions are workspace-write; otherwise User). The approval asked for here is then reviewed by a model, not by the person; config-reference still says «The CLI uses user unless configuration or policy overrides it». The value is kept and the change is proposed to the owner (CTO-100)"
     },
     {
       "id": "shell_workspace_sandbox",
@@ -33,7 +33,7 @@
       "approval": "allow",
       "target_scope": "workspace_sandbox",
       "source_url": "https://github.com/openai/codex/blob/rust-v0.175.0/codex-rs/protocol/src/protocol.rs#L1195-L1197",
-      "verified": "openai/codex rust-v0.175.0 (e238de1bcd), read 2026-12-09: approval_policy default on-request (protocol.rs:1195-1197, #[default] OnRequest); in workspace-write the sandbox runs commands without approval"
+      "verified": "openai/codex rust-v0.175.0 (e238de1bcd), read 2026-12-09: approval_policy default on-request (protocol.rs:1195-1197, #[default] OnRequest); in workspace-write the sandbox runs commands without approval. Read again 2026-12-23 (CTO-100): unchanged at rust-v0.180.0, protocol.rs:1174-1177 («#[default]» / «OnRequest,»)"
     },
     {
       "id": "network_off",
@@ -41,7 +41,7 @@
       "approval": "ask",
       "target_scope": "any_destination",
       "source_url": "https://learn.chatgpt.com/docs/agent-approvals-security",
-      "verified": "CTO-16 §4, 2026-11-01: sandbox_workspace_write.network_access = false by default; the network needs approval"
+      "verified": "CTO-16 §4, 2026-11-01: sandbox_workspace_write.network_access = false by default; the network needs approval. Read again 2026-12-23 (CTO-100): «By default, the agent runs with network access turned off». rust-v0.180.0 (23-12): «Eligible `workspace-write` sessions now default to automatic approval review, while respecting explicit reviewer choices and managed policies. (#68884)» (codex-rs/core/src/config/mod.rs:4783-4803: with no reviewer set, ApprovalsReviewer::AutoReview when the provider is OpenAI's own, GuardianApproval is on and the permissions are workspace-write; otherwise User). The approval asked for here is then reviewed by a model, not by the person; config-reference still says «The CLI uses user unless configuration or policy overrides it». The value is kept and the change is proposed to the owner (CTO-100)"
     },
     {
       "id": "builtin_on_request",
@@ -49,7 +49,7 @@
       "approval": "allow",
       "target_scope": "on-request",
       "source_url": "https://github.com/openai/codex/blob/rust-v0.175.0/codex-rs/protocol/src/protocol.rs#L1195-L1197",
-      "verified": "openai/codex rust-v0.175.0 (e238de1bcd), read 2026-12-09: approval_policy defaults to on-request in the code (protocol.rs:1195-1197)"
+      "verified": "openai/codex rust-v0.175.0 (e238de1bcd), read 2026-12-09: approval_policy defaults to on-request in the code (protocol.rs:1195-1197). Read again 2026-12-23 (CTO-100): unchanged at rust-v0.180.0, protocol.rs:1174-1177"
     },
     {
       "id": "protected_paths",
@@ -57,7 +57,7 @@
       "approval": "ask",
       "target_scope": "protected_paths",
       "source_url": "https://github.com/openai/codex/blob/rust-v0.175.0/codex-rs/protocol/src/permissions.rs#L53-L56",
-      "verified": "openai/codex rust-v0.175.0 (e238de1bcd), read 2026-12-09: \"Protected paths\" recursive within the writable roots (permissions.rs:53-56, :914-917)",
+      "verified": "openai/codex rust-v0.175.0 (e238de1bcd), read 2026-12-09: \"Protected paths\" recursive within the writable roots (permissions.rs:53-56, :914-917). Read again 2026-12-23 (CTO-100): unchanged at rust-v0.180.0, permissions.rs:63-66 (.git, .agents, .codex, .aws) and :1071-1074",
       "paths": [
         ".git/",
         ".agents/",
@@ -76,7 +76,7 @@
       ],
       "magnitude": 3,
       "source_url": "https://learn.chatgpt.com/docs/agent-approvals-security",
-      "verified": "CTO-16 §4, 2026-11-01: sandbox_mode = workspace-write + approval_policy = on-request keeps edits and commands to the project and asks before editing outside it or using the network. Key and values read again on 2026-12-23 at https://learn.chatgpt.com/docs/config-file/config-reference: sandbox_mode = read-only | workspace-write | danger-full-access"
+      "verified": "CTO-16 §4, 2026-11-01: sandbox_mode = workspace-write + approval_policy = on-request keeps edits and commands to the project and asks before editing outside it or using the network. Read again 2026-12-23 (CTO-100): the same two sentences are on the page. rust-v0.180.0 (23-12): «Eligible `workspace-write` sessions now default to automatic approval review, while respecting explicit reviewer choices and managed policies. (#68884)» (codex-rs/core/src/config/mod.rs:4783-4803: with no reviewer set, ApprovalsReviewer::AutoReview when the provider is OpenAI's own, GuardianApproval is on and the permissions are workspace-write; otherwise User). The approval asked for here is then reviewed by a model, not by the person; config-reference still says «The CLI uses user unless configuration or policy overrides it». The value is kept and the change is proposed to the owner (CTO-100). Key and values read again on 2026-12-23 at https://learn.chatgpt.com/docs/config-file/config-reference: sandbox_mode = read-only | workspace-write | danger-full-access"
     },
     {
       "id": "codex_untrusted_project",
@@ -87,7 +87,7 @@
       ],
       "magnitude": 2,
       "source_url": "https://learn.chatgpt.com/docs/config-file/config-reference",
-      "verified": "CTO-16 §2, 2026-11-01: [projects.<path>] trust_level = \"untrusted\" makes Codex ignore the repository's own .codex settings, hooks, rules and AGENTS.md. The page moved from /docs/config-reference to /docs/config-file/config-reference (read again 2026-11-24, BV-293)"
+      "verified": "CTO-16 §2, 2026-11-01: [projects.<path>] trust_level = \"untrusted\" makes Codex ignore the repository's own .codex settings, hooks, rules and AGENTS.md. The page moved from /docs/config-reference to /docs/config-file/config-reference (read again 2026-11-24, BV-293). Read again 2026-12-23 (CTO-100): «Untrusted projects skip project-scoped .codex/ layers, including project-local config, hooks, and rules»; the sentence does not name AGENTS.md, which is not confirmed today"
     }
   ],
   "code_launchers": []

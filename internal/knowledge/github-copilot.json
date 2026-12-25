@@ -1,6 +1,6 @@
 {
   "product": "github-copilot",
-  "version": "2026-12-09",
+  "version": "2026-12-23",
   "entries": [
     {
       "id": "read_workspace",
@@ -8,7 +8,7 @@
       "approval": "allow",
       "target_scope": "workspace",
       "source_url": "https://code.visualstudio.com/docs/agents/run/security",
-      "verified": "CTO-16 Copilot §4, read 2026-11-06: \"Built-in agent tools can only read and write files within the current workspace folder\" (Scope and isolation). Read-only access to more folders only via chat.additionalReadAccessFolders. Not verified on 2026-12-09: the quoted sentence is no longer in the VS Code documentation, and approvals.md:88 and agent-sandboxing.md:186 (19-11) talk about approving reads and edits outside the workspace, which suggests ask rather than this value; not confirmed in the harness code, so the value is kept"
+      "verified": "CTO-16 Copilot §4, read 2026-11-06: \"Built-in agent tools can only read and write files within the current workspace folder\" (Scope and isolation). Read-only access to more folders only via chat.additionalReadAccessFolders. Not verified on 2026-12-09: the quoted sentence is no longer in the VS Code documentation, and approvals.md:88 and agent-sandboxing.md:186 (19-11) talk about approving reads and edits outside the workspace, which suggests ask rather than this value; not confirmed in the harness code, so the value is kept. Not verified on 2026-12-23 (CTO-100, vscode-docs docs/agents, DateApproved 12/15/2026): the sentence is still not in security.md, approvals.md or ai-settings.md; approvals.md:88 says a file read or edit is approved for «The selected file or, when offered, a folder», which suggests ask rather than this value; no page states the default for a path outside the workspace, so the value is kept. The setting for more folders is now github.copilot.chat.additionalReadAccessPaths (ai-settings.md:171, default []): «Grant read-only access to additional folders outside the current workspace for built-in agent tools»; chat.additionalReadAccessFolders is no longer on the page"
     },
     {
       "id": "write_workspace",
@@ -16,7 +16,7 @@
       "approval": "allow",
       "target_scope": "workspace",
       "source_url": "https://code.visualstudio.com/docs/agents/reference/ai-settings",
-      "verified": "microsoft/vscode chatSettings.ts:147, read 2026-12-09: chat.tools.edits.autoApprove defaults to DEFAULT_EDIT_AUTO_APPROVE_PATTERNS, so workspace edits apply without asking except for .env, .git, package.json and lockfiles, which ask (the map lists files that REQUIRE approval). Edits are written to disk and reviewed after with Keep/Undo, not approved before"
+      "verified": "microsoft/vscode chatSettings.ts:147, read 2026-12-09: chat.tools.edits.autoApprove defaults to DEFAULT_EDIT_AUTO_APPROVE_PATTERNS, so workspace edits apply without asking except for .env, .git, package.json and lockfiles, which ask (the map lists files that REQUIRE approval). Edits are written to disk and reviewed after with Keep/Undo, not approved before. Not verified on 2026-12-23 (CTO-100): chatSettings.ts is no longer at that path on main (404), and ai-settings.md:160 gives the default of chat.tools.edits.autoApprove as {} («Configure which files require approval before edits are applied»); the code default was not read again, so the value is kept"
     },
     {
       "id": "write_outside",
@@ -24,7 +24,7 @@
       "approval": "deny",
       "target_scope": "outside_workspace",
       "source_url": "https://code.visualstudio.com/docs/agents/run/security",
-      "verified": "CTO-16 Copilot §4, read 2026-11-06: built-in agent tools cannot write outside the current workspace folder (Workspace-limited file access). Not verified on 2026-12-09: the quoted sentence is no longer in the VS Code documentation, and approvals.md:88 and agent-sandboxing.md:186 (19-11) talk about approving reads and edits outside the workspace, which suggests ask rather than this value; not confirmed in the harness code, so the value is kept"
+      "verified": "CTO-16 Copilot §4, read 2026-11-06: built-in agent tools cannot write outside the current workspace folder (Workspace-limited file access). Not verified on 2026-12-09: the quoted sentence is no longer in the VS Code documentation, and approvals.md:88 and agent-sandboxing.md:186 (19-11) talk about approving reads and edits outside the workspace, which suggests ask rather than this value; not confirmed in the harness code, so the value is kept. Not verified on 2026-12-23 (CTO-100, vscode-docs docs/agents, DateApproved 12/15/2026): the sentence is still not in security.md, approvals.md or ai-settings.md; approvals.md:88 says a file read or edit is approved for «The selected file or, when offered, a folder», which suggests ask rather than this value; no page states the default for a path outside the workspace, so the value is kept"
     },
     {
       "id": "terminal_default_rules",
@@ -32,7 +32,7 @@
       "approval": "allow",
       "target_scope": "terminal_auto_approve_rules",
       "source_url": "https://code.visualstudio.com/docs/agents/reference/ai-settings",
-      "verified": "CTO-16 Copilot §4, read 2026-11-06: chat.tools.terminal.enableAutoApprove default true; chat.tools.terminal.autoApprove defaults deny rm/rmdir/del/kill/curl/wget/eval/chmod/chown and /^Remove-Item\\b/i, and common read-only commands run automatically — the product's rule list decides."
+      "verified": "CTO-16 Copilot §4, read 2026-11-06: chat.tools.terminal.enableAutoApprove default true; chat.tools.terminal.autoApprove defaults deny rm/rmdir/del/kill/curl/wget/eval/chmod/chown and /^Remove-Item\\b/i, and common read-only commands run automatically — the product's rule list decides. Read again 2026-12-23 (CTO-100), ai-settings.md:158-159: the same ten default rules and chat.tools.terminal.enableAutoApprove default true; the page adds «The session permission level, runtime, or sandbox can still allow commands to run without a prompt»"
     },
     {
       "id": "network_two_step",
@@ -40,7 +40,7 @@
       "approval": "ask",
       "target_scope": "any_destination",
       "source_url": "https://code.visualstudio.com/docs/agents/run/approvals",
-      "verified": "vscode-docs security.md:65 (2026-11-19), read 2026-12-09: chat.tools.urls.autoApprove default []; in the default harness a URL is approved once per domain: \"URL approval permits contacting the destination. It doesn't provide a separate prompt to review the response\". The id keeps its old name"
+      "verified": "vscode-docs security.md:65 (2026-11-19), read 2026-12-09: chat.tools.urls.autoApprove default []; in the default harness a URL is approved once per domain: \"URL approval permits contacting the destination. It doesn't provide a separate prompt to review the response\". The id keeps its old name. Read again 2026-12-23 (CTO-100): the sentence is now at security.md:67, and the approval is per displayed host, not per domain (approvals.md:87: «Approving https://example.com doesn't cover http://example.com or https://sub.example.com»)"
     },
     {
       "id": "mcp_ask",
@@ -48,7 +48,7 @@
       "approval": "ask",
       "target_scope": "any_destination",
       "source_url": "https://code.visualstudio.com/docs/agents/run/approvals",
-      "verified": "vscode-docs approvals.md:157 (2026-11-19), read 2026-12-09: MCP tool calls ask by default, and are approved per server or per tool"
+      "verified": "vscode-docs approvals.md:157 (2026-11-19), read 2026-12-09: MCP tool calls ask by default, and are approved per server or per tool. Read again 2026-12-23 (CTO-100): approvals.md:157 still lists «approvals for an MCP server or its individual tools»; no sentence says literally that MCP tool calls ask by default, it follows from approvals.md:42: «With Manual permissions, you review actions that aren't already approved»"
     },
     {
       "id": "level_manual",
@@ -56,7 +56,7 @@
       "approval": "allow",
       "target_scope": "manual",
       "source_url": "https://code.visualstudio.com/docs/agents/reference/ai-settings",
-      "verified": "vscode-docs docs/agents/reference/ai-settings.md:168 (commit 37af7f77, 2026-11-19), read 2026-12-09: in the default Copilot harness the level is chat.defaultConfiguration.approvals, default \"manual\"; chat.permissions.default (\"default\" = Manual) is the Local harness's key and \"doesn't set the Copilot harness default\"; what is not auto-approved asks the user"
+      "verified": "vscode-docs docs/agents/reference/ai-settings.md:168 (commit 37af7f77, 2026-11-19), read 2026-12-09: in the default Copilot harness the level is chat.defaultConfiguration.approvals, default \"manual\"; chat.permissions.default (\"default\" = Manual) is the Local harness's key and \"doesn't set the Copilot harness default\"; what is not auto-approved asks the user. Read again 2026-12-23 (CTO-100): now ai-settings.md:163-164, same defaults ({ \"mode\": \"interactive\", \"approvals\": \"manual\" } and \"default\")"
     }
   ],
   "mitigations": [],

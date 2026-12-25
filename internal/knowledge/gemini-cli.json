@@ -1,6 +1,6 @@
 {
   "product": "gemini-cli",
-  "version": "2026-12-09",
+  "version": "2026-12-23",
   "session_files": ["oauth_creds.json"],
   "entries": [
     {
@@ -9,7 +9,7 @@
       "approval": "allow",
       "target_scope": "workspace",
       "source_url": "https://geminicli.com/docs/reference/configuration",
-      "verified": "CTO-22 Gemini §4, read 2026-11-07: read_file, glob, grep_search, list_directory run without asking; read-file.ts resolves every path with resolveActiveWorkspaceDir and returns PATH_NOT_IN_WORKSPACE, so reads are confined to the workspace."
+      "verified": "CTO-22 Gemini §4, read 2026-11-07: read_file, glob, grep_search, list_directory run without asking; read-file.ts resolves every path with resolveActiveWorkspaceDir and returns PATH_NOT_IN_WORKSPACE, so reads are confined to the workspace. Read again 2026-12-23 (CTO-100): v0.74.1 (17-12), packages/core/src/policy/policies/read-only.toml: read_file, glob, grep_search and list_directory with «decision = \"allow\"»; the policies are identical to v0.73.0"
     },
     {
       "id": "write_ask",
@@ -17,7 +17,7 @@
       "approval": "ask",
       "target_scope": "workspace",
       "source_url": "https://geminicli.com/docs/reference/configuration",
-      "verified": "CTO-22 Gemini §4, read 2026-11-07: write_file and replace ask by default (policy write.toml); general.defaultApprovalMode auto_edit flips them to no-asking."
+      "verified": "CTO-22 Gemini §4, read 2026-11-07: write_file and replace ask by default (policy write.toml); general.defaultApprovalMode auto_edit flips them to no-asking. Read again 2026-12-23 (CTO-100): v0.74.1, write.toml: «toolName = \"write_file\"» / «decision = \"ask_user\"»"
     },
     {
       "id": "shell_ask",
@@ -25,7 +25,7 @@
       "approval": "ask",
       "target_scope": "any_path",
       "source_url": "https://geminicli.com/docs/reference/configuration",
-      "verified": "CTO-22 Gemini §4, read 2026-11-07: run_shell_command asks by default (policy write.toml); tools.allowed with run_shell_command (no prefix) approves any command."
+      "verified": "CTO-22 Gemini §4, read 2026-11-07: run_shell_command asks by default (policy write.toml); tools.allowed with run_shell_command (no prefix) approves any command. Read again 2026-12-23 (CTO-100): v0.74.1, write.toml: «toolName = \"run_shell_command\"» / «decision = \"ask_user\"»"
     },
     {
       "id": "network_ask",
@@ -33,7 +33,7 @@
       "approval": "ask",
       "target_scope": "any_destination",
       "source_url": "https://geminicli.com/docs/reference/configuration",
-      "verified": "CTO-22 Gemini §4, read 2026-11-07: web_fetch asks by default."
+      "verified": "CTO-22 Gemini §4, read 2026-11-07: web_fetch asks by default. Read again 2026-12-23 (CTO-100): v0.74.1, write.toml:90-94: «toolName = \"web_fetch\"» / «decision = \"ask_user\"»"
     },
     {
       "id": "web_search_default",
@@ -41,7 +41,7 @@
       "approval": "allow",
       "target_scope": "any_destination",
       "source_url": "https://geminicli.com/docs/reference/configuration",
-      "verified": "CTO-22 Gemini §4, read 2026-11-07: google_web_search runs without asking by default. BV-198 M3 (firma 2): a web tool allowed by default is internet egress — the query can carry the content of a request off the computer."
+      "verified": "CTO-22 Gemini §4, read 2026-11-07: google_web_search runs without asking by default. BV-198 M3 (firma 2): a web tool allowed by default is internet egress — the query can carry the content of a request off the computer. Read again 2026-12-23 (CTO-100): v0.74.1: google_web_search is in the read-only.toml allow list"
     },
     {
       "id": "mcp_ask",
@@ -49,7 +49,7 @@
       "approval": "ask",
       "target_scope": "any_destination",
       "source_url": "https://geminicli.com/docs/reference/configuration",
-      "verified": "CTO-22 Gemini §4, read 2026-11-07: MCP tool calls ask by default; mcpServers.<n>.trust=true approves that server without asking."
+      "verified": "CTO-22 Gemini §4, read 2026-11-07: MCP tool calls ask by default; mcpServers.<n>.trust=true approves that server without asking. Read again 2026-12-23 (CTO-100): geminicli.com/docs/reference/configuration: «trust (boolean, optional): Trust this server and bypass all tool call confirmations»"
     },
     {
       "id": "mode_default",
@@ -57,7 +57,7 @@
       "approval": "allow",
       "target_scope": "default",
       "source_url": "https://geminicli.com/docs/reference/configuration",
-      "verified": "google-gemini/gemini-cli v0.73.0 (749d4f2285), read 2026-12-09: general.defaultApprovalMode defaults to the asking mode; yolo in the file is ignored (packages/cli/src/config/config.ts:779-784), auto_edit stops asking for edits"
+      "verified": "google-gemini/gemini-cli v0.73.0 (749d4f2285), read 2026-12-09: general.defaultApprovalMode defaults to the asking mode; yolo in the file is ignored (packages/cli/src/config/config.ts:779-784), auto_edit stops asking for edits. Read again 2026-12-23 (CTO-100): geminicli.com/docs/reference/configuration: general.defaultApprovalMode «Default: \"default\"»; «YOLO mode (auto-approve all actions) can only be enabled via command line»"
     }
   ],
   "mitigations": [],

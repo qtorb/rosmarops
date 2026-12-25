@@ -1,6 +1,6 @@
 {
   "product": "claude-desktop",
-  "version": "2026-12-09",
+  "version": "2026-12-23",
   "session_files": [],
   "entries": [
     {
@@ -9,7 +9,7 @@
       "approval": "ask",
       "target_scope": "*",
       "source_url": "https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/docs/2026-07-28/develop/connect-local-servers.mdx",
-      "verified": "Model Context Protocol docs, «Connect to local MCP servers», version 2026-07-28, read 2026-11-23 for Claude Desktop v6.28899.6 (2026-11-20): «All actions require your explicit approval before execution». An «Always allow» approval per tool (changelog v1.24012.9, 2026-07-24) is kept in the app's databases, which RosmarOps never opens; the factory behaviour is to ask before each MCP tool call."
+      "verified": "Model Context Protocol docs, «Connect to local MCP servers», version 2026-07-28, read 2026-11-23 for Claude Desktop v6.28899.6 (2026-11-20): «All actions require your explicit approval before execution». An «Always allow» approval per tool (changelog v1.24012.9, 2026-07-24) is kept in the app's databases, which RosmarOps never opens; the factory behaviour is to ask before each MCP tool call. Read again 2026-12-23 (CTO-100): connect-local-servers.mdx:46 on main: «All actions require your explicit approval before execution, ensuring you maintain full control over what Claude can access and modify»; claude.com/docs/cowork/changelog v19.39161.0 to v19.56994.1 (17 to 22-12) change no default for a local MCP tool call"
     },
     {
       "id": "mcp_always_allow_assumed",
@@ -17,7 +17,7 @@
       "approval": "allow",
       "target_scope": "*",
       "source_url": "https://claude.com/docs/cowork/changelog",
-      "verified": "Claude Desktop changelog, read 2026-11-23 for v6.28899.6 (2026-11-20): an «Always allow» approval per MCP tool persists (v1.24012.9, 2026-07-24, which added mcpPersistentAlwaysAllowEnabled so administrators can turn persistent approvals off). Those approvals are kept in the app's databases, which RosmarOps never opens, so the least controlled case is assumed, as for Cursor: the tools of its MCP servers and extensions run without asking (signed by Albert, 23-11). The factory fact, asking before each tool, is mcp_ask."
+      "verified": "Claude Desktop changelog, read 2026-11-23 for v6.28899.6 (2026-11-20): an «Always allow» approval per MCP tool persists (v1.24012.9, 2026-07-24, which added mcpPersistentAlwaysAllowEnabled so administrators can turn persistent approvals off). Those approvals are kept in the app's databases, which RosmarOps never opens, so the least controlled case is assumed, as for Cursor: the tools of its MCP servers and extensions run without asking (signed by Albert, 23-11). The factory fact, asking before each tool, is mcp_ask. Read again 2026-12-23 (CTO-100): the changelog entry of v1.24012.9 is still on the page: «Added the mcpPersistentAlwaysAllowEnabled managed configuration key»"
     }
   ],
   "mitigations": [],

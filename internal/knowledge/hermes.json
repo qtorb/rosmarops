@@ -1,6 +1,6 @@
 {
   "product": "hermes",
-  "version": "2026-12-09",
+  "version": "2026-12-23",
   "entries": [
     {
       "id": "read_any_path",
@@ -8,7 +8,7 @@
       "approval": "allow",
       "target_scope": "any_path",
       "source_url": "https://github.com/NousResearch/hermes-agent/blob/bf0203a794a07aac3ff764972ab9087baa4e4f4e/agent/file_safety.py#L335-L414",
-      "verified": "2026-10-28"
+      "verified": "2026-10-28. Read again 2026-12-23 (CTO-100): NousResearch/hermes-agent v1.0.8 (20-12): agent/file_safety.py, get_read_block_error is now at line 601 and is still a denylist"
     },
     {
       "id": "write_any_path",
@@ -16,7 +16,7 @@
       "approval": "allow",
       "target_scope": "any_path",
       "source_url": "https://github.com/NousResearch/hermes-agent/blob/bf0203a794a07aac3ff764972ab9087baa4e4f4e/tools/file_tools_write_guards.py#L166-L179",
-      "verified": "2026-10-28"
+      "verified": "2026-10-28. Read again 2026-12-23 (CTO-100): NousResearch/hermes-agent v1.0.8 (20-12): the file moved to tools/builtin/files/guards.py (:151 «Refusing to write to Hermes config file»); agent/file_safety.py:481 get_write_denied_error is still a denylist"
     },
     {
       "id": "write_protected_instructions",
@@ -24,7 +24,7 @@
       "approval": "ask",
       "target_scope": "protected_instructions",
       "source_url": "https://github.com/NousResearch/hermes-agent/blob/bf0203a794a07aac3ff764972ab9087baa4e4f4e/tools/file_tools_write_guards.py#L189-L262",
-      "verified": "2026-10-28"
+      "verified": "2026-10-28. Read again 2026-12-23 (CTO-100): NousResearch/hermes-agent v1.0.8 (20-12): now tools/builtin/files/guards.py:181-182, «_PROTECTED_INSTRUCTION_BASENAMES = frozenset({ \"agents.md\", \"claude.md\", \"soul.md\", \".cursorrules\"})»"
     },
     {
       "id": "shell_no_sandbox",
@@ -32,7 +32,7 @@
       "approval": "allow",
       "target_scope": "*",
       "source_url": "https://github.com/NousResearch/hermes-agent/blob/bf0203a794a07aac3ff764972ab9087baa4e4f4e/hermes_cli/config_defaults.py#L297-L298",
-      "verified": "2026-10-28"
+      "verified": "2026-10-28. Read again 2026-12-23 (CTO-100): NousResearch/hermes-agent v1.0.8 (20-12): hermes_cli/config_defaults.py:278-279, «\"terminal\": {» / «\"backend\": \"local\",»"
     },
     {
       "id": "network_any_destination",
@@ -40,7 +40,7 @@
       "approval": "allow",
       "target_scope": "any_destination",
       "source_url": "https://github.com/NousResearch/hermes-agent/blob/bf0203a794a07aac3ff764972ab9087baa4e4f4e/hermes_cli/config_defaults.py#L396-L401",
-      "verified": "2026-10-28"
+      "verified": "2026-10-28. Read again 2026-12-23 (CTO-100): NousResearch/hermes-agent v1.0.8 (20-12): hermes_cli/config_defaults.py:374-383, «\"keyless_fallback\": True,»"
     },
     {
       "id": "mcp_all_tools",
@@ -48,7 +48,7 @@
       "approval": "allow",
       "target_scope": "*:*",
       "source_url": "https://github.com/NousResearch/hermes-agent/blob/bf0203a794a07aac3ff764972ab9087baa4e4f4e/tools/mcp_tool.py#L519-L533",
-      "verified": "2026-10-28"
+      "verified": "2026-10-28. Read again 2026-12-23 (CTO-100): NousResearch/hermes-agent v1.0.8 (20-12): the file moved to tools/mcp/handlers.py:970-973: «None -> ``full`` (compat default)»"
     }
   ],
   "mitigations": [
@@ -59,7 +59,7 @@
       "cuts": ["any_reach"],
       "magnitude": 3,
       "source_url": "https://github.com/NousResearch/hermes-agent/blob/bf0203a794a07aac3ff764972ab9087baa4e4f4e/website/docs/user-guide/features/tools.md",
-      "verified": "2026-10-28"
+      "verified": "2026-10-28. Read again 2026-12-23 (CTO-100): NousResearch/hermes-agent v1.0.8 (20-12): the page moved to apps/docs/content/en/user-guide/features/tools.md:99, «backend: local    # or: docker, ssh, modal, daytona, vercel_sandbox, or a plugin backend (singularity, sprites)»"
     }
   ],
   "code_launchers": []

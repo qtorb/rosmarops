@@ -1,6 +1,6 @@
 {
   "product": "grok-build",
-  "version": "2026-12-09",
+  "version": "2026-12-23",
   "session_files": ["auth.json", "mcp_credentials.json"],
   "entries": [
     {
@@ -9,7 +9,7 @@
       "approval": "allow",
       "target_scope": "any_path",
       "source_url": "https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-pager/docs/user-guide/22-permissions-and-safety.md",
-      "verified": "CTO-16 Grok §4, 2026-11-01: read_file, list_dir, grep, web_search and skills are allowed with no folder limit (default mode)"
+      "verified": "CTO-16 Grok §4, 2026-11-01: read_file, list_dir, grep, web_search and skills are allowed with no folder limit (default mode). Read again 2026-12-23 (CTO-100): both cited files are identical on main to the pinned commit; grok.com/product/build/changelog lists no terminal release after 2.0.13 (5-12). 22-permissions-and-safety.md:142-149: «The operations below are treated as read-only and run without prompting, in every mode including `dontAsk`, unless a matching `deny` rule or a hook blocks them»"
     },
     {
       "id": "shell_readonly_bash_commands",
@@ -17,7 +17,7 @@
       "approval": "allow",
       "target_scope": "builtin_read_only_bash_commands",
       "source_url": "https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-pager/docs/user-guide/22-permissions-and-safety.md",
-      "verified": "CTO-16 Grok §4, 2026-11-01: read-only shell (ls, cat, git log, rg, kubectl get…) runs without asking"
+      "verified": "CTO-16 Grok §4, 2026-11-01: read-only shell (ls, cat, git log, rg, kubectl get…) runs without asking. Read again 2026-12-23 (CTO-100): both cited files are identical on main to the pinned commit; grok.com/product/build/changelog lists no terminal release after 2.0.13 (5-12). 22-permissions-and-safety.md:35: «| `default` (**ask**) | Read-only tools and built-in read-only shell commands | Interactive day-to-day use |»"
     },
     {
       "id": "shell_default",
@@ -25,7 +25,7 @@
       "approval": "ask",
       "target_scope": "*",
       "source_url": "https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-pager/docs/user-guide/22-permissions-and-safety.md",
-      "verified": "CTO-16 Grok §4, 2026-11-01: the rest of shell asks the user in the default mode"
+      "verified": "CTO-16 Grok §4, 2026-11-01: the rest of shell asks the user in the default mode. Read again 2026-12-23 (CTO-100): both cited files are identical on main to the pinned commit; grok.com/product/build/changelog lists no terminal release after 2.0.13 (5-12). same row at 22-permissions-and-safety.md:35"
     },
     {
       "id": "edit_default",
@@ -33,7 +33,7 @@
       "approval": "ask",
       "target_scope": "*",
       "source_url": "https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-pager/docs/user-guide/22-permissions-and-safety.md",
-      "verified": "CTO-16 Grok §4, 2026-11-01: editing asks the user in the default mode"
+      "verified": "CTO-16 Grok §4, 2026-11-01: editing asks the user in the default mode. Read again 2026-12-23 (CTO-100): both cited files are identical on main to the pinned commit; grok.com/product/build/changelog lists no terminal release after 2.0.13 (5-12). same row at 22-permissions-and-safety.md:35"
     },
     {
       "id": "web_default",
@@ -41,7 +41,7 @@
       "approval": "deny",
       "target_scope": "*",
       "source_url": "https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-pager/docs/user-guide/26-config-reference.md",
-      "verified": "2026-12-09: features.web_fetch, «Enable or disable web_fetch. Default false.» (26-config-reference.md:237): web_fetch is off by default. Turned on, it asks the user in the default mode (not in the read-only list, 22-permissions-and-safety.md:142-149)."
+      "verified": "2026-12-09: features.web_fetch, «Enable or disable web_fetch. Default false.» (26-config-reference.md:237): web_fetch is off by default. Turned on, it asks the user in the default mode (not in the read-only list, 22-permissions-and-safety.md:142-149). Read again 2026-12-23 (CTO-100): both cited files are identical on main to the pinned commit; grok.com/product/build/changelog lists no terminal release after 2.0.13 (5-12). 26-config-reference.md:237: «Enable or disable `web_fetch`. Default false»"
     },
     {
       "id": "web_search_default",
@@ -49,7 +49,7 @@
       "approval": "allow",
       "target_scope": "any_destination",
       "source_url": "https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-pager/docs/user-guide/22-permissions-and-safety.md",
-      "verified": "CTO-16 Grok §4, 2026-11-01: web_search is in the read-only list, allowed with no folder limit in the default mode. BV-198 M3 (firma 2): a web tool allowed by default is internet egress — the query can carry the content of a request off the computer."
+      "verified": "CTO-16 Grok §4, 2026-11-01: web_search is in the read-only list, allowed with no folder limit in the default mode. BV-198 M3 (firma 2): a web tool allowed by default is internet egress — the query can carry the content of a request off the computer. Read again 2026-12-23 (CTO-100): both cited files are identical on main to the pinned commit; grok.com/product/build/changelog lists no terminal release after 2.0.13 (5-12). web_search is in the read-only list at 22-permissions-and-safety.md:142-149"
     },
     {
       "id": "builtin_default_mode",
@@ -57,7 +57,7 @@
       "approval": "allow",
       "target_scope": "default",
       "source_url": "https://github.com/xai-org/grok-build/blob/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8/crates/codegen/xai-grok-pager/docs/user-guide/22-permissions-and-safety.md",
-      "verified": "CTO-16 Grok §4, 2026-11-01: the default permission mode is \"default\" (ask)"
+      "verified": "CTO-16 Grok §4, 2026-11-01: the default permission mode is \"default\" (ask). Read again 2026-12-23 (CTO-100): both cited files are identical on main to the pinned commit; grok.com/product/build/changelog lists no terminal release after 2.0.13 (5-12). same row at 22-permissions-and-safety.md:35"
     }
   ],
   "mitigations": [],
