@@ -234,6 +234,7 @@ jobs:
           ROSMAROPS_NETWORK_WINDOW_SELFTEST_RUN: "1"
         run: go test ./cmd/rosmarops -run '^TestNetworkWindowSelfTest$' -count=1 -v
       - name: Network window screenshots (every step, ES and EN)
+        if: always()
         env:
           ROSMAROPS_NETWORK_WINDOW_SHOT_DIR: ${{ github.workspace }}\network-shots
         run: |

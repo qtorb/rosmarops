@@ -279,7 +279,10 @@ func checkStepLayout(t *testing.T, cat catalog.Catalog, s netStep, seq int, line
 		t.Errorf("step %d: title at (%d, %d), want (28, 28)", seq, title[0], title[1])
 	}
 	textBottom := title[1] + title[3]
-	if strings.HasSuffix(raw["BODY"], ",True") {
+	if _, b := networkWindowTexts(cat.Text(s.Key, s.P)); b != "" {
+		if !strings.HasSuffix(raw["BODY"], ",True") {
+			t.Errorf("step %d: the body is not shown", seq)
+		}
 		if body[0] != 28 || body[2] > 424 || body[1] != textBottom+12 {
 			t.Errorf("step %d: body at (%d, %d) %d wide", seq, body[0], body[1], body[2])
 		}
@@ -315,5 +318,4 @@ func checkStepLayout(t *testing.T, cat catalog.Catalog, s netStep, seq int, line
 	if raw["KEYS"] != "accept:True cancel:True preview:True focus:True" {
 		t.Errorf("step %d: keys %q", seq, raw["KEYS"])
 	}
-	_ = cat
 }

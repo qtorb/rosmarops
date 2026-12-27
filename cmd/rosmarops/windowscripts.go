@@ -1001,8 +1001,11 @@ function Show-Step($s) {
   $tl.Location = New-Object System.Drawing.Point((Px 28), (Px 28))
   $bottom = $tl.Bottom
   $bl.Text = [string]$s.body
-  $bl.Visible = -not [string]::IsNullOrEmpty($s.body)
-  if ($bl.Visible) {
+  # A label's Visible reads false until the window is shown, so the step
+  # keeps its own flag.
+  $hasBody = -not [string]::IsNullOrEmpty($s.body)
+  $bl.Visible = $hasBody
+  if ($hasBody) {
     $bl.Location = New-Object System.Drawing.Point((Px 28), ($tl.Bottom + (Px 12)))
     $bottom = $bl.Bottom
   }
