@@ -214,6 +214,8 @@ func TestRenderHTML_MultiAgentReading(t *testing.T) {
 // finding, which is then not marked as fixable on the map, and the line
 // that says a finding rests on console commands allowed without asking
 // (checked: only those);
+// with the logo of 27 December in the bar, 30 px tall and with no negative
+// margin (checked: only the logo and its rule);
 // before, at 7b41e35 with the changes of BV-51 and BV-54). A change to it
 // is a change to review.
 func TestRenderHTML_OneAgentUnchanged(t *testing.T) {
