@@ -57,7 +57,7 @@ const [file] = process.argv.slice(1);
     console.log(w + ': ' + JSON.stringify(m));
     if (m.scroll > m.client) fail(w + ' px: horizontal scroll (' + m.scroll + ' > ' + m.client + ')');
     if (m.btnRight > m.client) fail(w + ' px: «Your space» leaves the screen');
-    if (m.logoH !== 46) fail(w + ' px: the logo is ' + m.logoH + ' px tall');
+    if (m.logoH !== 30) fail(w + ' px: the logo is ' + m.logoH + ' px tall');
     if (w <= 700) {
       if (Math.round(m.btnTop - m.logoBottom) !== 8) fail(w + ' px: ' + (m.btnTop - m.logoBottom) + ' px between the two lines, want 8');
       if (m.langLeft !== 16 || m.btnLeft <= m.langLeft) fail(w + ' px: the second line is not the link then the button, from the left');
