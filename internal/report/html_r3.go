@@ -102,8 +102,7 @@ func (c htmlCtx) renderR3(iss []issue) {
 	c.renderFleet(iss)
 	c.renderR3Folds()
 	c.renderHomeList()
-	c.w(`</div><footer class="r3-foot"><span>%s</span><span>%s</span></footer>`,
-		c.t("html.r3.footer", nil), c.t("html.r3.method", map[string]string{"method": index.ClassRule}))
+	c.w(`</div><footer class="r3-foot"><span>%s</span></footer>`, c.t("html.r3.footer", nil))
 	c.w(`</div>`)
 }
 
@@ -502,6 +501,9 @@ func (c htmlCtx) templateAgent() string {
 func (c htmlCtx) renderR3Folds() {
 	c.w(`<div class="r3-folds"><details><summary>%s</summary><div class="r3-fold">`, c.t("html.r3.how", nil))
 	c.renderStrip()
+	// The methodology closes «How the score is worked out», in the style of
+	// that fold's own paragraphs.
+	c.w(`<p class="starnote">%s</p>`, c.t("html.r3.method", map[string]string{"method": index.ClassRule}))
 	c.w(`</div></details><details><summary>%s</summary><div class="r3-fold"><ul>`, c.t("html.r3.assumptions", nil))
 	c.renderAssumeItems(c.v.SpaceConnected)
 	c.w(`</ul></div></details></div>`)

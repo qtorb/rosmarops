@@ -747,8 +747,7 @@ func (c htmlCtx) renderMap(iss []issue) bool {
 	c.w(`<p class="rmap-legend glg"><span>%s%s</span><span>%s%s</span><span>%s%s</span><span>%s%s</span><span>%s%s</span><span>%s</span></p>`,
 		lgRed, c.t("guard.legend.red", nil), lgAmb, c.t("guard.legend.amber", nil), lgBlue, c.t("guard.legend.blue", nil),
 		lgFix, c.t("guard.legend.green", nil), lgOK, c.t("map.legend.ok", nil), c.t("map.legend.shapes", nil))
-	c.w(`<p class="rmap-legend hlegend"><span class="lg-amb">%s</span><span class="lg-ok">%s</span><span>%s</span></p></div>`,
-		c.t("map.legend.amb", nil), c.t("map.legend.ok", nil), c.t("home.legend.dot", nil))
+	c.w(`%s</div>`, c.homeLegend())
 	c.w(`<aside class="rmap-panel" aria-live="polite"></aside></div><p class="rmap-note">%s</p>`, c.t("map.note", nil))
 	c.w(`<p class="rmap-note hnote"></p>`)
 	c.w(`<script type="application/json" id="map-data">%s</script></section>`, data)

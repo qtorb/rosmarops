@@ -53,10 +53,15 @@ func main() {
 	if guard.IsLink(args[0]) {
 		// A rosmarops:// link, which Windows passes as the only argument when
 		// the person opens one from the report or the space. It is never read
-		// as a command: a valid link opens the findings window on that
-		// finding, anything else is refused.
-		var ok bool
-		if args, ok = linkArgs(args); !ok {
+		// as a command: a valid «Fix it» link opens the findings window on
+		// that finding, a «Scan my network» link with the latest report's
+		// code opens the «Scan my network» window, and anything else is
+		// refused.
+		if fix, ok := linkArgs(args); ok {
+			args = fix
+		} else if scan, ok := scanLinkArgs(args); ok {
+			args = scan
+		} else {
 			refuseLink()
 			return
 		}

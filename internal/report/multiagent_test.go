@@ -216,14 +216,23 @@ func TestRenderHTML_MultiAgentReading(t *testing.T) {
 // (checked: only those);
 // with the logo of 27 December in the bar, 30 px tall and with no negative
 // margin (checked: only the logo and its rule);
+// with the empty «My home» button that opens the «Scan my network» window
+// (the review's code below), its legend only once there is a scan, and the
+// methodology moved from the footer into «How the score is worked out»
+// (checked: only those);
 // before, at 7b41e35 with the changes of BV-51 and BV-54). A change to it
 // is a change to review.
+// goldenScanCode is the golden page's review code: every real review has
+// one, so the page shows the button that opens the «Scan my network» window.
+const goldenScanCode = "0123456789abcdef"
+
 func TestRenderHTML_OneAgentUnchanged(t *testing.T) {
 	g := v2Graph(t)
 	v1 := report.Build("t", nil, nil, 0, 0, 0, 0, nil)
 	v1.GeneratedAt = "2026-10-25T12:00:00Z" // the day the golden page was rendered (its report name)
 	v := buildV2(t, &g, v1)
 	v.OS = "windows" // the golden page is the Windows one on every system (BV-215: «Your space» differs off Windows)
+	v.ScanCode = goldenScanCode
 	for _, lang := range []string{"en", "es"} {
 		raw, err := os.ReadFile("testdata/html_one_agent_bv56." + lang + ".html")
 		if err != nil {

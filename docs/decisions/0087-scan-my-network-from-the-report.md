@@ -1,0 +1,65 @@
+# 0087. «Scan my network» can start from the report
+
+Date: 2026-12-27
+
+## Context
+
+The empty «My home» in the HTML report told the person to open a console on their home network and type `rosmarops network scan`. Most people who read the report never open a console. [ADR 0064](0064-local-network-scan-only-when-asked.md) allowed the scan only from that command, typed by the person. [ADR 0077](0077-fix-link-opens-the-window.md) allowed only one `rosmarops://` link, `rosmarops://fix/<finding id>`, and refused everything else.
+
+The owner signed the change on 27 December 2026: the report may show a `rosmarops://network/scan/<code>` link that opens RosmarOps's own «Scan my network» window. The project rules (invariant 1) say so in their own words.
+
+## Decision
+
+**The link.** The empty «My home», in the map and in the list, shows a «Scan my network» button (the same `fixgo`/`fixbtn` classes as «Fix it»), with the line saying it opens RosmarOps on this computer, which asks before it scans. Under it, as before, the command for when the button opens nothing.
+
+The link is exactly `rosmarops://network/scan/` followed by 16 lowercase hexadecimal digits. Nothing else is accepted: no trailing slash, query, fragment, escaped character, other action, other length, capital letters or second argument. Anything else is refused exactly as a link that is not «Fix it» is refused today («This is not a link RosmarOps can open. Nothing was changed.»).
+
+**The code.** It is the first 16 hexadecimal digits of the SHA-256 of `<reports folder>/data/report.v2.json`, the file the findings window reads the last review from, in the same reports folder. A review writes the file and then puts its code in the button. A link only opens when its code is the code of that file now: a link from an older review, from another computer or written by hand opens nothing. Nothing new is stored for this: the code is worked out from the file each time.
+
+**What the link opens.** The link becomes `rosmarops network scan --link <code>`, with a hidden flag. It goes through the same command the person types: its integrity check, and in `runNetworkScan` the code checked again and every check in the same order (a network that can be identified, not a public one, the signed question, the person's own network, the organisation question). The link never starts a scan. The scan starts only when the person presses «Scan my network» in the window.
+
+**One window at a time.** A named Windows mutex, `Local\RosmarOps.ScanMyNetwork` (`CreateMutexW`), held while the conversation lasts. A second `network scan`, by link or typed, ends without a window and without scanning; typed, it prints «Nothing was scanned.». The mutex is a kernel object that ends with the program: nothing is written to disk or to the registry. macOS and Linux need none: the link is not registered there, and the console the person types in is the conversation.
+
+**The conversation, all in the window (Windows).** From the first question to the end, every step is shown in the one «Scan my network» window: the same size, fonts, margins and button positions as before, only the text and buttons change. Each text is the catalog's, split as before (first sentence on top, the rest under it, without the console's `[y/N]`).
+
+| Step | Text | Buttons |
+|---|---|---|
+| No network | `network.no_network` | Close |
+| Not on this system | `network.unsupported` | Close |
+| Public network | `network.public` | Close |
+| The main question | `network.scan.ask` | Scan my network · Not now |
+| Is this your network? | `network.confirm.own` | Yes · No |
+| An organisation's computer | `network.confirm.organisation` | Yes · No |
+| A no to either | `network.confirm.declined` | Close |
+| Scanning | `network.window.running` | Stop now |
+| The scan fails | `network.scan.failed` | Close |
+| No report to draw in | `network.window.no_report` | Close |
+
+No button is chosen; Enter and the space bar do nothing until Tab, on every step. The X, Esc and ten minutes without an answer count as «No» (or «Not now»). «Stop now», and closing the window while it scans, stop the scan as Ctrl+C does. If the scan ends well there is no result screen: the window closes and the report opens.
+
+The window is a PowerShell WinForms script, as before, kept open: a dedicated runspace reads the program's next step from its input into a queue that a UI timer drains, the same reader as the connect window. Each answer carries the step's number, so it is never read for another step.
+
+Arriving by link, Windows gives the program a console of its own. The program leaves it (`FreeConsole`) before the window opens, and starts PowerShell with `CREATE_NO_WINDOW`. The console shows for an instant and closes; nothing else is on the screen while the window is open, or after. Removing that instant would need the executable built as a window program, which would change every command. If the window cannot be shown and there is no console, nobody is asked and nothing is scanned (`network.no_console`). Typed in a console, the console still prints the result and where it is kept.
+
+On macOS and Linux the conversation does not change.
+
+**The report, drawn again.** When a scan ends well, on any system, RosmarOps draws «My home» in the last review's HTML pages, in every language the review wrote: in each page it replaces only the parts between the «My home» marks (the list's section, the map's legend) and, in the map's data, only the home's nodes, lit sets and layouts; every other byte stays as the review wrote it. It does this with the last review saved: no new review, no network, and writing only the pages in the reports folder, each written in full only once all were drawn. The pages then open on «My home» when the address has no fragment; a page a review writes opens as before. Then RosmarOps opens the report as it does after a review on that system. With no review to draw in, nothing is written and the window (the console off Windows) says `network.window.no_report`.
+
+A review that is rebuilt after the console's questions now keeps «My home», so the rewritten page draws it.
+
+**The report's other changes.** With no scan, the «My home» legend is not written. The footer keeps only `html.r3.footer`; `html.r3.method` becomes the last paragraph of the «How was this calculated?» fold.
+
+**Texts.** New: `home.off.opens`, `home.off.console`, `network.window.yes`, `network.window.no`, `network.window.close`, `network.window.stop`, `network.window.running`, `network.window.no_report`. Changed: `network.no_console`. Removed: `home.off.how`, `home.off.then`. All signed by the owner.
+
+## What it replaces
+
+- In [ADR 0064](0064-local-network-scan-only-when-asked.md), «only `rosmarops network scan`, typed by the person in a console»: the scan also starts from the report's link, through that same command.
+- In [ADR 0077](0077-fix-link-opens-the-window.md), «Anything else (another action, …)»: `rosmarops://network/scan/<code>` is the one other link RosmarOps opens.
+
+## Proof
+
+- `TestNetworkLinkExactForm`, `TestNetworkLinkNoScanWithoutPress`, `TestNetworkLinkGoesThroughCommand`, `TestNetworkOneWindow`, `TestNetworkNoWindowNoConsole`, `TestNetworkScanWindow`, `TestNetworkScanWindowSteps`, `TestNetworkScanStopNow`, `TestNetworkScanDrawsTheReport`, `TestWindowTalk`, `TestRunningStopsOnStopNow` and `TestScanLinkCodeAndRewrite` (cmd/rosmarops).
+- `TestHomeRewriteIsTheSamePage`, `TestHomeRewriteNeedsTheMarks`, `TestHomeRerenderWritesOnlyReports`, `TestEmptyHomeButton`, `TestHomeLegendOnlyWithAScan` and `TestMethodologyInTheFold` (internal/report); `TestRebuiltReviewKeepsTheHome`.
+- `tests/trust/home_rerender_test.go`: drawing the home links no network package.
+- On Windows, `TestNetworkWindowSelfTest` walks every step in the real window, and the network-window job captures each step and the screen right after arriving by link.
+- Unchanged and still passing: `tests/trust/guard_link_test.go`, `no_registry_write_test.go`, `localscan_scope_test.go` and `no_network_test.go`.

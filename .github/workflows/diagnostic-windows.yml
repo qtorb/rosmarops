@@ -34,6 +34,8 @@ on:
       - "cmd/rosmarops/windowscripts.go"
       - "cmd/rosmarops/usagewindow*.go"
       - "cmd/rosmarops/networkwindow*.go"
+      - "cmd/rosmarops/networklock*.go"
+      - "cmd/rosmarops/scanlink*.go"
       - "cmd/rosmarops/cmd_network.go"
       - "internal/localscan/**"
       - "tools/winres/**"
@@ -231,7 +233,7 @@ jobs:
         env:
           ROSMAROPS_NETWORK_WINDOW_SELFTEST_RUN: "1"
         run: go test ./cmd/rosmarops -run '^TestNetworkWindowSelfTest$' -count=1 -v
-      - name: Network window screenshots (ES/EN, 100% and 150%)
+      - name: Network window screenshots (every step, ES and EN)
         env:
           ROSMAROPS_NETWORK_WINDOW_SHOT_DIR: ${{ github.workspace }}\network-shots
         run: |
@@ -273,6 +275,53 @@ jobs:
           name: rosmarops-test-exe
           path: test-exe/
           if-no-files-found: error
+          retention-days: 14
+      # The report's «Scan my network» link, opened as Windows opens it: the
+      # program with the link as its only argument, in a console of its own.
+      # A review on a fresh profile first, so the link carries the latest
+      # report's code. Then the whole screen: the window open, no console.
+      - name: Arrive by the report's link (full-screen capture)
+        if: always()
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $h = Join-Path $env:RUNNER_TEMP 'linkprofile'
+          New-Item -ItemType Directory -Force -Path $h | Out-Null
+          $env:USERPROFILE = $h
+          $env:HOME = $h
+          $exe = (Resolve-Path test-exe\rosmarops.exe).Path
+          $null | & $exe init
+          $null | & $exe run --unattended
+          Write-Output "review exit code: $LASTEXITCODE (recorded)"
+          $global:LASTEXITCODE = 0
+          $v2 = Join-Path $h '.rosmarops\reports\data\report.v2.json'
+          $code = (Get-FileHash -Algorithm SHA256 $v2).Hash.ToLower().Substring(0, 16)
+          $p = Start-Process -FilePath $exe -ArgumentList "rosmarops://network/scan/$code" -PassThru
+          Start-Sleep -Seconds 10
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap($b.Width, $b.Height)
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          New-Item -ItemType Directory -Force -Path link-shot | Out-Null
+          $bmp.Save((Join-Path (Get-Location) 'link-shot\link-arrival-fullscreen.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+          $g.Dispose(); $bmp.Dispose()
+          # The windows on the screen, by process: RosmarOps's window is
+          # PowerShell's, and no console belongs to rosmarops.exe.
+          Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object Id, ProcessName, MainWindowTitle | Format-Table -AutoSize | Out-String -Width 200
+          $kids = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)")
+          $kids | Select-Object ProcessId, Name | Format-Table -AutoSize | Out-String
+          foreach ($k in $kids) { Stop-Process -Id $k.ProcessId -Force -ErrorAction SilentlyContinue }
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+      - name: Upload the link capture
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: network-link-capture
+          path: link-shot/*.png
+          if-no-files-found: warn
           retention-days: 14
 
   # BV-149: on a real Windows build, the .exe must show the rosemary icon and a

@@ -12,9 +12,10 @@ import (
 // the finding the window opens on.
 const linkFindingFlag = "finding"
 
-// linkArgs turns the command line of a link into the command it opens:
+// linkArgs turns the command line of a «Fix it» link into the command it opens:
 // `rosmarops findings --finding <id>`. ok is false unless the link is the only
-// argument and has the exact form rosmarops://fix/<finding id>. Nothing of the
+// argument and has the exact form rosmarops://fix/<finding id> (the report's
+// «Scan my network» link is scanLinkArgs). Nothing of the
 // link but the id reaches the program, and the id only chooses which finding
 // the window shows: the change is always worked out from the last review.
 func linkArgs(args []string) ([]string, bool) {
