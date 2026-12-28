@@ -133,6 +133,8 @@ To reproduce the released `rosmarops.exe` exactly, check out the release tag in 
 | Repositories | Keys in tracked files and in git history, hooks, workflows |
 | Windows | The list of scheduled tasks and Windows Defender's exclusions, to tell you when a new one appears, and whether Windows allows notifications |
 
+From those same files, RosmarOps also tells you what Claude Code, Gemini CLI and Codex send to the company that makes them (usage statistics and error reports), whether it is on, and how to turn it off. It reads this only in the agent's settings files.
+
 ## What it sends, only with your permission
 
 - **Your results, if you connect this computer to your space.** It sends only your results, encrypted, only to app.rosmarops.com, after each check. You can disconnect at any time.
@@ -149,6 +151,7 @@ A company can install RosmarOps with a device manager such as Fleet and read a s
 
 - What an agent does while it runs. RosmarOps reads configuration at rest.
 - Settings that live only inside an app's database or on a vendor's servers (for example, the mode you pick in Grok Build (ex Cursor)'s settings), and anything you set only in one terminal session. The report states what it assumes in those cases.
+- A usage-statistics or error-report switch that you set only as an environment variable of your system, outside the agent's settings files. RosmarOps reads those switches only in the settings files.
 - Whether a key in git was actually pushed to a public place.
 - Whether a key you declared rotated was really revoked at the provider. RosmarOps records your statement and says so. After you change a key saved in git, run `rosmarops findings` and mark its finding «I have changed it». If you mark a key by mistake, remove its entry from `allow_list.rotated_credentials` in `~/.rosmarops/config.json`.
 
