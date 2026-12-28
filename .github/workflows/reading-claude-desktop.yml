@@ -13,87 +13,37 @@ permissions:
   contents: read
 
 jobs:
-  windows:
+  msix:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Official installers (winget's own source only, and the vendor's host)
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Continue'
-          $list = @()
-          foreach ($v in '19.39161.7','19.39161.4') {
-            $info = winget show --id Anthropic.Claude --exact --version $v --source winget --disable-interactivity
-            $u = ($info | Select-String 'Installer Url:\s*(\S+)').Matches[0].Groups[1].Value
-            $list += ,@($v, $u)
-          }
-          # 20.3155.1: same commit as Homebrew's macOS cask, same host and form as winget's URLs.
-          $list += ,@('20.3155.1', 'https://downloads.claude.ai/releases/win32/x64/20.3155.1/Claude-36341367c8cb1f07dc05a61b28902830e86018f4.exe')
-          $i = 0
-          foreach ($e in $list) {
-            $i++
-            "== installer ${i}: version $($e[0]) $($e[1])"
-            try { Invoke-WebRequest -Uri $e[1] -OutFile "$env:RUNNER_TEMP\setup$i.exe" -ErrorAction Stop } catch { "  not downloaded: $($_.Exception.Message)"; continue }
-            $f = Get-Item "$env:RUNNER_TEMP\setup$i.exe"
-            $sig = Get-AuthenticodeSignature $f.FullName
-            "  bytes $($f.Length), signature $($sig.Status) by $($sig.SignerCertificate.Subject.Split(',')[0])"
-            $msix = $e[1] -replace '\.exe$', '.msix'
-            try { $r = Invoke-WebRequest -Uri $msix -Method Head -ErrorAction Stop; "  msix form: $($r.StatusCode) $($r.Headers['Content-Length']) bytes" } catch { "  msix form: $($_.Exception.Response.StatusCode.value__)" }
-          }
-      - name: Contents of each installer (names, sizes, dates; no checksums, nothing run)
+      - name: Where app.asar sits in the MSIX, and what a standard user reaches
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
           $z = "C:\Program Files\7-Zip\7z.exe"
-          foreach ($i in 1,2,3) {
-            $f = "$env:RUNNER_TEMP\setup$i.exe"
-            if (-not (Test-Path $f)) { continue }
-            "===== installer ${i}: top level ====="
-            & $z l $f | Select-String -Pattern '^\d{4}-|Type =|Path =' | Select-Object -First 30
-            $d = "$env:RUNNER_TEMP\inner$i"
-            New-Item -ItemType Directory -Force $d | Out-Null
-            & $z e $f -o"$d" '*.nupkg' 'RELEASES' -r -y | Out-Null
-            Get-ChildItem $d | Format-Table Name, Length -AutoSize | Out-String -Width 300
-            foreach ($p in Get-ChildItem $d -Filter *.nupkg) {
-              "== umber-finch entries in $($p.Name) =="
-              & $z l $p.FullName | Select-String -Pattern 'umber-finch'
-              "== where resources sits in $($p.Name) =="
-              & $z l $p.FullName | Select-String -Pattern 'resources[\\/]app\.asar$|\.nuspec$|claude\.exe$|Update\.exe$'
-              "== nuspec version =="
-              & $z e $p.FullName -o"$d\spec" '*.nuspec' -y | Out-Null
-              Get-ChildItem "$d\spec" -Filter *.nuspec | ForEach-Object { (Select-String -Path $_.FullName -Pattern '<version>|<id>').Line.Trim() }
-              python -I "$env:GITHUB_WORKSPACE\.github\scripts\reading-asar.py" $p.FullName
-            }
-          }
-      - name: Is there an MSIX form that installs without running anything
-        id: msix
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Continue'
           $u = 'https://downloads.claude.ai/releases/win32/x64/19.39161.7/Claude-8886f361d995f1da5d3c7526d77094a0002371a4.msix'
-          try { Invoke-WebRequest -Uri $u -OutFile "$env:RUNNER_TEMP\claude.msix" -ErrorAction Stop; "msix downloaded"; "ok=yes" >> $env:GITHUB_OUTPUT } catch { "no msix at the vendor's host for this version: $($_.Exception.Response.StatusCode.value__)" }
-      - name: Install the MSIX (Add-AppxPackage starts nothing), read, standard user
-        if: steps.msix.outputs.ok == 'yes'
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Continue'
+          Invoke-WebRequest -Uri $u -OutFile "$env:RUNNER_TEMP\claude.msix"
+          "== package entries (names, sizes, dates) =="
+          & $z l "$env:RUNNER_TEMP\claude.msix" | Select-String -Pattern 'app\.asar$|AppxManifest\.xml$|claude\.exe$|umber' | ForEach-Object { $_.Line }
           Add-AppxPackage -Path "$env:RUNNER_TEMP\claude.msix"
-          $pkg = Get-AppxPackage *Claude* | Select-Object -First 1
-          $pkg | Format-List Name, PackageFullName, PackageFamilyName, Version, InstallLocation, SignatureKind
+          $pkg = Get-AppxPackage Claude | Select-Object -First 1
           $loc = $pkg.InstallLocation
-          Get-ChildItem -LiteralPath $loc -Recurse -Filter 'umber-finch*' -ErrorAction SilentlyContinue | Format-Table FullName, Length, LastWriteTimeUtc -AutoSize | Out-String -Width 400
-          $bin = (Get-ChildItem -LiteralPath $loc -Recurse -Filter 'umber-finch.bin' -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+          "install location: $loc"
+          $asar = Get-ChildItem -LiteralPath $loc -Recurse -Filter 'app.asar' -ErrorAction SilentlyContinue | Select-Object -First 1
+          "app.asar: $($asar.FullName) $($asar.Length) bytes"
+          "AppxManifest Identity: " + (([xml](Get-Content -LiteralPath "$loc\AppxManifest.xml")).Package.Identity | Select-Object Name, Version, Publisher | Out-String).Trim()
           $pw = (-join ((65..90) + (97..122) | Get-Random -Count 16 | ForEach-Object { [char]$_ })) + '7!q'
           $sec = ConvertTo-SecureString $pw -AsPlainText -Force
           New-LocalUser -Name rotest -Password $sec | Out-Null
           $script = @"
           `$o = @('whoami: ' + (whoami))
-          `$o += 'Test-Path umber-finch.bin: ' + (Test-Path -LiteralPath '$bin')
-          try { `$n = @(Get-ChildItem -LiteralPath '$loc' -ErrorAction Stop).Count; `$o += 'list install folder: ok, ' + `$n + ' entries' } catch { `$o += 'list install folder: ' + `$_.Exception.Message }
-          try { `$n = @(Get-ChildItem -LiteralPath 'C:\Program Files\WindowsApps' -ErrorAction Stop).Count; `$o += 'list WindowsApps: ok, ' + `$n + ' entries' } catch { `$o += 'list WindowsApps: ' + `$_.Exception.Message }
+          `$o += 'Test-Path app.asar: ' + (Test-Path -LiteralPath '$($asar.FullName)')
+          try { `$it = Get-Item -LiteralPath '$($asar.FullName)' -ErrorAction Stop; `$o += 'Get-Item app.asar: ok, ' + `$it.Length + ' bytes' } catch { `$o += 'Get-Item app.asar: ' + `$_.Exception.Message }
+          try { `$f = [IO.File]::OpenRead('$($asar.FullName)'); `$f.Close(); `$o += 'open app.asar for reading: ok' } catch { `$o += 'open app.asar for reading: ' + `$_.Exception.Message }
+          try { [xml]`$m = Get-Content -LiteralPath '$loc\AppxManifest.xml' -ErrorAction Stop; `$o += 'AppxManifest version: ' + `$m.Package.Identity.Version } catch { `$o += 'AppxManifest: ' + `$_.Exception.Message }
+          try { `$n = @(Get-ChildItem -LiteralPath 'C:\Program Files\WindowsApps' -ErrorAction Stop).Count; `$o += 'list WindowsApps: ok' } catch { `$o += 'list WindowsApps: ' + `$_.Exception.Message }
+          `$o += 'Test-Path WindowsApps\Claude_* (wildcard): ' + (Test-Path 'C:\Program Files\WindowsApps\Claude_*')
           `$o | Set-Content -Path 'C:\Users\Public\rotest.txt'
           "@
           Set-Content -Path 'C:\Users\Public\rotest.ps1' -Value $script
@@ -101,42 +51,6 @@ jobs:
           Start-Process powershell -Credential $cred -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','C:\Users\Public\rotest.ps1' -Wait -WorkingDirectory 'C:\Users\Public'
           Get-Content 'C:\Users\Public\rotest.txt'
           Remove-LocalUser -Name rotest
-          Get-AppxPackage *Claude* | Remove-AppxPackage
-          "left installed: $(@(Get-AppxPackage *Claude*).Count)"
-          Get-Process | Where-Object { $_.ProcessName -match 'claude' } | Format-Table ProcessName, Id
-
-  macos:
-    runs-on: macos-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Two versions from the vendor's host, copied, never opened
-        run: |
-          set -u
-          i=0
-          for u in https://downloads.claude.ai/releases/darwin/universal/19.39161.8/Claude-12f85a5da9cdb4a74c9007de217bc50cf2858d31.zip \
-                   https://downloads.claude.ai/releases/darwin/universal/20.3155.1/Claude-36341367c8cb1f07dc05a61b28902830e86018f4.zip; do
-            i=$((i+1))
-            echo "== version $i: $u"
-            curl -sSfL -o "$RUNNER_TEMP/c$i.zip" "$u" || { echo "  not downloaded"; continue; }
-            ls -l "$RUNNER_TEMP/c$i.zip"
-            mkdir -p "$RUNNER_TEMP/x$i"; ditto -x -k "$RUNNER_TEMP/c$i.zip" "$RUNNER_TEMP/x$i"
-            app=$(ls -d "$RUNNER_TEMP/x$i"/*.app | head -1)
-            echo "Info.plist: $(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
-            echo "umber-finch files in the bundle:"; find "$app" -iname '*umber*' -exec stat -f '  %N  %z bytes  %Sm' {} \;
-            python3 -I "$GITHUB_WORKSPACE/.github/scripts/reading-asar.py" "$app/Contents/Resources/app.asar"
-          done
-          app=$(ls -d "$RUNNER_TEMP/x1"/*.app | head -1)
-          inst="/Applications/$(basename "$app")"
-          ditto "$app" "$inst"
-          echo "installed at: $inst"
-          ls -ld "$inst" "$inst/Contents/Resources"
-          sudo sysadminctl -addUser rotest -password "$(openssl rand -hex 10)Aa1!" >/dev/null 2>&1
-          sudo -u rotest test -r "$inst/Contents/Info.plist" && echo "standard user reads Info.plist: ok" || echo "standard user reads Info.plist: refused"
-          sudo -u rotest ls "$inst/Contents/Resources" >/dev/null 2>&1 && echo "standard user lists Resources: ok" || echo "standard user lists Resources: refused"
-          sudo sysadminctl -deleteUser rotest >/dev/null 2>&1
-          rm -rf "$inst"
-          echo "uninstalled: $(test -e "$inst" && echo no || echo yes)"
-          pgrep -il claude || echo "no process named claude"
+          Get-AppxPackage Claude | Remove-AppxPackage
+          "left installed: $(@(Get-AppxPackage Claude).Count)"
+          "processes named claude: $(@(Get-Process | Where-Object { $_.ProcessName -match 'claude' }).Count)"
