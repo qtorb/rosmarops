@@ -293,6 +293,52 @@ func TestNetworkScanStopNow(t *testing.T) {
 	if !stopped || !f.wrote("devices.json") || f.rewrites != 1 {
 		t.Fatalf("stopped %v, kept %v, drawn %d", stopped, f.wrote("devices.json"), f.rewrites)
 	}
+	if got := lastUnfinished(t, f.dir); got != homestore.UnfinishedStopped {
+		t.Fatalf("kept unfinished %q, want stopped", got)
+	}
+	out := f.out.String()
+	if !strings.Contains(out, "You stopped the scan before it finished; some devices may be missing.") || strings.Contains(out, "2-minute limit") {
+		t.Fatalf("the console says why it ended:\n%s", out)
+	}
+}
+
+// TestNetworkScanLimit: a scan that ends at its own time limit, with
+// nobody stopping it, keeps «limit» and the console says so; the next scan
+// that finishes clears it.
+func TestNetworkScanLimit(t *testing.T) {
+	f := setupNetwork(t, "y\ny\n", localscan.Context{}, nil)
+	limit := true
+	networkScan = func(_ context.Context, n localscan.Network, _ []localscan.Neighbour) (localscan.Inventory, error) {
+		f.scans++
+		return localscan.Inventory{Network: n, Incomplete: limit, Devices: []localscan.Device{{Address: n.Gateway, MAC: n.GatewayMAC}}}, nil
+	}
+	scanNow(t)
+	if got := lastUnfinished(t, f.dir); got != homestore.UnfinishedLimit {
+		t.Fatalf("kept unfinished %q, want limit", got)
+	}
+	if out := f.out.String(); !strings.Contains(out, "2-minute limit") || strings.Contains(out, "You stopped the scan") {
+		t.Fatalf("the console says it reached the limit:\n%s", out)
+	}
+	limit = false
+	f.out.Reset()
+	networkIn = strings.NewReader("y\n")
+	scanNow(t)
+	if got := lastUnfinished(t, f.dir); got != "" || f.scans != 2 {
+		t.Fatalf("a scan that finished keeps %q (scans %d)", got, f.scans)
+	}
+	if out := f.out.String(); strings.Contains(out, "limit") || strings.Contains(out, "You stopped") {
+		t.Fatalf("a scan that finished says it did not:\n%s", out)
+	}
+}
+
+// lastUnfinished is why the kept scan ended early.
+func lastUnfinished(t *testing.T, dir string) string {
+	t.Helper()
+	ds, err := homestore.LoadDevices(dir)
+	if err != nil || len(ds.Inventory) != 1 {
+		t.Fatalf("devices: %+v %v", ds, err)
+	}
+	return ds.Inventory[0].Unfinished
 }
 
 // TestNetworkScanDrawsTheReport: a scan that ends draws the home in the last

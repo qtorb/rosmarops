@@ -91,7 +91,7 @@ func TestScanLinkCodeAndRewrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	devs := homestore.Devices{Version: 1, Inventory: []homestore.Inventory{{
-		Network: net.ID(), LastScan: "2026-12-14T10:00:00Z",
+		Network: net.ID(), LastScan: "2026-12-14T10:00:00Z", Unfinished: homestore.UnfinishedStopped,
 		Devices: []homestore.Device{{Address: "192.168.1.1", MAC: "aa:bb:cc:00:00:01", FirstSeen: "2026-12-14T10:00:00Z", LastSeen: "2026-12-14T10:00:00Z"}, {Address: "192.168.1.31", Names: []string{"Marker-TV-4471"}, FirstSeen: "2026-12-14T10:00:00Z", LastSeen: "2026-12-14T10:00:00Z"}},
 	}}}
 	if err := homestore.SaveDevices(hdir, devs); err != nil {
@@ -107,6 +107,9 @@ func TestScanLinkCodeAndRewrite(t *testing.T) {
 		page, _ := os.ReadFile(filepath.Join(reportDir, name))
 		if !bytes.Contains(page, []byte("Marker-TV-4471")) || !bytes.Contains(page, []byte(`"view":"home"`)) {
 			t.Errorf("%s: the home is not drawn, or the page does not open on it", name)
+		}
+		if !bytes.Contains(page, []byte(`"unfinished":"home.unfinished.stopped"`)) || !bytes.Contains(page, []byte(`"link":"rosmarops://network/scan/`+code+`"`)) {
+			t.Errorf("%s: the stopped scan or the «Scan again» link is missing", name)
 		}
 	}
 	after, _ := os.ReadFile(v2Path)

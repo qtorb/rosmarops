@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -205,11 +206,14 @@ func runNetworkScan(inv cli.Invocation) error {
 
 	// Ctrl+C, «Stop now» or closing the window stop the scan; what it
 	// found until then is kept.
-	ctx, stopSignal := signal.NotifyContext(context.Background(), os.Interrupt)
+	sigCtx, stopSignal := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stopSignal()
-	ctx, stop := context.WithCancel(ctx)
-	defer stop()
-	endRunning := talk.running(stop)
+	ctx, cancel := context.WithCancel(sigCtx)
+	defer cancel()
+	// Whether the person stopped it, to tell that apart from the scan's own
+	// time limit, which ends it the same way.
+	var personStopped atomic.Bool
+	endRunning := talk.running(func() { personStopped.Store(true); cancel() })
 	result, err := networkScan(ctx, n, neighbours)
 	endRunning()
 	if err != nil {
@@ -230,6 +234,14 @@ func runNetworkScan(inv cli.Invocation) error {
 	}
 	newKeys := devs.Merge(known.ID(), seen, networkNow())
 	devs.SetNotRead(known.ID(), result.NotRead)
+	unfinished := ""
+	if result.Incomplete {
+		unfinished = homestore.UnfinishedLimit
+		if personStopped.Load() || sigCtx.Err() != nil {
+			unfinished = homestore.UnfinishedStopped
+		}
+	}
+	devs.SetUnfinished(known.ID(), unfinished)
 	if err := homestore.SaveDevices(dir, devs); err != nil {
 		return err
 	}
@@ -238,7 +250,10 @@ func runNetworkScan(inv cli.Invocation) error {
 	for _, d := range seen {
 		fmt.Fprintln(out, deviceLine(cat, d, homestore.IsNew(newKeys, d), d.Address == n.Gateway.String()))
 	}
-	if result.Incomplete {
+	switch unfinished {
+	case homestore.UnfinishedStopped:
+		say("network.result.stopped", nil)
+	case homestore.UnfinishedLimit:
 		say("network.result.incomplete", nil)
 	}
 	for _, m := range result.NotRead {

@@ -22,6 +22,10 @@ type Home struct {
 	Devices      []HomeDevice
 	// NotRead are the methods the last scan could not use on this network.
 	NotRead []string
+	// Unfinished is why the last scan ended before it finished
+	// (homestore.UnfinishedStopped or UnfinishedLimit); empty when it
+	// finished.
+	Unfinished string
 }
 
 // HomeDevice is one device as the map shows it.
@@ -44,7 +48,7 @@ func NewHome(ns homestore.Networks, ds homestore.Devices, names homestore.Names)
 	if !ok {
 		return nil
 	}
-	h := &Home{Gateway: net.Gateway, LastScan: inv.LastScan, PreviousScan: inv.PreviousScan, NotRead: inv.NotRead}
+	h := &Home{Gateway: net.Gateway, LastScan: inv.LastScan, PreviousScan: inv.PreviousScan, NotRead: inv.NotRead, Unfinished: inv.Unfinished}
 	for _, d := range inv.Devices {
 		hd := HomeDevice{Device: d, ID: homestore.DeviceID(d), Router: d.Address == net.Gateway, New: inv.NewSincePrevious(d)}
 		if n, ok := names.Find(inv.Network, d); ok {

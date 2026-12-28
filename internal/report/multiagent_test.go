@@ -220,6 +220,9 @@ func TestRenderHTML_MultiAgentReading(t *testing.T) {
 // (the review's code below), its legend only once there is a scan, and the
 // methodology moved from the footer into «How the score is worked out»
 // (checked: only those);
+// with the texts of «Scan again» and of a scan that did not finish in the
+// map's data, and the map script that draws them once there is a scan
+// (checked: only those);
 // before, at 7b41e35 with the changes of BV-51 and BV-54). A change to it
 // is a change to review.
 // goldenScanCode is the golden page's review code: every real review has

@@ -118,7 +118,17 @@ type Inventory struct {
 	// not used because their question could not be kept on this network's
 	// interface; empty when every method ran.
 	NotRead []string `json:"not_read,omitempty"`
+	// Unfinished says why the last scan ended before it finished: "stopped"
+	// (the person stopped it) or "limit" (it reached its time limit). Empty
+	// when it finished. What it found until then is kept all the same.
+	Unfinished string `json:"unfinished,omitempty"`
 }
+
+// Why a scan ended before it finished.
+const (
+	UnfinishedStopped = "stopped"
+	UnfinishedLimit   = "limit"
+)
 
 // NewSincePrevious reports whether d appeared in the last scan and was not
 // there before. Nothing is new on the first scan: there was no earlier one
@@ -174,6 +184,17 @@ func (ds *Devices) Merge(network string, seen []Device, now time.Time) map[strin
 	}
 	inv.LastScan = stamp
 	return isNew
+}
+
+// SetUnfinished records why the network's last scan ended before it
+// finished, or "" when it finished. Call it after Merge, which creates the
+// network's inventory.
+func (ds *Devices) SetUnfinished(network, why string) {
+	for i := range ds.Inventory {
+		if ds.Inventory[i].Network == network {
+			ds.Inventory[i].Unfinished = why
+		}
+	}
 }
 
 // SetNotRead records which methods the network's last scan could not use.

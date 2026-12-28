@@ -47,9 +47,13 @@ On macOS and Linux the conversation does not change.
 
 A review that is rebuilt after the console's questions now keeps «My home», so the rewritten page draws it.
 
+**A scan that does not finish.** What it found until then is kept, and the drawn home uses it. The program tells the two causes apart without changing the scan: the person stopped it (Ctrl+C, «Stop now» or closing the window), or it reached its own 2-minute limit. The console says `network.result.stopped` or, as before, `network.result.incomplete`. The devices file keeps the cause per network in an optional `unfinished` field, `"stopped"` or `"limit"`, beside `not_read`; a scan that finishes removes it, and the file stays at version 1. It never leaves the computer: «My home» is not part of the report's JSON, the results package or any other output. Both views of «My home» say it (`home.unfinished.stopped` or `home.unfinished.limit`), just before the methods the scan could not use and with their classes.
+
+**Scan again.** With devices drawn, «My home» ends with `home.again` and the same block as the empty home: the button (only with the review's code), `home.off.opens`, `home.off.console` and the command. In the map it follows the device lists; in the list it follows the last group of devices, before the closing paragraphs.
+
 **The report's other changes.** With no scan, the «My home» legend is not written. The footer keeps only `html.r3.footer`; `html.r3.method` becomes the last paragraph of the «How was this calculated?» fold.
 
-**Texts.** New: `home.off.opens`, `home.off.console`, `network.window.yes`, `network.window.no`, `network.window.close`, `network.window.stop`, `network.window.running`, `network.window.no_report`. Changed: `network.no_console`. Removed: `home.off.how`, `home.off.then`. All signed by the owner.
+**Texts.** New: `network.result.stopped`, `home.unfinished.stopped`, `home.unfinished.limit`, `home.again`, `home.off.opens`, `home.off.console`, `network.window.yes`, `network.window.no`, `network.window.close`, `network.window.stop`, `network.window.running`, `network.window.no_report`. Changed: `network.no_console`. Removed: `home.off.how`, `home.off.then`. All signed by the owner.
 
 ## What it replaces
 
@@ -58,8 +62,8 @@ A review that is rebuilt after the console's questions now keeps «My home», so
 
 ## Proof
 
-- `TestNetworkLinkExactForm`, `TestNetworkLinkNoScanWithoutPress`, `TestNetworkLinkGoesThroughCommand`, `TestNetworkOneWindow`, `TestNetworkNoWindowNoConsole`, `TestNetworkScanWindow`, `TestNetworkScanWindowSteps`, `TestNetworkScanStopNow`, `TestNetworkScanDrawsTheReport`, `TestWindowTalk`, `TestRunningStopsOnStopNow` and `TestScanLinkCodeAndRewrite` (cmd/rosmarops).
-- `TestHomeRewriteIsTheSamePage`, `TestHomeRewriteNeedsTheMarks`, `TestHomeRerenderWritesOnlyReports`, `TestEmptyHomeButton`, `TestHomeLegendOnlyWithAScan` and `TestMethodologyInTheFold` (internal/report); `TestRebuiltReviewKeepsTheHome`.
+- `TestNetworkLinkExactForm`, `TestNetworkLinkNoScanWithoutPress`, `TestNetworkLinkGoesThroughCommand`, `TestNetworkOneWindow`, `TestNetworkNoWindowNoConsole`, `TestNetworkScanWindow`, `TestNetworkScanWindowSteps`, `TestNetworkScanStopNow`, `TestNetworkScanLimit`, `TestNetworkScanDrawsTheReport`, `TestWindowTalk`, `TestRunningStopsOnStopNow` and `TestScanLinkCodeAndRewrite` (cmd/rosmarops).
+- `TestHomeRewriteIsTheSamePage`, `TestHomeRewriteNeedsTheMarks`, `TestHomeRerenderWritesOnlyReports`, `TestEmptyHomeButton`, `TestHomeLegendOnlyWithAScan`, `TestMethodologyInTheFold`, `TestHomeUnfinishedLine` and `TestHomeScanAgain` (internal/report); `TestSetUnfinished` (internal/homestore); `TestRebuiltReviewKeepsTheHome`.
 - `tests/trust/home_rerender_test.go`: drawing the home links no network package.
 - On Windows, `TestNetworkWindowSelfTest` walks every step in the real window, and the network-window job captures each step and the screen right after arriving by link.
 - Unchanged and still passing: `tests/trust/guard_link_test.go`, `no_registry_write_test.go`, `localscan_scope_test.go` and `no_network_test.go`.

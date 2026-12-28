@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/qtorb/rosmarops/internal/guard"
+	"github.com/qtorb/rosmarops/internal/homestore"
 )
 
 // The «My home» view of the map, and its list. Built here from Home, the
@@ -28,6 +29,9 @@ type mapHomeView struct {
 	// NotRead names the methods the last scan could not use (mDNS, SSDP):
 	// what they would have found is missing, not absent.
 	NotRead []string `json:"not_read,omitempty"`
+	// Unfinished is the catalog key of the line that says the last scan
+	// ended before it finished, and why; empty when it finished.
+	Unfinished string `json:"unfinished,omitempty"`
 	// Findings are the home's warnings: shown, never counted in a score.
 	Findings map[string]mapFinding `json:"findings"`
 	Text     map[string]string     `json:"text"`
@@ -56,7 +60,8 @@ type mapDevice struct {
 // homeTextKeys are the catalog codes the home view's script shows.
 var homeTextKeys = []string{
 	"home.aria", "home.dns", "home.note", "home.not_read", "home.new", "home.more",
-	"home.off.title", "home.off.body", "home.off.opens", "home.off.console", "network.window.scan",
+	"home.unfinished.stopped", "home.unfinished.limit",
+	"home.off.title", "home.off.body", "home.off.opens", "home.off.console", "network.window.scan", "home.again",
 	"home.level1", "home.level1.counts", "home.level1.hint", "home.level1.warnings", "home.level1.none", "home.level1.devices",
 	"home.card.why", "home.card.addr", "home.card.mac", "home.card.since", "home.card.seen", "home.card.room",
 	"home.card.name", "home.card.name.how", "home.card.unknown", "home.card.warnings", "home.copy",
@@ -214,6 +219,7 @@ func (c htmlCtx) buildHome() *mapHomeView {
 	}
 	m.On, m.Scan, m.Count = true, c.homeWhen(h.LastScan), len(h.Devices)
 	m.NotRead = homeMethodNames(h.NotRead)
+	m.Unfinished = homeUnfinishedKey(h.Unfinished)
 	byType := map[string]*mapGroup{}
 	for i, d := range sortedHomeDevices(h) {
 		kind, sign := homeType(d)
@@ -321,10 +327,28 @@ func (c htmlCtx) renderHomeList() {
 		}
 		c.w(`</ul>`)
 	}
+	// Scanning again, from the home already drawn: the same button and
+	// command as an empty home.
+	c.w(`<h3>%s</h3>%s`, c.t("home.again", nil), c.homeOffHow())
+	if m.Unfinished != "" {
+		c.w(`<p class="home-sub">%s</p>`, c.t(m.Unfinished, nil))
+	}
 	for _, method := range m.NotRead {
 		c.w(`<p class="home-sub">%s</p>`, c.t("home.not_read", map[string]string{"method": method}))
 	}
 	c.w(`<p class="home-sub">%s</p></section>`, c.t("home.note", map[string]string{"date": m.Scan}))
+}
+
+// homeUnfinishedKey is the catalog key of the line that says why the last
+// scan ended before it finished; "" when it finished.
+func homeUnfinishedKey(why string) string {
+	switch why {
+	case homestore.UnfinishedStopped:
+		return "home.unfinished.stopped"
+	case homestore.UnfinishedLimit:
+		return "home.unfinished.limit"
+	}
+	return ""
 }
 
 // homeMethodNames are the protocols' own names of the methods a scan could
