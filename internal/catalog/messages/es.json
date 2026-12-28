@@ -627,7 +627,7 @@
   "html.ov.maker.off_set": "No envía {kind} a {maker}: apagado en {where}.",
   "html.ov.maker.off_provider": "No envía {kind} a {maker} cuando el modelo viene de {provider}.",
   "html.ov.maker.unset": "Puede que envíe {kind} a {maker}: no hay nada fijado y lo decide {agent}. Para apagarlo: {how}.",
-  "html.ov.maker.unknown": "{kind} a {maker}: RosmarOps no lo puede saber. El ajuste de {where} tiene un valor que no conoce.",
+  "html.ov.maker.unknown": "RosmarOps no puede saber si envía {kind} a {maker}. El ajuste de {where} tiene un valor que no conoce.",
   "html.ov.maker.how.claude_code.usage": "pon DISABLE_TELEMETRY a 1 en el bloque env de su settings.json",
   "html.ov.maker.how.claude_code.errors": "pon DISABLE_ERROR_REPORTING a 1 en el bloque env de su settings.json",
   "html.ov.maker.how.gemini_cli.usage": "pon privacy.usageStatisticsEnabled a false en ~/.gemini/settings.json",

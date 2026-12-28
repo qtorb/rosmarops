@@ -699,7 +699,7 @@
   "html.ov.maker.off_set": "It does not send {kind} to {maker}: turned off in {where}.",
   "html.ov.maker.off_provider": "It does not send {kind} to {maker} when the model comes from {provider}.",
   "html.ov.maker.unset": "It may send {kind} to {maker}: nothing is set, and {agent} decides. To turn it off: {how}.",
-  "html.ov.maker.unknown": "{kind} to {maker}: RosmarOps cannot tell. The setting in {where} has a value it does not know.",
+  "html.ov.maker.unknown": "RosmarOps cannot tell whether it sends {kind} to {maker}. The setting in {where} has a value it does not know.",
   "html.ov.maker.how.claude_code.usage": "set DISABLE_TELEMETRY to 1 in the env block of its settings.json",
   "html.ov.maker.how.claude_code.errors": "set DISABLE_ERROR_REPORTING to 1 in the env block of its settings.json",
   "html.ov.maker.how.gemini_cli.usage": "set privacy.usageStatisticsEnabled to false in ~/.gemini/settings.json",

@@ -67,7 +67,7 @@ func TestMakerLinesInTheCell(t *testing.T) {
 			"It does not send usage statistics to Anthropic: turned off in ~/.claude/settings.json.",
 			"It does not send error reports to Anthropic when the model comes from Amazon Bedrock.",
 			"It may send usage statistics to Anthropic: nothing is set, and Claude Code decides. To turn it off: set DISABLE_TELEMETRY to 1 in the env block of its settings.json.",
-			"error reports to Anthropic: RosmarOps cannot tell. The setting in ~/.claude/settings.json has a value it does not know.",
+			"RosmarOps cannot tell whether it sends error reports to Anthropic. The setting in ~/.claude/settings.json has a value it does not know.",
 			"Read in Claude Code's settings files, not in your system's environment variables. Source: Anthropic's documentation, 28 DEC 2026.",
 		},
 		"es": {
@@ -76,7 +76,7 @@ func TestMakerLinesInTheCell(t *testing.T) {
 			"No envía estadísticas de uso a Anthropic: apagado en ~/.claude/settings.json.",
 			"No envía informes de error a Anthropic cuando el modelo viene de Amazon Bedrock.",
 			"Puede que envíe estadísticas de uso a Anthropic: no hay nada fijado y lo decide Claude Code. Para apagarlo: pon DISABLE_TELEMETRY a 1 en el bloque env de su settings.json.",
-			"informes de error a Anthropic: RosmarOps no lo puede saber. El ajuste de ~/.claude/settings.json tiene un valor que no conoce.",
+			"RosmarOps no puede saber si envía informes de error a Anthropic. El ajuste de ~/.claude/settings.json tiene un valor que no conoce.",
 		},
 	}
 	v := makerReport(t, sends)
