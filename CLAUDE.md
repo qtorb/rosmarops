@@ -1,6 +1,6 @@
 # Context for Claude Code
 
-You are helping build **RosmarOps** — a local security auditor for AI-first builders that maps the agentic attack surface: what each AI agent on the machine can do, which credentials it can reach, and how one agent can compromise another. It reads configuration at rest (read-only, local, zero network), builds a capability graph, and reports findings with evidence. v0.1 is Windows-first, written in Go, open source under AGPL-3.0.
+You are helping build **RosmarOps** — a local security auditor for AI-first builders that maps the agentic attack surface: what each AI agent on the machine can do, which credentials it can reach, and how one agent can compromise another. It reads configuration at rest (read-only, local, zero network), builds a capability graph, and reports findings with evidence. For an installed AI app it may also read the app's version, to say what that version is known to carry; it never runs the app and opens nothing inside it except, on a Mac, the version key of its `Info.plist`. v0.1 is Windows-first, written in Go, open source under AGPL-3.0.
 
 This file is read by Claude Code on every session. Treat its contents as fixed unless explicitly told otherwise by the human owner.
 
