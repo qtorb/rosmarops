@@ -982,12 +982,25 @@ func svChanges(v V2, ctxs map[string]htmlCtx) []SVChange {
 		}
 		out = append(out, SVChange{Kind: "new", FindingID: &id, Text: text})
 	}
-	for range v.Memory.Resolved {
+	// A fixed finding carries its id when the previous report has it: the
+	// same pairing «Since the last check» uses (resolvedItems). Without a
+	// readable previous report, or a finding it does not list, it is null.
+	fixedID := map[string]string{}
+	for _, r := range v.resolved {
+		if r.Finding != nil && r.Mid != "" {
+			fixedID[r.Mid] = r.Finding.ID
+		}
+	}
+	for _, g := range v.Memory.Resolved {
 		text := map[string]string{}
 		for lang, c := range ctxs {
 			text[lang] = c.cat.Text("space.change_fixed", nil)
 		}
-		out = append(out, SVChange{Kind: "fixed", FindingID: nil, Text: text})
+		var id *string
+		if fid, ok := fixedID[g.Mid]; ok && g.Mid != "" {
+			id = &fid
+		}
+		out = append(out, SVChange{Kind: "fixed", FindingID: id, Text: text})
 	}
 	return out
 }
