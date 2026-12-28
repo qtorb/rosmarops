@@ -31,7 +31,10 @@ func (c htmlCtx) sourceText(f rules.Finding) string {
 		// map would give both the same value, so each is filled in turn.
 		t := c.cat.Text(sourceKey(f.Rule), nil)
 		t = strings.Replace(t, "{date}", knowledgeDate(c.cat, mc.Verified), 1)
-		return strings.Replace(t, "{date}", knowledgeDate(c.cat, mc.InstallersRead), 1)
+		t = strings.Replace(t, "{date}", knowledgeDate(c.cat, mc.InstallersRead), 1)
+		// {reply_date} is the day of the maker's public reply, written as
+		// the other two.
+		return strings.Replace(t, "{reply_date}", knowledgeDate(c.cat, mc.MakerReply), 1)
 	}
 	return ""
 }

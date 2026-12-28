@@ -51,7 +51,7 @@ Signed by Albert on 28 December 2026: the six points of the proposal at 14:16, a
   - `html.headline.maker_component_present`, with `{version}`;
   - `html.meaning.maker_component_present`;
   - `html.fix.maker_component_present`;
-  - `html.source.maker_component_present`, with its two `{date}`s. The first is the day the analysis was read; the second, the day the installers were read. Both are written as the report writes the knowledge base's dates.
+  - `html.source.maker_component_present`, with its two `{date}`s and its `{reply_date}`. The first `{date}` is the day the analysis was read; the second, the day the installers were read; `{reply_date}` is the day of the maker's reply (`maker_reply`). All three are written as the report writes the knowledge base's dates (changed after review, signed by Albert on 28 December 2026).
 - **Where it shows:**
   - In the HTML report, the finding's card shows the title, the «What it means» line, the step and then the sources line. The sources line is new: no other finding has one. It is a plain paragraph after the step, in the row and in the map's panel.
   - The other places that show a finding's title (the findings window, the space view, the Markdown and the export for your AI) show the title alone, as for the other one-sentence rules.

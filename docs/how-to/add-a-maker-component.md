@@ -27,7 +27,7 @@ Read [ADR 0089](../decisions/0089-maker-component-by-version.md) first.
 - `windows` and `macos` hold only the versions someone saw carry the part, each on its own system. A version that is not listed gives no finding and no «clean».
 - `gone_in` is the version that no longer carries it, according to the source. It must not also be listed.
 - `source_url` must be https. `verified`, `installers_read` and `maker_reply` must be `YYYY-MM-DD`.
-- `verified` and `installers_read` fill the two dates of the card's sources line. The reply's date is part of the signed sentence itself.
+- `verified`, `installers_read` and `maker_reply` fill the three dates of the card's sources line, in that order, all written the same way.
 
 The block is read strictly (`checkMakerComponents` in `internal/knowledge/maker_component.go`): any of these mistakes stops every test that loads the knowledge.
 
