@@ -11,7 +11,7 @@ RosmarOps read the maker's own installers on 28 December 2026, without running t
 - Windows: 19.39161.4, 19.39161.7 and 20.3155.1;
 - macOS: 20.3155.1 (the only macOS 19.x version offered, 19.39161.8, does not have it).
 
-The analysis says 20.3155.2 no longer carries it. RosmarOps did not check that.
+Neither the analysis nor its report names a version that no longer carries it, so the knowledge records none. (Until 28 December 2026 the block had a `gone_in` 20.3155.2 and the fix text said the analysis gave it; that came from unchecked press reports, and both were removed before any release.)
 
 ## Decision
 
@@ -29,12 +29,10 @@ Signed by Albert on 28 December 2026: the six points of the proposal at 14:16, a
   - the source is not https;
   - a day is not `YYYY-MM-DD`;
   - a version is not numbers and dots;
-  - the «gone» version is also listed;
   - an id repeats.
 
   It has one entry, `umber_finch`, with:
   - the versions above, and only those;
-  - `gone_in` 20.3155.2, according to the analysis;
   - the analysis as source, with the day it was read;
   - the day the installers were read;
   - the day of the maker's reply.

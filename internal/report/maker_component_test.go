@@ -59,13 +59,13 @@ func TestMakerComponentCard(t *testing.T) {
 		"en": {
 			"Claude Desktop 20.3155.1 carries Anthropic's device check «umber-finch»",
 			"A public analysis found that this part can check your computer when Anthropic's servers ask for it: debuggers, virtual machines, hardware, network settings, and how many keys you press and how much you move the mouse, not what you type. Anthropic replied on 27-12-2026 that it was a test on some accounts against shared and resold accounts, that it did not read conversations, and that it is turned off. RosmarOps sees the installed version, not whether the check ever ran or what it sent.",
-			"There is no setting to turn it off. According to the same analysis, version 20.3155.2 no longer carries it: update Claude Desktop. Do not install patches that change the app to remove it.",
+			"There is no setting to turn it off. This notice goes away when the installed version is no longer one that RosmarOps knows carries it. Do not install patches that change the app to remove it.",
 			"Sources: LiteLoaderCC's public analysis, read on 28 DEC 2026; RosmarOps's reading of Anthropic's installers, 28 DEC 2026; Anthropic's reply as reported in the press, 27 DEC 2026.",
 		},
 		"es": {
 			"Claude Desktop 20.3155.1 lleva la comprobación del dispositivo de Anthropic «umber-finch»",
 			"Un análisis público encontró que esta parte puede comprobar tu ordenador cuando los servidores de Anthropic se lo piden: depuradores, máquinas virtuales, hardware, ajustes de red, y cuántas teclas pulsas y cuánto mueves el ratón, no lo que escribes. Anthropic respondió el 27-12-2026 que era una prueba en algunas cuentas contra las cuentas compartidas y revendidas, que no leía conversaciones y que está apagada. RosmarOps ve la versión instalada, no si la comprobación llegó a ejecutarse ni qué envió.",
-			"No hay ningún ajuste para apagarla. Según el mismo análisis, la versión 20.3155.2 ya no la lleva: actualiza Claude Desktop. No instales parches que cambien la app para quitarla.",
+			"No hay ningún ajuste para apagarla. Este aviso desaparece cuando la versión instalada ya no es una de las que RosmarOps sabe que la llevan. No instales parches que cambien la app para quitarla.",
 			"Fuentes: el análisis público de LiteLoaderCC, leído el 28 DIC 2026; la lectura de RosmarOps de los instaladores de Anthropic, 28 DIC 2026; la respuesta de Anthropic según la prensa, 27 DIC 2026.",
 		},
 	}

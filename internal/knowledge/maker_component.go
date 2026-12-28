@@ -20,9 +20,6 @@ type MakerComponent struct {
 	// Windows and MacOS are the versions seen to carry it on each system.
 	Windows []string `json:"windows"`
 	MacOS   []string `json:"macos"`
-	// GoneIn is the version that no longer carries it according to the
-	// source, not checked by RosmarOps. It is never listed above.
-	GoneIn string `json:"gone_in"`
 	// SourceURL is the public analysis, and Verified the day it was read.
 	SourceURL string `json:"source_url"`
 	Verified  string `json:"verified"`
@@ -43,11 +40,11 @@ var appVersion = regexp.MustCompile(`^[0-9]{1,9}(\.[0-9]{1,9}){1,3}$`)
 
 // checkMakerComponents rejects a component with an empty field, a source
 // that is not https, a day that is not YYYY-MM-DD, a version that is not
-// numbers and dots, a gone_in version that is also listed, or a repeated id.
+// numbers and dots, or a repeated id.
 func checkMakerComponents(list []MakerComponent) error {
 	seen := map[string]bool{}
 	for i, c := range list {
-		if c.ID == "" || c.Maker == "" || c.GoneIn == "" || len(c.Windows)+len(c.MacOS) == 0 {
+		if c.ID == "" || c.Maker == "" || len(c.Windows)+len(c.MacOS) == 0 {
 			return fmt.Errorf("maker component %d: empty field", i)
 		}
 		if !strings.HasPrefix(c.SourceURL, "https://") {
@@ -58,13 +55,10 @@ func checkMakerComponents(list []MakerComponent) error {
 				return fmt.Errorf("maker component %s: day %q is not YYYY-MM-DD", c.ID, d)
 			}
 		}
-		for _, v := range append(append([]string{c.GoneIn}, c.Windows...), c.MacOS...) {
+		for _, v := range append(append([]string{}, c.Windows...), c.MacOS...) {
 			if !appVersion.MatchString(v) {
 				return fmt.Errorf("maker component %s: version %q", c.ID, v)
 			}
-		}
-		if c.Carries(SystemWindows, c.GoneIn) || c.Carries(SystemMacOS, c.GoneIn) {
-			return fmt.Errorf("maker component %s: %s is both listed and gone", c.ID, c.GoneIn)
 		}
 		if seen[c.ID] {
 			return fmt.Errorf("maker component %s: duplicate", c.ID)

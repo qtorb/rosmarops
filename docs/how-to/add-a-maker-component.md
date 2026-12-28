@@ -15,7 +15,6 @@ Read [ADR 0089](../decisions/0089-maker-component-by-version.md) first.
     "maker": "Anthropic",
     "windows": ["19.39161.4", "19.39161.7", "20.3155.1"],
     "macos": ["20.3155.1"],
-    "gone_in": "20.3155.2",
     "source_url": "https://github.com/LiteLoaderCC/claude-risk-control-report/blob/main/README.en.md",
     "verified": "2026-12-28",
     "installers_read": "2026-12-28",
@@ -25,7 +24,6 @@ Read [ADR 0089](../decisions/0089-maker-component-by-version.md) first.
 ```
 
 - `windows` and `macos` hold only the versions someone saw carry the part, each on its own system. A version that is not listed gives no finding and no «clean».
-- `gone_in` is the version that no longer carries it, according to the source. It must not also be listed.
 - `source_url` must be https. `verified`, `installers_read` and `maker_reply` must be `YYYY-MM-DD`.
 - `verified`, `installers_read` and `maker_reply` fill the three dates of the card's sources line, in that order, all written the same way.
 
@@ -40,7 +38,7 @@ The block is read strictly (`checkMakerComponents` in `internal/knowledge/maker_
 
 ## When an entry goes away
 
-The finding disappears by itself when the installed version is no longer listed: for example, after the person updates Claude Desktop to `gone_in` or later. Do not remove a version from the list because a newer one exists. Remove a version only if it turns out it never carried the part.
+The finding disappears by itself when the installed version is no longer listed: for example, after the person updates Claude Desktop to a version that is not on the list. There is no field for a version said to no longer carry the part: the finding's text names none. Do not remove a version from the list because a newer one exists. Remove a version only if it turns out it never carried the part.
 
 Remove the whole entry only when the owner decides that nobody should still have a listed version, and take its texts out of the catalog in the same pull request. The rule code stays in the `report.v2` enum, so older reports stay valid.
 
