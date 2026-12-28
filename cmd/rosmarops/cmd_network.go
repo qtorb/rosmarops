@@ -213,7 +213,13 @@ func runNetworkScan(inv cli.Invocation) error {
 	// Whether the person stopped it, to tell that apart from the scan's own
 	// time limit, which ends it the same way.
 	var personStopped atomic.Bool
-	endRunning := talk.running(func() { personStopped.Store(true); cancel() })
+	endRunning, shown := talk.running(func() { personStopped.Store(true); cancel() })
+	if !shown {
+		// Nothing is sent and nothing of the scan is kept: the person would
+		// not see that it runs, nor how to stop it.
+		say("network.scan.failed", map[string]string{"error": "the window could not show the scan"})
+		return nil
+	}
 	result, err := networkScan(ctx, n, neighbours)
 	endRunning()
 	if err != nil {

@@ -126,17 +126,28 @@ func TestNetworkWindowScreenshots(t *testing.T) {
 		}
 		// Each step alone in its window, so a close button ends the shot.
 		for _, st := range steps {
-			sub := t.TempDir()
-			runNetworkConversation(t, cat, []netStep{st.s}, []string{st.a}, sub)
-			src := filepath.Join(sub, "step-1.png")
-			dst := filepath.Join(dir, "network-window-"+lang+"-"+st.name+".png")
-			b, err := os.ReadFile(src)
-			if err != nil || len(b) == 0 {
-				t.Errorf("%s %s: no capture (%v)", lang, st.name, err)
-				continue
+			// At 100 % every step; at 150 % the main question and «is this
+			// your network?», the two with the longest texts.
+			scales := []string{"1"}
+			if st.name == "1-scan-ask" || st.name == "2-confirm-own" {
+				scales = append(scales, "1.5")
 			}
-			if err := os.WriteFile(dst, b, 0o600); err != nil {
-				t.Fatal(err)
+			for _, scale := range scales {
+				sub := t.TempDir()
+				runNetworkConversation(t, cat, []netStep{st.s}, []string{st.a}, sub, scale)
+				src := filepath.Join(sub, "step-1.png")
+				name := "network-window-" + lang + "-" + st.name
+				if scale != "1" {
+					name += "-150"
+				}
+				b, err := os.ReadFile(src)
+				if err != nil || len(b) == 0 {
+					t.Errorf("%s %s at %s: no capture (%v)", lang, st.name, scale, err)
+					continue
+				}
+				if err := os.WriteFile(filepath.Join(dir, name+".png"), b, 0o600); err != nil {
+					t.Fatal(err)
+				}
 			}
 		}
 	}
@@ -147,7 +158,7 @@ func TestNetworkWindowScreenshots(t *testing.T) {
 // answered the one before (or at once for 'wait' and 'none'); it then ends
 // the input and returns every line the window wrote. With shotDir, each step
 // is captured there as step-<n>.png.
-func runNetworkConversation(t *testing.T, cat catalog.Catalog, steps []netStep, answers []string, shotDir string) []string {
+func runNetworkConversation(t *testing.T, cat catalog.Catalog, steps []netStep, answers []string, shotDir string, scale ...string) []string {
 	t.Helper()
 	ps1 := filepath.Join(t.TempDir(), "networkwindow.ps1")
 	if err := os.WriteFile(ps1, []byte(networkWindowScript), 0o600); err != nil {
@@ -156,7 +167,11 @@ func runNetworkConversation(t *testing.T, cat catalog.Catalog, steps []netStep, 
 	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-STA", "-File", ps1)
 	cmd.Env = append(os.Environ(), "ROSMAROPS_NETWORK_WINDOW_SELFTEST=1", "ROSMAROPS_NETWORK_WINDOW_SELFTEST_ANSWERS="+strings.Join(answers, ","))
 	if shotDir != "" {
-		cmd.Env = append(cmd.Env, "ROSMAROPS_NETWORK_WINDOW_SHOT_DIR="+shotDir, "ROSMAROPS_NETWORK_WINDOW_SHOT_SCALE=1")
+		sc := "1"
+		if len(scale) > 0 {
+			sc = scale[0]
+		}
+		cmd.Env = append(cmd.Env, "ROSMAROPS_NETWORK_WINDOW_SHOT_DIR="+shotDir, "ROSMAROPS_NETWORK_WINDOW_SHOT_SCALE="+sc)
 	}
 	cmd.Stderr = os.Stderr
 	stdin, err := cmd.StdinPipe()
@@ -279,7 +294,7 @@ func checkStepLayout(t *testing.T, cat catalog.Catalog, s netStep, seq int, line
 		t.Errorf("step %d: title at (%d, %d), want (28, 28)", seq, title[0], title[1])
 	}
 	textBottom := title[1] + title[3]
-	if _, b := networkWindowTexts(cat.Text(s.Key, s.P)); b != "" {
+	if _, b := networkWindowTexts(cat.Text(s.Key, nil)); b != "" {
 		if !strings.HasSuffix(raw["BODY"], ",True") {
 			t.Errorf("step %d: the body is not shown", seq)
 		}

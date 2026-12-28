@@ -1223,9 +1223,10 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 		// The empty «My home» button's code: that of the review just written,
 		// so that only a link from this report opens the «Scan my network»
 		// window.
-		v2.ScanCode, err = reportCodeOf(v2Path)
-		if err != nil {
-			return "", fmt.Errorf("write report: %w", err)
+		// A report with no code (empty or not a JSON object) shows no link.
+		if v2.ScanCode, err = reportCodeOf(v2Path); err != nil {
+			slog.Warn("report: no code for the «Scan my network» link", "err", err)
+			v2.ScanCode = ""
 		}
 		htmlPath, err := report.WriteHTMLPages(v2, lang, homeDir, time.Local, reportDir)
 		if err != nil {

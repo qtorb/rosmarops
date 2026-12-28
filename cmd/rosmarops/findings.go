@@ -247,8 +247,7 @@ func loadDismissOffer(lang, cfgPath string, onlyIfNew bool) (dismissOffer, bool)
 		slog.Info("dismiss: config not read; not offering", "err", err)
 		return dismissOffer{}, false
 	}
-	// The same reports directory the «Scan my network» link's code is read
-	// from (lastReportDir).
+	// The configuration's reports directory, or the default one.
 	reportDir := cfg.ReportDirectory
 	if reportDir == "" {
 		reportDir, err = report.DefaultReportDir()

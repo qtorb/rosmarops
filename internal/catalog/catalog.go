@@ -121,6 +121,10 @@ func (c Catalog) Text(key string, params map[string]string) string {
 	return fill(t, params)
 }
 
+// Fill replaces the {name} placeholders of t, a part of a catalog text, from
+// params, as Text does: in one pass, each value copied as it is.
+func Fill(t string, params map[string]string) string { return fill(t, params) }
+
 // fill replaces the {name} placeholders of t from params in one pass.
 func fill(t string, params map[string]string) string {
 	if len(params) == 0 {

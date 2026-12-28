@@ -75,7 +75,9 @@ type netTalker interface {
 	step(s netStep) string
 	// running shows that the scan is running; stop is called when the
 	// person stops it. end, called once the scan has ended, stops waiting.
-	running(stop func()) (end func())
+	// ok is false when the person answered in the window and the window
+	// cannot show that the scan is running: the scan must not start.
+	running(stop func()) (end func(), ok bool)
 	// inWindow reports whether the conversation is in the window: the
 	// console then says nothing until the result.
 	inWindow() bool
@@ -101,10 +103,10 @@ func (c consoleTalk) step(s netStep) string {
 	return s.Closed
 }
 
-func (c consoleTalk) running(func()) func() {
+func (c consoleTalk) running(func()) (func(), bool) {
 	// Ctrl+C stops the scan, as the text says.
 	c.say("network.scan.running", nil)
-	return func() {}
+	return func() {}, true
 }
 
 func (consoleTalk) inWindow() bool { return false }
@@ -126,14 +128,16 @@ func (n *nobodyTalk) step(s netStep) string {
 	return s.Closed
 }
 
-func (*nobodyTalk) running(func()) func() { return func() {} }
-func (*nobodyTalk) inWindow() bool        { return false }
-func (*nobodyTalk) close()                {}
+func (*nobodyTalk) running(func()) (func(), bool) { return func() {}, false }
+func (*nobodyTalk) inWindow() bool                { return false }
+func (*nobodyTalk) close()                        {}
 
 // networkWindowTexts splits a signed text into the window's two parts: its
 // first sentence, on top, and the rest under it, without the console's
 // answer prompt. Both come from the one catalog text, so the window and the
-// console always say the same.
+// console always say the same. text is the catalog's text with its
+// placeholders still in it: a value, such as a maker called «Acme Co. Ltd»,
+// never moves where the text is split.
 func networkWindowTexts(text string) (title, body string) {
 	text = strings.TrimSpace(text)
 	if i := strings.LastIndex(text, "\n"); i >= 0 && strings.HasPrefix(strings.TrimSpace(text[i+1:]), "[") {
@@ -169,8 +173,8 @@ type netWindowStep struct {
 
 // windowStep is step s, number seq, in the window's terms.
 func windowStep(cat catalog.Catalog, s netStep, seq int) netWindowStep {
-	title, body := networkWindowTexts(cat.Text(s.Key, s.P))
-	w := netWindowStep{Seq: seq, TitleText: title, Body: body}
+	title, body := networkWindowTexts(cat.Text(s.Key, nil))
+	w := netWindowStep{Seq: seq, TitleText: catalog.Fill(title, s.P), Body: catalog.Fill(body, s.P)}
 	for _, b := range s.Buttons {
 		w.Buttons = append(w.Buttons, netWindowButton{ID: b.ID, Text: cat.Text(b.Key, nil), Primary: b.Primary})
 	}
@@ -224,6 +228,28 @@ func readNetworkWindow(out io.Reader) <-chan netEvent {
 // with it set, the window reports its layout and answers by itself. A person
 // never sets it.
 const networkSelfTestEnv = "ROSMAROPS_NETWORK_WINDOW_SELFTEST"
+
+// networkSelfTestAnswersEnv are the self-test's answers, one per step.
+const networkSelfTestAnswersEnv = "ROSMAROPS_NETWORK_WINDOW_SELFTEST_ANSWERS"
+
+// networkWindowEnv is the window's environment. A published version never
+// passes it the self-test variables, so that the window never answers a step
+// by itself on a person's computer, «Scan my network» and «Yes» included;
+// only a development or test build does.
+func networkWindowEnv(env []string) []string {
+	if !publishedVersion.MatchString(version) {
+		return env
+	}
+	out := make([]string, 0, len(env))
+	for _, kv := range env {
+		name, _, _ := strings.Cut(kv, "=")
+		if strings.EqualFold(name, networkSelfTestEnv) || strings.EqualFold(name, networkSelfTestAnswersEnv) {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return out
+}
 
 // networkAnswerLimit: a step nobody answers counts as closed.
 const networkAnswerLimit = 10 * time.Minute
@@ -313,18 +339,21 @@ func (w *windowTalk) await(seq int, closed string, limit bool) string {
 	}
 }
 
-func (w *windowTalk) running(stop func()) func() {
+func (w *windowTalk) running(stop func()) (func(), bool) {
 	if w.failed || !w.started {
 		return w.fallback.running(stop)
 	}
+	// The person answered in the window: without the step that says the
+	// scan is running, and how to stop it, there is no scan.
 	if w.gone {
-		return func() {}
+		return func() {}, false
 	}
 	w.seq++
 	s := netStep{Key: "network.window.running", Buttons: []netButton{{ID: netAnswerStop, Key: "network.window.stop"}}, Closed: netAnswerStop}
 	if err := w.proc.send(windowStep(w.cat, s, w.seq)); err != nil {
 		w.gone = true
-		return func() {}
+		slog.Warn("network window: the running step could not be shown; not scanning", "err", err)
+		return func() {}, false
 	}
 	seq, done, ended := w.seq, make(chan struct{}), make(chan struct{})
 	go func() {
@@ -354,7 +383,7 @@ func (w *windowTalk) running(stop func()) func() {
 	return func() {
 		close(done)
 		<-ended
-	}
+	}, true
 }
 
 func (w *windowTalk) inWindow() bool { return w.started && !w.failed }

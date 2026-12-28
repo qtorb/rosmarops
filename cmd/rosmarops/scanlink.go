@@ -1,15 +1,18 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"time"
 
+	"github.com/qtorb/rosmarops/internal/company"
 	"github.com/qtorb/rosmarops/internal/config"
 	"github.com/qtorb/rosmarops/internal/guard"
 	"github.com/qtorb/rosmarops/internal/report"
@@ -26,29 +29,49 @@ import (
 // becomes: the link's code.
 const linkScanFlag = "link"
 
+// errNoReportCode: the report file is empty or not a JSON object, so it has
+// no code. An empty file's SHA-256 is known to anyone, and a broken one is
+// not a review.
+var errNoReportCode = errors.New("report code: the report is empty or not a JSON object")
+
 // reportCodeOf is a report's code: the first 16 hexadecimal digits of the
 // SHA-256 of the report file. It changes with every review and cannot be
-// guessed from outside the computer.
+// guessed from outside the computer. A file that is empty or not a valid
+// JSON object has none.
 func reportCodeOf(path string) (string, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return "", fmt.Errorf("report code: %w", err)
 	}
+	if t := bytes.TrimLeft(b, " \t\r\n"); len(t) == 0 || t[0] != '{' || !json.Valid(b) {
+		return "", errNoReportCode
+	}
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])[:guard.NetworkScanCodeLen], nil
 }
 
-// lastReportDir is the reports directory the findings window reads the last
-// review from: the configuration's, or the default one.
+// lastReportDir is the reports directory the last review wrote its report
+// in: the configuration in use is decided as the review decides it (the
+// company configuration included), and the folder by the review's own
+// function, reportDirFor. It reads the company configuration without
+// writing anything.
 func lastReportDir(cfgPath string) (string, error) {
-	cfg, err := config.LoadConfig(cfgPath)
+	return lastReportDirWith(cfgPath, &companyRun{loaded: company.LoadConfig(companyDir()), source: configSourceUser, binary: binaryUnchanged, noSummary: true})
+}
+
+// lastReportDirWith is lastReportDir with the company configuration already
+// read.
+func lastReportDirWith(cfgPath string, comp *companyRun) (string, error) {
+	defaultDir, err := report.DefaultReportDir()
+	if err != nil {
+		return "", fmt.Errorf("resolve report dir: %w", err)
+	}
+	home, _ := os.UserHomeDir()
+	cfg, _, err := resolveRunConfig(cfgPath, home, comp)
 	if err != nil {
 		return "", fmt.Errorf("load config: %w", err)
 	}
-	if cfg.ReportDirectory != "" {
-		return cfg.ReportDirectory, nil
-	}
-	return report.DefaultReportDir()
+	return comp.reportDirFor(cfg.ReportDirectory, defaultDir), nil
 }
 
 // latestReportCode is the code of the latest report on this computer, from

@@ -62,11 +62,12 @@ func IsFindingID(s string) bool {
 // ParseNetworkScanLink is the code of a link rosmarops://network/scan/<code>,
 // where the code is 16 lowercase hexadecimal digits. ok is false for
 // anything else: no code, a trailing slash, a query, a fragment, an escaped
-// character, a code of another form. The link opens only the «Scan my
+// character, a code of another form, the prefix in other letter case, or
+// anything before or after the link. The link opens only the «Scan my
 // network» window, and only when the code is that of the latest report; it
 // never starts a scan.
 func ParseNetworkScanLink(arg string) (code string, ok bool) {
-	if len(arg) != len(networkScanPrefix)+NetworkScanCodeLen || !strings.EqualFold(arg[:len(networkScanPrefix)], networkScanPrefix) {
+	if len(arg) != len(networkScanPrefix)+NetworkScanCodeLen || arg[:len(networkScanPrefix)] != networkScanPrefix {
 		return "", false
 	}
 	code = arg[len(networkScanPrefix):]

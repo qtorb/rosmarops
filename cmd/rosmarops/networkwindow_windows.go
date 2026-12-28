@@ -49,7 +49,7 @@ func startNetworkWindow(first netWindowStep, noConsole bool) (*netWindowProc, bo
 		ps = "powershell"
 	}
 	cmd := exec.Command(ps, windowCmdArgs()...)
-	cmd.Env = winpath.ChildEnv(os.Environ())
+	cmd.Env = winpath.ChildEnv(networkWindowEnv(os.Environ()))
 	if noConsole {
 		cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNoWindow}
 	}

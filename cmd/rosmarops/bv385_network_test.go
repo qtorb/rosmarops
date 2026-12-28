@@ -169,12 +169,13 @@ func TestNetworkScanOrganisationAsked(t *testing.T) {
 // fakeTalk is the window for the tests: it answers each step with the next
 // of its answers (none left: closed), and records what it showed.
 type fakeTalk struct {
-	answers []string
-	shown   []string
-	ran     bool
-	stopped bool
-	closed  bool
-	stopNow bool // «Stop now» while the scan runs
+	answers  []string
+	shown    []string
+	ran      bool
+	stopped  bool
+	closed   bool
+	stopNow  bool // «Stop now» while the scan runs
+	notShown bool // the running step cannot be shown
 }
 
 func (f *fakeTalk) step(s netStep) string {
@@ -187,14 +188,17 @@ func (f *fakeTalk) step(s netStep) string {
 	return a
 }
 
-func (f *fakeTalk) running(stop func()) func() {
+func (f *fakeTalk) running(stop func()) (func(), bool) {
+	if f.notShown {
+		return func() {}, false
+	}
 	f.ran = true
 	f.shown = append(f.shown, "network.window.running")
 	if f.stopNow {
 		f.stopped = true
 		stop()
 	}
-	return func() {}
+	return func() {}, true
 }
 func (f *fakeTalk) inWindow() bool { return true }
 func (f *fakeTalk) close()         { f.closed = true }
@@ -519,7 +523,7 @@ func TestRunningStopsOnStopNow(t *testing.T) {
 	ev <- netEvent{seq: 1, id: "scan"}
 	w.step(netAskScan())
 	stopped := make(chan struct{})
-	end := w.running(func() { close(stopped) })
+	end, _ := w.running(func() { close(stopped) })
 	if len(sent) != 1 || sent[0].Buttons[0].Text != "Stop now" || sent[0].TitleText != "Asking the devices on this network…" {
 		t.Fatalf("running step %+v", sent)
 	}
@@ -530,7 +534,7 @@ func TestRunningStopsOnStopNow(t *testing.T) {
 		t.Fatal("«Stop now» did not stop the scan")
 	}
 	end()
-	end2 := w.running(func() { t.Error("stopped with no press") })
+	end2, _ := w.running(func() { t.Error("stopped with no press") })
 	end2()
 }
 
@@ -554,5 +558,123 @@ func TestNetworkScanSaysWhatItCouldNotRead(t *testing.T) {
 	}
 	if len(ds.Inventory) != 1 || strings.Join(ds.Inventory[0].NotRead, ",") != "mdns" {
 		t.Fatalf("kept: %+v", ds.Inventory)
+	}
+}
+
+// TestNetworkScanNotWithoutRunningStep: the person answered in the window
+// and the step that says the scan is running cannot be shown: nothing is
+// sent, nothing of the scan is kept, the report is neither drawn nor
+// opened, and the console says the scan failed.
+func TestNetworkScanNotWithoutRunningStep(t *testing.T) {
+	f := setupNetwork(t, "", localscan.Context{}, nil)
+	w := withWindow(netAnswerScan, netAnswerYes)
+	w.notShown = true
+	scanNow(t)
+	if f.scans != 0 || f.wrote("devices.json") || f.rewrites != 0 || len(f.opened) != 0 {
+		t.Fatalf("scans %d, kept %v, drawn %d, opened %v", f.scans, f.wrote("devices.json"), f.rewrites, f.opened)
+	}
+	if !strings.Contains(f.out.String(), "The scan could not finish: the window could not show the scan. Nothing was saved.") {
+		t.Fatalf("the console does not say the scan failed:\n%s", f.out.String())
+	}
+}
+
+// TestWindowRunningNotShown: a window that cannot take the running step, or
+// that is already gone, says so, and the scan does not start.
+func TestWindowRunningNotShown(t *testing.T) {
+	cat, err := catalog.Load("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := make(chan netEvent, 4)
+	calls := 0
+	w := &windowTalk{cat: cat, after: func(time.Duration) <-chan time.Time { return nil }, start: func(first netWindowStep) (*netWindowProc, bool) {
+		return &netWindowProc{send: func(netWindowStep) error {
+			calls++
+			return errors.New("pipe closed")
+		}, ev: ev, end: func() {}, kill: func() {}}, true
+	}}
+	ev <- netEvent{shown: true}
+	ev <- netEvent{seq: 1, id: netAnswerScan}
+	if w.step(netAskScan()) != netAnswerScan {
+		t.Fatal("no answer to the first step")
+	}
+	if _, ok := w.running(func() { t.Error("stopped") }); ok || calls != 1 {
+		t.Fatalf("running shown %v after a failed send (%d sends)", ok, calls)
+	}
+	if _, ok := w.running(func() {}); ok {
+		t.Fatal("a gone window shows the running step")
+	}
+}
+
+// TestNetworkWindowNoSelfTestWhenPublished: a published version does not pass
+// the self-test's variables to the window, which then answers nothing by
+// itself; a development or test build does.
+func TestNetworkWindowNoSelfTestWhenPublished(t *testing.T) {
+	env := []string{"PATH=/bin", networkSelfTestEnv + "=1", networkSelfTestAnswersEnv + "=scan,yes", "rosmarops_network_window_selftest=1", "ROSMAROPS_NETWORK_WINDOW_SHOT_DIR=x"}
+	prev := version
+	t.Cleanup(func() { version = prev })
+	for v, kept := range map[string]bool{"1.4.2": false, "0.1.0-dev": true, "0.26.2-test.81": true, "0.26.2-journeys.3": true} {
+		version = v
+		got := strings.Join(networkWindowEnv(env), " ")
+		has := strings.Contains(strings.ToUpper(got), "SELFTEST")
+		if has != kept || !strings.Contains(got, "PATH=/bin") || !strings.Contains(got, "SHOT_DIR=x") {
+			t.Errorf("%s: window environment %q", v, got)
+		}
+	}
+}
+
+// TestNetworkWindowTitleNotSplitByMaker: the title and the body are split by
+// the catalog's text, not by the values put in it: a maker with «. » in its
+// name stays in the title.
+func TestNetworkWindowTitleNotSplitByMaker(t *testing.T) {
+	for lang, body := range map[string]string{"en": "Is this your network", "es": "¿Es tu red"} {
+		cat, err := catalog.Load(lang)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := windowStep(cat, netAskYesNo("network.confirm.own", map[string]string{"gateway": "192.168.1.1", "maker": "Acme Co. Ltd"}), 1)
+		if !strings.HasSuffix(s.TitleText, "(Acme Co. Ltd).") || !strings.HasPrefix(s.Body, body) {
+			t.Errorf("%s: title %q, body %q", lang, s.TitleText, s.Body)
+		}
+		// The console says the whole text, as before.
+		if c := cat.Text("network.confirm.own", map[string]string{"gateway": "192.168.1.1", "maker": "Acme Co. Ltd"}); !strings.Contains(c, "(Acme Co. Ltd). "+body) {
+			t.Errorf("%s: console text %q", lang, c)
+		}
+	}
+}
+
+// TestNetworkWindowNoAnswerNoScan: what the window wrote is read as the
+// answer. Nothing at all (nobody answered), or a window that was shown and
+// then ended with no answer, is the step's «Not now» or «No»: nothing is
+// scanned.
+func TestNetworkWindowNoAnswerNoScan(t *testing.T) {
+	cat, err := catalog.Load("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	talkOn := func(out string) *windowTalk {
+		return &windowTalk{cat: cat, after: func(time.Duration) <-chan time.Time { return nil }, start: func(netWindowStep) (*netWindowProc, bool) {
+			return &netWindowProc{send: func(netWindowStep) error { return nil }, ev: readNetworkWindow(strings.NewReader(out)), end: func() {}, kill: func() {}}, true
+		}}
+	}
+	for name, out := range map[string]string{
+		"empty":                  "",
+		"an answer before SHOWN": "1 scan\n",
+		"shown, no answer":       "SHOWN\nCLIENT=1,2\n",
+		"shown, another step's":  "SHOWN\n2 scan\n",
+	} {
+		if got := talkOn(out).step(netAskScan()); got != netAnswerNotNow {
+			t.Errorf("%s: scan question answered %q", name, got)
+		}
+		if got := talkOn(out).step(netAskYesNo("network.confirm.own", map[string]string{"gateway": "192.168.1.1", "maker": "IGT"})); got != netAnswerNo {
+			t.Errorf("%s: network question answered %q", name, got)
+		}
+		f := setupNetwork(t, "", localscan.Context{}, nil)
+		w := talkOn(out)
+		networkWindowTalk = func(catalog.Catalog, netTalker, bool) (netTalker, bool) { return w, true }
+		scanNow(t)
+		if f.scans != 0 || f.wrote("devices.json") {
+			t.Errorf("%s: scanned %d", name, f.scans)
+		}
 	}
 }
