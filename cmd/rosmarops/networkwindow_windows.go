@@ -28,7 +28,7 @@ const createNoWindow = 0x08000000
 // says the program has no console (it came from a link).
 func newNetworkWindowTalk(cat catalog.Catalog, fallback netTalker, noConsole bool) (netTalker, bool) {
 	return &windowTalk{
-		cat: cat, fallback: fallback, after: time.After,
+		cat: cat, fallback: fallback, after: time.After, windowFailed: recordWindowFailure,
 		start: func(first netWindowStep) (*netWindowProc, bool) {
 			p, ok := startNetworkWindow(first, noConsole)
 			if !ok {

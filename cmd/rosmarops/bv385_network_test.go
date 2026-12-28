@@ -579,15 +579,16 @@ func TestNetworkScanNotWithoutRunningStep(t *testing.T) {
 }
 
 // TestWindowRunningNotShown: a window that cannot take the running step, or
-// that is already gone, says so, and the scan does not start.
+// that is already gone, says so, notes the window failure as any window
+// does, and the scan does not start.
 func TestWindowRunningNotShown(t *testing.T) {
 	cat, err := catalog.Load("en")
 	if err != nil {
 		t.Fatal(err)
 	}
 	ev := make(chan netEvent, 4)
-	calls := 0
-	w := &windowTalk{cat: cat, after: func(time.Duration) <-chan time.Time { return nil }, start: func(first netWindowStep) (*netWindowProc, bool) {
+	calls, noted := 0, 0
+	w := &windowTalk{cat: cat, after: func(time.Duration) <-chan time.Time { return nil }, windowFailed: func() { noted++ }, start: func(first netWindowStep) (*netWindowProc, bool) {
 		return &netWindowProc{send: func(netWindowStep) error {
 			calls++
 			return errors.New("pipe closed")
@@ -598,11 +599,14 @@ func TestWindowRunningNotShown(t *testing.T) {
 	if w.step(netAskScan()) != netAnswerScan {
 		t.Fatal("no answer to the first step")
 	}
-	if _, ok := w.running(func() { t.Error("stopped") }); ok || calls != 1 {
-		t.Fatalf("running shown %v after a failed send (%d sends)", ok, calls)
+	if noted != 0 {
+		t.Fatalf("a window that answered noted %d failures", noted)
 	}
-	if _, ok := w.running(func() {}); ok {
-		t.Fatal("a gone window shows the running step")
+	if _, ok := w.running(func() { t.Error("stopped") }); ok || calls != 1 || noted != 1 {
+		t.Fatalf("running shown %v after a failed send (%d sends, %d noted)", ok, calls, noted)
+	}
+	if _, ok := w.running(func() {}); ok || noted != 2 {
+		t.Fatalf("a gone window shows the running step, or notes nothing (%d noted)", noted)
 	}
 }
 

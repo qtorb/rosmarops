@@ -263,6 +263,9 @@ type windowTalk struct {
 	fallback netTalker
 	start    func(first netWindowStep) (*netWindowProc, bool)
 	after    func(time.Duration) <-chan time.Time
+	// windowFailed notes in the problems notebook that the window failed,
+	// as every window does; nil notes nothing.
+	windowFailed func()
 
 	proc    *netWindowProc
 	ev      <-chan netEvent
@@ -344,8 +347,10 @@ func (w *windowTalk) running(stop func()) (func(), bool) {
 		return w.fallback.running(stop)
 	}
 	// The person answered in the window: without the step that says the
-	// scan is running, and how to stop it, there is no scan.
+	// scan is running, and how to stop it, there is no scan, and the
+	// window's failure is noted as any window's is.
 	if w.gone {
+		w.noteFailure()
 		return func() {}, false
 	}
 	w.seq++
@@ -353,6 +358,7 @@ func (w *windowTalk) running(stop func()) (func(), bool) {
 	if err := w.proc.send(windowStep(w.cat, s, w.seq)); err != nil {
 		w.gone = true
 		slog.Warn("network window: the running step could not be shown; not scanning", "err", err)
+		w.noteFailure()
 		return func() {}, false
 	}
 	seq, done, ended := w.seq, make(chan struct{}), make(chan struct{})
@@ -384,6 +390,13 @@ func (w *windowTalk) running(stop func()) (func(), bool) {
 		close(done)
 		<-ended
 	}, true
+}
+
+// noteFailure notes that the window failed.
+func (w *windowTalk) noteFailure() {
+	if w.windowFailed != nil {
+		w.windowFailed()
+	}
 }
 
 func (w *windowTalk) inWindow() bool { return w.started && !w.failed }
