@@ -238,16 +238,25 @@ const networkSelfTestAnswersEnv = "ROSMAROPS_NETWORK_WINDOW_SELFTEST_ANSWERS"
 // drops them, so that the window never answers a step by itself on a
 // person's computer, «Scan my network» and «Yes» included.
 func networkWindowEnv(env []string) []string {
+	return windowEnvFor(env, networkSelfTestEnv, networkSelfTestAnswersEnv)
+}
+
+// windowEnvFor is a window's environment: env as it is in a development
+// build, and without the named self-test variables in any other.
+func windowEnvFor(env []string, selfTest ...string) []string {
 	if developmentBuild() {
 		return env
 	}
 	out := make([]string, 0, len(env))
 	for _, kv := range env {
 		name, _, _ := strings.Cut(kv, "=")
-		if strings.EqualFold(name, networkSelfTestEnv) || strings.EqualFold(name, networkSelfTestAnswersEnv) {
-			continue
+		drop := false
+		for _, n := range selfTest {
+			drop = drop || strings.EqualFold(name, n)
 		}
-		out = append(out, kv)
+		if !drop {
+			out = append(out, kv)
+		}
 	}
 	return out
 }

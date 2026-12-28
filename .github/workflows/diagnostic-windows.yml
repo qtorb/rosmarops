@@ -33,6 +33,7 @@ on:
       - ".gitattributes"
       - "cmd/rosmarops/windowscripts.go"
       - "cmd/rosmarops/usagewindow*.go"
+      - "tests/journeys/drive/winclose/**"
       - "cmd/rosmarops/networkwindow*.go"
       - "cmd/rosmarops/networklock*.go"
       - "cmd/rosmarops/scanlink*.go"
@@ -189,7 +190,7 @@ jobs:
       - name: Usage window self-test
         env:
           ROSMAROPS_USAGE_WINDOW_SELFTEST_RUN: "1"
-        run: go test ./cmd/rosmarops -run '^TestUsageWindowSelfTest$' -count=1 -v
+        run: go test ./cmd/rosmarops -run '^(TestUsageWindowSelfTest|TestUsageWindowPublishedClosedFromOutside)$' -count=1 -v
       # Every capture must land: a failed capture fails the job. The upload runs
       # even on failure so whatever was captured is still there for diagnosis.
       - name: Usage window screenshots (ES/EN, question and thank-you, 100% and 150%)
