@@ -226,19 +226,20 @@ func runNetworkScan(inv cli.Invocation) error {
 		say("network.scan.failed", map[string]string{"error": "the window could not show the scan"})
 		return nil
 	}
-	// The confirmation is kept only now that the scan is shown: when it
-	// cannot be, nothing of the network is saved and the next time asks
-	// again, as the text that ends in «Nothing was saved.» says.
-	nets.Put(known)
-	if err := homestore.SaveNetworks(dir, nets); err != nil {
-		endRunning()
-		return err
-	}
 	result, err := networkScan(ctx, n, neighbours)
 	endRunning()
 	if err != nil {
 		talk.step(netTell("network.scan.failed", map[string]string{"error": err.Error()}))
 		return nil
+	}
+	// The confirmation is kept only once the scan has ended without an
+	// error (finished, or stopped with what it found): when the running
+	// step cannot be shown, or the scan fails, stopped before its first
+	// send included, nothing of the network is saved and the next time asks
+	// again, as the text that ends in «Nothing was saved.» says.
+	nets.Put(known)
+	if err := homestore.SaveNetworks(dir, nets); err != nil {
+		return err
 	}
 
 	seen := make([]homestore.Device, 0, len(result.Devices))

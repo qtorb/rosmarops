@@ -619,6 +619,57 @@ func TestNetworkNothingSavedWithoutRunningStep(t *testing.T) {
 	}
 }
 
+// TestNetworkNothingSavedWhenScanFails: a scan that fails after the running
+// step, stopped before its first send included (the scan then ends with the
+// stop as its error), leaves the home folder as it was, and the text says
+// «Nothing was saved.».
+func TestNetworkNothingSavedWhenScanFails(t *testing.T) {
+	for name, scanErr := range map[string]error{"fails": errors.New("no socket"), "stopped before the first send": context.Canceled} {
+		failing := func(f *networkFake) {
+			networkScan = func(context.Context, localscan.Network, []localscan.Neighbour) (localscan.Inventory, error) {
+				f.scans++
+				return localscan.Inventory{}, scanErr
+			}
+		}
+		// In the console, with no home folder yet.
+		f := setupNetwork(t, "y\ny\n", localscan.Context{}, nil)
+		failing(f)
+		scanNow(t)
+		if f.scans != 1 || !strings.Contains(f.out.String(), "Nothing was saved.") {
+			t.Fatalf("%s: scans %d, console:\n%s", name, f.scans, f.out.String())
+		}
+		if _, err := os.Stat(f.dir); !os.IsNotExist(err) {
+			entries, _ := os.ReadDir(f.dir)
+			t.Fatalf("%s: the home folder was written: %v %v", name, err, entries)
+		}
+
+		// In the window, with a home folder from an earlier scan of another
+		// network: nothing in it changes, and the next time asks again.
+		f = setupNetwork(t, "", localscan.Context{}, nil)
+		withWindow(netAnswerScan, netAnswerYes, netAnswerClose)
+		scanNow(t)
+		before := homeFiles(t, f.dir)
+		networkCurrent = func() (localscan.Network, []localscan.Neighbour, error) {
+			n, err := localscan.NetworkFor("eth0", "10.0.0.10/24", "10.0.0.1", "00:d0:ef:00:00:02")
+			return n, nil, err
+		}
+		failing(f)
+		w := withWindow(netAnswerScan, netAnswerYes, netAnswerClose)
+		scanNow(t)
+		if !strings.Contains(strings.Join(w.shown, " "), "network.scan.failed") {
+			t.Fatalf("%s: steps %v", name, w.shown)
+		}
+		if after := homeFiles(t, f.dir); !reflect.DeepEqual(before, after) {
+			t.Fatalf("%s: the home folder changed:\nbefore %v\nafter  %v", name, before, after)
+		}
+		w = withWindow(netAnswerScan, netAnswerNo)
+		scanNow(t)
+		if got := strings.Join(w.shown, " "); got != "network.scan.ask network.confirm.own network.confirm.declined" {
+			t.Fatalf("%s: the next time does not ask about the network again: %q", name, got)
+		}
+	}
+}
+
 // homeFiles is each file of the home folder and its content.
 func homeFiles(t *testing.T, dir string) map[string]string {
 	t.Helper()
