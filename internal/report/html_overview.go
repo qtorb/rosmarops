@@ -132,6 +132,7 @@ func scopeKey(row, scope string) string {
 type overviewText struct {
 	cat   catalog.Catalog
 	names map[string]string // agent node id → name, for target_agents
+	home  string            // the person's folder, to write settings paths as ~/…
 }
 
 func (o overviewText) scope(row, scope string, d rules.OverviewData) string {
@@ -273,7 +274,66 @@ func (o overviewText) lines(a rules.OverviewAgent, c rules.OverviewCell) []strin
 	if isCursor(a) && c.Decider == rules.DeciderModel && has(d.Assumptions, graph.AssumeIDERunModeNotReadable) {
 		out = append(out, o.cat.Text("html.ov.data.run_everything", nil))
 	}
+	if c.Row == rules.RowModelProvider {
+		out = append(out, o.makerLines(a)...)
+	}
 	return out
+}
+
+// makerLines are what the agent sends to its maker, after the cell's other
+// lines: one per entry, then the source line with the latest day read.
+func (o overviewText) makerLines(a rules.OverviewAgent) []string {
+	if len(a.MakerSends) == 0 {
+		return nil
+	}
+	var out []string
+	latest := ""
+	for _, m := range a.MakerSends {
+		p := map[string]string{
+			"kind":  o.cat.Text("html.ov.maker.kind."+m.Kind, nil),
+			"maker": m.Maker,
+			"agent": a.Agent,
+			"how":   o.cat.Text(makerHowKey(a.Product, m.Kind), nil),
+		}
+		if m.Where != "" {
+			p["where"] = userPath(m.Where, o.home, "~")
+		}
+		if m.Provider != "" {
+			p["provider"] = o.cat.Text("html.ov.recipient."+m.Provider, map[string]string{"agent": a.Agent})
+		}
+		out = append(out, o.cat.Text("html.ov.maker."+m.State, p))
+		if m.Verified > latest {
+			latest = m.Verified
+		}
+	}
+	return append(out, o.cat.Text("html.ov.maker.source", map[string]string{
+		"agent": a.Agent, "maker": a.MakerSends[0].Maker, "date": knowledgeDate(o.cat, latest),
+	}))
+}
+
+// makerHowKey is the catalog code of how to turn one maker send off.
+func makerHowKey(product, kind string) string {
+	return "html.ov.maker.how." + strings.ReplaceAll(product, "-", "_") + "." + kind
+}
+
+// makerKeys are the catalog codes of the maker lines.
+func makerKeys() []string {
+	keys := []string{"html.ov.maker.source"}
+	for _, k := range []string{knowledge.MakerSendUsage, knowledge.MakerSendErrors} {
+		keys = append(keys, "html.ov.maker.kind."+k)
+	}
+	for _, s := range []string{rules.MakerOnDefault, rules.MakerOnSet, rules.MakerOffSet, rules.MakerOffProvider, rules.MakerUnset, rules.MakerUnknown} {
+		keys = append(keys, "html.ov.maker."+s)
+	}
+	for _, pk := range [][2]string{
+		{knowledge.ClaudeCodeProduct, knowledge.MakerSendUsage},
+		{knowledge.ClaudeCodeProduct, knowledge.MakerSendErrors},
+		{knowledge.GeminiCLIProduct, knowledge.MakerSendUsage},
+		{knowledge.CodexProduct, knowledge.MakerSendUsage},
+	} {
+		keys = append(keys, makerHowKey(pk[0], pk[1]))
+	}
+	return keys
 }
 
 // also is a cell's also line (§11.4, line 1).
@@ -378,7 +438,7 @@ func (c htmlCtx) renderOverviewDialog() {
 	if len(cols) == 0 {
 		return
 	}
-	o := overviewText{cat: c.cat, names: c.v.agentNames}
+	o := overviewText{cat: c.cat, names: c.v.agentNames, home: c.home}
 	c.w(`<dialog id="ov-dialog" aria-labelledby="ov-dlg-title" hidden><button type="button" class="b2" id="ov-close">%s</button><h2 id="ov-dlg-title">%s</h2><p class="ovi">%s</p>`,
 		c.t("html.ov.close", nil), c.t("html.ov.title", nil), c.t("html.ov.intro", nil))
 	present := map[string]bool{}
@@ -597,6 +657,7 @@ func overviewKeys() []string {
 	for _, r := range rules.AllRecipients {
 		keys = append(keys, "html.ov.recipient."+r)
 	}
+	keys = append(keys, makerKeys()...)
 	sort.Strings(keys)
 	out := keys[:0]
 	for i, k := range keys {

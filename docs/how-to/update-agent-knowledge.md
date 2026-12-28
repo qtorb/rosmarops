@@ -12,6 +12,8 @@ The base is embedded JSON in `internal/knowledge/`, decoded strictly: an unknown
 | `internal/knowledge/mcp_catalog.json` | Known MCP servers whose tools act outside the computer | `MCPCatalog` in `internal/knowledge/mcp_catalog.go` |
 | `internal/knowledge/startup-files.json` | Files the system runs later (a terminal's startup file, autostart folders), per system | `StartupFile` in `internal/knowledge/knowledge.go` |
 
+A product file may also carry `maker_sends`, what the agent sends to its maker; its `verified` is a plain `YYYY-MM-DD` day, since the report shows it. See [how to add an agent to it](add-what-an-agent-sends-its-maker.md).
+
 There is no JSON Schema for these files. The Go structs, decoded with unknown fields disallowed, and the checks in `decode`, `LoadMCPCatalog` and `StartupFiles` are the contract.
 
 ## The mandatory source
