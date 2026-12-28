@@ -1331,7 +1331,7 @@
   "html.fix.team_repo_agent_file_uncommitted": "Manda el cambio a revisión en una PR, o deja los ficheros como están en el último commit.",
   "html.headline.maker_component_present": "Claude Desktop {version} lleva la comprobación del dispositivo de Anthropic «umber-finch»",
   "html.meaning.maker_component_present": "Un análisis público encontró que esta parte puede comprobar tu ordenador cuando los servidores de Anthropic se lo piden: depuradores, máquinas virtuales, hardware, ajustes de red, y cuántas teclas pulsas y cuánto mueves el ratón, no lo que escribes. Anthropic respondió el 27-12-2026 que era una prueba en algunas cuentas contra las cuentas compartidas y revendidas, que no leía conversaciones y que está apagada. RosmarOps ve la versión instalada, no si la comprobación llegó a ejecutarse ni qué envió.",
-  "html.fix.maker_component_present": "No hay ningún ajuste para apagarla. Según el mismo análisis, la versión 20.3155.2 ya no la lleva: actualiza Claude Desktop. No instales parches que cambien la app para quitarla.",
+  "html.fix.maker_component_present": "No hay ningún ajuste para apagarla. Este aviso desaparece cuando la versión instalada ya no es una de las que RosmarOps sabe que la llevan. No instales parches que cambien la app para quitarla.",
   "html.source.maker_component_present": "Fuentes: el análisis público de LiteLoaderCC, leído el {date}; la lectura de RosmarOps de los instaladores de Anthropic, {date}; la respuesta de Anthropic según la prensa, {reply_date}.",
   "folder.home": "carpeta personal",
   "folder.downloads": "carpeta de Descargas",
