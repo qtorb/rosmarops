@@ -21,6 +21,7 @@ Changes to the schemas in this folder that keep their version: the values an enu
 
 ## report.v2
 
+- **2026-12-28**: the rule enum adds `maker_component_present`, the installed version of Claude Desktop is one of the versions seen to carry a part of its maker's ([ADR 0089](../../docs/decisions/0089-maker-component-by-version.md)). `schema_version` stays 2. The embedded copy in `internal/schemas/v2/` is the same file.
 - **2026-12-15** (0.25): the rule enum adds `home_folder_trusted`, an agent that has the person's home, Downloads or Desktop folder on its list of trusted folders ([ADR 0069](../../docs/decisions/0069-home-folder-trusted.md)). `schema_version` stays 2. The embedded copy in `internal/schemas/v2/` is the same file.
 - **2026-12-09** (0.24): the rule enum adds `opencode_browser_available`, the OpenCode desktop app's built-in browser has been used and OpenCode's configuration does not deny it to the agent ([ADR 0056](../../docs/decisions/0056-opencode-browser-available.md)). `schema_version` stays 2. The embedded copy in `internal/schemas/v2/` is the same file.
 - **2026-12-09** (0.24): the rule enum adds `mcp_shared_memory`, the same memory server, with the same store, loaded by two agents or more ([ADR 0054](../../docs/decisions/0054-shared-memory-server.md)). `schema_version` stays 2. The embedded copy in `internal/schemas/v2/` is the same file.

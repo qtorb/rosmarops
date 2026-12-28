@@ -1050,6 +1050,8 @@ var MemoryUntracked = map[string]bool{
 	rules.RuleOpenBotHostCommandsAllowed: true,
 	// opencode_browser_available is re-derived each run from the profile.
 	rules.RuleOpenCodeBrowserAvailable: true,
+	// maker_component_present is re-derived each run from the version.
+	rules.RuleMakerComponentPresent: true,
 }
 
 // buildIndex computes the Agent Posture Score of the run (I1–I9).

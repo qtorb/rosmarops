@@ -48,6 +48,7 @@ var ruleFamily = map[string]string{
 	rules.RuleOpenBotBrowserLink:               familyOrch,
 	rules.RuleOpenBotHostCommandsAllowed:       familyOrch,
 	rules.RuleOpenCodeBrowserAvailable:         familyAgent,
+	rules.RuleMakerComponentPresent:            familyDesktop,
 	rules.RuleHomeFolderTrusted:                familyAgent,
 	rules.RuleTeamRepoAgentFileUncommitted:     familyProject,
 	rules.RuleSubagentAllTools:                 familySubagent,

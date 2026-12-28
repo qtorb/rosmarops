@@ -90,4 +90,5 @@ var MeaningKeys = []string{
 	"html.meaning.home_folder_trusted",
 	"html.meaning.team_repo_agent_file_uncommitted",
 	"html.meaning.mcp_shared_memory", "html.meaning.mcp_shared_memory.remote",
+	"html.meaning.maker_component_present",
 }

@@ -59,10 +59,15 @@ func IsOpenBotRule(r string) bool {
 // parameters.
 func IsOpenCodeBrowserRule(r string) bool { return r == rules.RuleOpenCodeBrowserAvailable }
 
+// IsMakerComponentRule reports maker_component_present: one signed sentence
+// with the installed {version}, a «What it means» line, a step of its own
+// and a line with its sources.
+func IsMakerComponentRule(r string) bool { return r == rules.RuleMakerComponentPresent }
+
 // IsSentenceRule reports the rules whose one signed sentence is their title
 // everywhere: the orchestrator, the subagent, the MCP and OpenBot's rules.
 func IsSentenceRule(r string) bool {
-	return IsOrchestratorRule(r) || IsSubagentRule(r) || IsMCPSupplyRule(r) || IsOpenBotRule(r) || r == rules.RuleMCPSharedMemory || IsOpenCodeBrowserRule(r)
+	return IsOrchestratorRule(r) || IsSubagentRule(r) || IsMCPSupplyRule(r) || IsOpenBotRule(r) || r == rules.RuleMCPSharedMemory || IsOpenCodeBrowserRule(r) || IsMakerComponentRule(r)
 }
 
 // memoryServerNames are the display names of the memory servers of the
@@ -209,6 +214,10 @@ func orchestratorParams(f rules.Finding) map[string]string {
 	if IsOpenCodeBrowserRule(f.Rule) {
 		return map[string]string{"agent": f.Params.Agent}
 	}
+	if IsMakerComponentRule(f.Rule) {
+		// {version} was checked to be numbers and dots when it was read.
+		return map[string]string{"agent": f.Params.Agent, "version": f.Params.Version}
+	}
 	if IsTeamRepoRule(f.Rule) {
 		return teamRepoParams(f)
 	}
@@ -258,6 +267,7 @@ var orchestratorFixKeys = []string{
 	"html.fix." + rules.RuleOpenCodeBrowserAvailable,
 	"html.fix." + rules.RuleHomeFolderTrusted,
 	"html.fix." + rules.RuleTeamRepoAgentFileUncommitted,
+	"html.fix." + rules.RuleMakerComponentPresent,
 }
 
 // paseoListenFixKey is Paseo's step for orchestrator_network_listen: its key

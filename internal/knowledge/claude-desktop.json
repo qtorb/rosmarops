@@ -1,6 +1,19 @@
 {
   "product": "claude-desktop",
   "version": "2026-12-23",
+  "maker_components": [
+    {
+      "id": "umber_finch",
+      "maker": "Anthropic",
+      "windows": ["19.39161.4", "19.39161.7", "20.3155.1"],
+      "macos": ["20.3155.1"],
+      "gone_in": "20.3155.2",
+      "source_url": "https://github.com/LiteLoaderCC/claude-risk-control-report/blob/main/README.en.md",
+      "verified": "2026-12-28",
+      "installers_read": "2026-12-28",
+      "maker_reply": "2026-12-27"
+    }
+  ],
   "session_files": [],
   "entries": [
     {

@@ -261,7 +261,24 @@ func DocumentsDir(home string) string { return filepath.Join(home, "Documents") 
 // %LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude.
 // Windows only.
 func (l Layout) ClaudeDesktopMSIXDir(home string, env Env) string {
-	return filepath.Join(localAppData(home, env), "Packages", "Claude_pzs8sxrjxfjjc", "LocalCache", "Roaming", "Claude")
+	return filepath.Join(l.ClaudeDesktopMSIXPackageDir(home, env), "LocalCache", "Roaming", "Claude")
+}
+
+// ClaudeDesktopMSIXPackageDir is the per-user data folder Windows gives
+// Claude Desktop's MSIX package: %LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc.
+// Windows only.
+func (l Layout) ClaudeDesktopMSIXPackageDir(home string, env Env) string {
+	return filepath.Join(localAppData(home, env), "Packages", ClaudeDesktopMSIXFamily)
+}
+
+// ClaudeDesktopMSIXFamily is Claude Desktop's MSIX package family name.
+const ClaudeDesktopMSIXFamily = "Claude_pzs8sxrjxfjjc"
+
+// ClaudeDesktopInstallDir is where Claude Desktop's installer from the web
+// puts the app, one app-<version> folder per version kept:
+// %LOCALAPPDATA%\AnthropicClaude. Windows only.
+func (l Layout) ClaudeDesktopInstallDir(home string, env Env) string {
+	return filepath.Join(localAppData(home, env), "AnthropicClaude")
 }
 
 // Present is an agent found on disk: its product, its configuration folder
