@@ -159,6 +159,7 @@ func readCodexLayer(path, kind, root, rulesDir string) platform.CodexLayer {
 		return l
 	}
 	l.HasRulesFiles = codexHasRules(rulesDir)
+	l.Analytics = codexAnalytics(m)
 	if s, ok := tomlString(m, "approval_policy"); ok {
 		l.ApprovalPolicy, l.HasApprovalPolicy = s, true
 	} else if _, present := m["approval_policy"]; present {
@@ -391,6 +392,30 @@ func codexProvider(m tomlsubset.Map, l *platform.CodexLayer) {
 func tomlString(m tomlsubset.Map, key string) (string, bool) {
 	s, ok := m[key].(string)
 	return s, ok
+}
+
+// codexAnalytics is [analytics].enabled: absent, true, false, or any other
+// value (including an analytics key that is not a table).
+func codexAnalytics(m tomlsubset.Map) platform.OptBool {
+	v, ok := m["analytics"]
+	if !ok {
+		return platform.OptAbsent
+	}
+	t, ok := v.(tomlsubset.Map)
+	if !ok {
+		return platform.OptOther
+	}
+	e, ok := t["enabled"]
+	if !ok {
+		return platform.OptAbsent
+	}
+	switch b, ok := e.(bool); {
+	case !ok:
+		return platform.OptOther
+	case b:
+		return platform.OptTrue
+	}
+	return platform.OptFalse
 }
 
 // tomlBool returns a bool value of a TOML table.

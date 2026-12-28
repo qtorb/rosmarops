@@ -818,6 +818,7 @@ func agentsOverview(ov []rules.OverviewAgent, idx index.Index) []rules.OverviewA
 			if a.Evaluated && ai.AgentID == a.AgentID && ai.Unavailable == index.ReasonCoverage {
 				r := rules.NotEvaluatedCoverage
 				a.Evaluated, a.NotEvaluatedReason, a.Rows, a.Kinds = false, &r, rules.NotEvaluatedRows(), []rules.RiskKindCell{}
+				a.MakerSends = nil
 			}
 		}
 		out = append(out, a)

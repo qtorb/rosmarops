@@ -503,6 +503,17 @@ type CredentialEntry struct {
 	Kind string
 }
 
+// OptBool is a true/false setting as a file writes it: absent (""), true,
+// false, or any other value (OptOther), which the reader keeps only as that.
+type OptBool string
+
+const (
+	OptAbsent OptBool = ""
+	OptTrue   OptBool = "true"
+	OptFalse  OptBool = "false"
+	OptOther  OptBool = "other"
+)
+
 // CredentialFailure is a credential source not read.
 type CredentialFailure struct {
 	Path   string
@@ -1073,6 +1084,10 @@ type CodexLayer struct {
 	Status MCPSourceStatus
 	Reason string
 
+	// Analytics is [analytics].enabled as this layer writes it: whether
+	// Codex sends usage statistics to OpenAI.
+	Analytics OptBool
+
 	// Trusted is whether the user config trusts this project root
 	// ([projects."<root>"].trust_level = "trusted"); only for a project layer.
 	// A project layer that is not trusted is read but not in force: its .codex
@@ -1540,6 +1555,12 @@ type GeminiLayer struct {
 	Root   string // repo root, for a project layer
 	Status MCPSourceStatus
 	Reason string
+
+	// UsageStats is privacy.usageStatisticsEnabled and UsageStatsLegacy the
+	// older root usageStatisticsEnabled, as this layer writes them: whether
+	// Gemini CLI sends usage statistics to Google.
+	UsageStats       OptBool
+	UsageStatsLegacy OptBool
 
 	// SecurePermError marks a system-scope file that failed Gemini's
 	// isFileAndDirectorySecureSync check (CTO-22 Gemini §2): the file is
