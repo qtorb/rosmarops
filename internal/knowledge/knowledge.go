@@ -193,6 +193,11 @@ type Base struct {
 	// Code's signed table (decision 2026-10-25, Cursor, §1.1).
 	CodeLaunchers []CodeLauncher `json:"code_launchers"`
 
+	// MakerComponents are parts of an agent's installed app, put there by its
+	// maker, that the report names by the version installed: which versions
+	// carry each, per system. Only Claude Desktop has one. Optional.
+	MakerComponents []MakerComponent `json:"maker_components,omitempty"`
+
 	// ReadCommands and NetworkCommands are RosmarOps's closed lists of
 	// commands that read files and that send to the network, matched by
 	// prefix in Cursor's terminalAllowlist (decision 2026-10-25, Cursor,
@@ -215,6 +220,78 @@ type Base struct {
 	// a capability of the graph. Each one cites the vendor's note and the
 	// day it was read.
 	SettingsCommands []SettingsCommand `json:"settings_commands,omitempty"`
+
+	// MakerSends are what the agent sends to the company that makes it
+	// (usage statistics, error reports), in the order the report lists
+	// them. They are knowledge only: the report adds one line per entry to
+	// the agent's «model provider» cell, and nothing here scores, becomes a
+	// finding or reaches the graph. An agent without them gets no line.
+	MakerSends []MakerSend `json:"maker_sends,omitempty"`
+}
+
+// Kinds of MakerSend, a closed list: each has its text in the catalog.
+const (
+	MakerSendUsage  = "usage"
+	MakerSendErrors = "errors"
+)
+
+// Defaults of MakerSend: on as the agent comes, or not fixed by the
+// documentation (the agent decides).
+const (
+	MakerDefaultOn    = "on"
+	MakerDefaultUnset = "unset"
+)
+
+// MakerSend is one thing an agent sends to its maker, as its documentation
+// says: whether it is on as the agent comes, and the setting and value that
+// turn it off.
+type MakerSend struct {
+	Kind  string `json:"kind"`
+	Maker string `json:"maker"`
+
+	Default string `json:"default"`
+
+	// Setting is the key that turns it off, as the settings file writes it
+	// (an env block variable for Claude Code, a dotted key for the others);
+	// Legacy an older name of the same key that the agent still reads; Off
+	// the value that turns it off.
+	Setting string `json:"setting"`
+	Legacy  string `json:"legacy,omitempty"`
+	Off     string `json:"off"`
+
+	// ProviderOff are the model recipients under which it is off as the
+	// agent comes (the rules layer's recipient codes).
+	ProviderOff []string `json:"provider_off,omitempty"`
+
+	SourceURL string `json:"source_url"`
+	// Verified is the day the source was read, YYYY-MM-DD: the report shows
+	// the latest of an agent's entries.
+	Verified string `json:"verified"`
+}
+
+func checkMakerSends(ms []MakerSend) error {
+	seen := map[string]bool{}
+	for i, m := range ms {
+		if m.Kind != MakerSendUsage && m.Kind != MakerSendErrors {
+			return fmt.Errorf("maker send %d: kind %q", i, m.Kind)
+		}
+		if m.Default != MakerDefaultOn && m.Default != MakerDefaultUnset {
+			return fmt.Errorf("maker send %s: default %q", m.Kind, m.Default)
+		}
+		if m.Maker == "" || m.Setting == "" || m.Off == "" || !strings.HasPrefix(m.SourceURL, "https://") || !isoDate.MatchString(m.Verified) {
+			return fmt.Errorf("maker send %s: needs a maker, a setting, an off value, an https source and a YYYY-MM-DD date", m.Kind)
+		}
+		for _, r := range m.ProviderOff {
+			if r == "" {
+				return fmt.Errorf("maker send %s: empty provider", m.Kind)
+			}
+		}
+		if seen[m.Kind] {
+			return fmt.Errorf("duplicate maker send %q", m.Kind)
+		}
+		seen[m.Kind] = true
+	}
+	return nil
 }
 
 // SettingsCommand is one settings key whose value is a command the agent
@@ -574,6 +651,12 @@ func decode(raw []byte) (Base, error) {
 		}
 	}
 	if err := checkSettingsCommands(b.SettingsCommands); err != nil {
+		return Base{}, fmt.Errorf("knowledge base %s: %w", b.Product, err)
+	}
+	if err := checkMakerSends(b.MakerSends); err != nil {
+		return Base{}, fmt.Errorf("knowledge base %s: %w", b.Product, err)
+	}
+	if err := checkMakerComponents(b.MakerComponents); err != nil {
 		return Base{}, fmt.Errorf("knowledge base %s: %w", b.Product, err)
 	}
 	return b, nil

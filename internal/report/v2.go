@@ -823,6 +823,7 @@ func agentsOverview(ov []rules.OverviewAgent, idx index.Index) []rules.OverviewA
 			if a.Evaluated && ai.AgentID == a.AgentID && ai.Unavailable == index.ReasonCoverage {
 				r := rules.NotEvaluatedCoverage
 				a.Evaluated, a.NotEvaluatedReason, a.Rows, a.Kinds = false, &r, rules.NotEvaluatedRows(), []rules.RiskKindCell{}
+				a.MakerSends = nil
 			}
 		}
 		out = append(out, a)
@@ -1054,6 +1055,8 @@ var MemoryUntracked = map[string]bool{
 	rules.RuleOpenBotHostCommandsAllowed: true,
 	// opencode_browser_available is re-derived each run from the profile.
 	rules.RuleOpenCodeBrowserAvailable: true,
+	// maker_component_present is re-derived each run from the version.
+	rules.RuleMakerComponentPresent: true,
 }
 
 // buildIndex computes the Agent Posture Score of the run (I1–I9).

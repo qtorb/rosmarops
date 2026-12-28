@@ -1,6 +1,17 @@
 {
   "product": "codex",
   "version": "2026-12-23",
+  "maker_sends": [
+    {
+      "kind": "usage",
+      "maker": "OpenAI",
+      "default": "unset",
+      "setting": "analytics.enabled",
+      "off": "false",
+      "source_url": "https://learn.chatgpt.com/docs/config-file/config-reference.md",
+      "verified": "2026-12-28"
+    }
+  ],
   "session_files": ["auth.json", ".credentials.json"],
   "entries": [
     {

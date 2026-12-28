@@ -116,6 +116,10 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 **Knowledge file.** One of the `internal/knowledge/*.json` files: the documented behaviour of each supported product, each entry with its source and date. It says what a product does by default, not whether that is dangerous.
 
+**What it sends to its maker.** What an agent sends to the company that makes it, besides what goes to the model: usage statistics or error reports. The knowledge file says whether it is on as the agent comes and which setting turns it off; RosmarOps reads that setting in the settings files it already reads, and the report says it in the agent's «model provider» cell. It is a fact, not a finding, and it stays on the computer: it is not in `report.v2.json`, the space package or the usage statistics. See [the decision](decisions/0088-what-it-sends-to-its-maker.md).
+
+**Part of the maker's.** Something the company that makes an agent put inside its installed app, which the report names by the version installed: today only «umber-finch», a device check in some versions of Claude Desktop. The knowledge file lists the versions someone saw carry it, per system. RosmarOps reads only the installed version, never the app's files, so it says what that version carries, not whether the part ran. A version that is not listed says nothing. The finding is `maker_component_present`, yellow and weight 0, with no «Fix it» (ADR 0089).
+
 ## Space and kit
 
 **Space.** The person's area on `app.rosmarops.com`, where the results of all their computers can be seen together. A computer sends to it only after the person connects it.

@@ -1,6 +1,34 @@
 {
   "product": "claude-code",
   "version": "2026-12-18",
+  "maker_sends": [
+    {
+      "kind": "usage",
+      "maker": "Anthropic",
+      "default": "on",
+      "setting": "DISABLE_TELEMETRY",
+      "off": "1",
+      "provider_off": [
+        "aws_bedrock",
+        "google_vertex"
+      ],
+      "source_url": "https://code.claude.com/docs/en/data-usage",
+      "verified": "2026-12-28"
+    },
+    {
+      "kind": "errors",
+      "maker": "Anthropic",
+      "default": "on",
+      "setting": "DISABLE_ERROR_REPORTING",
+      "off": "1",
+      "provider_off": [
+        "aws_bedrock",
+        "google_vertex"
+      ],
+      "source_url": "https://code.claude.com/docs/en/data-usage",
+      "verified": "2026-12-28"
+    }
+  ],
   "session_files": [".credentials.json"],
   "settings_commands": [
     {

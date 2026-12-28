@@ -204,6 +204,10 @@ func GroupOf(rule string) string {
 	// A team repository's agent files that differ from its last commit.
 	case rules.RuleTeamRepoAgentFileUncommitted:
 		return GroupAgentConfig
+	// A part of its maker's that the installed version of an agent's app
+	// carries, in the group of OpenBot's usage data.
+	case rules.RuleMakerComponentPresent:
+		return GroupAgentConfig
 	}
 	return ""
 }

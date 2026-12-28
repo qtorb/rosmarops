@@ -18,7 +18,35 @@ type ClaudeDesktopScan struct {
 	Extensions []string
 	// Managed is the administrator's policy, when one was found.
 	Managed ClaudeDesktopManaged
+	// Installs are the installed copies of the app, known by their version
+	// alone: the web installer's newest app-<version> folder and the MSIX
+	// package on Windows, the app bundle in /Applications and ~/Applications
+	// on macOS. Nothing of the app is opened, except the version key of a
+	// Mac bundle's Info.plist.
+	Installs []ClaudeDesktopInstall
 }
+
+// ClaudeDesktopInstall is one installed copy of Claude Desktop.
+type ClaudeDesktopInstall struct {
+	// Via is how it was installed: InstallWeb, InstallMSIX or InstallMacApp.
+	Via string
+	// System is the system its version belongs to (knowledge.SystemWindows
+	// or knowledge.SystemMacOS).
+	System string
+	// Version is its version, numbers and dots; the MSIX package's trailing
+	// fourth number 0 is dropped.
+	Version string
+	// Location is the app-<version> folder, msix:<package family> or the
+	// bundle's Info.plist.
+	Location string
+}
+
+// How a copy of Claude Desktop was installed.
+const (
+	InstallWeb    = "web_installer"
+	InstallMSIX   = "msix"
+	InstallMacApp = "mac_app"
+)
 
 // ClaudeDesktopManaged is Claude Desktop's managed configuration
 // (support.claude.com/en/articles/12622667): HKLM, else HKCU,

@@ -59,7 +59,7 @@ var AllRules = []string{
 	RuleMCPUnpinnedLaunch, RuleMCPProjectAutoApprove, RuleMCPArchivedReferenceServer,
 	RuleOpenBotUsageDataOn, RuleOpenBotBrowserLink, RuleOpenBotHostCommandsAllowed,
 	RuleWalletReachable, RuleMCPSharedMemory, RuleOpenCodeBrowserAvailable, RuleHomeFolderTrusted,
-	RuleTeamRepoAgentFileUncommitted,
+	RuleTeamRepoAgentFileUncommitted, RuleMakerComponentPresent,
 }
 
 // AssumeCodeLauncherRule marks a way that rests on the code launcher table
@@ -615,6 +615,7 @@ func Evaluate(in Input) Result {
 	late := append(orchestratorFindings(in), subagentFindings(in)...) // BV-268
 	late = append(late, openBotFindings(in)...)
 	late = append(late, openCodeBrowserFindings(in)...)
+	late = append(late, makerComponentFindings(in)...)
 	late, dismissed := applyPersonLists(in, late)
 	res.Findings = append(res.Findings, late...)
 	res.Dismissed = append(res.Dismissed, dismissed...)
