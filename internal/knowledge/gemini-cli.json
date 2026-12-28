@@ -1,6 +1,18 @@
 {
   "product": "gemini-cli",
   "version": "2026-12-23",
+  "maker_sends": [
+    {
+      "kind": "usage",
+      "maker": "Google",
+      "default": "on",
+      "setting": "privacy.usageStatisticsEnabled",
+      "legacy": "usageStatisticsEnabled",
+      "off": "false",
+      "source_url": "https://geminicli.com/docs/reference/configuration.md",
+      "verified": "2026-12-28"
+    }
+  ],
   "session_files": ["oauth_creds.json"],
   "entries": [
     {

@@ -216,6 +216,9 @@ func TestRenderHTML_MultiAgentReading(t *testing.T) {
 // (checked: only those);
 // with the logo of 27 December in the bar, 30 px tall and with no negative
 // margin (checked: only the logo and its rule);
+// with what Claude Code sends to Anthropic (usage statistics and error
+// reports, on as it comes) and its source line, after the other lines of
+// its «model provider» cell (checked: only those three lines);
 // before, at 7b41e35 with the changes of BV-51 and BV-54). A change to it
 // is a change to review.
 func TestRenderHTML_OneAgentUnchanged(t *testing.T) {

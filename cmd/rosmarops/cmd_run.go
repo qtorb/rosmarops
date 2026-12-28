@@ -1095,6 +1095,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 		launcherRules = append(launcherRules, l.Rule)
 	}
 	slog.Info("report: launcher rules counted as unrestricted shell", "count", len(launcherRules), "rules", launcherRules)
+	logMakerSends(v2)
 	slog.Info("report: v2", "status", v2.Status, "findings", len(v2.Findings), "today", v2.Today.FindingID, "action", v2.Today.ActionID)
 
 	// Closed package for the connected space (BV-119/BV-137 points 6–7):
@@ -1622,4 +1623,14 @@ func loadKitFrom(path string) (*kit.Stored, error) {
 		return nil, err
 	}
 	return &stored, nil
+}
+
+// logMakerSends writes one run log line per thing an agent sends to its
+// maker: the agent, the kind and the state, as codes, never a path or a value.
+func logMakerSends(v2 report.V2) {
+	for _, a := range v2.AgentsOverview {
+		for _, m := range a.MakerSends {
+			slog.Info("maker send", "agent", a.Product, "kind", m.Kind, "state", m.State)
+		}
+	}
 }
