@@ -403,7 +403,8 @@
             "mcp_shared_memory",
             "opencode_browser_available",
             "home_folder_trusted",
-            "team_repo_agent_file_uncommitted"
+            "team_repo_agent_file_uncommitted",
+            "maker_component_present"
           ]
         },
         "rule_version": {

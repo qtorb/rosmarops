@@ -52,7 +52,11 @@ func (w *WindowsPlatform) ListClaudeDesktop(ctx context.Context) (platform.Claud
 	if files == nil {
 		files = claudeDesktopManagedFiles(w.layout)
 	}
-	return ReadClaudeDesktop(ctx, w.layout, home, nil, reg, files, company.ReadAdminFile), nil
+	scan := ReadClaudeDesktop(ctx, w.layout, home, nil, reg, files, company.ReadAdminFile)
+	if scan.Present {
+		scan.Installs = ReadClaudeDesktopInstalls(ctx, w.layout, home, nil, systemInstallDoors())
+	}
+	return scan, nil
 }
 
 // claudeDesktopManagedFiles are the managed files of a layout, in the

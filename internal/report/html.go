@@ -822,6 +822,9 @@ func (c htmlCtx) renderRowFix(f rules.Finding) {
 	} else {
 		c.w(`<p>%s</p>`, c.t("html.fix.none", p)) // v3 §15.3
 	}
+	if src := c.sourceText(f); src != "" {
+		c.w(`<p>%s</p>`, html.EscapeString(src))
+	}
 }
 
 // rowEnd closes a row: its details, unless it is drawn as its problem's sole
@@ -1704,6 +1707,7 @@ func HTMLKeys() []string {
 	keys = append(keys, r3Keys()...)
 	keys = append(keys, mapKeys()...) // the report as a map
 	keys = append(keys, MeaningKeys...)
+	keys = append(keys, SourceKeys...)
 	keys = append(keys, fleetKeys()...)
 	// v3
 	keys = append(keys, "html.step.1", "html.step.1.counts",

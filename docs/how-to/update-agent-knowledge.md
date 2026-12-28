@@ -12,6 +12,8 @@ The base is embedded JSON in `internal/knowledge/`, decoded strictly: an unknown
 | `internal/knowledge/mcp_catalog.json` | Known MCP servers whose tools act outside the computer | `MCPCatalog` in `internal/knowledge/mcp_catalog.go` |
 | `internal/knowledge/startup-files.json` | Files the system runs later (a terminal's startup file, autostart folders), per system | `StartupFile` in `internal/knowledge/knowledge.go` |
 
+Claude Desktop's file also lists the versions that carry a part its maker put in the app (`maker_components`); [Add or remove a part of the maker's](add-a-maker-component.md) explains it.
+
 There is no JSON Schema for these files. The Go structs, decoded with unknown fields disallowed, and the checks in `decode`, `LoadMCPCatalog` and `StartupFiles` are the contract.
 
 ## The mandatory source

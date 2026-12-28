@@ -27,6 +27,7 @@ func TestRuleFamilies(t *testing.T) {
 		rules.RuleOpenCodeBrowserAvailable:     familyAgent,
 		rules.RuleHomeFolderTrusted:            familyAgent,
 		rules.RuleTeamRepoAgentFileUncommitted: familyProject,
+		rules.RuleMakerComponentPresent:        familyDesktop,
 		rules.RulePackageKnownMalicious:        "",
 		rules.RuleMCPSharedMemory:              familyBetween,
 	}

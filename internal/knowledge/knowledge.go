@@ -193,6 +193,11 @@ type Base struct {
 	// Code's signed table (decision 2026-10-25, Cursor, §1.1).
 	CodeLaunchers []CodeLauncher `json:"code_launchers"`
 
+	// MakerComponents are parts of an agent's installed app, put there by its
+	// maker, that the report names by the version installed: which versions
+	// carry each, per system. Only Claude Desktop has one. Optional.
+	MakerComponents []MakerComponent `json:"maker_components,omitempty"`
+
 	// ReadCommands and NetworkCommands are RosmarOps's closed lists of
 	// commands that read files and that send to the network, matched by
 	// prefix in Cursor's terminalAllowlist (decision 2026-10-25, Cursor,
@@ -574,6 +579,9 @@ func decode(raw []byte) (Base, error) {
 		}
 	}
 	if err := checkSettingsCommands(b.SettingsCommands); err != nil {
+		return Base{}, fmt.Errorf("knowledge base %s: %w", b.Product, err)
+	}
+	if err := checkMakerComponents(b.MakerComponents); err != nil {
 		return Base{}, fmt.Errorf("knowledge base %s: %w", b.Product, err)
 	}
 	return b, nil
