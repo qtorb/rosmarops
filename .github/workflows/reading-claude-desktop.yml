@@ -15,61 +15,71 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
-      - name: Download the official installer and say what it is
+      - name: Which installer winget says is official, two versions
+        id: dl
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
-          $u = 'https://claude.ai/api/desktop/win32/x64/exe/latest/redirect'
-          $r = Invoke-WebRequest -Uri $u -MaximumRedirection 0 -SkipHttpErrorCheck -ErrorAction SilentlyContinue
-          "redirect status: $($r.StatusCode)"
-          "redirect to: $($r.Headers.Location)"
-          Invoke-WebRequest -Uri $u -OutFile "$env:RUNNER_TEMP\claude-setup.bin"
-          $f = Get-Item "$env:RUNNER_TEMP\claude-setup.bin"
-          "downloaded bytes: $($f.Length)"
-          $sig = Get-AuthenticodeSignature $f.FullName
-          "signature: $($sig.Status) by $($sig.SignerCertificate.Subject)"
-          $head = [IO.File]::ReadAllBytes($f.FullName)[0..3] | ForEach-Object { '{0:X2}' -f $_ }
-          "first bytes: $($head -join ' ')"
-          (Get-Item $f.FullName).VersionInfo | Format-List FileDescription, ProductName, ProductVersion, FileVersion, CompanyName
-      - name: List the installer's contents without extracting umber-finch.bin
+          winget --version
+          winget show --id Anthropic.Claude --exact --accept-source-agreements --disable-interactivity
+          $vers = winget show --id Anthropic.Claude --exact --versions --disable-interactivity | Where-Object { $_ -match '^\d+(\.\d+)+$' }
+          "versions listed: $($vers -join ', ')"
+          $i = 0
+          foreach ($v in $vers | Select-Object -First 2) {
+            $i++
+            $info = winget show --id Anthropic.Claude --exact --version $v --disable-interactivity
+            $url = ($info | Select-String 'Installer Url:\s*(\S+)').Matches[0].Groups[1].Value
+            $type = ($info | Select-String 'Installer Type:\s*(\S+)').Matches[0].Groups[1].Value
+            "version $v type $type url $url"
+            Invoke-WebRequest -Uri $url -OutFile "$env:RUNNER_TEMP\setup$i.bin"
+            $f = Get-Item "$env:RUNNER_TEMP\setup$i.bin"
+            $sig = Get-AuthenticodeSignature $f.FullName
+            "  bytes $($f.Length), signature $($sig.Status) by $($sig.SignerCertificate.Subject)"
+            $b = [IO.File]::ReadAllBytes($f.FullName)[0..1] | ForEach-Object { '{0:X2}' -f $_ }
+            "  first bytes $($b -join ' ')"
+            "v$i=$v" >> $env:GITHUB_OUTPUT
+          }
+      - name: List each installer's contents (names, sizes, dates; no checksums)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
           $z = "C:\Program Files\7-Zip\7z.exe"
-          $f = "$env:RUNNER_TEMP\claude-setup.bin"
-          "== top level =="
-          & $z l $f | Select-Object -First 60
-          # Squirrel keeps a .nupkg inside the exe; MSIX is a zip itself.
-          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\inner" | Out-Null
-          & $z e $f -o"$env:RUNNER_TEMP\inner" '*.nupkg' '-r' -y | Out-Null
-          Get-ChildItem "$env:RUNNER_TEMP\inner" | Format-Table Name, Length
-          foreach ($p in @(Get-ChildItem "$env:RUNNER_TEMP\inner" -Filter *.nupkg) + @(Get-Item $f)) {
-            "== umber-finch in $($p.Name) =="
-            & $z l -slt $p.FullName | Select-String -Context 0,8 -Pattern 'umber-finch'
-            "== resources folder in $($p.Name) (names only) =="
-            & $z l $p.FullName | Select-String -Pattern 'resources[\\/][^\\/]+$' | Select-Object -First 80
+          foreach ($i in 1,2) {
+            $f = "$env:RUNNER_TEMP\setup$i.bin"
+            if (-not (Test-Path $f)) { continue }
+            "===== installer $i: top level ====="
+            & $z l $f | Select-Object -First 40
+            $d = "$env:RUNNER_TEMP\inner$i"
+            New-Item -ItemType Directory -Force $d | Out-Null
+            & $z e $f -o"$d" '*.nupkg' -r -y | Out-Null
+            foreach ($p in @(Get-ChildItem $d -Filter *.nupkg) + @(Get-Item $f)) {
+              "== umber-finch entries in $($p.Name) =="
+              & $z l $p.FullName | Select-String -Pattern 'umber-finch'
+              "== entries directly under a resources folder in $($p.Name) =="
+              & $z l $p.FullName | Select-String -Pattern 'resources[\\/][^\\/]+$' | Select-Object -First 60
+            }
           }
-      - name: Install only if installing does not run the app (MSIX)
+      - name: Install only when installing does not start the app (MSIX)
         id: install
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
-          $f = "$env:RUNNER_TEMP\claude-setup.bin"
+          $f = "$env:RUNNER_TEMP\setup1.bin"
           $b = [IO.File]::ReadAllBytes($f)[0..1]
           if ($b[0] -eq 0x50 -and $b[1] -eq 0x4B) {
             Copy-Item $f "$env:RUNNER_TEMP\claude.msix"
             Add-AppxPackage -Path "$env:RUNNER_TEMP\claude.msix"
-            Get-AppxPackage *Claude* | Format-List Name, PackageFullName, Version, InstallLocation, SignatureKind
+            Get-AppxPackage *Claude* | Format-List Name, PackageFullName, PackageFamilyName, Version, InstallLocation, SignatureKind
             "installed=msix" >> $env:GITHUB_OUTPUT
           } else {
-            "The installer is an executable (not MSIX): installing it would run its own code and, with Squirrel, the app's hooks. Not installed."
+            "The installer is an executable, not MSIX: running it is how it installs, and it starts the app when done. Not installed."
             "installed=no" >> $env:GITHUB_OUTPUT
           }
-          "== processes named claude now =="
+          "== processes whose name has claude =="
           Get-Process | Where-Object { $_.ProcessName -match 'claude' } | Format-Table ProcessName, Id, Path
-      - name: Paths, version, size, as the admin runner and as a standard user
+      - name: Paths, version, size; as the runner and as a standard user
         if: steps.install.outputs.installed == 'msix'
         shell: pwsh
         run: |
@@ -77,66 +87,68 @@ jobs:
           $pkg = Get-AppxPackage *Claude* | Select-Object -First 1
           $loc = $pkg.InstallLocation
           "install location: $loc"
-          "version from the package: $($pkg.Version)"
-          Get-ChildItem -LiteralPath $loc -Recurse -Filter 'umber-finch*' -ErrorAction SilentlyContinue | Format-Table FullName, Length, LastWriteTimeUtc
-          "== WindowsApps entries for Claude (admin) =="
-          Get-ChildItem 'C:\Program Files\WindowsApps' -Directory -Filter '*Claude*' -ErrorAction Continue | Format-Table Name
-          $pw = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 20 | ForEach-Object { [char]$_ }) + '!a1'
-          $sec = ConvertTo-SecureString $pw -AsPlainText -Force
-          New-LocalUser -Name rotest -Password $sec -NoPasswordNeverExpires | Out-Null
+          "package version: $($pkg.Version)"
+          Get-ChildItem -LiteralPath $loc -Recurse -Filter 'umber-finch*' -ErrorAction SilentlyContinue | Format-Table FullName, Length, LastWriteTimeUtc -AutoSize | Out-String -Width 400
+          "== WindowsApps entries named *Claude* (runner, admin) =="
+          Get-ChildItem 'C:\Program Files\WindowsApps' -Directory -Filter '*Claude*' -ErrorAction Continue | Format-Table Name -AutoSize | Out-String -Width 400
           $bin = (Get-ChildItem -LiteralPath $loc -Recurse -Filter 'umber-finch.bin' -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+          $pw = (-join ((65..90) + (97..122) | Get-Random -Count 16 | ForEach-Object { [char]$_ })) + '7!q'
+          $sec = ConvertTo-SecureString $pw -AsPlainText -Force
+          New-LocalUser -Name rotest -Password $sec | Out-Null
           $script = @"
-          `$out = @()
-          `$out += 'whoami: ' + (whoami)
-          `$out += 'stat umber-finch.bin: ' + (Test-Path -LiteralPath '$bin')
-          try { Get-Item -LiteralPath '$bin' -ErrorAction Stop | Out-Null; `$out += 'get-item: ok' } catch { `$out += 'get-item: ' + `$_.Exception.Message }
-          try { `$n = (Get-ChildItem -LiteralPath '$loc' -ErrorAction Stop).Count; `$out += 'list install folder: ok, entries ' + `$n } catch { `$out += 'list install folder: ' + `$_.Exception.Message }
-          try { `$n = (Get-ChildItem -LiteralPath 'C:\Program Files\WindowsApps' -ErrorAction Stop).Count; `$out += 'list WindowsApps: ok, entries ' + `$n } catch { `$out += 'list WindowsApps: ' + `$_.Exception.Message }
-          `$out | Set-Content -Path 'C:\Users\Public\rotest.txt'
+          `$o = @('whoami: ' + (whoami))
+          `$o += 'Test-Path umber-finch.bin: ' + (Test-Path -LiteralPath '$bin')
+          try { `$it = Get-Item -LiteralPath '$bin' -ErrorAction Stop; `$o += 'Get-Item: ok, length ' + `$it.Length } catch { `$o += 'Get-Item: ' + `$_.Exception.Message }
+          try { `$n = @(Get-ChildItem -LiteralPath '$loc' -ErrorAction Stop).Count; `$o += 'list install folder: ok, ' + `$n + ' entries' } catch { `$o += 'list install folder: ' + `$_.Exception.Message }
+          try { `$n = @(Get-ChildItem -LiteralPath 'C:\Program Files\WindowsApps' -ErrorAction Stop).Count; `$o += 'list WindowsApps: ok, ' + `$n + ' entries' } catch { `$o += 'list WindowsApps: ' + `$_.Exception.Message }
+          `$o | Set-Content -Path 'C:\Users\Public\rotest.txt'
           "@
           Set-Content -Path 'C:\Users\Public\rotest.ps1' -Value $script
           $cred = New-Object System.Management.Automation.PSCredential('rotest', $sec)
-          Start-Process powershell -Credential $cred -ArgumentList '-NoProfile','-File','C:\Users\Public\rotest.ps1' -Wait -WorkingDirectory 'C:\Users\Public'
+          Start-Process powershell -Credential $cred -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','C:\Users\Public\rotest.ps1' -Wait -WorkingDirectory 'C:\Users\Public'
           Get-Content 'C:\Users\Public\rotest.txt'
           Remove-LocalUser -Name rotest
       - name: Uninstall
         if: always() && steps.install.outputs.installed == 'msix'
         shell: pwsh
-        run: Get-AppxPackage *Claude* | Remove-AppxPackage
+        run: |
+          Get-AppxPackage *Claude* | Remove-AppxPackage
+          "left installed: $(@(Get-AppxPackage *Claude*).Count)"
 
   macos:
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
-      - name: Download the official dmg, copy the app, never open it
+      - name: Two versions from the vendor's release list, copied, never opened
         run: |
           set -u
-          u='https://claude.ai/api/desktop/darwin/universal/dmg/latest/redirect'
-          echo "redirect to: $(curl -sI "$u" | grep -i '^location' | tr -d '\r')"
-          curl -sSL -o "$RUNNER_TEMP/claude.dmg" "$u"
-          ls -l "$RUNNER_TEMP/claude.dmg"
-          mnt=$(hdiutil attach -nobrowse -readonly "$RUNNER_TEMP/claude.dmg" | tail -1 | awk -F'\t' '{print $NF}')
-          echo "mounted at: $mnt"
-          ls -la "$mnt"
-          app=$(ls -d "$mnt"/*.app | head -1)
-          echo "app: $app"
-          codesign -dv "$app" 2>&1 | grep -E 'Identifier|TeamIdentifier|Authority' | head -5
-          echo "version (Info.plist): $(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist") build $(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")"
-          echo "== umber-finch in the dmg's app =="
-          find "$app" -name 'umber-finch*' -exec stat -f '%N %z bytes %Sm' {} \;
-          ditto "$app" "/Applications/$(basename "$app")"
-          hdiutil detach "$mnt" -quiet
+          curl -sSf https://downloads.claude.ai/releases/darwin/universal/RELEASES.json -o "$RUNNER_TEMP/rel.json"
+          echo "RELEASES.json, first part:"; head -c 1500 "$RUNNER_TEMP/rel.json"; echo
+          urls=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); u=[r["updateTo"]["url"] for r in d.get("releases",[]) if r.get("updateTo",{}).get("url")]; print("\n".join(list(dict.fromkeys(u))[-2:]))' "$RUNNER_TEMP/rel.json")
+          i=0
+          for u in $urls; do
+            i=$((i+1))
+            echo "== version $i: $u"
+            curl -sSfL -o "$RUNNER_TEMP/c$i.zip" "$u"; ls -l "$RUNNER_TEMP/c$i.zip"
+            mkdir -p "$RUNNER_TEMP/x$i"; ditto -x -k "$RUNNER_TEMP/c$i.zip" "$RUNNER_TEMP/x$i"
+            app=$(ls -d "$RUNNER_TEMP/x$i"/*.app | head -1)
+            codesign -dv "$app" 2>&1 | grep -E '^Identifier|TeamIdentifier|^Authority' | head -4
+            echo "Info.plist: $(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist") build $(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")"
+            find "$app" -name 'umber-finch*' -exec stat -f '%N  %z bytes  %Sm  %Sp' {} \;
+          done
+          app=$(ls -d "$RUNNER_TEMP/x$i"/*.app | head -1)
           inst="/Applications/$(basename "$app")"
+          ditto "$app" "$inst"
           echo "installed at: $inst"
-          find "$inst" -name 'umber-finch*' -exec stat -f '%N %z bytes %Sm' {} \;
+          find "$inst" -name 'umber-finch*' -exec stat -f '%N  %z bytes  %Sm  %Sp' {} \;
           ls -ld "$inst" "$inst/Contents" "$inst/Contents/Resources"
           bin=$(find "$inst" -name 'umber-finch.bin' | head -1)
-          sudo sysadminctl -addUser rotest -password "$(openssl rand -hex 12)Aa1!" >/dev/null 2>&1
-          echo "== as a standard user =="
-          sudo -u rotest id -Gn
-          sudo -u rotest test -e "$bin" && echo "stat umber-finch.bin: ok" || echo "stat umber-finch.bin: refused or missing"
+          sudo sysadminctl -addUser rotest -password "$(openssl rand -hex 10)Aa1!" >/dev/null 2>&1
+          echo "== as a standard user (rotest, groups: $(id -Gn rotest)) =="
+          if [ -n "$bin" ]; then sudo -u rotest test -e "$bin" && echo "test -e umber-finch.bin: ok" || echo "test -e umber-finch.bin: refused"; fi
           sudo -u rotest ls "$inst/Contents/Resources" >/dev/null 2>&1 && echo "list Resources: ok" || echo "list Resources: refused"
           sudo -u rotest ls /Applications >/dev/null 2>&1 && echo "list /Applications: ok" || echo "list /Applications: refused"
           sudo sysadminctl -deleteUser rotest >/dev/null 2>&1
           rm -rf "$inst"
           echo "uninstalled: $(test -e "$inst" && echo no || echo yes)"
+          pgrep -il claude || echo "no process named claude"
