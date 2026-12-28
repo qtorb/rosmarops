@@ -59,7 +59,8 @@ Signed by Albert on 28 December 2026: the six points of the proposal at 14:16, a
 
 ## Consequences
 
-- A computer with a listed version of Claude Desktop shows one more yellow finding under Claude Desktop. Its score and band do not change.
+- A computer with a listed version of Claude Desktop shows one more yellow finding under Claude Desktop. Its score and band, and the machine's, do not change: the finding weighs 0 (`TestMakerComponentWeighsNothing` pins it).
+- The report's status does change: it takes the worst severity of the findings, so a report that was green becomes yellow.
 - The finding says what that version carries, according to the analysis and RosmarOps's reading of the installers. It does not say whether the check ever ran, what it sent, or whether the account was one of those tested.
 - A version that nobody has looked at says nothing. When a new version is read, the list changes in the knowledge file and the finding follows; see [the how-to](../how-to/add-a-maker-component.md).
 - Windows may take a second longer, only for people who have the MSIX package, because of the one PowerShell call.

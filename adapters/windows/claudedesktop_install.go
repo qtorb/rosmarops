@@ -21,9 +21,12 @@ import (
 // is hashed. The report compares the version with the knowledge base's list
 // of versions that carry a part of the maker's.
 
-// macBundles are the app bundles looked for on macOS, the second one under
-// the user's folder.
-var macBundles = []string{"/Applications/Claude.app", "Applications/Claude.app"}
+// macBundles are the app bundles looked for on macOS: the system's
+// Applications folder, then the one under the user's folder.
+var macBundles = []struct {
+	dir       string
+	underHome bool
+}{{"/Applications/Claude.app", false}, {"Applications/Claude.app", true}}
 
 // macVersionKey is the only key read from a bundle's Info.plist.
 const macVersionKey = "CFBundleShortVersionString"
@@ -72,8 +75,9 @@ func ReadClaudeDesktopInstalls(ctx context.Context, l agentdirs.Layout, home str
 			}
 		}
 	case agentdirs.MacOSLayout:
-		for _, b := range macBundles {
-			if !filepath.IsAbs(b) {
+		for _, mb := range macBundles {
+			b := mb.dir
+			if mb.underHome {
 				b = filepath.Join(home, b)
 			}
 			plist := filepath.Join(b, "Contents", "Info.plist")

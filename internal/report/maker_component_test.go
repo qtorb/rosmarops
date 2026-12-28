@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/qtorb/rosmarops/internal/graph"
+	"github.com/qtorb/rosmarops/internal/index"
 	"github.com/qtorb/rosmarops/internal/knowledge"
 	"github.com/qtorb/rosmarops/internal/platform"
 	"github.com/qtorb/rosmarops/internal/report"
@@ -30,7 +31,11 @@ func makerComponentReport(t *testing.T, installs ...platform.ClaudeDesktopInstal
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, _ := report.BuildV2(report.V2Input{Graph: &g, GraphSHA256: strings.Repeat("ab", 32), Base: cc, ClaudeDesktop: scan, GeneratedAt: v2Now, Home: "/h"})
+	bases, err := knowledge.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, _ := report.BuildV2(report.V2Input{Graph: &g, GraphSHA256: strings.Repeat("ab", 32), Base: cc, Bases: bases, ClaudeDesktop: scan, GeneratedAt: v2Now, Home: "/h"})
 	return v
 }
 
@@ -116,5 +121,41 @@ func TestMakerComponentNotListedNothing(t *testing.T) {
 		if p := renderHTML(t, lang, v); strings.Contains(p, "umber-finch") || strings.Contains(p, "LiteLoaderCC") {
 			t.Errorf("%s: mentions the part", lang)
 		}
+	}
+}
+
+// The finding weighs 0: Claude Desktop's score and band, and the machine's,
+// are the same with it as without it. The report's status, which takes the
+// worst severity of the findings, does go to yellow.
+func TestMakerComponentWeighsNothing(t *testing.T) {
+	gone := umberWeb
+	gone.Version, gone.Location = "20.3155.2", "/h/AppData/Local/AnthropicClaude/app-20.3155.2"
+	with, without := makerComponentReport(t, umberWeb), makerComponentReport(t, gone)
+	found := false
+	for _, f := range with.Findings {
+		found = found || f.Rule == rules.RuleMakerComponentPresent
+	}
+	if !found {
+		t.Fatal("no finding to weigh")
+	}
+	desktop := func(v report.V2) index.AgentIndex {
+		for _, a := range v.Index.Agents {
+			if a.Agent == "Claude Desktop" {
+				return a
+			}
+		}
+		t.Fatalf("no Claude Desktop score in %+v", v.Index.Agents)
+		return index.AgentIndex{}
+	}
+	a, b := desktop(with), desktop(without)
+	if a.Value == nil || b.Value == nil || *a.Value != *b.Value || a.Band != b.Band || a.Unavailable != b.Unavailable {
+		t.Errorf("Claude Desktop: with %+v, without %+v", a.Score, b.Score)
+	}
+	if with.Status != "yellow" || without.Status != "green" {
+		t.Errorf("status: with %q, without %q; want yellow and green", with.Status, without.Status)
+	}
+	m, n := with.Index.Machine, without.Index.Machine
+	if (m.Value == nil) != (n.Value == nil) || (m.Value != nil && *m.Value != *n.Value) || m.Band != n.Band {
+		t.Errorf("machine: with %+v, without %+v", m.Score, n.Score)
 	}
 }
