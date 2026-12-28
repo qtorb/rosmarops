@@ -1,11 +1,13 @@
 package main
 
 import (
+	"io"
 	"os"
 	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/qtorb/rosmarops/internal/catalog"
 	"github.com/qtorb/rosmarops/internal/cli"
 	"github.com/qtorb/rosmarops/internal/localscan"
 )
@@ -152,6 +154,62 @@ func TestNetworkLinkGoesThroughCommand(t *testing.T) {
 	if f.scans != 0 || len(w.shown) != 0 || f.leftConsole || !strings.Contains(out, "This is not a link RosmarOps can open. Nothing was changed.") {
 		t.Fatalf("another code: scans %d, steps %v, out %q", f.scans, w.shown, out)
 	}
+}
+
+// TestNetworkLinkOutsideWindows: on a system without the window, the link
+// typed in a terminal has the conversation of `network scan`: the first
+// step's text is in the console before any answer is read. With no console,
+// no answer is read and nothing is scanned.
+func TestNetworkLinkOutsideWindows(t *testing.T) {
+	withLatestCode(t, testScanCode, true)
+	cat, err := catalog.Load("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := cat.Text("network.scan.ask", nil)
+
+	f := setupNetwork(t, "", localscan.Context{}, nil)
+	networkOnWindows = false
+	var outAtFirstRead string
+	networkIn = &firstReadSpy{r: strings.NewReader("y\ny\n"), seen: func() { outAtFirstRead = f.out.String() }}
+	if err := runNetworkScan(cli.Invocation{Flags: map[string]string{"lang": "en", linkScanFlag: testScanCode}}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(outAtFirstRead, first) {
+		t.Fatalf("an answer was read before the first step's text was shown; the console then said %q", outAtFirstRead)
+	}
+	if f.leftConsole || f.scans != 1 || !strings.Contains(f.out.String(), "Devices found: 2") {
+		t.Fatalf("left the console %v, scans %d, console:\n%s", f.leftConsole, f.scans, f.out.String())
+	}
+
+	f = setupNetwork(t, "", localscan.Context{}, nil)
+	networkOnWindows = false
+	networkCanAsk = func() bool { return false }
+	networkIn = &firstReadSpy{r: strings.NewReader("y\ny\n"), seen: func() { t.Error("an answer was read with no console") }}
+	if err := runNetworkScan(cli.Invocation{Flags: map[string]string{"lang": "en", linkScanFlag: testScanCode}}); err != nil {
+		t.Fatal(err)
+	}
+	if f.scans != 0 {
+		t.Fatalf("scanned %d times with no console", f.scans)
+	}
+	if _, err := os.Stat(f.dir); !os.IsNotExist(err) {
+		t.Fatalf("the home folder was written (%v)", err)
+	}
+}
+
+// firstReadSpy calls seen on the first read.
+type firstReadSpy struct {
+	r    io.Reader
+	seen func()
+	done bool
+}
+
+func (s *firstReadSpy) Read(p []byte) (int, error) {
+	if !s.done {
+		s.done = true
+		s.seen()
+	}
+	return s.r.Read(p)
 }
 
 // network_link_no_scan_without_press: opening the link and not pressing

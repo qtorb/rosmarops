@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -36,12 +37,16 @@ func setupNetwork(t *testing.T, answers string, look localscan.Context, currentE
 		t.Fatal(err)
 	}
 	oc, ol, os_, oh, oi, oo, oa, on := networkCurrent, networkLook, networkScan, networkHomeDir, networkIn, networkOut, networkCanAsk, networkNow
-	ow, olk, olc, orr, oor := networkWindowTalk, networkLock, networkLeaveConsole, networkRewriteReport, networkOpenReport
+	ow, olk, olc, orr, oor, owin := networkWindowTalk, networkLock, networkLeaveConsole, networkRewriteReport, networkOpenReport, networkOnWindows
 	t.Cleanup(func() {
 		networkCurrent, networkLook, networkScan, networkHomeDir = oc, ol, os_, oh
 		networkIn, networkOut, networkCanAsk, networkNow = oi, oo, oa, on
 		networkWindowTalk, networkLock, networkLeaveConsole, networkRewriteReport, networkOpenReport = ow, olk, olc, orr, oor
+		networkOnWindows = owin
 	})
+	// Windows unless a test says otherwise: the link's conversation is then
+	// in the window.
+	networkOnWindows = true
 	// The console unless a test shows the window: the tests never open one,
 	// never draw in a real report and never open a browser.
 	networkWindowTalk = func(catalog.Catalog, netTalker, bool) (netTalker, bool) { return nil, false }
@@ -578,6 +583,60 @@ func TestNetworkScanNotWithoutRunningStep(t *testing.T) {
 	}
 }
 
+// TestNetworkNothingSavedWithoutRunningStep: «Nothing was saved.» is true.
+// After «Scan my network» and «Yes», a running step that cannot be shown
+// leaves the home folder as it was: the network's confirmation is not kept,
+// and the next time asks again.
+func TestNetworkNothingSavedWithoutRunningStep(t *testing.T) {
+	f := setupNetwork(t, "", localscan.Context{}, nil)
+	w := withWindow(netAnswerScan, netAnswerYes)
+	w.notShown = true
+	scanNow(t)
+	if _, err := os.Stat(f.dir); !os.IsNotExist(err) {
+		entries, _ := os.ReadDir(f.dir)
+		t.Fatalf("the home folder was written: %v %v", err, entries)
+	}
+	w = withWindow(netAnswerScan, netAnswerNo)
+	scanNow(t)
+	if got := strings.Join(w.shown, " "); got != "network.scan.ask network.confirm.own network.confirm.declined" {
+		t.Fatalf("the next time does not ask about the network again: %q", got)
+	}
+
+	// With a home folder already there, nothing in it changes either.
+	f = setupNetwork(t, "", localscan.Context{}, nil)
+	withWindow(netAnswerScan, netAnswerYes, netAnswerClose)
+	scanNow(t)
+	before := homeFiles(t, f.dir)
+	w = withWindow(netAnswerScan, netAnswerYes)
+	w.notShown = true
+	networkCurrent = func() (localscan.Network, []localscan.Neighbour, error) {
+		n, err := localscan.NetworkFor("eth0", "10.0.0.10/24", "10.0.0.1", "00:d0:ef:00:00:02")
+		return n, nil, err
+	}
+	scanNow(t)
+	if after := homeFiles(t, f.dir); !reflect.DeepEqual(before, after) {
+		t.Fatalf("the home folder changed:\nbefore %v\nafter  %v", before, after)
+	}
+}
+
+// homeFiles is each file of the home folder and its content.
+func homeFiles(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for _, e := range entries {
+		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out[e.Name()] = string(b)
+	}
+	return out
+}
+
 // TestWindowRunningNotShown: a window that cannot take the running step, or
 // that is already gone, says so, notes the window failure as any window
 // does, and the scan does not start.
@@ -610,14 +669,15 @@ func TestWindowRunningNotShown(t *testing.T) {
 	}
 }
 
-// TestNetworkWindowNoSelfTestWhenPublished: a published version does not pass
-// the self-test's variables to the window, which then answers nothing by
-// itself; a development or test build does.
+// TestNetworkWindowNoSelfTestWhenPublished: only a development build passes
+// the self-test's variables to the window; any build with a version number,
+// a prerelease, a test exe or a journeys candidate included, does not, and
+// the window then answers nothing by itself.
 func TestNetworkWindowNoSelfTestWhenPublished(t *testing.T) {
 	env := []string{"PATH=/bin", networkSelfTestEnv + "=1", networkSelfTestAnswersEnv + "=scan,yes", "rosmarops_network_window_selftest=1", "ROSMAROPS_NETWORK_WINDOW_SHOT_DIR=x"}
 	prev := version
 	t.Cleanup(func() { version = prev })
-	for v, kept := range map[string]bool{"1.4.2": false, "0.1.0-dev": true, "0.26.2-test.81": true, "0.26.2-journeys.3": true} {
+	for v, kept := range map[string]bool{"1.4.2": false, devVersion: true, "0.27.0-rc1": false, "0.26.2-test.81": false, "0.26.2-journeys.3": false} {
 		version = v
 		got := strings.Join(networkWindowEnv(env), " ")
 		has := strings.Contains(strings.ToUpper(got), "SELFTEST")

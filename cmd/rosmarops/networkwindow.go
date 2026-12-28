@@ -232,12 +232,13 @@ const networkSelfTestEnv = "ROSMAROPS_NETWORK_WINDOW_SELFTEST"
 // networkSelfTestAnswersEnv are the self-test's answers, one per step.
 const networkSelfTestAnswersEnv = "ROSMAROPS_NETWORK_WINDOW_SELFTEST_ANSWERS"
 
-// networkWindowEnv is the window's environment. A published version never
-// passes it the self-test variables, so that the window never answers a step
-// by itself on a person's computer, «Scan my network» and «Yes» included;
-// only a development or test build does.
+// networkWindowEnv is the window's environment. Only a development build
+// (developmentBuild) passes it the self-test variables; any build with a
+// version number, a release, a prerelease, a test or a journeys build,
+// drops them, so that the window never answers a step by itself on a
+// person's computer, «Scan my network» and «Yes» included.
 func networkWindowEnv(env []string) []string {
-	if !publishedVersion.MatchString(version) {
+	if developmentBuild() {
 		return env
 	}
 	out := make([]string, 0, len(env))

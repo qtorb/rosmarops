@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -37,19 +38,22 @@ import (
 
 // Seams for the tests; production reads the system and scans for real.
 var (
-	networkCurrent                 = localscan.Current
-	networkLook                    = localscan.Look
-	networkScan                    = localscan.Scan
-	networkHomeDir                 = homestore.Dir
-	networkNow                     = time.Now
-	networkIn            io.Reader = os.Stdin
-	networkOut           io.Writer = os.Stdout
-	networkCanAsk                  = func() bool { return canAsk(os.Stdin, os.Stdout) }
-	networkWindowTalk              = newNetworkWindowTalk
-	networkLock                    = lockNetworkWindow
-	networkLeaveConsole            = leaveOwnConsole
-	networkRewriteReport           = rewriteHomeReport
-	networkOpenReport              = func(path string) { openReport(path) }
+	networkCurrent                = localscan.Current
+	networkLook                   = localscan.Look
+	networkScan                   = localscan.Scan
+	networkHomeDir                = homestore.Dir
+	networkNow                    = time.Now
+	networkIn           io.Reader = os.Stdin
+	networkOut          io.Writer = os.Stdout
+	networkCanAsk                 = func() bool { return canAsk(os.Stdin, os.Stdout) }
+	networkWindowTalk             = newNetworkWindowTalk
+	networkLock                   = lockNetworkWindow
+	networkLeaveConsole           = leaveOwnConsole
+	// networkOnWindows: only Windows has the «Scan my network» window; on
+	// another system the link's conversation is the console's own.
+	networkOnWindows     = runtime.GOOS == "windows"
+	networkRewriteReport = rewriteHomeReport
+	networkOpenReport    = func(path string) { openReport(path) }
 )
 
 // newNetworkCmd is `rosmarops network scan` and `rosmarops network name`.
@@ -107,16 +111,22 @@ func runNetworkScan(inv cli.Invocation) error {
 	out := networkOut
 	// From the report's link: only with the latest report's code, as main
 	// already checked; anything else is refused like any link RosmarOps
-	// does not open. Its console is the program's own, and the
-	// conversation is all in the window, so the console closes.
+	// does not open. On Windows its console is the program's own, and the
+	// conversation is all in the window, so the console closes. On another
+	// system there is no window: the link was typed in a terminal, and the
+	// conversation is that of `network scan`, every text in view, or none
+	// when there is no console.
 	linked := inv.Flags[linkScanFlag] != ""
+	windowOnly := linked && networkOnWindows
 	if linked {
 		if !scanLinkCurrent(inv.Flags[linkScanFlag]) {
 			refuseLink()
 			return nil
 		}
-		networkLeaveConsole()
-		out = io.Discard
+		if windowOnly {
+			networkLeaveConsole()
+			out = io.Discard
+		}
 	}
 	say := func(key string, p map[string]string) { fmt.Fprintln(out, cat.Text(key, p)) }
 
@@ -133,7 +143,7 @@ func runNetworkScan(inv cli.Invocation) error {
 	// If the window cannot be shown, the console asks; with no console
 	// either, nobody is asked and nothing is scanned.
 	var fallback netTalker = console
-	if linked || !networkCanAsk() {
+	if windowOnly || !networkCanAsk() {
 		fallback = &nobodyTalk{say: say}
 	}
 	var talk netTalker = console
@@ -199,10 +209,6 @@ func runNetworkScan(inv cli.Invocation) error {
 		}
 		known.ResponsibleAt = networkNow().UTC().Format(time.RFC3339)
 	}
-	nets.Put(known)
-	if err := homestore.SaveNetworks(dir, nets); err != nil {
-		return err
-	}
 
 	// Ctrl+C, «Stop now» or closing the window stop the scan; what it
 	// found until then is kept.
@@ -219,6 +225,14 @@ func runNetworkScan(inv cli.Invocation) error {
 		// not see that it runs, nor how to stop it.
 		say("network.scan.failed", map[string]string{"error": "the window could not show the scan"})
 		return nil
+	}
+	// The confirmation is kept only now that the scan is shown: when it
+	// cannot be, nothing of the network is saved and the next time asks
+	// again, as the text that ends in «Nothing was saved.» says.
+	nets.Put(known)
+	if err := homestore.SaveNetworks(dir, nets); err != nil {
+		endRunning()
+		return err
 	}
 	result, err := networkScan(ctx, n, neighbours)
 	endRunning()

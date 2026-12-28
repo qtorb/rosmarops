@@ -39,17 +39,24 @@ func newNetworkWindowTalk(cat catalog.Catalog, fallback netTalker, noConsole boo
 	}, true
 }
 
-// startNetworkWindow starts the window on its first step and waits until it
-// has painted; false when it could not be shown.
-func startNetworkWindow(first netWindowStep, noConsole bool) (*netWindowProc, bool) {
-	// PowerShell by absolute path, with PSModulePath narrowed to the system
-	// modules, as for every RosmarOps window.
+// networkWindowCommand is the window's PowerShell, with the environment of
+// networkWindowEnv.
+func networkWindowCommand() *exec.Cmd {
 	ps := winpath.PowerShellExe()
 	if ps == "" {
 		ps = "powershell"
 	}
 	cmd := exec.Command(ps, windowCmdArgs()...)
 	cmd.Env = winpath.ChildEnv(networkWindowEnv(os.Environ()))
+	return cmd
+}
+
+// startNetworkWindow starts the window on its first step and waits until it
+// has painted; false when it could not be shown.
+func startNetworkWindow(first netWindowStep, noConsole bool) (*netWindowProc, bool) {
+	// PowerShell by absolute path, with PSModulePath narrowed to the system
+	// modules, as for every RosmarOps window.
+	cmd := networkWindowCommand()
 	if noConsole {
 		cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNoWindow}
 	}
