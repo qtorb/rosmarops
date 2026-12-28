@@ -72,7 +72,7 @@ Every release on GitHub includes:
 
 - **The program is not signed with a code-signing certificate.** Windows SmartScreen may warn you the first time you run it. Use the attestation and the checksum above to check it instead.
 - **No independent security review has been published.**
-- **RosmarOps does not see everything.** It reads configuration at rest. For an installed AI app it may also read the app's version, to tell you what that version is known to carry according to public sources. It does not see what an agent does while it runs, settings that exist only inside an app's database or on a vendor's servers, or anything you set only in one terminal session. The report lists what it assumes and what it could not read, and never counts what it could not read as clean.
+- **RosmarOps does not see everything.** It reads configuration at rest. For an installed AI app it may also read the app's version, to tell you what that version is known to carry according to public sources. It does not see what an agent does while it runs, settings that exist only inside an app's database or on a vendor's servers, or anything you set only in one terminal session. Nor does it see a usage-statistics or error-report switch that you set only as an environment variable of your system, outside the agent's settings files. The report lists what it assumes and what it could not read, and never counts what it could not read as clean.
 
 ---
 

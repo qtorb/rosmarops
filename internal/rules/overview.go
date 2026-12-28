@@ -175,6 +175,12 @@ type OverviewAgent struct {
 	// Hermes Agent covers only terminal commands. Set for those four only;
 	// kept in memory for the HTML report, never written to report.v2.json.
 	RunsOutsideSandbox bool `json:"-"`
+
+	// MakerSends are what the agent sends to its maker, one per entry of its
+	// knowledge base, in that order, with the state its settings files give.
+	// In memory only, as RunsOutsideSandbox: never in report.v2.json, the
+	// space package or the usage statistics.
+	MakerSends []MakerSendState `json:"-"`
 }
 
 // OverviewMemory is one agent_memory resource as the report shows it.
@@ -312,6 +318,7 @@ func overview(oi overviewInputs) []OverviewAgent {
 		a.Rows = oi.cells(oi.view(n.ID))
 		a.Services = oi.services[n.ID] // BV-121: catalog MCP servers it uses
 		a.RunsOutsideSandbox = runsOutsideSandbox(oi.in.Graph, n.Platform)
+		a.MakerSends = oi.makerSends(n.Platform, base)
 		a.Kinds = oi.kinds(a, oi.view(n.ID))
 		a.Declared = oi.declaredOf(n.Platform)
 		autoAllowByVersion(a.Rows, oi.view(n.ID)) // CTO-64 §2: after the kinds, no score or class change
@@ -2358,28 +2365,9 @@ var providerVars = []struct{ key, recipient string }{
 // counts when set to anything but empty, "0" or "false"; the base URL when
 // set. Values are compared, never kept.
 func claudeRecipient(scan *platform.ClaudeSettingsScan) (string, bool) {
-	if scan == nil {
-		return "", false
-	}
-	var layers [][]platform.EnvVar
-	for _, m := range scan.Managed {
-		for _, f := range m.Files {
-			layers = append(layers, f.Env)
-		}
-	}
-	for _, scope := range []string{platform.MCPScopeLocal, platform.MCPScopeProject, platform.MCPScopeUser} {
-		for _, f := range scan.Files {
-			if f.Scope == scope && f.Status == platform.MCPSourceRead {
-				layers = append(layers, f.Env)
-			}
-		}
-	}
-	if scan.VSCode != nil {
-		layers = append(layers, scan.VSCode.Env)
-	}
-	for _, env := range layers {
+	for _, l := range claudeEnvLayers(scan) {
 		for _, pv := range providerVars {
-			for _, ev := range env {
+			for _, ev := range l.env {
 				if ev.Key != pv.key {
 					continue
 				}
@@ -2392,6 +2380,39 @@ func claudeRecipient(scan *platform.ClaudeSettingsScan) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// claudeEnvLayer is one env block of Claude Code's settings and the file it
+// is in.
+type claudeEnvLayer struct {
+	path string
+	env  []platform.EnvVar
+}
+
+// claudeEnvLayers are the env blocks of Claude Code's settings by precedence
+// (CTO-3): managed sources, local, project, user (only files read), then VS
+// Code's claudeCode.environmentVariables.
+func claudeEnvLayers(scan *platform.ClaudeSettingsScan) []claudeEnvLayer {
+	if scan == nil {
+		return nil
+	}
+	var layers []claudeEnvLayer
+	for _, m := range scan.Managed {
+		for _, f := range m.Files {
+			layers = append(layers, claudeEnvLayer{f.ConfigPath, f.Env})
+		}
+	}
+	for _, scope := range []string{platform.MCPScopeLocal, platform.MCPScopeProject, platform.MCPScopeUser} {
+		for _, f := range scan.Files {
+			if f.Scope == scope && f.Status == platform.MCPSourceRead {
+				layers = append(layers, claudeEnvLayer{f.ConfigPath, f.Env})
+			}
+		}
+	}
+	if scan.VSCode != nil {
+		layers = append(layers, claudeEnvLayer{scan.VSCode.Path, scan.VSCode.Env})
+	}
+	return layers
 }
 
 // ProviderEnvKeys are the env variables of Claude Code's settings that choose

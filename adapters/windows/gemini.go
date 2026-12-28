@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/qtorb/rosmarops/internal/agentdirs"
 	"github.com/qtorb/rosmarops/internal/graph"
@@ -154,6 +155,9 @@ func readGeminiLayer(path, kind, root string) platform.GeminiLayer {
 			FileName json.RawMessage `json:"fileName"`
 		} `json:"context"`
 		MCPServers map[string]geminiServerEntry `json:"mcpServers"`
+		// Raw, so a value of any shape never fails the whole file.
+		Privacy    json.RawMessage `json:"privacy"`
+		UsageStats json.RawMessage `json:"usageStatisticsEnabled"`
 	}
 	if err := json.Unmarshal(jsonc.Strip(raw), &doc); err != nil {
 		l.Status, l.Reason = platform.MCPSourceFailed, graph.Reason(graph.ReasonParseError, err.Error())
@@ -169,7 +173,32 @@ func readGeminiLayer(path, kind, root string) platform.GeminiLayer {
 	l.ContextFileNames = geminiContextNames(doc.Context.FileName)
 	l.MCP = geminiServers(doc.MCPServers)
 	l.FolderTrust = doc.Security.FolderTrust.Enabled
+	l.UsageStatsLegacy = optBool(doc.UsageStats)
+	if len(doc.Privacy) > 0 {
+		var privacy struct {
+			UsageStats json.RawMessage `json:"usageStatisticsEnabled"`
+		}
+		if json.Unmarshal(doc.Privacy, &privacy) == nil {
+			l.UsageStats = optBool(privacy.UsageStats)
+		} else {
+			l.UsageStats = platform.OptOther // privacy is not an object
+		}
+	}
 	return l
+}
+
+// optBool is a JSON value as a true/false setting: absent, true, false, or
+// any other value.
+func optBool(raw json.RawMessage) platform.OptBool {
+	switch strings.TrimSpace(string(raw)) {
+	case "":
+		return platform.OptAbsent
+	case "true":
+		return platform.OptTrue
+	case "false":
+		return platform.OptFalse
+	}
+	return platform.OptOther
 }
 
 // geminiContextNames reads context.fileName, which is a single string or a
