@@ -876,27 +876,28 @@ $form.Add_Shown({
 [void]$form.ShowDialog()
 if ($script:result -eq '') { [Console]::Out.WriteLine('later'); [Console]::Out.Flush() }`
 
-// networkWindowScript is the «Scan my network» window, built from the usage
-// window's pieces (the same form, colours, fonts and flat buttons). The first
-// stdin line is the base64 JSON config. The window writes SHOWN once it has
-// painted, then one answer line: "scan" (the button «Scan my network») or
-// "notnow" («Not now»); closing it with the X or Esc writes "notnow" too.
-// The scan starts only on "scan". No button has the focus when it opens and
-// there is no default button, so Enter and the space bar do nothing until the
-// person moves the focus to a button with Tab. Under Constrained Language
-// Mode Add-Type fails and PowerShell exits before SHOWN, which the caller
-// treats as «no window» and asks in the console.
-//
-// ROSMAROPS_NETWORK_WINDOW_SELFTEST makes the window report its layout and
-// answer by itself: ROSMAROPS_NETWORK_WINDOW_SELFTEST_ANSWER set to scan or
-// notnow presses that button, keys types Enter, the space bar and Esc, and
-// anything else closes it. ROSMAROPS_NETWORK_WINDOW_SHOT (a PNG path) and
-// _SHOT_SCALE capture it for the screenshots. None is ever set in production.
+// networkWindowScript is the «Scan my network» window: one window for the
+// whole conversation. The first stdin line is the base64 JSON config (the
+// window's title, its icon and the first step); then RosmarOps sends each
+// next step as "step <base64 JSON>" and the window draws it in place: the
+// text's first sentence on top, the rest under it, and the step's buttons,
+// the primary one cobalt on the right. A dedicated runspace reads stdin into
+// a concurrent queue that a UI Timer drains, as in the connect window, so
+// the window keeps painting while it waits. A button writes "<seq> <id>";
+// the X or Esc write "<seq> closed" and close it; the end of stdin closes it.
+// No button has the focus and Enter or the space bar do nothing until the
+// person moves to a button with Tab, on every step.
 const networkWindowScript = `$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 $selftest = -not [string]::IsNullOrEmpty($env:ROSMAROPS_NETWORK_WINDOW_SELFTEST)
-$stAnswer = $env:ROSMAROPS_NETWORK_WINDOW_SELFTEST_ANSWER
+# The self-test's answers, one per step: a button's id, 'keys' (Enter and
+# the space bar, then Esc), 'x' (the X), 'wait' (nothing: the program moves
+# on) or 'none' (nothing at all). Missing answers are 'none'.
+$stAnswers = @()
+if ($env:ROSMAROPS_NETWORK_WINDOW_SELFTEST_ANSWERS) { $stAnswers = $env:ROSMAROPS_NETWORK_WINDOW_SELFTEST_ANSWERS.Split(',') }
+$shotDir = $env:ROSMAROPS_NETWORK_WINDOW_SHOT_DIR
+$shotScale = $env:ROSMAROPS_NETWORK_WINDOW_SHOT_SCALE
 $cfg = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadLine().Trim())) | ConvertFrom-Json
 try {
   Add-Type -Namespace RO -Name Dpi -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(System.IntPtr value);'
@@ -907,10 +908,8 @@ try {
     [void][RO.Dpi2]::SetProcessDPIAware()
   } catch { }
 }
-$shot = $env:ROSMAROPS_NETWORK_WINDOW_SHOT
-$shotScale = $env:ROSMAROPS_NETWORK_WINDOW_SHOT_SCALE
 $f = 1.0
-if ($shot -and $shotScale) { $f = [double]$shotScale }
+if ($shotDir -and $shotScale) { $f = [double]$shotScale }
 function Px($n) { return [int][math]::Round([double]$n * $f) }
 $cWhite  = [System.Drawing.ColorTranslator]::FromHtml('#FFFFFF')
 $cInk    = [System.Drawing.ColorTranslator]::FromHtml('#1B1A18')
@@ -923,7 +922,7 @@ $fBtnP   = New-Object System.Drawing.Font('Segoe UI Semibold', [single](10.5 * $
 $fBtnS   = New-Object System.Drawing.Font('Segoe UI', [single](10.5 * $f))
 $form = New-Object System.Windows.Forms.Form
 $form.Text = $cfg.title
-if ($shot) { $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::None }
+if ($shotDir) { $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::None }
 else { $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::Dpi; $form.AutoScaleDimensions = New-Object System.Drawing.SizeF(96, 96) }
 $form.TopMost = $true
 $form.FormBorderStyle = 'FixedSingle'
@@ -939,53 +938,95 @@ if ($cfg.icon -and (Test-Path -LiteralPath $cfg.icon)) {
 if (-not $iconSet -and $cfg.iconfallback -and (Test-Path -LiteralPath $cfg.iconfallback)) {
   try { $form.Icon = New-Object System.Drawing.Icon($cfg.iconfallback); $iconSet = $true } catch { }
 }
-# '' until the person answers; 'scan' or 'notnow' once written.
-$script:result = ''
-function New-Para($text, $font, $fore, $y) {
+# The question at (28, 28), the rest of the text 12 px under it, both 424
+# wide. The window grows with the text; the buttons sit 16 px under it and
+# 28 px from the bottom edge.
+function New-Para($font, $fore) {
   $l = New-Object System.Windows.Forms.Label
   $l.AutoSize = $true
   $l.MaximumSize = New-Object System.Drawing.Size((Px 424), 0)
   $l.Font = $font; $l.ForeColor = $fore; $l.BackColor = $cWhite
-  $l.Text = $text
-  $l.Location = New-Object System.Drawing.Point((Px 28), $y)
   $form.Controls.Add($l)
   return $l
 }
-# The question at (28, 28), the text that says what the scan does 12 px under
-# it, both 424 wide. The window grows with the text; the buttons sit 16 px
-# under it and 28 px from the bottom edge.
-$tl = New-Para $cfg.titletext $fTitle $cInk (Px 28)
-$bl = New-Para $cfg.body $fBody $cMuted ($tl.Bottom + (Px 12))
-$clientH = $bl.Bottom + (Px 16) + (Px 40) + (Px 28)
-$form.ClientSize = New-Object System.Drawing.Size((Px 480), $clientH)
-$btnY = $clientH - (Px 28) - (Px 40)
-function New-FlatButton($text, $font, $back, $fore, $borderSize) {
+$tl = New-Para $fTitle $cInk
+$bl = New-Para $fBody $cMuted
+function New-FlatButton($text, $primary) {
   $b = New-Object System.Windows.Forms.Button
   $b.Text = $text
-  $b.Font = $font
   $b.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
-  $b.FlatAppearance.BorderSize = $borderSize
-  if ($borderSize -gt 0) { $b.FlatAppearance.BorderColor = $cBorder }
-  $b.BackColor = $back
-  $b.ForeColor = $fore
+  if ($primary) {
+    # Cobalt, white text, ink on hover.
+    $b.Font = $fBtnP
+    $b.FlatAppearance.BorderSize = 0
+    $b.BackColor = $cCobalt; $b.ForeColor = $cWhite
+    $b.FlatAppearance.MouseOverBackColor = $cInk
+    $b.FlatAppearance.MouseDownBackColor = $cInk
+  } else {
+    # White, 1 px border, ink text.
+    $b.Font = $fBtnS
+    $b.FlatAppearance.BorderSize = 1
+    $b.FlatAppearance.BorderColor = $cBorder
+    $b.BackColor = $cWhite; $b.ForeColor = $cInk
+  }
   $b.AutoSize = $false
-  $m = [System.Windows.Forms.TextRenderer]::MeasureText($text, $font)
+  $m = [System.Windows.Forms.TextRenderer]::MeasureText($text, $b.Font)
   $b.Height = Px 40
   $b.Width = $m.Width + (Px 36)
   $b.Cursor = [System.Windows.Forms.Cursors]::Hand
   $form.Controls.Add($b)
   return $b
 }
-# "Scan my network" (cobalt, white text, ink on hover) on the right, 28 px
-# from the edge; "Not now" (white, 1 px border, ink text) 12 px to its left.
-$scan = New-FlatButton $cfg.scan $fBtnP $cCobalt $cWhite 0
-$scan.FlatAppearance.MouseOverBackColor = $cInk
-$scan.FlatAppearance.MouseDownBackColor = $cInk
-$notnow = New-FlatButton $cfg.notnow $fBtnS $cWhite $cInk 1
-$scan.Location = New-Object System.Drawing.Point(((Px 480) - (Px 28) - $scan.Width), $btnY)
-$notnow.Location = New-Object System.Drawing.Point(($scan.Left - (Px 12) - $notnow.Width), $btnY)
 $form.AcceptButton = $null
 $form.CancelButton = $null
+$script:seq = 0
+$script:answered = $true
+$script:buttons = @()
+$script:step = $null
+$script:closing = $false
+function Write-Answer($id) {
+  if ($script:answered) { return }
+  $script:answered = $true
+  foreach ($x in $script:buttons) { $x.Enabled = $false }
+  [Console]::Out.WriteLine([string]$script:seq + ' ' + $id); [Console]::Out.Flush()
+}
+# Draws step $s in place: its texts, and its buttons from the right, the
+# first 28 px from the edge and each next one 12 px to the left.
+function Show-Step($s) {
+  $script:step = $s
+  $script:seq = [int]$s.seq
+  foreach ($x in $script:buttons) { $form.Controls.Remove($x); $x.Dispose() }
+  $script:buttons = @()
+  $tl.Text = $s.titletext
+  $tl.Location = New-Object System.Drawing.Point((Px 28), (Px 28))
+  $bottom = $tl.Bottom
+  $bl.Text = [string]$s.body
+  # A label's Visible reads false until the window is shown, so the step
+  # keeps its own flag.
+  $hasBody = -not [string]::IsNullOrEmpty($s.body)
+  $bl.Visible = $hasBody
+  if ($hasBody) {
+    $bl.Location = New-Object System.Drawing.Point((Px 28), ($tl.Bottom + (Px 12)))
+    $bottom = $bl.Bottom
+  }
+  $clientH = $bottom + (Px 16) + (Px 40) + (Px 28)
+  $form.ClientSize = New-Object System.Drawing.Size((Px 480), $clientH)
+  $btnY = $clientH - (Px 28) - (Px 40)
+  $right = (Px 480) - (Px 28)
+  foreach ($bd in @($s.buttons)) {
+    $b = New-FlatButton $bd.text ([bool]$bd.primary)
+    $b.Location = New-Object System.Drawing.Point(($right - $b.Width), $btnY)
+    $b.Tag = [string]$bd.id
+    $b.Add_Click({ param($sender, $e) Write-Answer ([string]$sender.Tag) })
+    $right = $b.Left - (Px 12)
+    $script:buttons += $b
+  }
+  # A new step: no button has the focus, and Enter and the space bar do
+  # nothing until Tab.
+  $script:tabbed = $false
+  $script:answered = $false
+  $form.ActiveControl = $null
+}
 # Esc closes the window like the X. Until the person moves the focus to a
 # button with Tab, Enter and the space bar do nothing.
 $form.KeyPreview = $true
@@ -1000,67 +1041,103 @@ $form.Add_KeyUp({
   param($s, $e)
   if (-not $script:tabbed -and ($e.KeyCode -eq [System.Windows.Forms.Keys]::Return -or $e.KeyCode -eq [System.Windows.Forms.Keys]::Space)) { $e.Handled = $true }
 })
-$scan.Add_Click({
-  if ($script:result -ne '') { return }
-  $script:result = 'scan'
-  [Console]::Out.WriteLine('scan'); [Console]::Out.Flush()
-  $form.Close()
-})
-$notnow.Add_Click({
-  if ($script:result -ne '') { return }
-  $script:result = 'notnow'
-  [Console]::Out.WriteLine('notnow'); [Console]::Out.Flush()
-  $form.Close()
-})
+# The X, Esc or the end of stdin: a step not answered yet is answered
+# "closed" (RosmarOps takes it as the step's no).
+$form.Add_FormClosing({ Write-Answer 'closed' })
 function Write-Layout {
+  [Console]::Out.WriteLine('STEP=' + $script:seq)
   [Console]::Out.WriteLine('CLIENT=' + $form.ClientSize.Width + ',' + $form.ClientSize.Height)
-  foreach ($p in @(@('TITLE', $tl), @('BODY', $bl), @('SCAN', $scan), @('NOTNOW', $notnow))) {
-    $c = $p[1]
-    [Console]::Out.WriteLine($p[0] + '=' + $c.Left + ',' + $c.Top + ',' + $c.Width + ',' + $c.Height + ',' + $c.Visible)
+  [Console]::Out.WriteLine('TITLE=' + $tl.Left + ',' + $tl.Top + ',' + $tl.Width + ',' + $tl.Height + ',' + $tl.Visible)
+  [Console]::Out.WriteLine('BODY=' + $bl.Left + ',' + $bl.Top + ',' + $bl.Width + ',' + $bl.Height + ',' + $bl.Visible)
+  $i = 0
+  foreach ($c in $script:buttons) {
+    [Console]::Out.WriteLine('BUTTON' + $i + '=' + $c.Left + ',' + $c.Top + ',' + $c.Width + ',' + $c.Height + ',' + $c.Visible + ',' + $c.BackColor.ToArgb() + ',' + $c.ForeColor.ToArgb() + ',' + $c.FlatAppearance.BorderSize + ',' + ($c.Text -eq $script:step.buttons[$i].text))
+    $i++
   }
-  [Console]::Out.WriteLine('COLORS=' + $form.BackColor.ToArgb() + ',' + $tl.ForeColor.ToArgb() + ',' + $bl.ForeColor.ToArgb() + ',' + $scan.BackColor.ToArgb() + ',' + $scan.ForeColor.ToArgb() + ',' + $notnow.BackColor.ToArgb() + ',' + $notnow.ForeColor.ToArgb() + ',' + $notnow.FlatAppearance.BorderSize)
+  [Console]::Out.WriteLine('COLORS=' + $form.BackColor.ToArgb() + ',' + $tl.ForeColor.ToArgb() + ',' + $bl.ForeColor.ToArgb())
   [Console]::Out.WriteLine('KEYS=accept:' + ($form.AcceptButton -eq $null) + ' cancel:' + ($form.CancelButton -eq $null) + ' preview:' + $form.KeyPreview + ' focus:' + ($form.ActiveControl -eq $null))
-  [Console]::Out.WriteLine('TEXT=' + ($tl.Text -eq $cfg.titletext) + ',' + ($bl.Text -eq $cfg.body) + ',' + ($scan.Text -eq $cfg.scan) + ',' + ($notnow.Text -eq $cfg.notnow))
+  [Console]::Out.WriteLine('TEXT=' + ($tl.Text -eq $script:step.titletext) + ',' + ($bl.Text -eq [string]$script:step.body))
   [Console]::Out.Flush()
 }
-$form.Add_Shown({
-  # No button has the focus when the window opens.
-  $form.ActiveControl = $null
-  [Console]::Out.WriteLine('SHOWN'); [Console]::Out.Flush()
-  if ($shot) {
-    $form.Refresh()
-    Start-Sleep -Milliseconds 500
-    $b = $form.Bounds
-    $bmp = New-Object System.Drawing.Bitmap($b.Width, $b.Height)
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-    $bmp.Save($shot, [System.Drawing.Imaging.ImageFormat]::Png)
-    $g.Dispose(); $bmp.Dispose()
-    $script:result = 'shot'
-    $form.Close()
-    return
-  }
+function Save-Shot {
+  $form.Refresh()
+  Start-Sleep -Milliseconds 500
+  $b = $form.Bounds
+  $bmp = New-Object System.Drawing.Bitmap($b.Width, $b.Height)
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+  $bmp.Save((Join-Path $shotDir ('step-' + $script:seq + '.png')), [System.Drawing.Imaging.ImageFormat]::Png)
+  $g.Dispose(); $bmp.Dispose()
+}
+# The self-test answers the step it was just shown.
+function Answer-Step {
+  if ($shotDir) { Save-Shot }
   if (-not $selftest) { return }
   Write-Layout
-  switch ($stAnswer) {
-    'scan' { $scan.PerformClick() }
-    'notnow' { $notnow.PerformClick() }
+  $a = 'none'
+  if ($script:seq -le $stAnswers.Count) { $a = $stAnswers[$script:seq - 1] }
+  switch ($a) {
+    'none' { }
+    'wait' { }
+    'x' { $form.Close() }
     'keys' {
-      # Enter and the space bar with no button chosen: the window must stay
-      # open with no answer; then Esc closes it like the X.
+      # Enter and the space bar with no button chosen: the step must stay
+      # with no answer; then Esc closes the window like the X.
       $kt = New-Object System.Windows.Forms.Timer
       $kt.Interval = 400
       $script:kstep = 0
       $kt.Add_Tick({
         $script:kstep++
         if ($script:kstep -eq 1) { $form.Activate(); [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); [System.Windows.Forms.SendKeys]::SendWait(' ') }
-        elseif ($script:kstep -eq 2) { [Console]::Out.WriteLine('AFTERKEYS=open:' + $form.Visible + ' result:' + $script:result); [Console]::Out.Flush(); [System.Windows.Forms.SendKeys]::SendWait('{ESC}') }
+        elseif ($script:kstep -eq 2) { [Console]::Out.WriteLine('AFTERKEYS=open:' + $form.Visible + ' answered:' + $script:answered); [Console]::Out.Flush(); [System.Windows.Forms.SendKeys]::SendWait('{ESC}') }
         else { $kt.Stop(); if ($form.Visible) { $form.Close() } }
       })
       $kt.Start()
     }
-    default { $form.Close() }
+    default { foreach ($x in $script:buttons) { if ([string]$x.Tag -eq $a) { $x.PerformClick() } } }
+  }
+}
+Show-Step $cfg.step
+# A dedicated runspace reads [Console]::In line by line on its own thread
+# into $q; the UI Timer drains $q and draws each step. The message loop stays
+# free to paint, and the interface thread never reads [Console]::In after
+# the config line.
+$script:q = New-Object System.Collections.Concurrent.ConcurrentQueue[string]
+$script:eof = [char]0 + 'eof'
+$script:rs = [runspacefactory]::CreateRunspace()
+$script:rs.Open()
+$script:rs.SessionStateProxy.SetVariable('q', $script:q)
+$script:rs.SessionStateProxy.SetVariable('eofmarker', $script:eof)
+$script:rsps = [powershell]::Create()
+$script:rsps.Runspace = $script:rs
+[void]$script:rsps.AddScript('while ($null -ne ($l = [Console]::In.ReadLine())) { $q.Enqueue($l) }; $q.Enqueue($eofmarker)')
+$timer = New-Object System.Windows.Forms.Timer
+$timer.Interval = 100
+$timer.Add_Tick({
+  $line = $null
+  while ($script:q.TryDequeue([ref]$line)) {
+    # Input ended: RosmarOps is done with the window, so it closes.
+    if ($line -eq $script:eof) { $timer.Stop(); $form.Close(); return }
+    if ($line.StartsWith('step ')) {
+      try { $s = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($line.Substring(5).Trim())) | ConvertFrom-Json } catch { continue }
+      Show-Step $s
+      Answer-Step
+    }
   }
 })
+$form.Add_Shown({
+  # No button has the focus when the window opens.
+  $form.ActiveControl = $null
+  [Console]::Out.WriteLine('SHOWN'); [Console]::Out.Flush()
+  [void]$script:rsps.BeginInvoke()
+  $timer.Start()
+  Answer-Step
+})
 [void]$form.ShowDialog()
-if ($script:result -eq '') { [Console]::Out.WriteLine('notnow'); [Console]::Out.Flush() }`
+# Stop the reader runspace on close; closing stdin (the caller does) ends its
+# ReadLine, so Stop returns without hanging. Guarded so close never fails.
+try {
+  $timer.Stop()
+  if ($script:rsps -ne $null) { $script:rsps.Stop() }
+  if ($script:rs -ne $null) { $script:rs.Dispose() }
+} catch { }`

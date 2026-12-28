@@ -34,3 +34,6 @@ Desktop.ini
 cmd/rosmarops/rsrc_windows_amd64.syso
 # The tools/winres binary if built into the repo root (`go build ./tools/winres`)
 /winres
+
+# Python bytecode cache
+__pycache__/

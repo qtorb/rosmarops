@@ -1,6 +1,9 @@
 package report
 
-import "slices"
+import (
+	"slices"
+	"time"
+)
 
 // SetGOOS makes Build report the run as on goos (runtime.GOOS form).
 func SetGOOS(s string) { goos = s }
@@ -18,4 +21,16 @@ func MarkResolved(v *V2, ids ...string) {
 		keep = append(keep, f)
 	}
 	v.Findings = keep
+}
+
+// RewriteHomePage is rewriteHomePage, for the tests of the rewritten page.
+func RewriteHomePage(page []byte, home *Home, loc *time.Location, openHome bool) ([]byte, error) {
+	return rewriteHomePage(page, home, loc, openHome)
+}
+
+// SampleHome is the home of the home tests: a router, a named TV, a printer
+// and a new device that says nothing about itself.
+func SampleHome() *Home {
+	ns, ds, names := sampleHome()
+	return NewHome(ns, ds, names)
 }

@@ -14,6 +14,8 @@ import (
 	"time"
 	"unicode/utf16"
 	"unsafe"
+
+	"github.com/qtorb/rosmarops/tests/journeys/drive/winclose"
 )
 
 var (
@@ -199,6 +201,7 @@ func main() {
 	rows := flag.Int("rows", 50, "console height")
 	logPath := flag.String("log", "", "the output as written")
 	textPath := flag.String("text", "", "the output as plain text")
+	closeKey := flag.String("close-window", "", "a catalog key: the RosmarOps window holding its text is closed as its X does, each time it shows")
 	flag.Parse()
 	argv := flag.Args()
 	if len(argv) > 0 && argv[0] == "--" {
@@ -208,16 +211,27 @@ func main() {
 		fmt.Fprintln(os.Stderr, "usage: conpty -steps FILE -catalog DIR [-lang es] [-text FILE] -- command args...")
 		os.Exit(2)
 	}
-	if err := run(*stepsPath, *catalogDir, *lang, *idleSecs, *cols, *rows, *logPath, *textPath, argv); err != nil {
+	if err := run(*stepsPath, *catalogDir, *lang, *closeKey, *idleSecs, *cols, *rows, *logPath, *textPath, argv); err != nil {
 		fmt.Fprintln(os.Stderr, "drive: FAIL:", err)
 		os.Exit(1)
 	}
 }
 
-func run(stepsPath, catalogDir, lang string, idleSecs, cols, rows int, logPath, textPath string, argv []string) error {
+func run(stepsPath, catalogDir, lang, closeKey string, idleSecs, cols, rows int, logPath, textPath string, argv []string) error {
 	catalog, err := loadCatalog(catalogDir, lang)
 	if err != nil {
 		return err
+	}
+	if closeKey != "" {
+		label, ok := catalog[closeKey]
+		if !ok || label == "" {
+			return fmt.Errorf("-close-window: no %q in the catalog", closeKey)
+		}
+		// A window a person would close with its X, closed the same way
+		// from outside while the command runs.
+		stop := make(chan struct{})
+		defer close(stop)
+		go winclose.Watch(label, stop, func() { fmt.Printf("drive: closed the window of %s\n", closeKey) })
 	}
 	steps, err := parseSteps(stepsPath)
 	if err != nil {

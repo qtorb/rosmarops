@@ -20,7 +20,10 @@
   installs this package and removes it when it uninstalls it: the program
   itself never writes the registry. The link is passed as the only argument;
   it only opens the findings window on that finding, and only «Fix it» in the
-  window changes anything.
+  window changes anything. The same protocol also carries the report's
+  rosmarops://network/scan/<code> link, which only opens the «Scan my
+  network» window when the code is the latest report's; the scan still needs
+  «Scan my network» in that window.
 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"

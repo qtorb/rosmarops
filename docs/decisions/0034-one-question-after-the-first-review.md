@@ -42,7 +42,7 @@ After a double click, the report opened in the browser, and then came, one after
 **Tests:**
 - **On every OS:** each answer, the order in the first and following reviews, and the «never» cases, through the window's seam `usageWindowHook`.
 - **On a real Windows desktop:** the window's layout, keys and answers, through its self-test `ROSMAROPS_USAGE_WINDOW_SELFTEST` (`diagnostic-windows.yml`, job `usage-window`), with screenshots in Spanish and English.
-- **In the journeys:** a pull request's journeys use a `-journeys` build, which never asks, so they never see the window. The release journeys of a published version do, and the self-test hook makes the window answer itself «later». The first review on Windows expects only the usage window, and the second expects it before the connect window.
+- **In the journeys:** a pull request's journeys use a `-journeys` build, which never asks, so they never see the window. The release journeys of a published version do. Since 2026-12-28 a build with a version number never passes the window its self-test variables (only a development build, `0.1.0-dev`, does), so the window never presses «Allow statistics» by itself: the journeys' driver closes it from outside as its X does, which is «later» and records nothing. `TestUsageWindowPublishedClosedFromOutside` (job `usage-window`) checks it on the real window with the self-test set to answer yes. The first review on Windows expects only the usage window, and the second expects it before the connect window.
 
 ## Consequences
 

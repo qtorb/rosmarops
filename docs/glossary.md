@@ -50,7 +50,7 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 ## The local network
 
-**Network scan.** `rosmarops network scan`: RosmarOps asks the devices on the computer's network what they are called, with one mDNS query and one SSDP search, and reads the UPnP description each one announces in the same subnet. It runs only when the person types it and then presses «Scan my network» (on Windows, in a window) or answers yes in the console, on a network they confirmed as theirs, and keeps what it finds in `~/.rosmarops/home/` (ADR 0064).
+**Network scan.** `rosmarops network scan`: RosmarOps asks the devices on the computer's network what they are called, with one mDNS query and one SSDP search, and reads the UPnP description each one announces in the same subnet. It runs only when the person types it, or opens the report's scan link, and then presses «Scan my network» (on Windows, in a window that holds every step) or answers yes in the console, on a network they confirmed as theirs, and keeps what it finds in `~/.rosmarops/home/` (ADR 0064, ADR 0087).
 
 **Confirmed network.** A network the person said is theirs, known by its router's address and the router's hardware address. Another router, or the same address with another hardware address, is another network and is asked again.
 
@@ -180,7 +180,9 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 **Fix it (Guard).** The one case where RosmarOps changes an agent's settings: the person presses «Fix it» on a finding in the findings window, or answers `y` to `rosmarops fix <id>`, and RosmarOps changes the one setting the finding's fix recipe names. Never from a review, the hooks, the plugin or the HTML report; the report's «Fix it» is only a link that opens RosmarOps's window. See [the decision](decisions/0070-fix-with-one-click.md) and [how to use it](how-to/fix-a-finding-with-one-click.md).
 
-**Fix link.** A link `rosmarops://fix/<finding id>` that a report or the space can show. On a computer with RosmarOps from the Microsoft Store it opens the findings window on that finding, with its panel open; it never applies anything by itself, and a finding not in the last review, or without a fix, opens nothing. See [the decision](decisions/0077-fix-link-opens-the-window.md).
+**Fix link.** A link `rosmarops://fix/<finding id>` that a report or the space can show. On a computer with RosmarOps from the Microsoft Store it opens the findings window on that finding, with its panel open; it never applies anything by itself, and a finding not in the last review, or without a fix, opens nothing. See [the decision](decisions/0077-fix-link-opens-the-window.md). The only other link RosmarOps opens is the scan link.
+
+**Scan link.** A link `rosmarops://network/scan/<code>` that the empty «My home» shows as a «Scan my network» button. The code is the first 16 hexadecimal digits of the SHA-256 of the last review's `report.v2.json`. It opens the «Scan my network» window only when the code is the last review's; it never scans by itself. See [the decision](decisions/0087-scan-my-network-from-the-report.md).
 
 **Parameter rule (Claude Code).** A deny or ask rule on one parameter of one MCP tool, `mcp__<server>__<tool>(param:value)`: it blocks, or asks about, only the calls with that value. RosmarOps reads it, keeps it as written in the graph with the code `mcp_tool_parameter`, and does not count it as a rule on the whole tool: the tool still counts as allowed, asked or denied by the other rules and the mode.
 

@@ -31,7 +31,7 @@ When one change fixes several findings, RosmarOps says «This one change fixes {
 
 `{target}` is the file or folder the finding is about, with your home shown as `~`. For other findings, the report's «How to fix it» box still tells you what to change by hand. The HTML report never changes anything. Under a finding that can be fixed this way, in the list and in the map's panel for that finding, it shows first:
 
-1. a «Fix it» button. It is a plain link to `rosmarops://fix/<finding id>`, so it works with JavaScript off. It carries only the finding's id, never the change. With RosmarOps from the Microsoft Store (see «From the report or your space» below), it opens RosmarOps's own window, which looks the finding up in its own last report and shows you the exact change; nothing is written until you press «Fix it» there. Where nothing handles those links, the browser does nothing or says it cannot open it; use the command below.
+1. a «Fix it» button. It is a plain link to `rosmarops://fix/<finding id>`, so it works with JavaScript off. It carries only the finding's id, never the change. With RosmarOps from the Microsoft Store (see «From the report or your space» below), it opens RosmarOps's own window, which looks the finding up in its own last report and shows you the exact change; nothing is written until you press «Fix it» there. (The report's only other link of this kind is «Scan my network» in an empty «My home», [ADR 0087](../decisions/0087-scan-my-network-from-the-report.md).) Where nothing handles those links, the browser does nothing or says it cannot open it; use the command below.
 2. «Opens RosmarOps on this computer, which shows you the exact change before applying it.»
 3. «If the button doesn't open RosmarOps, run: rosmarops fix {id}».
 
@@ -56,7 +56,7 @@ The console still asks before a fix, as below.
 
 ## From the report or your space
 
-A link `rosmarops://fix/<finding id>` opens RosmarOps on your computer on that finding ([ADR 0077](../decisions/0077-fix-link-opens-the-window.md)). It works only with RosmarOps from the Microsoft Store, whose package tells Windows to open these links with RosmarOps; RosmarOps itself never writes the registry. With winget or the zip, the report keeps showing the command.
+A link `rosmarops://fix/<finding id>` opens RosmarOps on your computer on that finding ([ADR 0077](../decisions/0077-fix-link-opens-the-window.md)). It works only with RosmarOps from the Microsoft Store, whose package tells Windows to open these links with RosmarOps; RosmarOps itself never writes the registry. With winget or the zip, the report keeps showing the command. The same package also opens the report's `rosmarops://network/scan/<code>` link, which opens the «Scan my network» window ([ADR 0087](../decisions/0087-scan-my-network-from-the-report.md)); any other `rosmarops://` link is refused.
 
 1. Open the link. Your browser may ask whether to open RosmarOps; that is the browser's question, not RosmarOps's.
 2. RosmarOps checks that the finding is in your last review and has a one-click fix. If it is not in the last review, it says «This finding is not in the last review of this computer. Nothing was changed.»; if it is there and has no one-click fix, «RosmarOps has no one-click fix for {id}. The report shows how to fix it by hand.». In both cases it opens nothing. Any other link, or a link with anything more, gets «This is not a link RosmarOps can open. Nothing was changed.»

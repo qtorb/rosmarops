@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/qtorb/rosmarops/tests/journeys/drive/winclose"
+
 	"github.com/qtorb/rosmarops/internal/catalog"
 )
 
@@ -300,5 +302,41 @@ func testUsageNo(t *testing.T, lang string) {
 	lines := runUsageWindow(t, lang, "no")
 	if lastLine(lines) != "no" {
 		t.Errorf("last line %q, want no", lastLine(lines))
+	}
+}
+
+// TestUsageWindowPublishedClosedFromOutside: in a build with a version
+// number the real window does not press «Allow statistics», even with the
+// self-test variables set to do it; closed from outside as its X closes it,
+// the answer is «later», which records nothing. The release journeys close
+// it the same way (tests/journeys/drive/winclose).
+func TestUsageWindowPublishedClosedFromOutside(t *testing.T) {
+	if os.Getenv("ROSMAROPS_USAGE_WINDOW_SELFTEST_RUN") == "" {
+		t.Skip("set ROSMAROPS_USAGE_WINDOW_SELFTEST_RUN=1 on a Windows runner with a desktop session")
+	}
+	cat, err := catalog.Load("en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	prev := version
+	t.Cleanup(func() { version = prev })
+	version = "0.27.0"
+	t.Setenv(usageSelfTestEnv, "1")
+	t.Setenv(usageSelfTestAnswerEnv, "yes")
+	stop := make(chan struct{})
+	closed := make(chan struct{}, 4)
+	go winclose.Watch(cat.Text("usage.question.title", nil), stop, func() { closed <- struct{}{} })
+	defer close(stop)
+	ans, finish := askUsageWindow(cat)
+	if finish != nil {
+		finish()
+	}
+	if ans != usageWindowLater {
+		t.Fatalf("answer %v, want later (closed from outside)", ans)
+	}
+	select {
+	case <-closed:
+	default:
+		t.Fatal("the window was not closed from outside: it ended by itself")
 	}
 }

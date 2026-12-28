@@ -23,6 +23,17 @@ const (
 // Windows). A person never sets it.
 const usageSelfTestEnv = "ROSMAROPS_USAGE_WINDOW_SELFTEST"
 
+// usageSelfTestAnswerEnv is the button or keys the self-test presses.
+const usageSelfTestAnswerEnv = "ROSMAROPS_USAGE_WINDOW_SELFTEST_ANSWER"
+
+// usageWindowEnv is the window's environment. As for the network window, only
+// a development build passes it the self-test variables: in any build with a
+// version number the window never presses «Allow statistics» by itself, so
+// the consent recorded in the state is always a person's click.
+func usageWindowEnv(env []string) []string {
+	return windowEnvFor(env, usageSelfTestEnv, usageSelfTestAnswerEnv)
+}
+
 // readUsageWindow reads the window's lines and delivers its answer: SHOWN once
 // it has painted (logged under the self-test hook), then "yes", "no" or
 // "later". Other lines (the self-test's layout) are ignored. A stream that

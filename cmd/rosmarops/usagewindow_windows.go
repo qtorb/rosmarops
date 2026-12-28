@@ -52,6 +52,18 @@ func usageWindowInput(c usageWindowConfig) string {
 	return base64.StdEncoding.EncodeToString(b)
 }
 
+// usageWindowCommand is the window's PowerShell, with the environment of
+// usageWindowEnv.
+func usageWindowCommand() *exec.Cmd {
+	ps := winpath.PowerShellExe()
+	if ps == "" {
+		ps = "powershell"
+	}
+	cmd := exec.Command(ps, windowCmdArgs()...)
+	cmd.Env = winpath.ChildEnv(usageWindowEnv(os.Environ()))
+	return cmd
+}
+
 // askUsageWindow shows the usage statistics window (BV-286) and returns the
 // person's answer, and a function the caller runs once it has recorded the
 // answer and sent this review's summary: after «Allow statistics» the window stays
@@ -61,12 +73,7 @@ func usageWindowInput(c usageWindowConfig) string {
 func askUsageWindow(cat catalog.Catalog) (usageWindowAnswer, func()) {
 	// PowerShell by absolute path, with PSModulePath narrowed to the system
 	// modules, as for every RosmarOps window.
-	ps := winpath.PowerShellExe()
-	if ps == "" {
-		ps = "powershell"
-	}
-	cmd := exec.Command(ps, windowCmdArgs()...)
-	cmd.Env = winpath.ChildEnv(os.Environ())
+	cmd := usageWindowCommand()
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		recordWindowFailure()

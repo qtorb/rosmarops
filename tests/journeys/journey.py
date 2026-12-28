@@ -194,7 +194,11 @@ class Journey:
             steps = os.path.join(STEPS, steps)
         console = os.path.join(self.out, label + ".txt")
         if SYSTEM == "windows":
-            cmd = [self.tool("conpty"), "-steps", steps, "-catalog", CATALOG, "-lang", lang, "-text", console, "--"] + argv
+            # A published version never lets the usage statistics window
+            # answer by itself: the driver closes it from outside, as its X
+            # does, which is «later» and records nothing.
+            close = ["-close-window", "usage.question.title"] if PUBLISHED.match(self.args.version or "") else []
+            cmd = [self.tool("conpty"), "-steps", steps, "-catalog", CATALOG, "-lang", lang, "-text", console] + close + ["--"] + argv
         else:
             cmd = [sys.executable, os.path.join(ROOT, "tests", "journeys", "drive", "drive.py"), "--steps", steps,
                    "--catalog", CATALOG, "--lang", lang, "--text", console, "--"] + argv
@@ -202,9 +206,10 @@ class Journey:
         if SYSTEM == "windows":
             for w in tuple(windows) + tuple(may_open):
                 env[SELFTEST_HOOK[w]] = "1"
-            # The usage statistics window (BV-286) opens only in a published
-            # version; whenever it does, it answers itself as «later», so no
-            # journey ever waits for it.
+            # The usage statistics window opens only in a published version,
+            # which never passes the window this hook: the program keeps it
+            # only to log the window's «shown» line, and the driver closes
+            # the window (above), so no journey ever waits for it.
             env[SELFTEST_HOOK["usage"]] = "1"
         p = subprocess.run(cmd, env=env, cwd=home, capture_output=True, text=True,
                            encoding="utf-8", errors="replace")

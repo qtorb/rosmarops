@@ -204,13 +204,18 @@ function guardBlock(id){var dot='<svg width="20" height="20" viewBox="0 0 20 20"
  return'<div class="gfix">'+(go||'<p>'+dot+'<span>'+esc(t('guard.html.console.lead'))+'</span></p>')+(go?'<p class="gflead">'+esc(t('guard.html.console.lead'))+'</p>':'')+cmdBox('rosmarops fix '+id)+'</div>'}
 function cmdBox(cmd){return'<div class="hcmd"><pre>'+esc(cmd)+'</pre><button type="button" class="b2" data-copied="'+esc(t('map.copied'))+'">'+esc(t('home.copy'))+'</button><span class="live" aria-live="polite"></span></div>'}
 function devItem(n){return'<li><button type="button" data-n="'+esc(n.id)+'"><span class="dot d-'+(n.sev||'ok')+'"></span><span><b>'+esc(n.label)+'</b>'+(n.sum?' · '+esc(n.sum):'')+(n.home&&n.home.new?' · '+esc(t('home.new')):'')+'</span></button></li>'}
+// scanHow is how to scan: the button that opens the «Scan my network» window
+// (only with the review's code), the line saying so, and the command.
+function scanHow(){return(H.link?'<p class="fixgo"><a class="fixbtn" href="'+esc(H.link)+'">'+esc(t('network.window.scan'))+'</a></p><p class="how">'+esc(t('home.off.opens'))+'</p>':'')+'<p class="how">'+esc(t('home.off.console'))+'</p>'+cmdBox('rosmarops network scan')}
 function homeLevel1(){var h='<div class="lvl">'+esc(t('home.level1'))+'</div>';
- if(!H.on){panel.innerHTML=h+'<h3>'+esc(t('home.off.title'))+'</h3><p>'+esc(t('home.off.body'))+'</p><p>'+esc(t('home.off.how'))+'</p>'+cmdBox('rosmarops network scan')+'<p>'+esc(t('home.off.then'))+'</p>';return}
+ if(!H.on){panel.innerHTML=h+'<h3>'+esc(t('home.off.title'))+'</h3><p>'+esc(t('home.off.body'))+'</p>'+scanHow();return}
  var ids=sorted(Object.keys(H.findings));
  h+='<h3>'+esc(t('home.level1.counts',{n:H.count,date:H.scan}))+'</h3><p class="sum">'+esc(t('home.level1.hint'))+'</p><p class="sum">'+esc(t('home.dns'))+'</p>';
+ if(H.unfinished)h+='<p class="sum">'+esc(t(H.unfinished))+'</p>';
  (H.not_read||[]).forEach(function(m){h+='<p class="sum">'+esc(t('home.not_read',{method:m}))+'</p>'});
  h+='<h4>'+esc(t('home.level1.warnings'))+'</h4>'+(ids.length?'<ul class="fl">'+ids.map(findingItem).join('')+'</ul>':'<p>'+esc(t('home.level1.none'))+'</p>');
  h+='<h4>'+esc(t('home.level1.devices'))+'</h4>';H.types.forEach(function(g){h+='<p class="sum">'+esc(g.label)+'</p><ul class="fl">'+g.items.map(devItem).join('')+'</ul>'});
+ h+='<h4>'+esc(t('home.again'))+'</h4>'+scanHow();
  panel.innerHTML=h}
 function homeCard(n){var d=n.home,h='<div class="lvl">'+esc(n.kicker)+'</div><h3>'+esc(n.label)+'</h3>';
  if(d.new)h+='<span class="chip c-amb">'+esc(t('home.new'))+'</span>';
@@ -265,6 +270,6 @@ function route(){var h=decodeURIComponent((location.hash||'').slice(1));if(h==='
  if(h!=='map'&&h.indexOf('map/')!==0)return false;var p=h.split('/'),k={n:'node',l:'line',f:'finding'}[p[1]];
  setView(p[1]==='home'?'home':'computer');setMode('map',true);pick(k&&p[2]?{type:k,id:p.slice(2).join('/')}:null,true);return true}
 window.addEventListener('hashchange',function(){if(route())sec.scrollIntoView({block:'start'})});
-if(!route()){pick(null,true)}
+if(!route()){setView(view);pick(null,true)}
 var rt;window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(draw,120)});
 })();

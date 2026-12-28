@@ -87,6 +87,11 @@ type V2 struct {
 	// pages' «My home» only: never in the JSON or any output that leaves
 	// this computer. nil when no network the person confirmed was scanned.
 	Home *Home `json:"-"`
+	// ScanCode is the code the empty «My home» button's link carries: the
+	// first 16 hexadecimal digits of the SHA-256 of this review's
+	// report.v2.json, so that only a link from the latest report opens the
+	// «Scan my network» window. Not in the JSON; "" draws no button.
+	ScanCode string `json:"-"`
 	// TestData are the keys treated as test data by default (decision
 	// 2026-10-26, ruido del informe, point 1): shown, not in the JSON.
 	TestData rules.TestData `json:"-"`

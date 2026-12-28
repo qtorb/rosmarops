@@ -2,15 +2,25 @@ package guard
 
 import "strings"
 
-// LinkScheme is the scheme of the link a report or the space can carry to
-// open RosmarOps on one finding. Windows starts the program with the link as
+// LinkScheme is the scheme of the links a report or the space can carry: to
+// open RosmarOps on one finding, or, from the report's empty «My home», to
+// open its «Scan my network» window. Windows starts the program with the link as
 // its only argument because the Store package declares the scheme in its
 // manifest; RosmarOps itself never registers it.
 const LinkScheme = "rosmarops"
 
-// linkPrefix is the only form of link RosmarOps accepts: the scheme, the
-// action «fix» and a finding id, with nothing before or after.
+// linkPrefix is the «Fix it» link: the scheme, the action «fix» and a
+// finding id, with nothing before or after.
 const linkPrefix = LinkScheme + "://fix/"
+
+// networkScanPrefix is the other form of link RosmarOps accepts: the report's
+// button that opens the «Scan my network» window, with the code of the
+// latest report and nothing before or after.
+const networkScanPrefix = LinkScheme + "://network/scan/"
+
+// NetworkScanCodeLen is the length of a scan link's code: 16 lowercase
+// hexadecimal digits.
+const NetworkScanCodeLen = 16
 
 // IsLink reports whether a command-line argument is meant as a RosmarOps link
 // (it starts with the scheme), valid or not: such an argument is never read as
@@ -47,4 +57,45 @@ func IsFindingID(s string) bool {
 		}
 	}
 	return true
+}
+
+// ParseNetworkScanLink is the code of a link rosmarops://network/scan/<code>,
+// where the code is 16 lowercase hexadecimal digits. ok is false for
+// anything else: no code, a trailing slash, a query, a fragment, an escaped
+// character, a code of another form, the prefix in other letter case, or
+// anything before or after the link. The link opens only the «Scan my
+// network» window, and only when the code is that of the latest report; it
+// never starts a scan.
+func ParseNetworkScanLink(arg string) (code string, ok bool) {
+	if len(arg) != len(networkScanPrefix)+NetworkScanCodeLen || arg[:len(networkScanPrefix)] != networkScanPrefix {
+		return "", false
+	}
+	code = arg[len(networkScanPrefix):]
+	if !IsNetworkScanCode(code) {
+		return "", false
+	}
+	return code, true
+}
+
+// IsNetworkScanCode reports whether s has the form of a scan link's code.
+func IsNetworkScanCode(s string) bool {
+	if len(s) != NetworkScanCodeLen {
+		return false
+	}
+	for _, c := range s {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// NetworkScanURL is the link of the empty «My home» button for a report's
+// code; false when the code does not have the form, so the link never
+// carries anything else.
+func NetworkScanURL(code string) (string, bool) {
+	if !IsNetworkScanCode(code) {
+		return "", false
+	}
+	return networkScanPrefix + code, true
 }

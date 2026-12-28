@@ -1,11 +1,15 @@
 package report
 
 import (
+	"fmt"
 	"html"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/qtorb/rosmarops/internal/guard"
+	"github.com/qtorb/rosmarops/internal/homestore"
 )
 
 // The «My home» view of the map, and its list. Built here from Home, the
@@ -25,9 +29,17 @@ type mapHomeView struct {
 	// NotRead names the methods the last scan could not use (mDNS, SSDP):
 	// what they would have found is missing, not absent.
 	NotRead []string `json:"not_read,omitempty"`
+	// Unfinished is the catalog key of the line that says the last scan
+	// ended before it finished, and why; empty when it finished.
+	Unfinished string `json:"unfinished,omitempty"`
 	// Findings are the home's warnings: shown, never counted in a score.
 	Findings map[string]mapFinding `json:"findings"`
 	Text     map[string]string     `json:"text"`
+	// Link is the link of the button an empty home shows, which opens the
+	// «Scan my network» window; empty without a code. It is kept once
+	// there is a scan too, so that the page keeps its review's code when a
+	// scan draws the home in it.
+	Link string `json:"link,omitempty"`
 }
 
 // mapDevice is a device's card: level 2.
@@ -48,7 +60,8 @@ type mapDevice struct {
 // homeTextKeys are the catalog codes the home view's script shows.
 var homeTextKeys = []string{
 	"home.aria", "home.dns", "home.note", "home.not_read", "home.new", "home.more",
-	"home.off.title", "home.off.body", "home.off.how", "home.off.then",
+	"home.unfinished.stopped", "home.unfinished.limit",
+	"home.off.title", "home.off.body", "home.off.opens", "home.off.console", "network.window.scan", "home.again",
 	"home.level1", "home.level1.counts", "home.level1.hint", "home.level1.warnings", "home.level1.none", "home.level1.devices",
 	"home.card.why", "home.card.addr", "home.card.mac", "home.card.since", "home.card.seen", "home.card.room",
 	"home.card.name", "home.card.name.how", "home.card.unknown", "home.card.warnings", "home.copy",
@@ -88,6 +101,42 @@ func (c htmlCtx) homeWhen(stamp string) string {
 // homeNameCmd is the command that names a device.
 func homeNameCmd(d HomeDevice) string {
 	return `rosmarops network name ` + d.ID + ` "…"`
+}
+
+// The marks around the parts of a page that are «My home», so that after a
+// scan the program can write them again in the page the review wrote and
+// leave every other byte of it as it was (RewriteHome). They are HTML
+// comments: the page shows nothing of them.
+const (
+	homeListStart   = `<!--rosmarops:home-list-->`
+	homeListEnd     = `<!--/rosmarops:home-list-->`
+	homeLegendStart = `<!--rosmarops:home-legend-->`
+	homeLegendEnd   = `<!--/rosmarops:home-legend-->`
+)
+
+// homeOffHow is how to turn «My home» on: the button that opens the «Scan
+// my network» window, with what it does, and below it the command for a
+// console, for a computer where the button does not open RosmarOps. The
+// button needs the code of this review (ScanCode); a page without one, such
+// as a sample, shows the command only.
+func (c htmlCtx) homeOffHow() string {
+	var b strings.Builder
+	if u, ok := guard.NetworkScanURL(c.v.ScanCode); ok {
+		b.WriteString(`<p class="fixgo"><a class="fixbtn" href="` + html.EscapeString(u) + `">` + c.t("network.window.scan", nil) + `</a></p>`)
+		b.WriteString(`<p class="how">` + c.t("home.off.opens", nil) + `</p>`)
+	}
+	b.WriteString(`<p class="how">` + c.t("home.off.console", nil) + `</p>` + c.homeCmdHTML("rosmarops network scan"))
+	return b.String()
+}
+
+// homeLegend is the home view's legend: only once there is a scan, since an
+// empty home draws no device.
+func (c htmlCtx) homeLegend() string {
+	if c.v.Home == nil {
+		return homeLegendStart + homeLegendEnd
+	}
+	return homeLegendStart + fmt.Sprintf(`<p class="rmap-legend hlegend"><span class="lg-amb">%s</span><span class="lg-ok">%s</span><span>%s</span></p>`,
+		c.t("map.legend.amb", nil), c.t("map.legend.ok", nil), c.t("home.legend.dot", nil)) + homeLegendEnd
 }
 
 // homeCmdHTML is a command with its copy button.
@@ -163,12 +212,14 @@ func (c htmlCtx) homeTexts() map[string]string {
 // buildHome is the home view's model; off when there is no home.
 func (c htmlCtx) buildHome() *mapHomeView {
 	m := &mapHomeView{Findings: map[string]mapFinding{}, Text: c.homeTexts(), Types: []mapGroup{}}
+	m.Link, _ = guard.NetworkScanURL(c.v.ScanCode)
 	h := c.v.Home
 	if h == nil {
 		return m
 	}
 	m.On, m.Scan, m.Count = true, c.homeWhen(h.LastScan), len(h.Devices)
 	m.NotRead = homeMethodNames(h.NotRead)
+	m.Unfinished = homeUnfinishedKey(h.Unfinished)
 	byType := map[string]*mapGroup{}
 	for i, d := range sortedHomeDevices(h) {
 		kind, sign := homeType(d)
@@ -227,11 +278,11 @@ func (c htmlCtx) buildHome() *mapHomeView {
 // renderHomeList is «Your home» in the list: what the map's home view
 // shows, for a page without JavaScript and for the «List» button.
 func (c htmlCtx) renderHomeList() {
-	c.w(`<section class="home-list" id="home-list"><h2>%s</h2>`, c.t("home.list.title", nil))
+	c.w(`%s<section class="home-list" id="home-list"><h2>%s</h2>`, homeListStart, c.t("home.list.title", nil))
+	defer c.w(`%s`, homeListEnd)
 	m := c.buildHome()
 	if !m.On {
-		c.w(`<p><b>%s</b></p><p>%s</p><p>%s</p>%s<p>%s</p></section>`, c.t("home.off.title", nil), c.t("home.off.body", nil),
-			c.t("home.off.how", nil), c.homeCmdHTML("rosmarops network scan"), c.t("home.off.then", nil))
+		c.w(`<p><b>%s</b></p><p>%s</p>%s</section>`, c.t("home.off.title", nil), c.t("home.off.body", nil), c.homeOffHow())
 		return
 	}
 	c.w(`<p class="home-sub">%s</p><p class="home-sub">%s</p>`,
@@ -276,10 +327,28 @@ func (c htmlCtx) renderHomeList() {
 		}
 		c.w(`</ul>`)
 	}
+	// Scanning again, from the home already drawn: the same button and
+	// command as an empty home.
+	c.w(`<h3>%s</h3>%s`, c.t("home.again", nil), c.homeOffHow())
+	if m.Unfinished != "" {
+		c.w(`<p class="home-sub">%s</p>`, c.t(m.Unfinished, nil))
+	}
 	for _, method := range m.NotRead {
 		c.w(`<p class="home-sub">%s</p>`, c.t("home.not_read", map[string]string{"method": method}))
 	}
 	c.w(`<p class="home-sub">%s</p></section>`, c.t("home.note", map[string]string{"date": m.Scan}))
+}
+
+// homeUnfinishedKey is the catalog key of the line that says why the last
+// scan ended before it finished; "" when it finished.
+func homeUnfinishedKey(why string) string {
+	switch why {
+	case homestore.UnfinishedStopped:
+		return "home.unfinished.stopped"
+	case homestore.UnfinishedLimit:
+		return "home.unfinished.limit"
+	}
+	return ""
 }
 
 // homeMethodNames are the protocols' own names of the methods a scan could

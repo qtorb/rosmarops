@@ -54,3 +54,30 @@ func TestIsLink(t *testing.T) {
 		}
 	}
 }
+
+// TestParseNetworkScanLink: only rosmarops://network/scan/<16 lowercase hex
+// digits>, exactly, gives a code; the prefix in other letter case, anything
+// around the link or inside the code, another form of the scheme, or a code
+// of another length or alphabet gives none.
+func TestParseNetworkScanLink(t *testing.T) {
+	const code = "0123456789abcdef"
+	const link = "rosmarops://network/scan/" + code
+	if got, ok := ParseNetworkScanLink(link); !ok || got != code {
+		t.Fatalf("the exact link: %q %v", got, ok)
+	}
+	for _, bad := range []string{
+		"", link + "/", link + "?x=1", link + "#home", link + "0", link[:len(link)-1],
+		" " + link, link + " ", "\n" + link, link + "\n", "\t" + link,
+		"rosmarops:network/scan/" + code, "rosmarops:///network/scan/" + code,
+		"rosmarops://network/scan//" + code[1:],
+		"ROSMAROPS://NETWORK/SCAN/" + code, "Rosmarops://network/scan/" + code,
+		"rosmarops://Network/scan/" + code, "rosmarops://network/SCAN/" + code,
+		"rosmarops://network/scan/0123456789ABCDEF", "rosmarops://network/scan/0123456%89abcdef",
+		"rosmarops://network/scan/0123456789abcdeg", "rosmarops://network/run/" + code,
+		"rosmarops://fix/" + code, "https://network/scan/" + code,
+	} {
+		if got, ok := ParseNetworkScanLink(bad); ok {
+			t.Errorf("%q gives code %q", bad, got)
+		}
+	}
+}

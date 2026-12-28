@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -126,5 +127,31 @@ func TestFormatIsStable(t *testing.T) {
 		if string(got) != w {
 			t.Errorf("%s:\n got %s\nwant %s", name, got, w)
 		}
+	}
+}
+
+// TestSetUnfinished: why the last scan ended early is kept per network and
+// cleared by a scan that finished; it leaves the format's version as it is.
+func TestSetUnfinished(t *testing.T) {
+	dir := t.TempDir()
+	ds := Devices{Version: Version, Inventory: []Inventory{{Network: "a"}, {Network: "b"}}}
+	ds.SetUnfinished("a", UnfinishedStopped)
+	if ds.Inventory[0].Unfinished != "stopped" || ds.Inventory[1].Unfinished != "" {
+		t.Fatalf("%+v", ds.Inventory)
+	}
+	if err := SaveDevices(dir, ds); err != nil {
+		t.Fatal(err)
+	}
+	got, err := LoadDevices(dir)
+	if err != nil || got.Version != 1 || got.Inventory[0].Unfinished != "stopped" {
+		t.Fatalf("%+v %v", got, err)
+	}
+	got.SetUnfinished("a", "")
+	if err := SaveDevices(dir, got); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(filepath.Join(dir, "devices.json"))
+	if strings.Contains(string(raw), "unfinished") {
+		t.Fatalf("a scan that finished keeps nothing: %s", raw)
 	}
 }

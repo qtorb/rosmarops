@@ -1221,6 +1221,14 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 		if err != nil {
 			return "", fmt.Errorf("write report: %w", err)
 		}
+		// The empty «My home» button's code: that of the review just written,
+		// so that only a link from this report opens the «Scan my network»
+		// window.
+		// A report with no code (empty or not a JSON object) shows no link.
+		if v2.ScanCode, err = reportCodeOf(v2Path); err != nil {
+			slog.Warn("report: no code for the «Scan my network» link", "err", err)
+			v2.ScanCode = ""
+		}
 		htmlPath, err := report.WriteHTMLPages(v2, lang, homeDir, time.Local, reportDir)
 		if err != nil {
 			return "", fmt.Errorf("write report: %w", err)
@@ -1296,9 +1304,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 			if regraph(st) {
 				prev := v2
 				v2, _ = buildV2()
-				v2.SpaceConnected, v2.SpaceSentDate, v2.SpaceRejected = prev.SpaceConnected, prev.SpaceSentDate, prev.SpaceRejected
-				v2.ProblemsSentThisRun, v2.ProblemsUnsent, v2.ProblemsWillAsk = prev.ProblemsSentThisRun, prev.ProblemsUnsent, prev.ProblemsWillAsk
-				v2.UsageState = prev.UsageState
+				carryToRebuilt(&v2, prev)
 				v2.AgentHooks = agentHooksFor(builtSettings, v2, exePath)
 				if htmlPath, err = writeReport(v2); err != nil {
 					return "", err
@@ -1623,6 +1629,18 @@ func loadKitFrom(path string) (*kit.Stored, error) {
 		return nil, err
 	}
 	return &stored, nil
+}
+
+// carryToRebuilt gives a review rebuilt after the console's questions what
+// the first build got from this run and not from the review itself: what
+// happened with the space, the problem list and the usage statistics, and
+// «My home», the last network scan, so the rewritten page draws the same
+// home.
+func carryToRebuilt(v2 *report.V2, prev report.V2) {
+	v2.SpaceConnected, v2.SpaceSentDate, v2.SpaceRejected = prev.SpaceConnected, prev.SpaceSentDate, prev.SpaceRejected
+	v2.ProblemsSentThisRun, v2.ProblemsUnsent, v2.ProblemsWillAsk = prev.ProblemsSentThisRun, prev.ProblemsUnsent, prev.ProblemsWillAsk
+	v2.UsageState = prev.UsageState
+	v2.Home = prev.Home
 }
 
 // logMakerSends writes one run log line per thing an agent sends to its

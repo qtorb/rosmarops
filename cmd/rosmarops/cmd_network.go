@@ -9,7 +9,9 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"runtime"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -22,8 +24,11 @@ import (
 )
 
 // The local network scan, program side. It runs only here: when the person
-// types `rosmarops network scan`, reads the text that says what it will do
-// and answers yes, on a network they say is theirs. Nothing else in the
+// types `rosmarops network scan`, or opens the report's «Scan my network»
+// link (which opens this same command, only with the latest report's code),
+// reads the text that says what it will do and presses «Scan my network» (or
+// answers yes in the console), on a network they say is theirs. The link
+// never scans by itself. Nothing else in the
 // program imports internal/localscan (a trust test checks it), so run,
 // session-check, statusline, the weekly task and the plugin cannot start it.
 // What it finds stays in ~/.rosmarops/home/. The next review draws it in the
@@ -33,15 +38,22 @@ import (
 
 // Seams for the tests; production reads the system and scans for real.
 var (
-	networkCurrent             = localscan.Current
-	networkLook                = localscan.Look
-	networkScan                = localscan.Scan
-	networkHomeDir             = homestore.Dir
-	networkNow                 = time.Now
-	networkIn        io.Reader = os.Stdin
-	networkOut       io.Writer = os.Stdout
-	networkCanAsk              = func() bool { return canAsk(os.Stdin, os.Stdout) }
-	networkAskWindow           = askNetworkWindow
+	networkCurrent                = localscan.Current
+	networkLook                   = localscan.Look
+	networkScan                   = localscan.Scan
+	networkHomeDir                = homestore.Dir
+	networkNow                    = time.Now
+	networkIn           io.Reader = os.Stdin
+	networkOut          io.Writer = os.Stdout
+	networkCanAsk                 = func() bool { return canAsk(os.Stdin, os.Stdout) }
+	networkWindowTalk             = newNetworkWindowTalk
+	networkLock                   = lockNetworkWindow
+	networkLeaveConsole           = leaveOwnConsole
+	// networkOnWindows: only Windows has the «Scan my network» window; on
+	// another system the link's conversation is the console's own.
+	networkOnWindows     = runtime.GOOS == "windows"
+	networkRewriteReport = rewriteHomeReport
+	networkOpenReport    = func(path string) { openReport(path) }
 )
 
 // newNetworkCmd is `rosmarops network scan` and `rosmarops network name`.
@@ -51,7 +63,12 @@ func newNetworkCmd() *cli.Command {
 		Subs: []*cli.Command{
 			{
 				Name: "scan", Short: "cli.cmd.network.scan.short", Args: 0,
-				Flags:  []cli.Flag{{Name: "lang", Default: systemLang(), Usage: "cli.flag.lang"}},
+				Flags: []cli.Flag{
+					{Name: "lang", Default: systemLang(), Usage: "cli.flag.lang"},
+					// The report's rosmarops://network/scan/<code> link opens
+					// this command with its code.
+					{Name: linkScanFlag, Hidden: true},
+				},
 				Before: integrityCheck,
 				Run:    runNetworkScan,
 			},
@@ -92,42 +109,80 @@ func runNetworkScan(inv cli.Invocation) error {
 		return fmt.Errorf("load catalog: %w", err)
 	}
 	out := networkOut
+	// From the report's link: only with the latest report's code, as main
+	// already checked; anything else is refused like any link RosmarOps
+	// does not open. On Windows its console is the program's own, and the
+	// conversation is all in the window, so the console closes. On another
+	// system there is no window: the link was typed in a terminal, and the
+	// conversation is that of `network scan`, every text in view, or none
+	// when there is no console.
+	linked := inv.Flags[linkScanFlag] != ""
+	windowOnly := linked && networkOnWindows
+	if linked {
+		if !scanLinkCurrent(inv.Flags[linkScanFlag]) {
+			refuseLink()
+			return nil
+		}
+		if windowOnly {
+			networkLeaveConsole()
+			out = io.Discard
+		}
+	}
 	say := func(key string, p map[string]string) { fmt.Fprintln(out, cat.Text(key, p)) }
 
-	// Nobody to ask, nobody to scan for: the scan never runs unattended.
-	if !networkCanAsk() {
+	// One «Scan my network» window at a time: another one open ends this
+	// one, with nothing shown and nothing scanned.
+	release, ok := networkLock()
+	if !ok {
+		say("network.scan.declined", nil)
+		return nil
+	}
+	defer release()
+
+	console := consoleTalk{q: yesNo{r: bufio.NewReader(networkIn), out: out, cat: cat}, say: say}
+	// If the window cannot be shown, the console asks; with no console
+	// either, nobody is asked and nothing is scanned.
+	var fallback netTalker = console
+	if windowOnly || !networkCanAsk() {
+		fallback = &nobodyTalk{say: say}
+	}
+	var talk netTalker = console
+	if w, ok := networkWindowTalk(cat, fallback, linked); ok {
+		// The window counts as someone to ask.
+		talk = w
+	} else if !networkCanAsk() {
+		// Nobody to ask, nobody to scan for: the scan never runs
+		// unattended.
 		say("network.no_console", nil)
 		return nil
 	}
+	defer talk.close()
+
 	n, neighbours, err := networkCurrent()
 	switch {
 	case errors.Is(err, localscan.ErrUnsupported):
-		say("network.unsupported", nil)
+		talk.step(netTell("network.unsupported", nil))
 		return nil
 	case err != nil:
-		say("network.no_network", nil)
+		talk.step(netTell("network.no_network", nil))
 		return nil
 	}
+	// A network Windows has as public is never scanned, whatever the
+	// person answers.
 	look := networkLook(n)
 	if look.Public {
-		say("network.public", nil)
+		talk.step(netTell("network.public", nil))
 		return nil
 	}
 
-	// The scan starts only when the person presses «Scan my network» under
-	// the text that says what it does (the window, on Windows), or answers
-	// yes to the same text in the console where there is no window.
-	q := yesNo{r: bufio.NewReader(networkIn), out: out, cat: cat}
-	switch networkAskWindow(cat) {
-	case networkWindowScan:
-	case networkWindowNotNow:
-		say("network.scan.declined", nil)
-		return nil
-	default:
-		if !q.ask("network.scan.ask", nil) {
+	// The signed text, then the scan only on «Scan my network» (or the
+	// console's yes). «Not now», the X, Esc or ten minutes without an
+	// answer scan nothing and show nothing more.
+	if talk.step(netAskScan()) != netAnswerScan {
+		if !talk.inWindow() {
 			say("network.scan.declined", nil)
-			return nil
 		}
+		return nil
 	}
 
 	dir, err := networkHomeDir()
@@ -141,31 +196,50 @@ func runNetworkScan(inv cli.Invocation) error {
 	gw := map[string]string{"gateway": n.Gateway.String(), "maker": gatewayMaker(cat, n.GatewayMAC)}
 	known, ok := nets.Find(n.Gateway.String(), n.GatewayMAC)
 	if !ok {
-		if !q.ask("network.confirm.own", gw) {
-			say("network.confirm.declined", nil)
+		if talk.step(netAskYesNo("network.confirm.own", gw)) != netAnswerYes {
+			talk.step(netTell("network.confirm.declined", nil))
 			return nil
 		}
 		known = homestore.Network{Gateway: n.Gateway.String(), GatewayMAC: n.GatewayMAC, ConfirmedAt: networkNow().UTC().Format(time.RFC3339)}
 	}
 	if len(look.Organisation) > 0 && known.ResponsibleAt == "" {
-		if !q.ask("network.confirm.organisation", nil) {
-			say("network.confirm.declined", nil)
+		if talk.step(netAskYesNo("network.confirm.organisation", nil)) != netAnswerYes {
+			talk.step(netTell("network.confirm.declined", nil))
 			return nil
 		}
 		known.ResponsibleAt = networkNow().UTC().Format(time.RFC3339)
 	}
+
+	// Ctrl+C, «Stop now» or closing the window stop the scan; what it
+	// found until then is kept.
+	sigCtx, stopSignal := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stopSignal()
+	ctx, cancel := context.WithCancel(sigCtx)
+	defer cancel()
+	// Whether the person stopped it, to tell that apart from the scan's own
+	// time limit, which ends it the same way.
+	var personStopped atomic.Bool
+	endRunning, shown := talk.running(func() { personStopped.Store(true); cancel() })
+	if !shown {
+		// Nothing is sent and nothing of the scan is kept: the person would
+		// not see that it runs, nor how to stop it.
+		say("network.scan.failed", map[string]string{"error": "the window could not show the scan"})
+		return nil
+	}
+	result, err := networkScan(ctx, n, neighbours)
+	endRunning()
+	if err != nil {
+		talk.step(netTell("network.scan.failed", map[string]string{"error": err.Error()}))
+		return nil
+	}
+	// The confirmation is kept only once the scan has ended without an
+	// error (finished, or stopped with what it found): when the running
+	// step cannot be shown, or the scan fails, stopped before its first
+	// send included, nothing of the network is saved and the next time asks
+	// again, as the text that ends in «Nothing was saved.» says.
 	nets.Put(known)
 	if err := homestore.SaveNetworks(dir, nets); err != nil {
 		return err
-	}
-
-	say("network.scan.running", nil)
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
-	result, err := networkScan(ctx, n, neighbours)
-	if err != nil {
-		say("network.scan.failed", map[string]string{"error": err.Error()})
-		return nil
 	}
 
 	seen := make([]homestore.Device, 0, len(result.Devices))
@@ -181,6 +255,14 @@ func runNetworkScan(inv cli.Invocation) error {
 	}
 	newKeys := devs.Merge(known.ID(), seen, networkNow())
 	devs.SetNotRead(known.ID(), result.NotRead)
+	unfinished := ""
+	if result.Incomplete {
+		unfinished = homestore.UnfinishedLimit
+		if personStopped.Load() || sigCtx.Err() != nil {
+			unfinished = homestore.UnfinishedStopped
+		}
+	}
+	devs.SetUnfinished(known.ID(), unfinished)
 	if err := homestore.SaveDevices(dir, devs); err != nil {
 		return err
 	}
@@ -189,7 +271,10 @@ func runNetworkScan(inv cli.Invocation) error {
 	for _, d := range seen {
 		fmt.Fprintln(out, deviceLine(cat, d, homestore.IsNew(newKeys, d), d.Address == n.Gateway.String()))
 	}
-	if result.Incomplete {
+	switch unfinished {
+	case homestore.UnfinishedStopped:
+		say("network.result.stopped", nil)
+	case homestore.UnfinishedLimit:
 		say("network.result.incomplete", nil)
 	}
 	for _, m := range result.NotRead {
@@ -197,6 +282,19 @@ func runNetworkScan(inv cli.Invocation) error {
 	}
 	say("network.result.silent", nil)
 	say("network.result.saved", map[string]string{"dir": dir})
+
+	// The home drawn in the last report, which then opens on «My home»;
+	// with no report to draw it in, say so.
+	path, err := networkRewriteReport()
+	if err != nil {
+		if !errors.Is(err, report.ErrNoHomeReport) {
+			slog.Warn("home not drawn in the report", "err", err)
+		}
+		talk.step(netTell("network.window.no_report", nil))
+		return nil
+	}
+	talk.close()
+	networkOpenReport(path)
 	return nil
 }
 
