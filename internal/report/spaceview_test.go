@@ -15,6 +15,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/platform"
 	"github.com/qtorb/rosmarops/internal/report"
 	"github.com/qtorb/rosmarops/internal/results"
+	"github.com/qtorb/rosmarops/internal/rules"
 	"github.com/qtorb/rosmarops/internal/scan/secrets"
 )
 
@@ -76,19 +77,22 @@ func TestBuildSpaceView_VisibleChars(t *testing.T) {
 	}
 }
 
-// TestBuildSpaceView_FixedChange (BV-128b): when a finding is no longer
-// observed this run, changes[] carries a "fixed" element with the
-// parameterless catalog text in en and es and a null finding_id, and the view
-// validates against space-view.v1.
+// TestBuildSpaceView_FixedChange: when a finding is fixed this run,
+// changes[] carries a "fixed" element with the parameterless catalog text in
+// en and es, and the view validates against space-view.v1. With the previous
+// report its finding_id is the fixed finding's, the one the previous package
+// carried; without a readable previous report it is null.
 func TestBuildSpaceView_FixedChange(t *testing.T) {
 	salt := []byte("0123456789abcdef0123456789abcdef")
 	base, err := knowledge.ClaudeCode()
 	if err != nil {
 		t.Fatal(err)
 	}
+	var previous []rules.Finding
 	run := func(g graph.Graph, at time.Time, mem memory.File) report.V2 {
 		v, _ := report.BuildV2(report.V2Input{
-			Graph: &g, GraphSHA256: strings.Repeat("0", 64), Base: base,
+			PreviousFindings: previous,
+			Graph:            &g, GraphSHA256: strings.Repeat("0", 64), Base: base,
 			RepoRoots: []string{"/src/a", "/src/b"}, ReposCompleted: []string{"/src/a", "/src/b"},
 			Families: [][]string{{"/src/a"}, {"/src/b"}},
 			V1:       report.Build("t", nil, nil, 0, 0, 0, 0, nil), GeneratedAt: at,
@@ -148,6 +152,57 @@ func TestBuildSpaceView_FixedChange(t *testing.T) {
 	}
 	if fixed.Text["es"] != "Se arregló un problema desde la revisión anterior." {
 		t.Errorf("es text = %q", fixed.Text["es"])
+	}
+
+	// With the previous report: the id the previous package carried.
+	v1.OS = "windows"
+	sv1, err := report.BuildSpaceView(v1, nil, "/h", "0.6.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := map[string]bool{}
+	for _, f := range sv1.Findings {
+		before[f.ID] = true
+	}
+	previous = append(append([]rules.Finding{}, v1.Findings...), v1.Dismissed...)
+	withPrev := run(g2, time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC), v1.NextMemory())
+	withPrev.OS = "windows"
+	svp, err := report.BuildSpaceView(withPrev, &g2, "/h", "0.6.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := report.RenderSpaceViewJSON(svp); err != nil {
+		t.Fatalf("space view does not validate: %v", err)
+	}
+	now := map[string]bool{}
+	for _, f := range svp.Findings {
+		now[f.ID] = true
+	}
+	n := 0
+	for _, ch := range svp.Changes {
+		if ch.Kind != "fixed" {
+			continue
+		}
+		n++
+		if ch.FindingID == nil || !before[*ch.FindingID] || now[*ch.FindingID] {
+			t.Errorf("fixed change finding_id = %v, want a finding of the previous package that is gone", ch.FindingID)
+		}
+		if ch.Text["en"] != fixed.Text["en"] || ch.Text["es"] != fixed.Text["es"] {
+			t.Errorf("the text changed: %+v", ch.Text)
+		}
+	}
+	if n != len(withPrev.Memory.Resolved) || n == 0 {
+		t.Fatalf("%d fixed changes for %d resolved", n, len(withPrev.Memory.Resolved))
+	}
+	// Only the package says which finding was fixed: report.v2.json does not.
+	js, err := report.RenderV2JSON(withPrev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ch := range svp.Changes {
+		if ch.Kind == "fixed" && ch.FindingID != nil && strings.Contains(string(js), *ch.FindingID) {
+			t.Errorf("report.v2.json carries the fixed finding's id %s", *ch.FindingID)
+		}
 	}
 }
 
