@@ -194,10 +194,20 @@ class Journey:
             steps = os.path.join(STEPS, steps)
         console = os.path.join(self.out, label + ".txt")
         if SYSTEM == "windows":
-            # A published version never lets the usage statistics window
-            # answer by itself: the driver closes it from outside, as its X
-            # does, which is «later» and records nothing.
-            close = ["-close-window", "usage.question.title"] if PUBLISHED.match(self.args.version or "") else []
+            # Only a development build lets a window answer by itself, and a
+            # journey never runs one: the driver closes from outside, as its
+            # X does, which records nothing, the windows this row expects
+            # (connect, findings) and, in a published version, the usage
+            # statistics window («later»). A window the row does not expect,
+            # such as a findings window on a first review, is not closed and
+            # still stops the journey.
+            close = []
+            expected = set(windows) | set(may_open)
+            if PUBLISHED.match(self.args.version or ""):
+                expected.add("usage")
+            for w in ("usage", "connect", "findings"):
+                if w in expected:
+                    close += ["-close-window", CLOSE_KEYS[w]]
             cmd = [self.tool("conpty"), "-steps", steps, "-catalog", CATALOG, "-lang", lang, "-text", console] + close + ["--"] + argv
         else:
             cmd = [sys.executable, os.path.join(ROOT, "tests", "journeys", "drive", "drive.py"), "--steps", steps,
@@ -213,6 +223,7 @@ class Journey:
             env[SELFTEST_HOOK["usage"]] = "1"
         p = subprocess.run(cmd, env=env, cwd=home, capture_output=True, text=True,
                            encoding="utf-8", errors="replace")
+        self.closed = {w for w, key in CLOSE_KEYS.items() if f"drive: closed the window of {key}" in p.stdout}
         why = (p.stderr or p.stdout).strip().splitlines()
         if p.returncode != 0:
             # The last screen, so the run's log shows what it was waiting for.
@@ -243,9 +254,11 @@ class Journey:
 
     # --- what a review left -------------------------------------------------
     def window_checks(self, home, console, label, windows):
-        """Windows: each window the command opened logged its self-test
-        «shown» line, in the run's log (data/last-run-log.txt) or, for a command
-        without a run log, on the console with its other log lines."""
+        """Windows: each window the command opened showed. The driver closed
+        it from outside (its «closed the window» line), or, where the window
+        answered itself, it logged its self-test «shown» line, in the run's log
+        (data/last-run-log.txt) or, for a command without a run log, on the
+        console with its other log lines."""
         if SYSTEM != "windows":
             return
         texts = []
@@ -262,9 +275,10 @@ class Journey:
             log_lines = texts[0].splitlines() or ["(the run log is empty or missing)"]
         lines = "\n".join(texts).splitlines()
         for w in windows:
-            shown = any("window self-test: shown" in ln and f"window={w}" in ln for ln in lines)
-            self.check(f"{label}: the {w} window opened (its self-test)", shown,
-                       "" if shown else "no «window self-test: shown» line for it in the run's log")
+            shown = w in getattr(self, "closed", set()) or any(
+                "window self-test: shown" in ln and f"window={w}" in ln for ln in lines)
+            self.check(f"{label}: the {w} window opened", shown,
+                       "" if shown else "the driver did not close it and no «window self-test: shown» line for it in the run's log")
             if not shown:
                 print(f"  {label}: the run log's last lines:" + ("" if rep else " (no reports folder)"))
                 for ln in log_lines[-25:]:
@@ -446,6 +460,9 @@ R2_MAY_OPEN = ("findings",)
 def r2_windows(version):
     return {"no arguments": usage_windows(version) + ("connect",), "findings": ("findings",)}
 
+
+# The text each window always shows, which the driver finds it by to close it.
+CLOSE_KEYS = {"usage": "usage.question.title", "connect": "connect.q", "findings": "findings.q.accept"}
 
 SELFTEST_HOOK = {"connect": "ROSMAROPS_CONNECT_WINDOW_SELFTEST", "findings": "ROSMAROPS_FINDINGS_WINDOW_SELFTEST",
                  "usage": "ROSMAROPS_USAGE_WINDOW_SELFTEST"}

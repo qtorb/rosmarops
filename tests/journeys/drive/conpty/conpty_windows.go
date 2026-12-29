@@ -192,6 +192,12 @@ func (s *session) close() {
 	syscall.CloseHandle(s.proc)
 }
 
+// keyList is a flag that may be given more than once.
+type keyList []string
+
+func (k *keyList) String() string     { return strings.Join(*k, ",") }
+func (k *keyList) Set(v string) error { *k = append(*k, v); return nil }
+
 func main() {
 	stepsPath := flag.String("steps", "", "the steps file")
 	catalogDir := flag.String("catalog", "", "internal/catalog/messages")
@@ -201,7 +207,8 @@ func main() {
 	rows := flag.Int("rows", 50, "console height")
 	logPath := flag.String("log", "", "the output as written")
 	textPath := flag.String("text", "", "the output as plain text")
-	closeKey := flag.String("close-window", "", "a catalog key: the RosmarOps window holding its text is closed as its X does, each time it shows")
+	var closeKeys keyList
+	flag.Var(&closeKeys, "close-window", "a catalog key: the RosmarOps window holding its text is closed as its X does, each time it shows (repeatable)")
 	flag.Parse()
 	argv := flag.Args()
 	if len(argv) > 0 && argv[0] == "--" {
@@ -211,27 +218,29 @@ func main() {
 		fmt.Fprintln(os.Stderr, "usage: conpty -steps FILE -catalog DIR [-lang es] [-text FILE] -- command args...")
 		os.Exit(2)
 	}
-	if err := run(*stepsPath, *catalogDir, *lang, *closeKey, *idleSecs, *cols, *rows, *logPath, *textPath, argv); err != nil {
+	if err := run(*stepsPath, *catalogDir, *lang, closeKeys, *idleSecs, *cols, *rows, *logPath, *textPath, argv); err != nil {
 		fmt.Fprintln(os.Stderr, "drive: FAIL:", err)
 		os.Exit(1)
 	}
 }
 
-func run(stepsPath, catalogDir, lang, closeKey string, idleSecs, cols, rows int, logPath, textPath string, argv []string) error {
+func run(stepsPath, catalogDir, lang string, closeKeys []string, idleSecs, cols, rows int, logPath, textPath string, argv []string) error {
 	catalog, err := loadCatalog(catalogDir, lang)
 	if err != nil {
 		return err
 	}
-	if closeKey != "" {
-		label, ok := catalog[closeKey]
-		if !ok || label == "" {
-			return fmt.Errorf("-close-window: no %q in the catalog", closeKey)
-		}
-		// A window a person would close with its X, closed the same way
+	if len(closeKeys) > 0 {
+		// Each window a person would close with its X, closed the same way
 		// from outside while the command runs.
 		stop := make(chan struct{})
 		defer close(stop)
-		go winclose.Watch(label, stop, func() { fmt.Printf("drive: closed the window of %s\n", closeKey) })
+		for _, key := range closeKeys {
+			label, ok := catalog[key]
+			if !ok || label == "" {
+				return fmt.Errorf("-close-window: no %q in the catalog", key)
+			}
+			go winclose.Watch(label, stop, func() { fmt.Printf("drive: closed the window of %s\n", key) })
+		}
 	}
 	steps, err := parseSteps(stepsPath)
 	if err != nil {
