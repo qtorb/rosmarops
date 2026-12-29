@@ -115,7 +115,22 @@ const (
 const (
 	connectSelfTestEnv  = "ROSMAROPS_CONNECT_WINDOW_SELFTEST"
 	findingsSelfTestEnv = "ROSMAROPS_FINDINGS_WINDOW_SELFTEST"
+	// findingsSelfTestTextEnv is the line the findings self-test types.
+	findingsSelfTestTextEnv = "ROSMAROPS_FINDINGS_WINDOW_SELFTEST_TEXT"
 )
+
+// connectWindowEnv and findingsWindowEnv are the windows' environments. As
+// for the network and usage windows, only a development build passes them
+// their self-test variables: in any build with a version number the connect
+// window never answers by itself and the findings window never presses
+// «Fix it» by itself.
+func connectWindowEnv(env []string) []string {
+	return windowEnvFor(env, connectSelfTestEnv)
+}
+
+func findingsWindowEnv(env []string) []string {
+	return windowEnvFor(env, findingsSelfTestEnv, findingsSelfTestTextEnv)
+}
 
 // noteSelfTestShown logs, only under the window's self-test hook, that the
 // window painted (its SHOWN line). It goes to the run's log and nowhere else,
