@@ -83,7 +83,7 @@ func connectOffer(paths spacePaths, cat catalog.Catalog) connectResult {
 		ps = "powershell"
 	}
 	cmd := exec.Command(ps, windowCmdArgs()...)
-	cmd.Env = winpath.ChildEnv(os.Environ())
+	cmd.Env = winpath.ChildEnv(connectWindowEnv(os.Environ()))
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		recordWindowFailure()

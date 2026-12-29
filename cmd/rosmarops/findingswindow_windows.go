@@ -331,7 +331,7 @@ func showDismiss(cards []report.FindingCard, cat catalog.Catalog, mapOf func() r
 		ps = "powershell"
 	}
 	cmd := exec.Command(ps, windowCmdArgs()...)
-	cmd.Env = winpath.ChildEnv(os.Environ())
+	cmd.Env = winpath.ChildEnv(findingsWindowEnv(os.Environ()))
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		recordWindowFailure()
