@@ -468,6 +468,11 @@
               "type": "string",
               "description": "n8n_mcp_bridge: the MCP server entry's own name."
             },
+            "mcp_id": {
+              "type": "string",
+              "pattern": "^[a-z0-9_]{1,64}$",
+              "description": "mcp_external_action: the id of the mcp_catalog.json entry the server matched."
+            },
             "cred_id": {
               "type": "string",
               "pattern": "^cred_[0-9a-f]{16}$",
@@ -1951,7 +1956,8 @@
             "cloud_docs",
             "calendar",
             "issue_tracker",
-            "crm"
+            "crm",
+            "home"
           ]
         },
         "access": {

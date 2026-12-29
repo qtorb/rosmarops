@@ -101,3 +101,31 @@ func TestCrossMCPCatalog_ReadOnly(t *testing.T) {
 		}
 	}
 }
+
+// Home Assistant: /api/mcp and /api/mcp/<set> are its administrator entry,
+// /api/mcp/assist its assist entry; a path that only contains or extends
+// /api/mcp is neither.
+func TestCrossMCPCatalog_HomeAssistant(t *testing.T) {
+	servers := []platform.MCPServer{
+		cc("root", "", "https://homeassistant.local:8123/api/mcp", nil),
+		cc("slash", "", "https://homeassistant.local:8123/api/mcp/", nil),
+		cc("set", "", "https://homeassistant.local:8123/api/mcp/office", nil),
+		cc("assist", "", "https://homeassistant.local:8123/api/mcp/assist", nil),
+		cc("wrapped", "npx", "", []string{"mcp-remote", "http://192.168.1.20:8123/api/mcp/assist"}),
+		cc("x", "", "https://homeassistant.local:8123/api/mcpx", nil),
+		cc("other", "", "https://example.com/other/api/mcp/x", nil),
+	}
+	got := crossed(t, servers)
+	want := map[string]string{"root": "home_assistant", "slash": "home_assistant", "set": "home_assistant", "assist": "home_assistant_assist", "wrapped": "home_assistant_assist"}
+	for name, id := range want {
+		m := got[name]
+		if m == nil || m.ID != id || m.Service != "Home Assistant" || m.Category != "home" || !m.Writes {
+			t.Errorf("%s: %+v, want %s", name, m, id)
+		}
+	}
+	for _, name := range []string{"x", "other"} {
+		if m := got[name]; m != nil {
+			t.Errorf("%s matched %+v", name, m)
+		}
+	}
+}

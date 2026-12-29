@@ -312,7 +312,7 @@ func grokCompatCells(m tomlsubset.Map) map[string]bool {
 	return out
 }
 
-// grokMCPServers reads [mcp_servers.<id>] with its command, args and the secret
+// grokMCPServers reads [mcp_servers.<id>] with its command, args, url and the secret
 // env and headers (CTO-16 Grok §3, by fingerprint only).
 func grokMCPServers(m tomlsubset.Map) []platform.GrokMCPServer {
 	servers, ok := m["mcp_servers"].(tomlsubset.Map)
@@ -333,6 +333,9 @@ func grokMCPServers(m tomlsubset.Map) []platform.GrokMCPServer {
 		s := platform.GrokMCPServer{ID: id}
 		s.Command, _ = tomlString(sm, "command")
 		s.Args = tomlStringArray(sm, "args")
+		if u, ok := tomlString(sm, "url"); ok {
+			s.URL = strings.TrimSpace(u)
+		}
 		s.EnvKeys, s.Env = tomlSecretTable(sm, "env")
 		s.HeaderKeys, s.Headers = tomlSecretTable(sm, "headers")
 		out = append(out, s)

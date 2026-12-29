@@ -1192,9 +1192,12 @@ type CodexComputerUse struct {
 
 // CodexMCPServer is one [mcp_servers.<id>] of a Codex config layer.
 type CodexMCPServer struct {
-	ID         string
-	Command    string
-	Args       []string
+	ID      string
+	Command string
+	Args    []string
+	// URL is a streamable HTTP server's url, in clear, never persisted: like
+	// MCPServer.URL, only its origin and a salted hash reach the graph.
+	URL        string
 	EnvKeys    []string // names only
 	Env        []EnvVar // values wrapped as SecretValue
 	HeaderKeys []string // http_headers names only
@@ -1371,9 +1374,12 @@ type GrokRule struct {
 }
 
 type GrokMCPServer struct {
-	ID         string
-	Command    string
-	Args       []string
+	ID      string
+	Command string
+	Args    []string
+	// URL is a remote server's url, in clear, never persisted: like
+	// MCPServer.URL, only its origin and a salted hash reach the graph.
+	URL        string
 	EnvKeys    []string // names only
 	Env        []EnvVar // values wrapped as SecretValue
 	HeaderKeys []string // headers names only

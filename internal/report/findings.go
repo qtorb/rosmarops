@@ -129,6 +129,9 @@ func ReadV2(dataDir string, repoRoots []string, limitMinutes int) (V2, error) {
 	// The file does not carry what orders a finding's actions.
 	rules.RestoreOrder(v.Findings)
 	rules.RestoreOrder(v.Dismissed)
+	// Nor the mcp_external_action params its texts need besides mcp_id.
+	rules.RestoreMCPParams(v.Findings, v.AgentsOverview)
+	rules.RestoreMCPParams(v.Dismissed, v.AgentsOverview)
 	v.repoRoots = repoRoots
 	v.repos = len(repoRoots)
 	v.limitMinutes = limitMinutes

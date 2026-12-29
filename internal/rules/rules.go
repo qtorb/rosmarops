@@ -527,18 +527,22 @@ type Params struct {
 	Version   string `json:"version,omitempty"`
 	IntelID   string `json:"intel_id,omitempty"`
 
-	// mcp_external_action (BV-117/BV-121). In memory only (json:"-"): they do
-	// not enter report.v2 findings[].params; the category drives the index
-	// weight and the title, the disposition the title and the «another model»
-	// sentence, MCPID and VendorNote the provider note. {service} and {agent}
-	// come from Service and Agent above.
+	// mcp_external_action (BV-117/BV-121). Category, Disposition and
+	// VendorNote are in memory only (json:"-"); MCPID, the id of the catalog
+	// entry the server matched, is written to report.v2 findings[].params
+	// (mcp_id), so a report read back (RestoreMCPParams) gets the category
+	// and the provider note again from the catalog, and the texts that
+	// depend on the entry. The category drives the index weight and the
+	// title, the disposition the title and the «another model» sentence,
+	// MCPID the «why» and the provider note. {service} and {agent} come from
+	// Service and Agent above.
 	Category string `json:"-"`
 	// Launcher is mcp_unpinned_launch's {launcher} (npx, bunx, pnpm dlx, uvx,
 	// pipx run, docker run; BV-274): in memory only, like Category, so
 	// report.v2's params do not change.
 	Launcher    string `json:"-"`
 	Disposition string `json:"-"`
-	MCPID       string `json:"-"`
+	MCPID       string `json:"mcp_id,omitempty"`
 	VendorNote  bool   `json:"-"`
 
 	// team_repo_agent_file_uncommitted, in memory only, so report.v2's

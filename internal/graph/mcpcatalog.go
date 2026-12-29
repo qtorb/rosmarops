@@ -13,7 +13,8 @@ import (
 // machine (AP-10 Anexo 1). Recognition is from the raw server (URL, command and
 // arguments, never persisted): by exact remote URL — in the url field or as an
 // argument of a local wrapper such as `npx mcp-remote <url>` — by package or
-// image in command/args, or by a URL path suffix (Shopify Checkout). A server
+// image in command/args, or by a URL path suffix (Shopify Checkout, Home
+// Assistant) or prefix (Home Assistant's /api/mcp/<set>). A server
 // is read-only (still listed, no finding) with --read-only, read_only=true in
 // the URL, a /readonly path, or DISALLOW_WRITES in its environment. A sandbox
 // URL never matches. The match is carried on the node's in-memory
@@ -82,7 +83,8 @@ func catalogMatch(srv platform.MCPServer, catalog knowledge.MCPCatalog, sandbox 
 }
 
 // matchEntry reports whether a server matches one catalog entry: by exact
-// remote URL, by package or image in the invocation, or by URL path suffix.
+// remote URL, by package or image in the invocation, by URL path suffix, or by
+// URL path prefix followed by more of the path.
 func matchEntry(e knowledge.MCPCatalogEntry, srv platform.MCPServer, urls, raw []string) bool {
 	for _, ru := range e.RemoteURLs {
 		n := normalizeURL(ru)
@@ -111,6 +113,13 @@ func matchEntry(e knowledge.MCPCatalogEntry, srv platform.MCPServer, urls, raw [
 	if e.URLSuffix != "" {
 		for _, u := range raw {
 			if p := urlPath(u); p != "" && strings.HasSuffix(p, e.URLSuffix) {
+				return true
+			}
+		}
+	}
+	if e.URLPrefix != "" {
+		for _, u := range raw {
+			if p := urlPath(u); len(p) > len(e.URLPrefix) && strings.HasPrefix(p, e.URLPrefix) {
 				return true
 			}
 		}
