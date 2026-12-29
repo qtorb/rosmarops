@@ -1,7 +1,7 @@
 package platform
 
 // Muse Code permission profiles (permissions.default_profile; its
-// documentation, page permissions, «Permission profiles», Muse Code 1.4.28).
+// documentation, page permissions, «Permission profiles», Muse Code 1.5.5).
 // An empty profile means the key is absent: the factory Auto-review applies.
 const (
 	MuseProfileAskMe        = ":ask-me"
@@ -52,6 +52,12 @@ type MuseSettings struct {
 	WebFetchOff    bool   // tools.web_fetch.enabled: false
 	HasHooks       bool   // a non-empty hooks block
 	UnknownProfile bool   // a profile RosmarOps does not know
+
+	// Telemetry is telemetry.enabled and Contributor contributor_mode_enabled,
+	// the two settings that decide what it sends to Meta; compared with the
+	// knowledge base's maker_sends, never shown.
+	Telemetry   OptBool
+	Contributor OptBool
 }
 
 // MuseHook is a file in a repository: its path and the repository root.

@@ -14,7 +14,7 @@ import (
 
 // Muse Code end to end through the report pipeline (FromScans → FromMuse →
 // AddInstructions/AddSkills → Infer → BuildV2), from its published
-// documentation (Muse Code 1.4.28): one test per profile, settings.json
+// documentation (Muse Code 1.5.5): one test per profile, settings.json
 // without schema_version, and the edges with Claude Code's files.
 
 const (
@@ -64,7 +64,7 @@ func museV2(t *testing.T, scan platform.MuseScan, withAntigravity bool, ins plat
 	v, _ := report.BuildV2(report.V2Input{
 		Graph: &g, GraphSHA256: strings0(64), Base: bases[knowledge.ClaudeCodeProduct], Bases: bases,
 		RepoRoots: roots, V1: report.Build("t", nil, nil, 0, 0, 0, 0, nil), GeneratedAt: fcNow,
-		ClaudeSettings: &settings, Home: fcHome,
+		ClaudeSettings: &settings, Home: fcHome, Muse: scan,
 	})
 	return v, g
 }

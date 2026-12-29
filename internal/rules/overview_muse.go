@@ -34,7 +34,7 @@ func museBaseAssumptions(extra ...string) []string {
 }
 
 // museCells are Muse Code's six rows, from its published documentation
-// (Muse Code 1.4.28). Under Auto-review (the factory profile) and Ask me:
+// (Muse Code 1.5.5). Under Auto-review (the factory profile) and Ask me:
 // the file tools read any path and write the workspace without approval
 // (nobody), the shell runs recognised commands in the sandbox without
 // asking (nobody, sandbox), and each new network destination goes to the

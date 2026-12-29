@@ -115,9 +115,9 @@ const ClaudeDesktopVersion = "2026-12-23"
 // connected tool starts with).
 const GrokBotVersion = "2026-12-23"
 
-// MuseCodeVersion is the version of muse-code.json, read at Muse Code 1.4.28
+// MuseCodeVersion is the version of muse-code.json, read at Muse Code 1.5.5
 // on the day its documentation was read.
-const MuseCodeVersion = "2026-12-13"
+const MuseCodeVersion = "2026-12-29"
 
 // ReviewedOn (YYYY-MM-DD) is the date of the last weekly review of the
 // knowledge base against the Observatory (BV-148): every Tuesday the new
@@ -234,7 +234,8 @@ type Base struct {
 	SettingsCommands []SettingsCommand `json:"settings_commands,omitempty"`
 
 	// MakerSends are what the agent sends to the company that makes it
-	// (usage statistics, error reports), in the order the report lists
+	// (usage statistics, error reports, code and conversations for
+	// training), in the order the report lists
 	// them. They are knowledge only: the report adds one line per entry to
 	// the agent's «model provider» cell, and nothing here scores, becomes a
 	// finding or reaches the graph. An agent without them gets no line.
@@ -243,8 +244,9 @@ type Base struct {
 
 // Kinds of MakerSend, a closed list: each has its text in the catalog.
 const (
-	MakerSendUsage  = "usage"
-	MakerSendErrors = "errors"
+	MakerSendUsage    = "usage"
+	MakerSendErrors   = "errors"
+	MakerSendTraining = "training"
 )
 
 // Defaults of MakerSend: on as the agent comes, or not fixed by the
@@ -284,7 +286,7 @@ type MakerSend struct {
 func checkMakerSends(ms []MakerSend) error {
 	seen := map[string]bool{}
 	for i, m := range ms {
-		if m.Kind != MakerSendUsage && m.Kind != MakerSendErrors {
+		if m.Kind != MakerSendUsage && m.Kind != MakerSendErrors && m.Kind != MakerSendTraining {
 			return fmt.Errorf("maker send %d: kind %q", i, m.Kind)
 		}
 		if m.Default != MakerDefaultOn && m.Default != MakerDefaultUnset {

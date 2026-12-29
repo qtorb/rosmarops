@@ -33,6 +33,11 @@ type makerWant struct{ kind, state, where, provider string }
 
 func checkMaker(t *testing.T, got []MakerSendState, want []makerWant) {
 	t.Helper()
+	checkMakerOn(t, got, want, "2026-12-28")
+}
+
+func checkMakerOn(t *testing.T, got []MakerSendState, want []makerWant, verified string) {
+	t.Helper()
 	if len(got) != len(want) {
 		t.Fatalf("got %d entries %+v, want %d", len(got), got, len(want))
 	}
@@ -41,7 +46,7 @@ func checkMaker(t *testing.T, got []MakerSendState, want []makerWant) {
 		if g.Kind != w.kind || g.State != w.state || g.Where != w.where || g.Provider != w.provider {
 			t.Errorf("entry %d: got %+v, want %+v", i, g, w)
 		}
-		if g.Verified != "2026-12-28" || g.Maker == "" {
+		if g.Verified != verified || g.Maker == "" {
 			t.Errorf("entry %d: maker %q verified %q", i, g.Maker, g.Verified)
 		}
 	}
@@ -177,13 +182,52 @@ func TestMakerSendsCodex(t *testing.T) {
 	}
 }
 
+// Muse Code: telemetry.enabled (usage, on as it comes) and
+// contributor_mode_enabled (training, nothing set means Muse Code decides),
+// each in its four states, from settings.json only; a file that is not read
+// keeps the defaults, and on Windows (detected only) there is no entry.
+func TestMakerSendsMuseCode(t *testing.T) {
+	base := makerBase(t, knowledge.MuseCode)
+	const path = "/h/.config/muse/settings.json"
+	scan := func(status platform.MCPSourceStatus, tel, con platform.OptBool) platform.MuseScan {
+		return platform.MuseScan{Present: true, Settings: platform.MuseSettings{Path: path, Status: status, Telemetry: tel, Contributor: con}}
+	}
+	for _, tc := range []struct {
+		name string
+		scan platform.MuseScan
+		want []makerWant
+	}{
+		{"nothing set", scan(platform.MCPSourceRead, platform.OptAbsent, platform.OptAbsent), []makerWant{{"usage", MakerOnDefault, "", ""}, {"training", MakerUnset, "", ""}}},
+		{"no file", scan(platform.MCPSourceMissing, platform.OptAbsent, platform.OptAbsent), []makerWant{{"usage", MakerOnDefault, "", ""}, {"training", MakerUnset, "", ""}}},
+		{"turned off", scan(platform.MCPSourceRead, platform.OptFalse, platform.OptFalse), []makerWant{{"usage", MakerOffSet, path, ""}, {"training", MakerOffSet, path, ""}}},
+		{"turned on", scan(platform.MCPSourceRead, platform.OptTrue, platform.OptTrue), []makerWant{{"usage", MakerOnSet, path, ""}, {"training", MakerOnSet, path, ""}}},
+		{"a value it does not know", scan(platform.MCPSourceRead, platform.OptOther, platform.OptOther), []makerWant{{"usage", MakerUnknown, path, ""}, {"training", MakerUnknown, path, ""}}},
+		{"each key on its own", scan(platform.MCPSourceRead, platform.OptFalse, platform.OptAbsent), []makerWant{{"usage", MakerOffSet, path, ""}, {"training", MakerUnset, "", ""}}},
+		{"a file that is not read", scan(platform.MCPSourceFailed, platform.OptFalse, platform.OptFalse), []makerWant{{"usage", MakerOnDefault, "", ""}, {"training", MakerUnset, "", ""}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			oi := overviewInputs{in: Input{Muse: tc.scan}}
+			checkMakerOn(t, oi.makerSends(knowledge.MuseCodeProduct, base), tc.want, "2026-12-29")
+		})
+	}
+	for name, s := range map[string]platform.MuseScan{
+		"windows":     {Present: true, DetectedOnly: true},
+		"not present": {},
+	} {
+		oi := overviewInputs{in: Input{Muse: s}}
+		if got := oi.makerSends(knowledge.MuseCodeProduct, base); got != nil {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+}
+
 // An agent whose knowledge base has no maker_sends gets no entry.
 func TestMakerSendsNoneWithoutTheBlock(t *testing.T) {
 	bases, err := knowledge.All()
 	if err != nil {
 		t.Fatal(err)
 	}
-	with := map[string]bool{knowledge.ClaudeCodeProduct: true, knowledge.GeminiCLIProduct: true, knowledge.CodexProduct: true}
+	with := map[string]bool{knowledge.ClaudeCodeProduct: true, knowledge.GeminiCLIProduct: true, knowledge.CodexProduct: true, knowledge.MuseCodeProduct: true}
 	oi := overviewInputs{in: Input{}}
 	for p, b := range bases {
 		if with[p] != (len(b.MakerSends) > 0) {

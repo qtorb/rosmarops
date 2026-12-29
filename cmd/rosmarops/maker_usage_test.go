@@ -14,12 +14,23 @@ import (
 )
 
 // What an agent sends to its maker never reaches the usage statistics: the
-// body is the same, byte for byte, with and without those entries.
+// body is the same, byte for byte, with and without those entries (Muse
+// Code's usage and training included).
 func TestMakerSendsNotInUsage(t *testing.T) {
+	muse := func(sends []rules.MakerSendState) []rules.MakerSendState {
+		if sends == nil {
+			return nil
+		}
+		return []rules.MakerSendState{
+			{Kind: "usage", Maker: "Meta", State: rules.MakerOnDefault, Verified: "2026-12-29"},
+			{Kind: "training", Maker: "Meta", State: rules.MakerOnSet, Where: "/h/.config/muse/settings.json", Verified: "2026-12-29"},
+		}
+	}
 	body := func(sends []rules.MakerSendState) []byte {
 		t.Helper()
 		v := report.V2{Status: "yellow", AgentsOverview: []rules.OverviewAgent{
 			{Agent: "Claude Code", Product: knowledge.ClaudeCodeProduct, Evaluated: true, MakerSends: sends},
+			{Agent: "Muse Code", Product: knowledge.MuseCodeProduct, Evaluated: true, MakerSends: muse(sends)},
 		}}
 		in := usageInputOf(v, false, nil, "")
 		in.InstallID, in.Now, in.Version, in.Channel = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b", time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC), "0.30.0", usage.ChannelOther

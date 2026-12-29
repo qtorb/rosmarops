@@ -521,7 +521,7 @@ func (l Layout) OpenCodeManagedDir(name string, env Env) string {
 
 // MuseConfigDir is Muse Code's configuration folder: $XDG_CONFIG_HOME/muse,
 // else <home>/.config/muse, on macOS and Linux (its documentation, page
-// configuration, «The settings file», Muse Code 1.4.28). Its documentation
+// configuration, «The settings file», Muse Code 1.5.5). Its documentation
 // gives no Windows path; <home>\.config\muse is an assumption, so on Windows
 // the folder is only used to detect the agent and XDG_CONFIG_HOME is ignored.
 func (l Layout) MuseConfigDir(home string, env Env) string {

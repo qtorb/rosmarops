@@ -25,10 +25,12 @@ func (w *WindowsPlatform) ListMuse(_ context.Context, repoRoots []string) (platf
 }
 
 // ReadMuse reads Muse Code on layout l, from its published documentation
-// (Muse Code 1.4.28, pages configuration, permissions and extending):
+// (Muse Code 1.5.5, pages configuration, permissions and extending):
 //   - settings.json in its configuration folder: permissions.default_profile,
-//     tools.web_search.mode, tools.web_fetch.enabled, mcp_servers and whether
-//     a hooks block exists. A file without "schema_version": 1 is not valid
+//     tools.web_search.mode, tools.web_fetch.enabled, mcp_servers, whether
+//     a hooks block exists, and telemetry.enabled and contributor_mode_enabled
+//     (what it sends to Meta). Never an environment variable or a start
+//     option. A file without "schema_version": 1 is not valid
 //     for Muse Code («malformed settings file»), so it is failed: incomplete
 //     coverage, not factory values.
 //   - per repository, the existence of .muse/ (presence), .muse/hooks.json
@@ -103,8 +105,10 @@ func readMuseSettings(path, dir string) (platform.MuseSettings, []platform.MCPSe
 				Enabled *bool `json:"enabled"`
 			} `json:"web_fetch"`
 		} `json:"tools"`
-		MCPServers json.RawMessage `json:"mcp_servers"`
-		Hooks      json.RawMessage `json:"hooks"`
+		Telemetry   json.RawMessage `json:"telemetry"`
+		Contributor json.RawMessage `json:"contributor_mode_enabled"`
+		MCPServers  json.RawMessage `json:"mcp_servers"`
+		Hooks       json.RawMessage `json:"hooks"`
 	}
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		s.Status, s.Reason = platform.MCPSourceFailed, graph.Reason(graph.ReasonParseError, err.Error())
@@ -118,7 +122,36 @@ func readMuseSettings(path, dir string) (platform.MuseSettings, []platform.MCPSe
 	s.WebSearchOff = strings.EqualFold(strings.TrimSpace(doc.Tools.WebSearch.Mode), "off")
 	s.WebFetchOff = doc.Tools.WebFetch.Enabled != nil && !*doc.Tools.WebFetch.Enabled
 	s.HasHooks = nonEmptyJSON(doc.Hooks)
+	s.Telemetry = museTelemetry(doc.Telemetry)
+	s.Contributor = jsonOptBool(doc.Contributor)
 	return s, museServers(doc.MCPServers, path, dir)
+}
+
+// museTelemetry is telemetry.enabled: absent when the block or the key is
+// missing, other when the block is not an object.
+func museTelemetry(raw json.RawMessage) platform.OptBool {
+	if len(raw) == 0 || strings.TrimSpace(string(raw)) == "null" {
+		return platform.OptAbsent
+	}
+	var block map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &block); err != nil {
+		return platform.OptOther
+	}
+	return jsonOptBool(block["enabled"])
+}
+
+// jsonOptBool is a JSON value as a true/false setting: absent when missing,
+// other when it is not a boolean.
+func jsonOptBool(raw json.RawMessage) platform.OptBool {
+	switch strings.TrimSpace(string(raw)) {
+	case "":
+		return platform.OptAbsent
+	case "true":
+		return platform.OptTrue
+	case "false":
+		return platform.OptFalse
+	}
+	return platform.OptOther
 }
 
 // museProfile is the profile in its canonical form. The documentation gives

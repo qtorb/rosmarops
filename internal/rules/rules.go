@@ -328,6 +328,10 @@ type Input struct {
 	// (windows_sandbox_unknown). Optional.
 	Codex platform.CodexScan
 
+	// Muse is Meta's Muse Code scan: the overview reads its settings.json for
+	// what it sends to Meta. Optional.
+	Muse platform.MuseScan
+
 	// Grok is the xAI Grok Build scan (BV-140): the overview reads its compat
 	// cells to know when a cell has no value in the file and could be decided
 	// remotely (compat_cell_remote_unknown). Optional.

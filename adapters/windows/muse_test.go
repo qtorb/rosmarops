@@ -221,3 +221,27 @@ func TestMuseInstructionsAndSkills(t *testing.T) {
 		}
 	}
 }
+
+// What Muse Code sends to Meta: telemetry.enabled and
+// contributor_mode_enabled, each missing, false, true or a value that is not
+// a boolean; a telemetry that is not an object is a value it does not know.
+func TestReadMuseMakerSettings(t *testing.T) {
+	for _, c := range []struct {
+		body                   string
+		telemetry, contributor platform.OptBool
+	}{
+		{``, platform.OptAbsent, platform.OptAbsent},
+		{`, "telemetry": {}`, platform.OptAbsent, platform.OptAbsent},
+		{`, "telemetry": {"enabled": false}, "contributor_mode_enabled": false`, platform.OptFalse, platform.OptFalse},
+		{`, "telemetry": {"enabled": true}, "contributor_mode_enabled": true`, platform.OptTrue, platform.OptTrue},
+		{`, "telemetry": {"enabled": "no"}, "contributor_mode_enabled": 0`, platform.OptOther, platform.OptOther},
+		{`, "telemetry": false`, platform.OptOther, platform.OptAbsent},
+	} {
+		home := t.TempDir()
+		museWrite(t, filepath.Join(home, ".config", "muse", "settings.json"), `{"schema_version": 1`+c.body+`}`)
+		s := ReadMuse(agentdirs.LinuxLayout, home, museEnv(nil), nil).Settings
+		if s.Status != platform.MCPSourceRead || s.Telemetry != c.telemetry || s.Contributor != c.contributor {
+			t.Errorf("%s: telemetry %q contributor %q, want %q %q", c.body, s.Telemetry, s.Contributor, c.telemetry, c.contributor)
+		}
+	}
+}

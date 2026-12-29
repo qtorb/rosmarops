@@ -154,7 +154,7 @@ func resolve(l agentdirs.Layout, home string, env agentdirs.Env) agents {
 //   - Copilot: .copilot\skills and .agents\skills;
 //   - Muse Code (macOS and Linux): its own <configuration folder>/skills, and
 //     by default ~/.claude/skills and $CODEX_HOME/skills (or ~/.codex/skills)
-//     (its documentation, page extending, «Skills», Muse Code 1.4.28).
+//     (its documentation, page extending, «Skills», Muse Code 1.5.5).
 //
 // Continue and Claude Desktop load no skills.
 func userFolders(home string, a agents) []folder {
