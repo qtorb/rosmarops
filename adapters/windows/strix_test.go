@@ -17,8 +17,16 @@ const fakeStrixKey = "sk-fake-strix-0123456789abcdefABCDEF"
 func TestReadStrixNeedsItsProgram(t *testing.T) {
 	home := t.TempDir()
 	museWrite(t, filepath.Join(home, ".strix", "cli-config.json"), `{"env": {"LLM_API_KEY": "`+fakeStrixKey+`"}}`)
-	if s := ReadStrix(home); s.Present || len(s.Config.Keys) != 0 {
+	if s := ReadStrix(agentdirs.LinuxLayout, home); s.Present || len(s.Config.Keys) != 0 {
 		t.Fatalf("present without its program: %+v", s)
+	}
+	// strix.exe marks it present on Windows only.
+	museWrite(t, filepath.Join(home, ".strix", "bin", "strix.exe"), "")
+	if s := ReadStrix(agentdirs.LinuxLayout, home); s.Present {
+		t.Fatalf("strix.exe counts outside Windows: %+v", s)
+	}
+	if s := ReadStrix(agentdirs.WindowsLayout, home); !s.Present || len(s.Config.Keys) != 1 {
+		t.Fatalf("strix.exe on Windows: %+v", s)
 	}
 }
 
@@ -42,7 +50,7 @@ func TestReadStrix(t *testing.T) {
 	museWrite(t, filepath.Join(dir, "subscription-auth.json"), `{"tokens": "`+fakeStrixKey+`"}`)
 	museWrite(t, filepath.Join(dir, "mcp-servers.json"), `not read`)
 
-	s := ReadStrix(home)
+	s := ReadStrix(agentdirs.LinuxLayout, home)
 	if !s.Present || s.ConfigDir != dir || s.Config.Status != platform.MCPSourceRead {
 		t.Fatalf("scan: %+v", s)
 	}
@@ -82,7 +90,7 @@ func TestReadStrixApprovals(t *testing.T) {
 			env = `{"STRIX_ACTION_APPROVALS": ` + value + `}`
 		}
 		museWrite(t, filepath.Join(home, ".strix", "cli-config.json"), `{"env": `+env+`}`)
-		if got := ReadStrix(home).Config.Approvals; got != want {
+		if got := ReadStrix(agentdirs.LinuxLayout, home).Config.Approvals; got != want {
 			t.Errorf("%s: %q, want %q", value, got, want)
 		}
 	}
@@ -93,11 +101,11 @@ func TestReadStrixApprovals(t *testing.T) {
 func TestReadStrixConfigStatus(t *testing.T) {
 	home := t.TempDir()
 	museWrite(t, filepath.Join(home, ".strix", "bin", "strix"), "")
-	if s := ReadStrix(home); !s.Present || s.Config.Status != platform.MCPSourceMissing {
+	if s := ReadStrix(agentdirs.LinuxLayout, home); !s.Present || s.Config.Status != platform.MCPSourceMissing {
 		t.Fatalf("missing: %+v", s.Config)
 	}
 	museWrite(t, filepath.Join(home, ".strix", "cli-config.json"), `{"env": `)
-	if s := ReadStrix(home); s.Config.Status != platform.MCPSourceFailed {
+	if s := ReadStrix(agentdirs.LinuxLayout, home); s.Config.Status != platform.MCPSourceFailed {
 		t.Fatalf("not JSON: %+v", s.Config)
 	}
 }

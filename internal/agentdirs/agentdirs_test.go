@@ -236,5 +236,17 @@ func TestDetectStrixShannon(t *testing.T) {
 		if s, ok := d[Shannon]; ok == (l == WindowsLayout) || (ok && s.ConfigDir != filepath.Join(home, ".shannon")) {
 			t.Errorf("%v: shannon %+v (present %v)", l, s, ok)
 		}
+		// strix.exe alone: present on Windows only.
+		exe := t.TempDir()
+		touch(t, filepath.Join(exe, ".strix", "bin", "strix.exe"))
+		var found bool
+		for _, p := range l.Detect(exe, func(string) (string, bool) { return "", false }) {
+			if p.Product == Strix {
+				found = p.Marker == filepath.Join(exe, ".strix", "bin", "strix.exe")
+			}
+		}
+		if found != (l == WindowsLayout) {
+			t.Errorf("%v: strix.exe detected %v", l, found)
+		}
 	}
 }

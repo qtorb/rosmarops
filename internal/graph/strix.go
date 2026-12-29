@@ -83,13 +83,18 @@ func FromStrix(scan platform.StrixScan, salt []byte, discoveredAt time.Time) Fra
 		})
 		b.edge(Edge{ID: edgeID(EdgeHas, client, id), Type: EdgeHas, From: client, To: id, Source: src})
 	}
+	// Reading the folder it mounts follows its permission mode: it asks
+	// before reading only when STRIX_ACTION_APPROVALS is true.
 	switch c.Approvals {
 	case platform.OptTrue:
 		add(CapPermissionMode, ApprovalAsk, StrixScopeApprovalsOn, "", "env.STRIX_ACTION_APPROVALS: true")
+		add(CapReadFiles, ApprovalAsk, strixScopeWorkspace, "", "env.STRIX_ACTION_APPROVALS: true")
 	case platform.OptFalse:
 		add(CapPermissionMode, ApprovalAllow, StrixScopeApprovalsOff, "", "env.STRIX_ACTION_APPROVALS: false")
+		add(CapReadFiles, ApprovalAllow, strixScopeWorkspace, "", "env.STRIX_ACTION_APPROVALS: false")
 	default:
 		add(CapPermissionMode, ApprovalAllow, StrixScopeApprovalsOff, "approvals_off", "")
+		add(CapReadFiles, ApprovalAllow, strixScopeWorkspace, "read_workspace", "")
 	}
 	add(CapWriteFiles, ApprovalAllow, strixScopeWorkspace, "write_workspace", "")
 	add(CapNetwork, ApprovalAllow, "any_destination", "network_any", "")
@@ -98,11 +103,12 @@ func FromStrix(scan platform.StrixScan, salt []byte, discoveredAt time.Time) Fra
 
 // strixInference is what Strix writes: the folder it mounts with write
 // access (chosen on each run, so the repositories the review found stand
-// for it), but for .git, which it keeps out. It reads no credential through
-// a capability RosmarOps models.
+// for it), but for .git, which it keeps out of the mount; and what it reads:
+// the credentials in that same folder.
 type strixInference struct {
 	client   Node
 	roots    []string
+	readCap  *Node
 	writeCap *Node
 }
 
@@ -110,11 +116,47 @@ func (p prepared) strixInference(client Node, repoRoots []string) strixInference
 	in := strixInference{client: client, roots: append([]string{}, repoRoots...)}
 	for i := range p.caps[client.ID] {
 		c := p.caps[client.ID][i]
-		if c.InForce && c.Approval == ApprovalAllow && c.Type == CapWriteFiles && in.writeCap == nil {
+		if !c.InForce || c.Approval != ApprovalAllow {
+			continue
+		}
+		switch {
+		case c.Type == CapWriteFiles && in.writeCap == nil:
 			in.writeCap = &p.caps[client.ID][i]
+		case c.Type == CapReadFiles && in.readCap == nil:
+			in.readCap = &p.caps[client.ID][i]
 		}
 	}
 	return in
+}
+
+func (in strixInference) reaches(all []Node) []Edge {
+	return mountReaches(in.client, in.readCap, all, in.inWorkspace)
+}
+
+// mountReaches are the reaches edges of an agent that reads, through capNode,
+// the folder it mounts: every credential whose file is inside it.
+func mountReaches(client Node, capNode *Node, all []Node, inside func(string) bool) []Edge {
+	if capNode == nil {
+		return nil
+	}
+	var out []Edge
+	for _, cred := range all {
+		if cred.Kind != KindCredential || !credFileInWorkspace(cred, inside) {
+			continue
+		}
+		out = append(out, Edge{
+			ID:          "edge_" + EdgeReaches + "_" + keyHash(EdgeReaches, client.ID, cred.ID, capNode.ID),
+			Type:        EdgeReaches,
+			From:        client.ID,
+			To:          cred.ID,
+			Via:         capNode.ID,
+			Source:      capNode.Source,
+			Certainty:   CertaintyInferred,
+			DerivedFrom: []string{client.ID, capNode.ID, cred.ID},
+			Assumptions: baseAssumptions(AssumeLaunchFlagsNotReadable),
+		})
+	}
+	return out
 }
 
 func (in strixInference) writes(all []Node) []Edge {
@@ -161,9 +203,10 @@ func (in strixInference) inWorkspace(file string) bool {
 
 // FromShannon builds Shannon's fragment (KeygraphHQ/shannon at 3bee258): its
 // ai_client, its config.toml as an agent_config and, identified by their
-// path only, the credentials of the sections that hold one. Shannon's
-// knowledge base has no capability: what it attacks and what it mounts are
-// decided on each run. It is a pure function.
+// path only, the credentials of the sections that hold one; and, from its
+// knowledge base, that it reads the repository it mounts (read-only, so it
+// writes no file there) and reaches any network destination. It is a pure
+// function.
 func FromShannon(scan platform.ShannonScan, salt []byte, discoveredAt time.Time) Fragment {
 	b := newFragmentBuilder()
 	if !scan.Present {
@@ -194,7 +237,50 @@ func FromShannon(scan platform.ShannonScan, salt []byte, discoveredAt time.Time)
 			IdentifiedBy: IdentifiedByPath, PathFingerprint: fp, FileOwner: ownerOr(c.Owner), FileMode: c.Mode,
 		})
 	}
+	for _, kc := range []struct{ typ, scope, entry string }{
+		{CapReadFiles, strixScopeWorkspace, "read_workspace"},
+		{CapNetwork, "any_destination", "network_any"},
+	} {
+		src := "kb:" + knowledge.ShannonProduct + "/" + kc.entry + "@" + knowledge.ShannonVersion
+		id := "cap_" + keyHash(KindCapability, BasisProductDefault, client, kc.typ, kc.scope, ApprovalAllow)
+		b.node(Node{
+			ID: id, Kind: KindCapability, Type: kc.typ, Basis: BasisProductDefault, InForce: true,
+			Approval: ApprovalAllow, TargetScope: kc.scope, AppliesIn: platform.MCPScopeUser, Source: src,
+		})
+		b.edge(Edge{ID: edgeID(EdgeHas, client, id), Type: EdgeHas, From: client, To: id, Source: src})
+	}
 	return b.fragment()
+}
+
+// shannonInference is what Shannon reads: the credentials in the repository
+// it mounts read-only (chosen on each run, so the repositories the review
+// found stand for it).
+type shannonInference struct {
+	client  Node
+	roots   []string
+	readCap *Node
+}
+
+func (p prepared) shannonInference(client Node, repoRoots []string) shannonInference {
+	in := shannonInference{client: client, roots: append([]string{}, repoRoots...)}
+	for i := range p.caps[client.ID] {
+		c := p.caps[client.ID][i]
+		if c.InForce && c.Approval == ApprovalAllow && c.Type == CapReadFiles && in.readCap == nil {
+			in.readCap = &p.caps[client.ID][i]
+		}
+	}
+	return in
+}
+
+func (in shannonInference) reaches(all []Node) []Edge {
+	return mountReaches(in.client, in.readCap, all, func(file string) bool {
+		for _, r := range in.roots {
+			if file != "" && within(r, file) {
+				return true
+			}
+		}
+		return false
+	})
 }
 
 // shannonCredential is the type and service of a config.toml key.

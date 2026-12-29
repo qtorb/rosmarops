@@ -24,6 +24,14 @@
       "verified": "usestrix/strix at 0477eb6 (2026-12-29), strix/config/settings.py:186: «Field(default=False, alias=\"STRIX_ACTION_APPROVALS\")», read 2026-12-29: as it comes, Strix acts without asking anyone; it asks only when STRIX_ACTION_APPROVALS is true, which it saves in the env block of ~/.strix/cli-config.json"
     },
     {
+      "id": "read_workspace",
+      "type": "read_files",
+      "approval": "allow",
+      "target_scope": "workspace",
+      "source_url": "https://github.com/usestrix/strix/blob/0477eb6/docs/usage/cli.mdx#L20",
+      "verified": "usestrix/strix at 0477eb6 (2026-12-29), docs/usage/cli.mdx:20: «A local directory is mounted into the sandbox live and **writable**, so the agent edits your real files (`.git` excepted).», read 2026-12-29: it reads the folder it mounts, with the same approval as its permission mode (it asks only when STRIX_ACTION_APPROVALS is true). The folder is chosen on each run (--target) and is not read: the repositories the review found stand for it"
+    },
+    {
       "id": "write_workspace",
       "type": "write_files",
       "approval": "allow",

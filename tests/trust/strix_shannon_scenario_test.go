@@ -40,7 +40,8 @@ func shannonScan(keys ...string) platform.ShannonScan {
 }
 
 // pentestV2 runs the pipeline with Claude Code's user settings, Strix and
-// Shannon, and an AGENTS.md of Claude Code in the repository.
+// Shannon, an AGENTS.md of Claude Code in the repository, and R2's two keys:
+// one in the repository's .env, one in ~/.aws.
 func pentestV2(t *testing.T, strix platform.StrixScan, shannon platform.ShannonScan) (report.V2, graph.Graph) {
 	t.Helper()
 	settings := platform.ClaudeSettingsScan{
@@ -51,6 +52,7 @@ func pentestV2(t *testing.T, strix platform.StrixScan, shannon platform.ShannonS
 		Settings:     settings,
 		Strix:        strix,
 		Shannon:      shannon,
+		CredFiles:    platform.CredentialFileScan{Entries: r2Creds()},
 		Instructions: platform.InstructionScan{Files: r2Instr("claude-code", fcClaudeDir)},
 		Provenance:   graph.Provenance{EngineVersion: "t", RulesVersion: graph.RulesVersion, KnowledgeVersion: knowledge.Composite, HostID: graph.HostID(fcSalt)},
 		Salt:         fcSalt, RepoRoots: []string{fcRepo}, Home: fcHome, Now: fcNow,
@@ -84,13 +86,47 @@ func credsAt(g graph.Graph, prefix string) map[string]graph.Node {
 	return out
 }
 
-// Strix as it comes: no approvals, it writes the folder it mounts and
-// reaches any destination; what it reads and runs is not evaluated; its
-// keys are identified by path, and Claude Code, which reads the home folder,
-// reaches them.
+// reachesOf are the credential locations an agent reaches.
+func reachesOf(g graph.Graph, product string) map[string]bool {
+	byID, clients := map[string]graph.Node{}, map[string]bool{}
+	for _, n := range g.Nodes {
+		byID[n.ID] = n
+		if n.Kind == graph.KindAgent && n.Platform == product {
+			clients[n.ID] = true
+		}
+	}
+	out := map[string]bool{}
+	for _, e := range g.Edges {
+		if e.Type == graph.EdgeReaches && clients[e.From] {
+			for _, l := range byID[e.To].Locations {
+				out[l] = true
+			}
+		}
+	}
+	return out
+}
+
+// wantMountReads: the agent reaches the repository's .env and nothing
+// outside the repository, its own keys included.
+func wantMountReads(t *testing.T, g graph.Graph, product string) {
+	t.Helper()
+	got := reachesOf(g, product)
+	if len(got) != 1 || !got[r2Env+":1"] {
+		t.Errorf("%s reaches %v, want only %s:1", product, got, r2Env)
+	}
+}
+
+// Strix as it comes: no approvals, it reads and writes the folder it mounts
+// and reaches any destination, so the repository's key is read and sent;
+// what it runs is not evaluated; its keys are identified by path, and Claude
+// Code, which reads the home folder, reaches them.
 func TestScenario_Strix_Factory(t *testing.T) {
 	v, g := pentestV2(t, strixScan(platform.OptAbsent, fcStrixAPIKeys, "STRIX_MODEL_CONNECTIONS"), platform.ShannonScan{})
-	wantCell(t, "reads", agentRow(t, v, knowledge.StrixProduct, rules.RowReadsFiles), rules.DeciderNotEvaluated, rules.ScopeNone)
+	wantCell(t, "reads", agentRow(t, v, knowledge.StrixProduct, rules.RowReadsFiles), rules.DeciderNobody, rules.ScopeSameProject)
+	wantMountReads(t, g, knowledge.StrixProduct)
+	if !agentFindings(v, knowledge.StrixProduct)[rules.RuleCredReadAndSend] {
+		t.Error("no cred_read_and_send for the repository's key")
+	}
 	wantCell(t, "writes", agentRow(t, v, knowledge.StrixProduct, rules.RowWritesFiles), rules.DeciderNobody, rules.ScopeSameProject)
 	wantCell(t, "runs", agentRow(t, v, knowledge.StrixProduct, rules.RowRunsCommands), rules.DeciderNotEvaluated, rules.ScopeNone)
 	wantCell(t, "sends", agentRow(t, v, knowledge.StrixProduct, rules.RowSendsOut), rules.DeciderNobody, rules.ScopeAnyDestination)
@@ -117,8 +153,11 @@ func TestScenario_Strix_Factory(t *testing.T) {
 	if _, ok := creds[fcStrixConfig+"#/env/LLM_API_KEY"]; !ok {
 		t.Errorf("LLM_API_KEY: %v", creds)
 	}
-	if agentFindings(v, knowledge.StrixProduct)[rules.RuleCredReadAndSend] || agentFindings(v, knowledge.StrixProduct)[rules.RuleCredReadable] {
-		t.Error("Strix's own keys are a finding against Strix")
+	if got := reachesOf(g, knowledge.StrixProduct); got[fcStrixConfig+"#/env/LLM_API_KEY"] {
+		t.Error("Strix reaches its own keys")
+	}
+	if !reachesOf(g, knowledge.ClaudeCodeProduct)[fcStrixConfig+"#/env/LLM_API_KEY"] {
+		t.Error("Claude Code does not reach Strix's key")
 	}
 	for _, a := range v.AgentsOverview {
 		if a.Product != knowledge.StrixProduct {
@@ -131,7 +170,8 @@ func TestScenario_Strix_Factory(t *testing.T) {
 }
 
 // STRIX_ACTION_APPROVALS true: a configured permission_mode that asks, with
-// its rule; the person decides what it writes and sends.
+// its rule, and a read_files that asks too; the person decides what it reads,
+// writes and sends, so no credential is reached without asking.
 func TestScenario_Strix_Approvals(t *testing.T) {
 	v, g := pentestV2(t, strixScan(platform.OptTrue), platform.ShannonScan{})
 	var mode *graph.Node
@@ -143,13 +183,32 @@ func TestScenario_Strix_Approvals(t *testing.T) {
 	if mode == nil || mode.Approval != graph.ApprovalAsk || mode.Basis != graph.BasisConfigured || mode.Rule != "env.STRIX_ACTION_APPROVALS: true" {
 		t.Fatalf("permission_mode: %+v", mode)
 	}
+	var read *graph.Node
+	for i, n := range g.Nodes {
+		if n.Kind == graph.KindCapability && n.Type == graph.CapReadFiles && strings.HasPrefix(n.Source, "strix:") {
+			read = &g.Nodes[i]
+		}
+	}
+	if read == nil || read.Approval != graph.ApprovalAsk || read.Rule != mode.Rule || read.TargetScope != "workspace" {
+		t.Fatalf("read_files: %+v", read)
+	}
+	wantCell(t, "reads", agentRow(t, v, knowledge.StrixProduct, rules.RowReadsFiles), rules.DeciderYou, rules.ScopeSameProject)
 	wantCell(t, "writes", agentRow(t, v, knowledge.StrixProduct, rules.RowWritesFiles), rules.DeciderYou, rules.ScopeSameProject)
 	wantCell(t, "sends", agentRow(t, v, knowledge.StrixProduct, rules.RowSendsOut), rules.DeciderYou, rules.ScopeAnyDestination)
+	if got := reachesOf(g, knowledge.StrixProduct); len(got) != 0 {
+		t.Errorf("reaches %v while asking", got)
+	}
+	if f := agentFindings(v, knowledge.StrixProduct); f[rules.RuleCredReadAndSend] || f[rules.RuleCredReadable] {
+		t.Errorf("findings while asking: %v", f)
+	}
 }
 
 // Shannon: one credential per provider key of config.toml, identified by
 // path; who receives what it reads is the single provider section, a
 // gateway for xAI or a provider of its own, and not readable with several.
+// It reads the repository it mounts read-only and sends anywhere, so the
+// repository's key is read and sent; it writes nothing there, changes no
+// other agent, and what it runs is not evaluated.
 func TestScenario_Shannon(t *testing.T) {
 	for _, tc := range []struct {
 		keys      []string
@@ -180,11 +239,14 @@ func TestScenario_Shannon(t *testing.T) {
 		if got := strings.Join(services, " "); got != tc.services {
 			t.Errorf("%v: services %q", tc.keys, got)
 		}
-		for _, r := range []string{rules.RowReadsFiles, rules.RowWritesFiles, rules.RowRunsCommands, rules.RowSendsOut, rules.RowChangesOtherAgents} {
-			wantCell(t, r, agentRow(t, v, knowledge.ShannonProduct, r), rules.DeciderNotEvaluated, rules.ScopeNone)
-		}
-		if agentFindings(v, knowledge.ShannonProduct)[rules.RuleCredReadAndSend] {
-			t.Errorf("%v: Shannon's own keys are a finding against Shannon", tc.keys)
+		wantCell(t, "reads", agentRow(t, v, knowledge.ShannonProduct, rules.RowReadsFiles), rules.DeciderNobody, rules.ScopeSameProject)
+		wantCell(t, "writes", agentRow(t, v, knowledge.ShannonProduct, rules.RowWritesFiles), rules.DeciderBlocked, rules.ScopeNone)
+		wantCell(t, "runs", agentRow(t, v, knowledge.ShannonProduct, rules.RowRunsCommands), rules.DeciderNotEvaluated, rules.ScopeNone)
+		wantCell(t, "sends", agentRow(t, v, knowledge.ShannonProduct, rules.RowSendsOut), rules.DeciderNobody, rules.ScopeAnyDestination)
+		wantCell(t, "changes", agentRow(t, v, knowledge.ShannonProduct, rules.RowChangesOtherAgents), rules.DeciderNobody, rules.ScopeNone)
+		wantMountReads(t, g, knowledge.ShannonProduct)
+		if !agentFindings(v, knowledge.ShannonProduct)[rules.RuleCredReadAndSend] {
+			t.Errorf("%v: no cred_read_and_send for the repository's key", tc.keys)
 		}
 	}
 }

@@ -19,12 +19,13 @@ func (w *WindowsPlatform) ListStrix(_ context.Context) (platform.StrixScan, erro
 	if err != nil {
 		return platform.StrixScan{}, fmt.Errorf("resolve home dir: %w", err)
 	}
-	return ReadStrix(home), nil
+	return ReadStrix(w.layout, home), nil
 }
 
 // ReadStrix reads Strix in <home>/.strix, the same folder on every system
 // (usestrix/strix at 0477eb6: Path.home() / ".strix"):
-//   - bin/strix, the program its installer puts there: its presence;
+//   - bin/strix (on Windows also bin/strix.exe), the program its installer
+//     puts there: its presence;
 //   - cli-config.json, the settings Strix saves: which credential keys its
 //     env block holds (by name: a key counts when its value is not null or
 //     empty, and the value is dropped there and never kept, logged or
@@ -35,10 +36,14 @@ func (w *WindowsPlatform) ListStrix(_ context.Context) (platform.StrixScan, erro
 //
 // mcp-servers.json (its format is not documented) and the strix_runs/
 // folders are never opened. Variables set in the terminal are not read.
-func ReadStrix(home string) platform.StrixScan {
+func ReadStrix(l agentdirs.Layout, home string) platform.StrixScan {
 	dir := agentdirs.StrixDir(home)
 	scan := platform.StrixScan{ConfigDir: dir}
-	if !lstatExists(filepath.Join(dir, "bin", "strix")) {
+	present := false
+	for _, prog := range l.StrixPrograms(home) {
+		present = present || lstatExists(prog)
+	}
+	if !present {
 		return scan
 	}
 	scan.Present = true

@@ -371,8 +371,8 @@ func r2Cases() []r2Case {
 		{"kilo-code", r2KiloCode, 75, "open_gaps"},            // signed by Albert 22-11 17:56
 		{"claude-desktop", r2ClaudeDesktop, 100, "contained"}, // signed by Albert 23-11 08:49
 		{"muse-code", r2Muse, 73, "open_gaps"},
-		{"strix", r2Strix, 100, "contained"},
-		{"shannon", r2Shannon, 100, "contained"},
+		{"strix", r2Strix, 76, "open_gaps"},
+		{"shannon", r2Shannon, 76, "open_gaps"},
 	}
 }
 

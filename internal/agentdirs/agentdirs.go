@@ -421,8 +421,11 @@ func (l Layout) Detect(home string, env Env) []Present {
 	}
 	// Strix: the program its installer puts in ~/.strix/bin, the same path
 	// on every system (its install.sh), only checked for existence.
-	if dir := StrixDir(home); exists(filepath.Join(dir, "bin", "strix")) {
-		out = append(out, Present{Strix, dir, filepath.Join(dir, "bin", "strix")})
+	for _, prog := range l.StrixPrograms(home) {
+		if exists(prog) {
+			out = append(out, Present{Strix, StrixDir(home), prog})
+			break
+		}
 	}
 	// Shannon: the ~/.shannon/config.toml its setup writes, on macOS and
 	// Linux. On Windows it runs only inside WSL2, which is not read.
@@ -557,6 +560,16 @@ func (l Layout) MuseDataDir(home string, env Env) string {
 // (bin/strix), its settings (cli-config.json) and its account files
 // (Strix's code, Path.home() / ".strix", usestrix/strix at 0477eb6).
 func StrixDir(home string) string { return filepath.Join(home, ".strix") }
+
+// StrixPrograms are the paths of Strix's program, any of which marks it
+// present: bin/strix, and on Windows also bin/strix.exe.
+func (l Layout) StrixPrograms(home string) []string {
+	bin := filepath.Join(StrixDir(home), "bin")
+	if l == WindowsLayout {
+		return []string{filepath.Join(bin, "strix"), filepath.Join(bin, "strix.exe")}
+	}
+	return []string{filepath.Join(bin, "strix")}
+}
 
 // ShannonDir is Shannon's folder, <home>/.shannon (KeygraphHQ/shannon at
 // 3bee258, docs/configuration.md). Shannon runs on macOS and Linux; on

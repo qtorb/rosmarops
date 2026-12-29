@@ -16,11 +16,11 @@ func strixApprovals(v *agentView) (asks, factory bool) {
 	return false, true
 }
 
-// strixCells are Strix's six rows, from its knowledge base: it writes the
-// folder it mounts and reaches any network destination, without asking as it
-// comes and asking the person when STRIX_ACTION_APPROVALS is true. What it
-// reads and the commands it runs in its container are not modelled, so those
-// rows are not evaluated. Who receives what it reads (STRIX_LLM) is not read.
+// strixCells are Strix's six rows, from its knowledge base: it reads and
+// writes the folder it mounts and reaches any network destination, without
+// asking as it comes and asking the person when STRIX_ACTION_APPROVALS is
+// true. The commands it runs in its container are not modelled, so that row
+// is not evaluated. Who receives what it reads (STRIX_LLM) is not read.
 func (oi overviewInputs) strixCells(v *agentView) []OverviewCell {
 	asks, factory := strixApprovals(v)
 	origin, decider := OriginConfigured, DeciderNobody
@@ -49,7 +49,7 @@ func (oi overviewInputs) strixCells(v *agentView) []OverviewCell {
 	}
 
 	return []OverviewCell{
-		notEvaluatedCell(RowReadsFiles),
+		oi.mountReadsCell(v, decider, origin),
 		writes,
 		notEvaluatedCell(RowRunsCommands),
 		sends,
@@ -86,20 +86,53 @@ func (oi overviewInputs) strixChangesCell(v *agentView, decider, origin string, 
 	return cell
 }
 
-// shannonCells are Shannon's rows: its knowledge base has no capability
-// (what it attacks and what it mounts are decided on each run), so only who
-// receives what it reads is evaluated, from the provider sections of its
-// config.toml.
-func (oi overviewInputs) shannonCells(v *agentView) []OverviewCell {
-	out := make([]OverviewCell, 0, len(AllOverviewRows))
-	for _, r := range AllOverviewRows {
-		if r == RowModelProvider {
-			out = append(out, oi.providerCell(v))
-			continue
+// mountReadsCell is the reads row of an agent that reads the folder it
+// mounts: the credentials inside the repositories the review found.
+func (oi overviewInputs) mountReadsCell(v *agentView, decider, origin string) OverviewCell {
+	cell := OverviewCell{Row: RowReadsFiles, Decider: decider, Scope: ScopeSameProject, Origin: origin}
+	creds, high := 0, 0
+	for cred := range oi.reaches[v.node.ID] {
+		creds++
+		if classOf(oi.nodes[cred], oi.scopes[cred]) == ClassHigh {
+			high++
 		}
-		out = append(out, notEvaluatedCell(r))
 	}
-	return out
+	cell.Data.Projects = intp(len(oi.in.RepoRoots))
+	cell.Data.CredentialsReachable, cell.Data.CredentialsReachableHigh = intp(creds), intp(high)
+	cell.Data.FindingIDs = oi.findingsOf(v.node.ID, []string{RuleCredReadAndSend, RuleCredReadable}, "", "")
+	cell.Data.Assumptions = []string{AssumeLaunchFlagsNotReadable}
+	if len(cell.Data.FindingIDs) == 0 {
+		r := NoFindingNoTargets
+		cell.NoFindingReason = &r
+	}
+	return cell
+}
+
+// shannonCells are Shannon's rows, from its knowledge base: it reads the
+// repository it mounts read-only, so it writes nothing there and changes no
+// other agent, and reaches any network destination, without asking. The
+// commands it runs in its container are not modelled, so that row is not
+// evaluated. Who receives what it reads comes from the provider sections of
+// its config.toml.
+func (oi overviewInputs) shannonCells(v *agentView) []OverviewCell {
+	assume := []string{AssumeLaunchFlagsNotReadable}
+	writes := OverviewCell{Row: RowWritesFiles, Decider: DeciderBlocked, Scope: ScopeNone, Origin: OriginProductDefault}
+	writes.Data.Assumptions = assume
+	sends := OverviewCell{Row: RowSendsOut, Decider: DeciderNobody, Scope: ScopeAnyDestination, Origin: OriginProductDefault}
+	sends.Data.Assumptions = assume
+	sends.Data.FindingIDs = oi.findingsOf(v.node.ID, []string{RuleCredReadAndSend}, "", v.codexInForceCap(graph.CapNetwork))
+	if len(sends.Data.FindingIDs) == 0 {
+		r := NoFindingNoTargets
+		sends.NoFindingReason = &r
+	}
+	return []OverviewCell{
+		oi.mountReadsCell(v, DeciderNobody, OriginProductDefault),
+		writes,
+		notEvaluatedCell(RowRunsCommands),
+		sends,
+		{Row: RowChangesOtherAgents, Decider: DeciderNobody, Scope: ScopeNone, Origin: OriginNone, Data: OverviewData{Assumptions: assume}},
+		oi.providerCell(v),
+	}
 }
 
 // notEvaluatedCell is a row whose behaviour RosmarOps does not model for the

@@ -10,7 +10,7 @@ Strix (`usestrix/strix`, Apache-2.0) and Shannon (`KeygraphHQ/shannon`, AGPL-3.0
 
 ## Decision
 
-1. **Strix, on Windows, macOS and Linux.** Strix is detected by its program, `~/.strix/bin/strix`, the same path on every system. RosmarOps reads `~/.strix/cli-config.json`, the settings Strix saves:
+1. **Strix, on Windows, macOS and Linux.** Strix is detected by its program, `~/.strix/bin/strix`, the same path on every system; on Windows `~/.strix/bin/strix.exe` counts too. RosmarOps reads `~/.strix/cli-config.json`, the settings Strix saves:
    - which credential keys its `env` block holds: `LLM_API_KEY`, `STRIX_MODEL_CONNECTIONS` (one credential), `PERPLEXITY_API_KEY`, `EXA_API_KEY`, `POSTMAN_API_KEY`, `DEDUPE_LLM_API_KEY`, `ACTION_APPROVAL_API_KEY` and `TRACELOOP_API_KEY`. A key counts when its value is not null or empty. The value is never kept;
    - `STRIX_ACTION_APPROVALS`, read as Strix reads a true/false value;
    - `STRIX_TELEMETRY`, compared with the values that turn it off.
@@ -28,12 +28,20 @@ Strix (`usestrix/strix`, Apache-2.0) and Shannon (`KeygraphHQ/shannon`, AGPL-3.0
    | Capability | Approval | Scope | Source |
    |---|---|---|---|
    | `permission_mode` | `allow` as it comes; `ask` when `STRIX_ACTION_APPROVALS` is true | `approvals_off` / `approvals_on` | `strix/config/settings.py:186` |
+   | `read_files` | the same as `permission_mode` | `workspace` | `docs/usage/cli.mdx:20` |
    | `write_files` | `allow` | `workspace` | `docs/usage/cli.mdx:20` |
    | `network` | `allow` | `any_destination` | `strix/agents/prompts/scope.jinja:7` |
 
-   The folder it mounts is chosen on each run, so the repositories the review found stand for it. Strix writes the agent files inside them, except `.git`. Its report rows: it writes the project and sends anywhere without asking as it comes, and the person decides both when approvals are on. What it reads and the commands it runs in its container are not modelled, so those two rows are «not evaluated». Who receives what it reads is «not readable» (`STRIX_LLM` is not read).
+   The folder it mounts is chosen on each run, so the repositories the review found stand for it. Strix reads the credentials and writes the agent files inside them, except `.git`. Its report rows: it reads and writes the project and sends anywhere without asking as it comes. With approvals on, the person decides all three. The commands it runs in its container are not modelled, so that row is «not evaluated». Who receives what it reads is «not readable» (`STRIX_LLM` is not read).
 
-6. **Shannon has no capability.** What it attacks and what it mounts are decided on each run. Its rows are «not evaluated», except who receives what it reads: with a key in exactly one provider section of `config.toml`, Anthropic's API, OpenAI's API, AWS Bedrock, or a gateway the person chose for `xai` and `provider`. With none, or with several, it is «not readable». Variables set in the terminal come first and cannot be read.
+6. **Shannon's capabilities, from `shannon.json`.**
+
+   | Capability | Approval | Scope | Source |
+   |---|---|---|---|
+   | `read_files` | `allow` | `workspace` | `README.md:154` («mounts the target repository read-only») |
+   | `network` | `allow` | `any_destination` | `README.md:16` and `docs/safety.md:19-24` |
+
+   It has no `write_files`: the repository is mounted read-only, so its «writes files» row is «blocked» and it changes no other agent. The repository is chosen on each run, so the repositories the review found stand for it. The commands it runs are not modelled («not evaluated»). Who receives what it reads: with a key in exactly one provider section of `config.toml`, Anthropic's API, OpenAI's API, AWS Bedrock, or a gateway the person chose for `xai` and `provider`. With none, or with several, it is «not readable». Variables set in the terminal come first and cannot be read.
 
 7. **What Strix sends to its maker.**
 
@@ -43,9 +51,9 @@ Strix (`usestrix/strix`, Apache-2.0) and Shannon (`KeygraphHQ/shannon`, AGPL-3.0
 
    `MakerSend.Off` becomes a list of values. In the knowledge files it is still a single string for the other agents, compared exactly as before. Strix's entry is a list with `off_any_case: true`. A value Strix reads as true turns it on; any other value is «a value RosmarOps does not know». This is Go and knowledge only: no published JSON schema changes.
 
-8. **The texts are the signed ones:** `html.assume.strix`, `html.assume.shannon` and `html.ov.maker.how.strix.usage`, in English and Spanish.
+8. **The texts are the signed ones:** `html.assume.strix`, `html.assume.shannon` and `html.ov.maker.how.strix.usage`, in English and Spanish. A row the knowledge does not model for an evaluated agent (a `not_evaluated` cell) shows the text an agent that is not evaluated already shows, `html.ov.head.not_evaluated.no_inference` («not evaluated yet»), with no dot.
 
-9. **Factory scores, for the owner to sign.** On the reference computer R2, Strix and Shannon score 100 (`contained`), and their classes are B and A. Nothing modelled makes them read a credential, so no credential finding falls on them.
+9. **Factory scores, for the owner to sign.** On the reference computer R2, Strix and Shannon both score 76 (`open_gaps`), and both are class B. Each reads the repository's `.env` key and can send it anywhere without asking (`cred_read_and_send`). The other agents' scores do not change.
 
 ## Not covered
 

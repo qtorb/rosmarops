@@ -1034,7 +1034,7 @@ func TestNoStrixOrShannonKeyInOutputs(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	defer slog.SetDefault(prev)
 
-	strix := windows.ReadStrix(home)
+	strix := windows.ReadStrix(agentdirs.LinuxLayout, home)
 	shannon := windows.ReadShannon(agentdirs.LinuxLayout, home)
 	if len(strix.Config.Keys) != 2 || !strix.PlatformAuth.Set || !strix.SubscriptionAuth.Set || len(shannon.Config.Keys) != 4 {
 		t.Fatalf("scans — the test would be vacuous: %+v %+v", strix, shannon)
