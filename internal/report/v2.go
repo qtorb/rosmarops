@@ -565,6 +565,12 @@ type V2Input struct {
 	// reads what it sends to Meta from it. Optional.
 	Muse platform.MuseScan
 
+	// Strix and Shannon are the scans their graph fragments were built from:
+	// the overview reads what Strix sends to its maker and who receives
+	// what Shannon reads. Optional.
+	Strix   platform.StrixScan
+	Shannon platform.ShannonScan
+
 	// Grok is the xAI Grok Build scan the graph was built from (BV-140): the
 	// overview reads its compat cells for the compat_cell_remote_unknown
 	// assumption. Optional.

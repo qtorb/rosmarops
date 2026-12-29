@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"html"
 	"log/slog"
 	"os"
@@ -21,6 +22,7 @@ import (
 	"time"
 
 	windows "github.com/qtorb/rosmarops/adapters/windows"
+	"github.com/qtorb/rosmarops/internal/agentdirs"
 	"github.com/qtorb/rosmarops/internal/catalog"
 	"github.com/qtorb/rosmarops/internal/finding"
 	"github.com/qtorb/rosmarops/internal/graph"
@@ -989,5 +991,116 @@ func TestNoSecretInGraphFromMalformedCodexTOML(t *testing.T) {
 	}
 	if strings.Contains(s, fakeCodexTOMLKey) || strings.Contains(s, fakeCodexTOMLKey[4:len(fakeCodexTOMLKey)-4]) {
 		t.Error("graph.v2.json contains the secret from the malformed config.toml")
+	}
+}
+
+// TestNoStrixOrShannonKeyInOutputs: Strix's and Shannon's credentials are
+// identified by their path only. Fake keys in ~/.strix/cli-config.json, its
+// account files and ~/.shannon/config.toml never appear, whole or by their
+// middle, in the scans, the graph, the report (JSON, Markdown, HTML) or the
+// log, and no fingerprint of their value is taken.
+func TestNoStrixOrShannonKeyInOutputs(t *testing.T) {
+	home, repo := t.TempDir(), t.TempDir()
+	values := map[string]string{
+		"strix LLM_API_KEY":   "sk-ant-api03-STRIXFAKEaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-AAAA",
+		"strix connections":   "sk-proj-STRIXFAKEbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+		"strix platform":      "strixplatformFAKEcccccccccccccccccccccccc",
+		"strix subscription":  "eyJhbGciOiJIUzI1NiJ9.eyJzdHJpeGZha2UiOiIxMjM0NTY3ODkwIn0.STRIXFAKEdddddddddddd",
+		"shannon anthropic":   "sk-ant-api03-SHANNONFAKEeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee-AAAA",
+		"shannon bedrock":     "ABSKSHANNONFAKEffffffffffffffffffffffffffffffff",
+		"shannon multi-line":  "SHANNONFAKEgggggggggggggggggggggggggggg",
+		"shannon provider":    "SHANNONFAKEhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+		"strix not-a-key-env": "STRIXFAKEiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+	}
+	files := map[string]string{
+		filepath.Join(home, ".strix", "bin", "strix"): "",
+		filepath.Join(home, ".strix", "cli-config.json"): `{"env": {"STRIX_LLM": "anthropic/claude", "LLM_API_KEY": "` + values["strix LLM_API_KEY"] +
+			`", "STRIX_MODEL_CONNECTIONS": {"m": {"api_key": "` + values["strix connections"] + `"}}, "OTHER_SETTING": "` + values["strix not-a-key-env"] + `"}}`,
+		filepath.Join(home, ".strix", "platform-auth.json"):     `{"api_token": "` + values["strix platform"] + `"}`,
+		filepath.Join(home, ".strix", "subscription-auth.json"): `{"access_token": "` + values["strix subscription"] + `"}`,
+		filepath.Join(home, ".shannon", "config.toml"): "[anthropic]\napi_key = \"" + values["shannon anthropic"] + "\"\n[bedrock]\ntoken = \"" + values["shannon bedrock"] +
+			"\"\n[openai]\napi_key = \"\"\"\n" + values["shannon multi-line"] + "\n\"\"\"\n[provider]\napi_key = '" + values["shannon provider"] + "'\n",
+	}
+	for p, c := range files {
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(c), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	defer slog.SetDefault(prev)
+
+	strix := windows.ReadStrix(home)
+	shannon := windows.ReadShannon(agentdirs.LinuxLayout, home)
+	if len(strix.Config.Keys) != 2 || !strix.PlatformAuth.Set || !strix.SubscriptionAuth.Set || len(shannon.Config.Keys) != 4 {
+		t.Fatalf("scans — the test would be vacuous: %+v %+v", strix, shannon)
+	}
+	t.Setenv("npm_config_userconfig", "")
+	t.Setenv("NPM_CONFIG_USERCONFIG", "")
+	credFiles := credfiles.Collect(home, []string{repo}, func(string) (string, bool) { return "", false })
+
+	salt := []byte("0123456789abcdef0123456789abcdef")
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	claudeDir := filepath.Join(home, ".claude")
+	settings := platform.ClaudeSettingsScan{Files: []platform.ClaudeSettingsFile{{
+		Scope: platform.MCPScopeUser, ConfigPath: filepath.Join(claudeDir, "settings.json"), ConfigDir: claudeDir, Status: platform.MCPSourceRead,
+	}}}
+	res, err := pipeline.Assemble(pipeline.Input{
+		Settings: settings, Strix: strix, Shannon: shannon, CredFiles: credFiles,
+		Provenance: graph.Provenance{EngineVersion: "t", RulesVersion: graph.RulesVersion, KnowledgeVersion: knowledge.Composite, HostID: graph.HostID(salt)},
+		Salt:       salt, RepoRoots: []string{repo}, Home: home, Now: now,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := res.Graph
+	pathCreds := 0
+	for _, n := range g.Nodes {
+		if n.Kind == graph.KindCredential && n.IdentifiedBy == graph.IdentifiedByPath && n.Fingerprint == "" {
+			pathCreds++
+		}
+	}
+	if pathCreds != 8 {
+		t.Fatalf("%d path credentials, want 8 — the test would be vacuous", pathCreds)
+	}
+	bases, err := knowledge.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, _ := report.BuildV2(report.V2Input{
+		Graph: &g, GraphSHA256: strings.Repeat("0", 64), Base: bases[knowledge.ClaudeCodeProduct], Bases: bases,
+		RepoRoots: []string{repo}, V1: report.Build("0.1.0-dev", nil, nil, 0, 0, 0, 0, nil), GeneratedAt: now,
+		ClaudeSettings: &settings, Home: home, Strix: strix, Shannon: shannon,
+	})
+	js, err := report.RenderV2JSON(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gj, err := graph.Encode(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat, err := catalog.Load("es")
+	if err != nil {
+		t.Fatal(err)
+	}
+	outputs := map[string]string{
+		"scans":          fmt.Sprintf("%+v %+v %+v", strix, shannon, credFiles),
+		"graph":          string(gj),
+		"report.v2.json": string(js),
+		"markdown":       report.RenderV2Markdown(v, cat, time.UTC),
+		"html":           report.RenderHTML(v, cat, home, time.UTC),
+		"log":            buf.String(),
+	}
+	for name, val := range values {
+		for where, out := range outputs {
+			if leaks(out, val) {
+				t.Errorf("[%s] %s contains the key", name, where)
+			}
+		}
 	}
 }

@@ -1,0 +1,8 @@
+{
+  "product": "shannon",
+  "version": "2026-12-29",
+  "session_files": ["config.toml"],
+  "entries": [],
+  "mitigations": [],
+  "code_launchers": []
+}

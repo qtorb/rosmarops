@@ -747,6 +747,17 @@ type Platform interface {
 	// and the Keychain are never opened. On Windows it only detects it.
 	ListMuse(ctx context.Context, repoRoots []string) (MuseScan, error)
 
+	// ListStrix reads Strix at rest: whether ~/.strix/bin/strix exists, the
+	// env block of ~/.strix/cli-config.json (which credential keys it holds,
+	// STRIX_ACTION_APPROVALS and STRIX_TELEMETRY), and whether its account
+	// files hold a credential. No key value is kept; mcp-servers.json and
+	// strix_runs/ are never opened.
+	ListStrix(ctx context.Context) (StrixScan, error)
+
+	// ListShannon reads Shannon at rest on macOS and Linux: the section and
+	// key names of ~/.shannon/config.toml, never a value. Nothing on Windows.
+	ListShannon(ctx context.Context) (ShannonScan, error)
+
 	// ListCodex reads OpenAI Codex's TOML config layers (BV-140, CTO-16 §2):
 	// the user config, the profiles, each repository's .codex/config.toml (in
 	// force only when the user config trusts it) and the system requirements.

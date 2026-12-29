@@ -82,6 +82,8 @@ const (
 	ClaudeDesktop    = "claude-desktop"
 	N8N              = "n8n" // BV-175: detected by its user folder
 	MuseCode         = "muse-code"
+	Strix            = "strix"
+	Shannon          = "shannon"
 )
 
 // Env reads environment variables; readscope.LookupEnv outside tests.
@@ -417,6 +419,16 @@ func (l Layout) Detect(home string, env Env) []Present {
 	} else if data := l.MuseDataDir(home, env); l != WindowsLayout && isDir(data) {
 		out = append(out, Present{MuseCode, dir, data})
 	}
+	// Strix: the program its installer puts in ~/.strix/bin, the same path
+	// on every system (its install.sh), only checked for existence.
+	if dir := StrixDir(home); exists(filepath.Join(dir, "bin", "strix")) {
+		out = append(out, Present{Strix, dir, filepath.Join(dir, "bin", "strix")})
+	}
+	// Shannon: the ~/.shannon/config.toml its setup writes, on macOS and
+	// Linux. On Windows it runs only inside WSL2, which is not read.
+	if dir := ShannonDir(home); l != WindowsLayout && exists(filepath.Join(dir, "config.toml")) {
+		out = append(out, Present{Shannon, dir, filepath.Join(dir, "config.toml")})
+	}
 	// n8n (BV-175): its user folder, ~/.n8n on every OS, or $N8N_USER_FOLDER/.n8n.
 	if n8n := N8NDir(home, env); isDir(n8n) {
 		out = append(out, Present{N8N, n8n, n8n})
@@ -540,3 +552,13 @@ func (l Layout) MuseDataDir(home string, env Env) string {
 	}
 	return filepath.Join(home, ".local", "share", "muse")
 }
+
+// StrixDir is Strix's folder, <home>/.strix on every system: its program
+// (bin/strix), its settings (cli-config.json) and its account files
+// (Strix's code, Path.home() / ".strix", usestrix/strix at 0477eb6).
+func StrixDir(home string) string { return filepath.Join(home, ".strix") }
+
+// ShannonDir is Shannon's folder, <home>/.shannon (KeygraphHQ/shannon at
+// 3bee258, docs/configuration.md). Shannon runs on macOS and Linux; on
+// Windows only inside WSL2, so the folder is never looked for there.
+func ShannonDir(home string) string { return filepath.Join(home, ".shannon") }

@@ -470,6 +470,12 @@ func (oi overviewInputs) cells(v *agentView) []OverviewCell {
 	if v.node.Platform == knowledge.MuseCodeProduct {
 		return oi.museCells(v)
 	}
+	if v.node.Platform == knowledge.StrixProduct {
+		return oi.strixCells(v)
+	}
+	if v.node.Platform == knowledge.ShannonProduct {
+		return oi.shannonCells(v)
+	}
 	return []OverviewCell{
 		oi.readsCell(v), oi.writesCell(v), oi.runsCell(v), oi.sendsCell(v), oi.changesCell(v), oi.providerCell(v),
 	}
@@ -2290,10 +2296,50 @@ func (oi overviewInputs) providerCell(v *agentView) OverviewCell {
 			cell.Origin, cell.Data.Recipient, cell.Assumed = OriginProductDefault, RecipientOpenAIAPI, true
 			cell.Data.Assumptions = []string{AssumeLaunchFlagsNotReadable}
 		}
+	case knowledge.ShannonProduct:
+		if r, ok := shannonRecipient(oi.in.Shannon); ok {
+			cell.Origin, cell.Data.Recipient = OriginConfigured, r
+			cell.Data.Assumptions = []string{AssumeSessionEnvNotReadable}
+		} else {
+			cell.Origin, cell.Data.Recipient = OriginNone, RecipientNotReadable
+		}
 	default:
 		cell.Origin, cell.Data.Recipient = OriginNone, RecipientNotReadable
 	}
 	return cell
+}
+
+// shannonRecipients are the recipients of the provider sections of
+// Shannon's config.toml: xAI and a provider of the person's choice have no
+// recipient of their own, so they are a gateway the person chose.
+var shannonRecipients = map[string]string{
+	"anthropic": RecipientAnthropicAPI,
+	"openai":    RecipientOpenAIAPI,
+	"bedrock":   RecipientAWSBedrock,
+	"xai":       RecipientCustomGateway,
+	"provider":  RecipientCustomGateway,
+}
+
+// shannonRecipient is where Shannon sends what it reads, when its
+// config.toml holds a key in exactly one provider section. With none, or
+// with several (which one it uses is not read), ok is false. Variables set
+// in the terminal come first and are not readable at rest.
+func shannonRecipient(scan platform.ShannonScan) (string, bool) {
+	if !scan.Present || scan.Config.Status != platform.MCPSourceRead {
+		return "", false
+	}
+	sections := map[string]bool{}
+	for _, k := range scan.Config.Keys {
+		sections[strings.SplitN(k, ".", 2)[0]] = true
+	}
+	if len(sections) != 1 {
+		return "", false
+	}
+	for s := range sections {
+		r, ok := shannonRecipients[s]
+		return r, ok
+	}
+	return "", false
 }
 
 // codexBuiltInRecipients are Codex's built-in providers whose recipient is

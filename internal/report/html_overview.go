@@ -332,6 +332,7 @@ func makerKeys() []string {
 		{knowledge.CodexProduct, knowledge.MakerSendUsage},
 		{knowledge.MuseCodeProduct, knowledge.MakerSendUsage},
 		{knowledge.MuseCodeProduct, knowledge.MakerSendTraining},
+		{knowledge.StrixProduct, knowledge.MakerSendUsage},
 	} {
 		keys = append(keys, makerHowKey(pk[0], pk[1]))
 	}
