@@ -1,6 +1,6 @@
 # How to add an agent to «what it sends to its maker»
 
-The report's «How your agents work» table says, in each agent's «model provider» cell, what the agent sends to the company that makes it (usage statistics, error reports), whether that is on and how to turn it off. Claude Code, Gemini CLI and Codex have it today. This page explains how to add another agent. See [the decision](../decisions/0088-what-it-sends-to-its-maker.md).
+The report's «How your agents work» table says, in each agent's «model provider» cell, what the agent sends to the company that makes it (usage statistics, error reports, code and conversations for training), whether that is on and how to turn it off. Claude Code, Gemini CLI, Codex and Muse Code have it today. This page explains how to add another agent. See [the decision](../decisions/0088-what-it-sends-to-its-maker.md).
 
 ## Before you start
 
@@ -29,7 +29,7 @@ Add a `maker_sends` block to `internal/knowledge/<product>.json`, one entry per 
 ]
 ```
 
-- `kind` is `usage` or `errors`. A new kind needs a signed `html.ov.maker.kind.<kind>` text and a change to `checkMakerSends`.
+- `kind` is `usage`, `errors` or `training`. A new kind needs a signed `html.ov.maker.kind.<kind>` text and a change to `checkMakerSends`.
 - `maker` is the company's name as it writes it.
 - `default` is `on` (on as the agent comes) or `unset` (the documentation fixes no default: the agent decides).
 - `setting` and `off` are the key and the value that turn it off; `legacy` is an older name the agent still reads, if any.
@@ -51,6 +51,6 @@ Add `html.ov.maker.how.<product with _>.<kind>` to `internal/catalog/messages/en
 
 - Each state for the agent with a fake settings scan, in `internal/rules/maker_test.go`, including precedence between its layers.
 - The reader on a temporary file, in the adapter's tests.
-- Add the product to `TestMakerSendsNoneWithoutTheBlock` and `TestMakerSendsOfTheThreeAgents`.
+- Add the product to `TestMakerSendsNoneWithoutTheBlock` and `TestMakerSendsOfTheFourAgents`.
 
 Nothing in `tests/trust/` changes, and `report.v2.json`, the graph, the space package and the usage statistics stay the same: `TestMakerNotInV2OrSpacePackage` and `TestMakerSendsNotInUsage` check it.

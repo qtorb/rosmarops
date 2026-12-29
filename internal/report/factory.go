@@ -19,7 +19,7 @@ func evaluate(in V2Input, g graph.Graph, fams map[string]string) rules.Result {
 		Dismissed: in.Dismissed, Accepted: in.Accepted,
 		ConfigFile: in.ConfigFile, Now: in.GeneratedAt, ClaudeSettings: in.ClaudeSettings, Home: in.Home, Gemini: in.Gemini, KnownFolders: in.KnownFolders,
 		TeamRepos: in.TeamRepos,
-		Hermes:    in.Hermes, Paperclip: in.Paperclip, Orchestrators: in.Orchestrators, Codex: in.Codex, Grok: in.Grok, Cline: in.Cline, Antigravity: in.Antigravity, ClaudeDesktop: in.ClaudeDesktop, OpenCode: in.OpenCode,
+		Hermes:    in.Hermes, Paperclip: in.Paperclip, Orchestrators: in.Orchestrators, Codex: in.Codex, Muse: in.Muse, Grok: in.Grok, Cline: in.Cline, Antigravity: in.Antigravity, ClaudeDesktop: in.ClaudeDesktop, OpenCode: in.OpenCode,
 		Declared: in.Declared, GrokBot: in.GrokBot, Cursor: in.Cursor, DeclaredAt: in.DeclaredAt,
 		WSL: in.Environment != nil && in.Environment.Kind == hostenv.KindWSL,
 	})

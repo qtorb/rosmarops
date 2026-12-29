@@ -561,6 +561,10 @@ type V2Input struct {
 	// overview reads each agent's layers for its assumptions. Optional.
 	Codex platform.CodexScan
 
+	// Muse is Meta's Muse Code scan the graph was built from: the overview
+	// reads what it sends to Meta from it. Optional.
+	Muse platform.MuseScan
+
 	// Grok is the xAI Grok Build scan the graph was built from (BV-140): the
 	// overview reads its compat cells for the compat_cell_remote_unknown
 	// assumption. Optional.

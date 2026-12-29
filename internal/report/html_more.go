@@ -500,7 +500,7 @@ func moreKeys() []string {
 		"html.weekly.pitch.linux", "html.weekly.prompt.linux", "html.weekly.manual.step.linux", "html.weekly.no_systemd",
 		"html.assume.scope.linux",
 		"html.agentfix.title", "html.agentfix.body", "html.card.line",
-		"html.assume.open", "html.assume.title", "html.assume.common", "html.assume.claude-code", "html.assume.cursor", "html.assume.antigravity-cli", "html.assume.gemini-cli", "html.assume.codex", "html.assume.grok-build", "html.assume.grok-bot", "html.assume.github-copilot", "html.assume.cline", "html.assume.hermes", "html.assume.opencode", "html.assume.kilo-code", "html.assume.claude-desktop", "html.assume.claude-desktop.cowork", "html.assume.claude-desktop.extensions", "html.assume.scope", "html.assume.scope.macos",
+		"html.assume.open", "html.assume.title", "html.assume.common", "html.assume.claude-code", "html.assume.cursor", "html.assume.antigravity-cli", "html.assume.gemini-cli", "html.assume.codex", "html.assume.grok-build", "html.assume.grok-bot", "html.assume.github-copilot", "html.assume.cline", "html.assume.hermes", "html.assume.opencode", "html.assume.kilo-code", "html.assume.claude-desktop", "html.assume.claude-desktop.cowork", "html.assume.claude-desktop.extensions", "html.assume.muse-code", "html.assume.scope", "html.assume.scope.macos",
 		"html.na.title", "html.na.intro",
 		"html.na.linux.title", "html.na.linux.intro", "html.na.linux.scheduledtasks", "html.na.linux.python_cross",
 		"html.integrity.not_checked", "html.integrity.state_lost", "html.unattended.pending", "html.config.rejected",

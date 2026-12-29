@@ -41,12 +41,14 @@ type Input struct {
 	// ClaudeDesktop is Claude Desktop's extensions and managed policy
 	// (BV-277); its MCP servers are in MCP.
 	ClaudeDesktop platform.ClaudeDesktopScan
-	Cline         platform.ClineScan
-	Instructions  platform.InstructionScan
-	Skills        platform.SkillScan
-	CredFiles     platform.CredentialFileScan
-	Extensions    []platform.VSCodeExtension
-	Repos         graph.Repos
+	// Muse is Meta's Muse Code at rest; on Windows it is only detected.
+	Muse         platform.MuseScan
+	Cline        platform.ClineScan
+	Instructions platform.InstructionScan
+	Skills       platform.SkillScan
+	CredFiles    platform.CredentialFileScan
+	Extensions   []platform.VSCodeExtension
+	Repos        graph.Repos
 
 	// Context.
 	Provenance graph.Provenance
@@ -163,6 +165,9 @@ func fragment(in Input) (graph.Fragment, graph.PermissionStats, error) {
 	frag = graph.Merge(frag, graph.FromGeminiCLI(in.Gemini, in.Now))
 	// The Cline VS Code extension (BV-193, CTO-22 Cline).
 	frag = graph.Merge(frag, graph.FromCline(in.Cline, ClineExtensionPresent(in.Extensions), in.Now))
+	// Muse Code, before the shared files too: its CLAUDE.md, AGENTS.md and
+	// skills folders attach to its ai_client.
+	frag = graph.Merge(frag, graph.FromMuse(in.Muse, in.Now))
 	// OpenCode and Kilo Code (BV-276), before the shared files too.
 	for _, s := range in.OpenCode {
 		base, err := openCodeBase(s.Product)

@@ -319,7 +319,7 @@ func makerHowKey(product, kind string) string {
 // makerKeys are the catalog codes of the maker lines.
 func makerKeys() []string {
 	keys := []string{"html.ov.maker.source"}
-	for _, k := range []string{knowledge.MakerSendUsage, knowledge.MakerSendErrors} {
+	for _, k := range []string{knowledge.MakerSendUsage, knowledge.MakerSendErrors, knowledge.MakerSendTraining} {
 		keys = append(keys, "html.ov.maker.kind."+k)
 	}
 	for _, s := range []string{rules.MakerOnDefault, rules.MakerOnSet, rules.MakerOffSet, rules.MakerOffProvider, rules.MakerUnset, rules.MakerUnknown} {
@@ -330,6 +330,8 @@ func makerKeys() []string {
 		{knowledge.ClaudeCodeProduct, knowledge.MakerSendErrors},
 		{knowledge.GeminiCLIProduct, knowledge.MakerSendUsage},
 		{knowledge.CodexProduct, knowledge.MakerSendUsage},
+		{knowledge.MuseCodeProduct, knowledge.MakerSendUsage},
+		{knowledge.MuseCodeProduct, knowledge.MakerSendTraining},
 	} {
 		keys = append(keys, makerHowKey(pk[0], pk[1]))
 	}

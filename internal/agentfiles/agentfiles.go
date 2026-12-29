@@ -38,6 +38,8 @@ var Patterns = []string{
 	".cursor/permissions.json",
 	".cursor/sandbox.json",
 	".cursor/cli.json",
+	// Muse Code
+	".muse/hooks.json",
 	".cursor/hooks.json",
 	// Others
 	".gemini/settings.json",

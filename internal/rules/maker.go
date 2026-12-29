@@ -32,7 +32,7 @@ type MakerSendState struct {
 
 // makerSends reads the state of each entry of the base's maker_sends from the
 // settings the review already read: Claude Code's env blocks, Gemini CLI's
-// settings.json layers, Codex's user config.toml. A value is compared and
+// settings.json layers, Codex's user config.toml, Muse Code's settings.json. A value is compared and
 // never kept. An agent whose base has no entry, or whose reader is not here,
 // gets none.
 func (oi overviewInputs) makerSends(product string, base knowledge.Base) []MakerSendState {
@@ -46,6 +46,11 @@ func (oi overviewInputs) makerSends(product string, base knowledge.Base) []Maker
 			st.State, st.Where = geminiMakerState(oi.in.Gemini, m)
 		case knowledge.CodexProduct:
 			st.State, st.Where = codexMakerState(oi.in.Codex, m)
+		case knowledge.MuseCodeProduct:
+			var ok bool
+			if st.State, st.Where, ok = museMakerState(oi.in.Muse, m); !ok {
+				continue
+			}
 		default:
 			continue
 		}
@@ -129,6 +134,27 @@ func codexMakerState(scan platform.CodexScan, m knowledge.MakerSend) (state, whe
 		}
 	}
 	return defaultMakerState(m), ""
+}
+
+// museMakerState: telemetry.enabled or contributor_mode_enabled in Muse
+// Code's settings.json, the only file read for it (never an environment
+// variable or a start option). On Windows Muse Code is only detected, so it
+// gets no line (ok false).
+func museMakerState(scan platform.MuseScan, m knowledge.MakerSend) (state, where string, ok bool) {
+	if scan.DetectedOnly || !scan.Present {
+		return "", "", false
+	}
+	s := scan.Settings
+	if s.Status == platform.MCPSourceRead {
+		v := s.Telemetry
+		if m.Kind == knowledge.MakerSendTraining {
+			v = s.Contributor
+		}
+		if v != platform.OptAbsent {
+			return optMakerState(v, m), s.Path, true
+		}
+	}
+	return defaultMakerState(m), "", true
 }
 
 // optMakerState is a true/false setting's state: the documented off value

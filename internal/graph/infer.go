@@ -158,6 +158,9 @@ func Infer(g Graph, repoRoots []string, home string) (Graph, error) {
 		case knowledge.ClineProduct:
 			in := p.clineInference(client, repoRoots)
 			inferred = append(in.reaches(g.Nodes), in.writes(g.Nodes)...)
+		case knowledge.MuseCodeProduct:
+			in := p.museInference(client, repoRoots)
+			inferred = append(in.reaches(g.Nodes), in.writes(g.Nodes)...)
 		case knowledge.GrokBotProduct:
 			in := p.grokBotInference(client)
 			inferred = append(in.reaches(g.Nodes), in.writes(g.Nodes)...)
