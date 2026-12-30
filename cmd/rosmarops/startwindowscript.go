@@ -175,6 +175,35 @@ $script:tabbed = $false
 function Write-Press($id) {
   [Console]::Out.WriteLine('press ' + $id); [Console]::Out.Flush()
 }
+# A screen reader hears each change of state once: the window's accessible
+# name is the state's title, and a new state raises one notification with
+# its title and text. A review's progress (its counter and phase) is the
+# same state and is not announced; neither is a view shown again unchanged.
+$script:lastKey = $null
+$script:announceCount = 0
+$script:announceHow = 'none'
+function Announce($text) {
+  $how = 'none'
+  try {
+    # UI Automation notification, part of Windows Forms since .NET Framework 4.8.
+    $kind = [System.Windows.Forms.Automation.AutomationNotificationKind]::Other
+    $proc = [System.Windows.Forms.Automation.AutomationNotificationProcessing]::ImportantMostRecent
+    [void]$form.AccessibilityObject.RaiseAutomationNotification($kind, $proc, $text)
+    $how = 'uia'
+  } catch {
+    # An older .NET Framework: the window's name change, which screen
+    # readers also read out.
+    try {
+      $flags = [System.Reflection.BindingFlags]'NonPublic, Instance'
+      $types = [Type[]]@([System.Windows.Forms.AccessibleEvents], [int])
+      $m = [System.Windows.Forms.Control].GetMethod('AccessibilityNotifyClients', $flags, $null, $types, $null)
+      [void]$m.Invoke($form, @([System.Windows.Forms.AccessibleEvents]::NameChange, -1))
+      $how = 'msaa'
+    } catch { }
+  }
+  $script:announceCount++
+  $script:announceHow = $how
+}
 # Draws view $v in place. The window is at least 248 tall and grows with
 # its text; the buttons sit 28 from the bottom edge.
 function Show-View($v) {
@@ -253,6 +282,15 @@ function Show-View($v) {
   $script:tabbed = $false
   $form.ActiveControl = $null
   $form.Invalidate()
+  $said = [string]$v.title
+  $key = $said
+  if (([int]$v.bar) -lt 0) {
+    if ($lines.Count -gt 0) { $said = $said + '. ' + ($lines -join ' ') }
+    $key = $said + '|' + (($script:buttons | ForEach-Object { [string]$_.Tag }) -join ',')
+  }
+  # The first view is read out with the window itself.
+  if ($script:seq -gt 1 -and $key -ne $script:lastKey) { Announce $said }
+  $script:lastKey = $key
 }
 function Bring-Front {
   if (-not $form.Visible) { return }
@@ -283,6 +321,7 @@ function Write-Layout {
   [Console]::Out.WriteLine('CLIENT=' + $form.ClientSize.Width + ',' + $form.ClientSize.Height)
   [Console]::Out.WriteLine('TITLE=' + $tl.Left + ',' + $tl.Top + ',' + $tl.Width + ',' + $tl.Height + ',' + ($tl.Text -eq [string]$script:view.title))
   [Console]::Out.WriteLine('LINES=' + $script:lineCount + ',' + $l0.Top + ',' + $l1.Top)
+  [Console]::Out.WriteLine('ACCESSIBLE=' + ($form.AccessibleName -eq [string]$script:view.title) + ',' + $script:announceCount + ',' + $script:announceHow)
   [Console]::Out.WriteLine('BAR=' + $bar.Left + ',' + $bar.Top + ',' + $bar.Width + ',' + $bar.Height + ',' + ([int]$script:view.bar -ge 0) + ',' + $script:pct)
   $i = 0
   foreach ($c in $script:buttons) {

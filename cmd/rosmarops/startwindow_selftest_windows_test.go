@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -55,7 +56,13 @@ func runStartScript(t *testing.T, views []startView, answers []string, shotDir s
 	t.Helper()
 	ps := os.Getenv("SystemRoot") + `\System32\WindowsPowerShell\v1.0\powershell.exe`
 	cmd := exec.Command(ps, windowCmdArgs()...)
-	cmd.Env = append(os.Environ(), startSelfTestEnv+"=1", startSelfTestAnswersEnv+"="+strings.Join(answers, ","))
+	var env []string
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(kv, startShotDirEnv+"=") { // only where asked for
+			env = append(env, kv)
+		}
+	}
+	cmd.Env = append(env, startSelfTestEnv+"=1", startSelfTestAnswersEnv+"="+strings.Join(answers, ","))
 	if shotDir != "" {
 		cmd.Env = append(cmd.Env, startShotDirEnv+"="+shotDir)
 	}
@@ -227,6 +234,16 @@ func TestStartWindowSelfTest(t *testing.T) {
 					t.Errorf("%s %s: secondary %d %q, want enabled %v id %s", lang, s.name, j, f, b.Enabled, b.ID)
 				}
 			}
+			// The window's accessible name is the state's title, and each
+			// state after the first was announced once, by UI Automation.
+			// Every view here is a different state.
+			wantAcc := fmt.Sprintf("True,%d,uia", i)
+			if i == 0 {
+				wantAcc = "True,0,none"
+			}
+			if raw["ACCESSIBLE"] != wantAcc {
+				t.Errorf("%s %s: accessible %q, want %q", lang, s.name, raw["ACCESSIBLE"], wantAcc)
+			}
 			if raw["KEYS"] != "accept:True cancel:True preview:True focus:True minimize:True maximize:False topmost:False" {
 				t.Errorf("%s %s: keys %q", lang, s.name, raw["KEYS"])
 			}
@@ -261,6 +278,27 @@ func TestStartWindowPresses(t *testing.T) {
 	want := []string{"AFTERKEYS=open:True", "press check", "press findings", "press connect", "closed"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("answers %q, want %q", got, want)
+	}
+	// The same view shown again is the same state: it is not announced.
+	for seq := 1; seq <= 5; seq++ {
+		if a := startLayoutOf(lines, seq)["ACCESSIBLE"]; a != "True,0,none" {
+			t.Errorf("view %d: accessible %q, want no announcement", seq, a)
+		}
+	}
+	// A review's progress is the same state: announced once when it starts,
+	// not at each step.
+	now := time.Now()
+	p := reviewProgress{agents: []string{"Claude Code"}}
+	steps := []startView{v}
+	for _, l := range []string{"phase detecting", "phase repos 1 12", "phase repos 2 12", "phase repos 9 12"} {
+		p.apply(l, now)
+		steps = append(steps, checkingView(cat, p, now))
+	}
+	lines = runStartScript(t, steps, []string{"none", "none", "none", "none", "x"}, "")
+	for seq := 2; seq <= len(steps); seq++ {
+		if a := startLayoutOf(lines, seq)["ACCESSIBLE"]; a != "True,1,uia" {
+			t.Errorf("progress view %d: accessible %q, want one announcement", seq, a)
+		}
 	}
 }
 
@@ -431,4 +469,80 @@ func TestStartWindowExe(t *testing.T) {
 		}
 		close(stop)
 	})
+}
+
+// TestStartWindowUnavailable: when the start window cannot show, here with
+// PowerShell missing, RosmarOps shows the message of start.unavailable with
+// Windows' own message box, ends with 1, reviews nothing and writes nothing.
+// The real exe then shows that message box with no PowerShell at all.
+func TestStartWindowUnavailable(t *testing.T) {
+	home, env := startHome(t)
+	for _, kv := range env {
+		if name, val, ok := strings.Cut(kv, "="); ok {
+			switch strings.ToUpper(name) {
+			case "USERPROFILE", "HOME", "LOCALAPPDATA", "APPDATA":
+				t.Setenv(name, val)
+			}
+		}
+	}
+	prevPS, prevBox, prevLog := startPowerShell, startUnavailable, slog.Default()
+	t.Cleanup(func() { startPowerShell, startUnavailable = prevPS, prevBox; slog.SetDefault(prevLog) })
+	startPowerShell = func() string { return filepath.Join(home, "no-powershell.exe") }
+	var said []string
+	startUnavailable = func(text string) { said = append(said, text) }
+	before := startFilesUnder(t, home)
+	if code := runStartWindow(); code != 1 {
+		t.Errorf("exit %d, want 1", code)
+	}
+	cat, err := catalog.Load(systemLang())
+	if err != nil {
+		cat, _ = catalog.Load(catalog.DefaultLang)
+	}
+	if want := cat.Text("start.unavailable", nil); len(said) != 1 || said[0] != want {
+		t.Errorf("message %q, want %q", said, want)
+	}
+	if after := startFilesUnder(t, home); !reflect.DeepEqual(before, after) {
+		t.Errorf("wrote %q", after)
+	}
+
+	if os.Getenv("ROSMAROPS_START_WINDOW_SELFTEST_RUN") == "" {
+		return
+	}
+	exe := startExe(t)
+	home2, env2 := startHome(t)
+	cmd := exec.Command(exe)
+	cmd.Env = append(env2, startNoPowerShellEnv+"=1")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	var labels []string
+	for _, lang := range catalog.Langs() {
+		if c, err := catalog.Load(lang); err == nil {
+			labels = append(labels, c.Text("start.unavailable", nil))
+		}
+	}
+	found := ""
+	for i := 0; i < 120 && found == ""; i++ {
+		for _, l := range labels {
+			if len(winclose.Find(l)) > 0 {
+				found = l
+			}
+		}
+		if found == "" {
+			time.Sleep(500 * time.Millisecond)
+		}
+	}
+	if found == "" {
+		_ = cmd.Process.Kill()
+		t.Fatal("no message box with start.unavailable")
+	}
+	stop := make(chan struct{})
+	go winclose.Watch(found, stop, nil)
+	if code := startWaitExit(t, cmd, 30*time.Second); code != 1 {
+		t.Errorf("the exe: exit %d, want 1", code)
+	}
+	close(stop)
+	if got := startFilesUnder(t, home2); len(got) != 3 {
+		t.Errorf("the exe wrote %q", got)
+	}
 }

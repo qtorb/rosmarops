@@ -1581,5 +1581,6 @@
   "start.fixed.one": "1 arreglado desde {when}",
   "start.fixed.other": "{n} arreglados desde {when}",
   "start.result.findings": "Ver avisos",
-  "start.unreadable": "No se puede leer el último resultado."
+  "start.unreadable": "No se puede leer el último resultado.",
+  "start.unavailable": "RosmarOps no puede abrir su ventana en este ordenador. Para revisarlo, abre una terminal y ejecuta: rosmarops run"
 }

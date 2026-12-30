@@ -4,6 +4,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -53,8 +54,41 @@ var (
 	procWaitForSingleObj = kernel32Start.NewProc("WaitForSingleObject")
 	procCloseHandleStart = kernel32Start.NewProc("CloseHandle")
 	procAllocConsole     = kernel32Start.NewProc("AllocConsole")
-	procAllowSetFG       = syscall.NewLazyDLL("user32.dll").NewProc("AllowSetForegroundWindow")
+	user32Start          = syscall.NewLazyDLL("user32.dll")
+	procAllowSetFG       = user32Start.NewProc("AllowSetForegroundWindow")
+	procMessageBoxW      = user32Start.NewProc("MessageBoxW")
 )
+
+// startNoPowerShellEnv makes a development build behave as if PowerShell
+// were missing, so a test can see the message RosmarOps shows instead of
+// its window. A published version never reads it.
+const startNoPowerShellEnv = "ROSMAROPS_START_WINDOW_SELFTEST_NO_POWERSHELL"
+
+// startShowLimit is how long the start window's PowerShell may take to show
+// the window. A PowerShell that a policy blocks usually ends at once; one
+// that hangs would otherwise leave the person with nothing on the screen.
+const startShowLimit = 60 * time.Second
+
+// startPowerShell is the PowerShell that draws the start window.
+var startPowerShell = func() string {
+	if developmentBuild() && os.Getenv(startNoPowerShellEnv) != "" {
+		return `C:\nonexistent\powershell.exe`
+	}
+	if ps := winpath.PowerShellExe(); ps != "" {
+		return ps
+	}
+	return "powershell"
+}
+
+// startUnavailable tells the person, with a message box of Windows itself
+// and no PowerShell, that the start window cannot open and how to review
+// anyway.
+var startUnavailable = func(text string) {
+	title, _ := syscall.UTF16PtrFromString("RosmarOps")
+	body, _ := syscall.UTF16PtrFromString(text)
+	const mbOK, mbIconWarning, mbSetForeground = 0x0, 0x30, 0x10000
+	_, _, _ = procMessageBoxW.Call(0, uintptr(unsafe.Pointer(body)), uintptr(unsafe.Pointer(title)), mbOK|mbIconWarning|mbSetForeground)
+}
 
 // lockStartWindow takes the start window's lock. When another start window
 // holds it, ok is false. front delivers each request of a later opening to
@@ -135,7 +169,13 @@ func runStartWindow() int {
 	}
 	first := idleView(cat, loadStartData(cat), time.Now(), noteNone)
 	ui, err := newPSStartUI(first)
+	if err == nil && !ui.waitShown(startShowLimit) {
+		err = errStartNotShown
+	}
 	if err != nil {
+		// No window: say so and how to review from a terminal. It reviews
+		// nothing and writes nothing.
+		startUnavailable(cat.Text("start.unavailable", nil))
 		return 1
 	}
 	h := &startHost{
@@ -178,6 +218,26 @@ type psStartUI struct {
 	stdin  io.WriteCloser
 	ev     chan string
 	closed bool
+	shown  chan struct{} // closed when the window is on the screen
+	ended  chan struct{} // closed when the window's output ends
+}
+
+var errStartNotShown = errors.New("the start window did not show")
+
+// waitShown reports whether the window showed within limit. When it did not,
+// its PowerShell is ended.
+func (u *psStartUI) waitShown(limit time.Duration) bool {
+	t := time.NewTimer(limit)
+	defer t.Stop()
+	select {
+	case <-u.shown:
+		return true
+	case <-u.ended:
+	case <-t.C:
+	}
+	_ = u.cmd.Process.Kill()
+	_ = u.cmd.Wait()
+	return false
 }
 
 type startWindowConfig struct {
@@ -188,11 +248,7 @@ type startWindowConfig struct {
 }
 
 func newPSStartUI(first startView) (*psStartUI, error) {
-	ps := winpath.PowerShellExe()
-	if ps == "" {
-		ps = "powershell"
-	}
-	cmd := exec.Command(ps, windowCmdArgs()...)
+	cmd := exec.Command(startPowerShell(), windowCmdArgs()...)
 	cmd.Env = winpath.ChildEnv(startWindowEnv(os.Environ()))
 	// The start window's process has no console, so PowerShell gets none
 	// either: without CREATE_NO_WINDOW Windows would open one for it.
@@ -208,7 +264,7 @@ func newPSStartUI(first startView) (*psStartUI, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	u := &psStartUI{cmd: cmd, stdin: stdin, ev: make(chan string, 64)}
+	u := &psStartUI{cmd: cmd, stdin: stdin, ev: make(chan string, 64), shown: make(chan struct{}), ended: make(chan struct{})}
 	if err := writeWindowScript(stdin, startWindowScript); err != nil {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
@@ -227,11 +283,17 @@ func newPSStartUI(first startView) (*psStartUI, error) {
 			if t := trimLine(line); t != "" {
 				if t == "SHOWN" {
 					noteSelfTestShown(t, "start", startSelfTestEnv)
+					select {
+					case <-u.shown:
+					default:
+						close(u.shown)
+					}
 				} else {
 					u.ev <- t
 				}
 			}
 			if err != nil {
+				close(u.ended)
 				close(u.ev)
 				return
 			}

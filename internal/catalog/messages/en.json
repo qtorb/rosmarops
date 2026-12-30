@@ -1731,5 +1731,6 @@
   "start.fixed.one": "1 fixed since {when}",
   "start.fixed.other": "{n} fixed since {when}",
   "start.result.findings": "See findings",
-  "start.unreadable": "The last result can't be read."
+  "start.unreadable": "The last result can't be read.",
+  "start.unavailable": "RosmarOps can't open its window on this computer. To review it, open a terminal and run: rosmarops run"
 }

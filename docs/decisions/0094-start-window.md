@@ -22,7 +22,11 @@ Until now, opening RosmarOps with no arguments (the Start menu, a double click o
 
 6. **The space's link is `rosmarops://run`, exactly.** It carries no code and nothing else; anything after or before it is refused like any unknown link. The protocol is registered only in the MSIX package manifest. «Open my space» asks the system to open `https://app.rosmarops.com` in the default browser; RosmarOps opens no socket for it (invariant 1).
 
-7. **The console.** The program lets go of the console Windows gives it as soon as it starts, before anything else. On the Windows Server 2025 runner, with Windows Terminal as the console host, the console is visible about 0.1 s.
+7. **When the window cannot show.** If PowerShell is missing or blocked, or ends before the window is on the screen (or takes more than 60 seconds to show it), RosmarOps shows a message box of Windows itself (`MessageBoxW`, no PowerShell), titled «RosmarOps», with `start.unavailable`: it cannot open its window, and to review the computer the person opens a terminal and runs `rosmarops run`. It then ends with 1. It reviews nothing and writes nothing.
+
+8. **Screen readers.** The window's accessible name is the state's title. Each change of state is announced once, with a UI Automation notification (`RaiseAutomationNotification`, part of Windows Forms since .NET Framework 4.8; with an older one, the window's name change). The notification says the state's title and its text. A review's progress (its counter and phase) is the same state and is not announced, and neither is a view shown again unchanged.
+
+9. **The console.** The program lets go of the console Windows gives it as soon as it starts, before anything else. On the Windows Server 2025 runner, with Windows Terminal as the console host, the console is visible about 0.1 s.
 
 ## Consequences
 
@@ -32,5 +36,6 @@ Until now, opening RosmarOps with no arguments (the Start menu, a double click o
 ## Not covered
 
 - The integrity question in a window of its own: it stays in the console.
+- The start window on macOS and Linux: there no arguments keeps reviewing at once, as the invariant says («On Windows, …»).
 - A configuration outside `~/.rosmarops`, a failed send to the space and Windows high contrast in the start window.
 - A desktop shortcut.

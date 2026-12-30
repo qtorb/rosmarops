@@ -110,7 +110,7 @@ jobs:
           ROSMAROPS_START_WINDOW_SHOT_DIR: ${{ github.workspace }}\start-shots
         run: |
           New-Item -ItemType Directory -Force -Path start-shots | Out-Null
-          go test ./cmd/rosmarops -run '^TestStartWindow(SelfTest|Presses|Exe)$' -count=1 -v
+          go test ./cmd/rosmarops -run '^TestStartWindow(SelfTest|Presses|Exe|Unavailable)$' -count=1 -v
       # The pictures go to the log too, gzip and base64, for whoever cannot
       # reach the artifact.
       - name: Print the start window pictures
