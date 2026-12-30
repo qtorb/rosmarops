@@ -59,8 +59,9 @@ func main() {
 	// menu, a double click) or through rosmarops://run, the program lets go
 	// of the console Windows gave it before anything else, so it is seen for
 	// as short a time as possible. A console comes back only if the
-	// integrity check has to ask the person something.
-	if startWindowLaunch(os.Args[1:]) {
+	// integrity check has to ask the person something. A console the person
+	// typed in is left as it is.
+	if startWindowLaunch(os.Args[1:]) && ownConsole() {
 		freeConsole()
 	}
 	if len(os.Args) == 1 {

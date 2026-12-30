@@ -55,8 +55,8 @@ func TestConsoleFlash(t *testing.T) {
 		for i := 0; i < 5; i++ {
 			r := measureFlash(t, exe, c.args, filepath.Join(dir, fmt.Sprintf("%s-%s-%d", label, c.name, i)))
 			r.Case, r.Try, r.Terminal = c.name, i, label
-			t.Logf("%s %s try %d: console windows seen %d, visible %d ms (first at %d ms, last at %d ms), frames with a console %d of %d",
-				label, c.name, i, r.Windows, r.VisibleMS, r.FirstMS, r.LastMS, r.FramesWithConsole, r.Frames)
+			t.Logf("%s %s try %d: console windows seen %d, visible %d ms (first at %d ms, last at %d ms), frames with a console %d of %d, windows %q",
+				label, c.name, i, r.Windows, r.VisibleMS, r.FirstMS, r.LastMS, r.FramesWithConsole, r.Frames, r.Titles)
 			results = append(results, r)
 		}
 	}
@@ -72,6 +72,7 @@ type flashResult struct {
 	Try               int      `json:"try"`
 	Windows           int      `json:"console_windows"`
 	Classes           []string `json:"classes"`
+	Titles            []string `json:"titles"`
 	FirstMS           int64    `json:"first_ms"`
 	LastMS            int64    `json:"last_ms"`
 	VisibleMS         int64    `json:"visible_ms"`
@@ -84,6 +85,7 @@ var (
 	gdi32                  = syscall.NewLazyDLL("gdi32.dll")
 	procEnumWindows        = user32.NewProc("EnumWindows")
 	procGetClassName       = user32.NewProc("GetClassNameW")
+	procGetWindowText      = user32.NewProc("GetWindowTextW")
 	procIsWindowVisible    = user32.NewProc("IsWindowVisible")
 	procGetDC              = user32.NewProc("GetDC")
 	procReleaseDC          = user32.NewProc("ReleaseDC")
@@ -109,7 +111,9 @@ func enumConsoleWindow(hwnd uintptr, _ uintptr) uintptr {
 	}
 	cls := syscall.UTF16ToString(buf[:n])
 	if v, _, _ := procIsWindowVisible.Call(hwnd); v != 0 && consoleClasses[cls] {
-		enumFound = append(enumFound, fmt.Sprintf("%s:%x", cls, hwnd))
+		var title [512]uint16
+		tn, _, _ := procGetWindowText.Call(hwnd, uintptr(unsafe.Pointer(&title[0])), uintptr(len(title)))
+		enumFound = append(enumFound, fmt.Sprintf("%s:%x:%s", cls, hwnd, syscall.UTF16ToString(title[:tn])))
 	}
 	return 1
 }
@@ -138,6 +142,7 @@ func measureFlash(t *testing.T, exe string, args []string, prefix string) flashR
 	var r flashResult
 	seen := map[string]bool{}
 	classes := map[string]bool{}
+	titles := map[string]bool{}
 	type frame struct {
 		img     *image.RGBA
 		console bool
@@ -165,8 +170,10 @@ func measureFlash(t *testing.T, exe string, args []string, prefix string) flashR
 			}
 			r.LastMS = ms
 			for _, w := range now {
-				seen[w] = true
-				classes[strings.SplitN(w, ":", 2)[0]] = true
+				parts := strings.SplitN(w, ":", 3)
+				seen[parts[0]+":"+parts[1]] = true
+				classes[parts[0]] = true
+				titles[parts[0]+" "+parts[2]] = true
 			}
 		}
 		if time.Since(lastShot) >= 15*time.Millisecond && len(frames) < 80 {
@@ -183,12 +190,24 @@ func measureFlash(t *testing.T, exe string, args []string, prefix string) flashR
 	for c := range classes {
 		r.Classes = append(r.Classes, c)
 	}
+	for c := range titles {
+		r.Titles = append(r.Titles, c)
+	}
 	if r.FirstMS >= 0 {
 		r.VisibleMS = r.LastMS - r.FirstMS
 	} else {
 		r.FirstMS = 0
 	}
 	r.Frames = len(frames)
+	var sheet []*image.RGBA
+	for _, f := range frames {
+		if f.console && len(sheet) < 4 {
+			sheet = append(sheet, f.img)
+		}
+	}
+	if len(sheet) > 0 {
+		writePNG(t, prefix+"-sheet.png", contactSheet(sheet))
+	}
 	for i, f := range frames {
 		if f.console {
 			r.FramesWithConsole++
@@ -250,6 +269,20 @@ func captureScreen() *image.RGBA {
 		img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = src[i+2], src[i+1], src[i], 255
 	}
 	return img
+}
+
+// contactSheet puts the frames side by side at a quarter of their size.
+func contactSheet(imgs []*image.RGBA) *image.RGBA {
+	w, h := imgs[0].Bounds().Dx()/4, imgs[0].Bounds().Dy()/4
+	out := image.NewRGBA(image.Rect(0, 0, w*len(imgs), h))
+	for k, img := range imgs {
+		for y := 0; y < h; y++ {
+			for x := 0; x < w; x++ {
+				out.Set(k*w+x, y, img.At(x*4, y*4))
+			}
+		}
+	}
+	return out
 }
 
 func writePNG(t *testing.T, path string, img *image.RGBA) {

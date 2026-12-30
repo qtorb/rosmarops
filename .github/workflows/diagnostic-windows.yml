@@ -125,6 +125,19 @@ jobs:
           ROSMAROPS_CONSOLE_FLASH_DIR: ${{ github.workspace }}\console-flash
           ROSMAROPS_CONSOLE_FLASH_LABEL: windows-terminal
         run: go test ./cmd/rosmarops -run '^TestConsoleFlash$' -count=1 -v
+      # The artifact may not be reachable for whoever reads the PR: the first
+      # contact sheet of each case goes to the log too, gzip and base64.
+      - name: Print the contact sheets
+        if: always()
+        continue-on-error: true
+        run: |
+          Get-ChildItem console-flash -Filter '*-0-sheet.png' | ForEach-Object {
+            $b = [IO.File]::ReadAllBytes($_.FullName)
+            $ms = New-Object IO.MemoryStream
+            $gz = New-Object IO.Compression.GZipStream($ms, [IO.Compression.CompressionMode]::Compress)
+            $gz.Write($b, 0, $b.Length); $gz.Close()
+            Write-Output ("SHEET " + $_.Name + " " + [Convert]::ToBase64String($ms.ToArray()))
+          }
       - name: Upload the console flash measurement
         if: always()
         continue-on-error: true
