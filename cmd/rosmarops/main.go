@@ -61,8 +61,18 @@ func main() {
 	// as short a time as possible. A console comes back only if the
 	// integrity check has to ask the person something. A console the person
 	// typed in is left as it is.
-	if startWindowLaunch(os.Args[1:]) && ownConsole() {
+	if startWindowLaunch(os.Args[1:]) && startWindowAvailable() && ownConsole() {
 		freeConsole()
+	}
+	// The start window's child: a review, the findings window or the
+	// connect window, run for the start window.
+	if action, ok := startChildArgs(os.Args[1:]); ok {
+		os.Exit(runStartChild(action))
+	}
+	// The start window shows what the latest review found and starts a
+	// review only when the person presses «Review now».
+	if startWindowLaunch(os.Args[1:]) && startWindowAvailable() {
+		os.Exit(runStartWindow())
 	}
 	if len(os.Args) == 1 {
 		os.Exit(runNoArgs()) // a double click (U1); help, --help and -h still show the help
@@ -71,10 +81,10 @@ func main() {
 	if guard.IsLink(args[0]) {
 		// A rosmarops:// link, which Windows passes as the only argument when
 		// the person opens one from the report or the space. It is never read
-		// as a command: a valid «Fix it» link opens the findings window on
-		// that finding, a «Scan my network» link with the latest report's
-		// code opens the «Scan my network» window, and anything else is
-		// refused.
+		// as a command: rosmarops://run opens the start window (above), a
+		// valid «Fix it» link opens the findings window on that finding, a
+		// «Scan my network» link with the latest report's code opens the
+		// «Scan my network» window, and anything else is refused.
 		if fix, ok := linkArgs(args); ok {
 			args = fix
 		} else if scan, ok := scanLinkArgs(args); ok {
@@ -175,7 +185,7 @@ func integrityCheck(path []string) error {
 	comp := &companyRun{loaded: company.LoadConfig(companyDir()), source: configSourceUser, binary: binaryUnchanged, noSummary: true}
 	_, cfgPath, _ = resolveRunConfig(cfgPath, home, comp)
 	_, err = integrityRun{
-		ask: asker{in: os.Stdin, out: os.Stdout, terminal: runCanAsk(), cat: cat}, st: &st, stPath: stPath,
+		ask: asker{in: runInput, out: questionOut(), terminal: runCanAsk(), cat: cat}, st: &st, stPath: stPath,
 		cfgPath: cfgPath, reportDir: defaultDir, lang: lang, selfHash: hash.Self, abort: abortIntegrity,
 		store: realStoreCheck, adminList: adminListed, company: comp,
 	}.check()

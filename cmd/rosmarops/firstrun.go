@@ -184,12 +184,14 @@ func offerConnect(stPath string) {
 // Every decision goes to the log.
 func firstRunRepos(cat catalog.Catalog) []string {
 	fmt.Println(cat.Text("console.first_run.detecting", nil))
+	startSink.phase(phaseDetecting)
 	res := detectProjects()
 	logDecisions(res)
 	if len(res.Repos) > 0 {
 		return []string{}
 	}
 	fmt.Println(cat.Text("console.first_run.none", nil))
+	startSink.phase(phasePicker)
 	dir, err := pickFolder(cat.Text("console.first_run.picker_title", nil))
 	switch {
 	case errors.Is(err, platform.ErrNotApplicable):

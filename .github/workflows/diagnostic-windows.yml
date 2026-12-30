@@ -42,6 +42,7 @@ on:
       - "tools/winres/**"
       - "assets/windows/**"
       - "cmd/rosmarops/startwindow*.go"
+      - "cmd/rosmarops/startchild*.go"
       - "cmd/rosmarops/consoleflash*.go"
       - "cmd/rosmarops/main.go"
       - ".github/workflows/diagnostic-windows.yml"
@@ -99,6 +100,39 @@ jobs:
           Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber | Format-List
           Get-ItemProperty -Path 'HKCU:\Console\%%Startup' -ErrorAction SilentlyContinue | Format-List
           Get-AppxPackage -Name Microsoft.WindowsTerminal -ErrorAction SilentlyContinue | Select-Object Name, Version | Format-List
+      # The start window on a real desktop: each state's layout, the buttons'
+      # answers, the program opened with no arguments and through
+      # rosmarops://run (closed with its X, writing nothing), rosmarops://run
+      # with anything after it (no window), and one window at a time.
+      - name: Start window self-test
+        env:
+          ROSMAROPS_START_WINDOW_SELFTEST_RUN: "1"
+          ROSMAROPS_START_WINDOW_SHOT_DIR: ${{ github.workspace }}\start-shots
+        run: |
+          New-Item -ItemType Directory -Force -Path start-shots | Out-Null
+          go test ./cmd/rosmarops -run '^TestStartWindow(SelfTest|Presses|Exe)$' -count=1 -v
+      # The pictures go to the log too, gzip and base64, for whoever cannot
+      # reach the artifact.
+      - name: Print the start window pictures
+        if: always()
+        continue-on-error: true
+        run: |
+          Get-ChildItem start-shots -Recurse -Filter '*.png' | ForEach-Object {
+            $b = [IO.File]::ReadAllBytes($_.FullName)
+            $ms = New-Object IO.MemoryStream
+            $gz = New-Object IO.Compression.GZipStream($ms, [IO.Compression.CompressionMode]::Compress)
+            $gz.Write($b, 0, $b.Length); $gz.Close()
+            Write-Output ("SHOT " + $_.Directory.Name + "-" + $_.Name + " " + [Convert]::ToBase64String($ms.ToArray()))
+          }
+      - name: Upload the start window pictures
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: start-window
+          path: start-shots/**
+          if-no-files-found: warn
+          retention-days: 14
       - name: Console flash, the runner's console host
         env:
           ROSMAROPS_CONSOLE_FLASH_DIR: ${{ github.workspace }}\console-flash

@@ -46,6 +46,7 @@ type reviewCancel struct {
 func watchCancel(clearMark func() error, out io.Writer, cat catalog.Catalog) *reviewCancel {
 	c := &reviewCancel{clearMark: clearMark, out: out, cat: cat, ch: make(chan os.Signal, 1)}
 	signal.Notify(c.ch, cancelSignals...)
+	childCancel.attach(c)
 	go func() {
 		if _, ok := <-c.ch; ok {
 			c.cancel()
@@ -60,6 +61,7 @@ func (c *reviewCancel) stop() {
 	if c == nil {
 		return
 	}
+	childCancel.detach(c)
 	signal.Stop(c.ch)
 	close(c.ch)
 }
@@ -84,6 +86,7 @@ func (c *reviewCancel) beginWrites() {
 	c.mu.Lock()
 	c.writing = true
 	c.mu.Unlock()
+	startSink.writing() // the start window disables «Cancel» from here
 }
 
 // endWrites marks their end, and ends a cancellation that waited for it.

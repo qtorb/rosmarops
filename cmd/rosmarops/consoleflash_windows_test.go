@@ -143,7 +143,10 @@ func measureFlash(t *testing.T, exe string, args []string, prefix string) flashR
 	baseline := captureScreen()
 	home := t.TempDir()
 	cmd := exec.Command(exe, args...)
-	cmd.Env = append(os.Environ(), "USERPROFILE="+home, "HOME="+home, "LOCALAPPDATA="+filepath.Join(home, "AppData", "Local"), "APPDATA="+filepath.Join(home, "AppData", "Roaming"))
+	cmd.Env = append(os.Environ(), "USERPROFILE="+home, "HOME="+home, "LOCALAPPDATA="+filepath.Join(home, "AppData", "Local"), "APPDATA="+filepath.Join(home, "AppData", "Roaming"),
+		// The start window closes itself once shown, so each try ends with
+		// the program and leaves no window behind for the next one.
+		startSelfTestEnv+"=1", startSelfTestAnswersEnv+"=x")
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNewConsole}
 
 	var r flashResult

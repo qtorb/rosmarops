@@ -1,0 +1,740 @@
+package main
+
+import (
+	"errors"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/qtorb/rosmarops/internal/catalog"
+	"github.com/qtorb/rosmarops/internal/platform"
+)
+
+func startCat(t *testing.T, lang string) catalog.Catalog {
+	t.Helper()
+	cat, err := catalog.Load(lang)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cat
+}
+
+func intp(n int) *int { return &n }
+
+// The start window's texts are the catalog's, for each state of the window.
+func TestStartWindowViews(t *testing.T) {
+	cat := startCat(t, "es")
+	now := time.Date(2026, 12, 30, 18, 0, 0, 0, time.Local)
+	ids := func(v startView) []string {
+		var out []string
+		if v.Primary != nil {
+			out = append(out, "P:"+v.Primary.ID)
+		}
+		for _, b := range v.Secondary {
+			out = append(out, b.ID)
+		}
+		return out
+	}
+	cases := []struct {
+		name  string
+		view  startView
+		title string
+		lines []string
+		btns  []string
+	}{
+		{
+			"1 first time", idleView(cat, startData{}, now, noteNone),
+			"Aún no has revisado este ordenador",
+			[]string{"Mira qué pueden tocar tus agentes de IA. Esta revisión no envía nada."},
+			[]string{"P:check"},
+		},
+		{
+			"1 connected, never reviewed", idleView(cat, startData{space: true}, now, noteNone),
+			"Aún no has revisado este ordenador",
+			[]string{"Mira qué pueden tocar tus agentes de IA. Esta revisión no envía nada."},
+			[]string{"P:check", "space-open"},
+		},
+		{
+			"1 after cancelling the first", idleView(cat, startData{}, now, noteCancelled),
+			"Aún no has revisado este ordenador",
+			[]string{"Mira qué pueden tocar tus agentes de IA. Esta revisión no envía nada.", "Revisión cancelada."},
+			[]string{"P:check"},
+		},
+		{
+			"2 without a space", idleView(cat, startData{hasRun: true, lastRun: now.Add(-24 * time.Hour), reds: 3, score: intp(72), problems: 5}, now, noteNone),
+			"Este ordenador",
+			[]string{"Última revisión: ayer · 3 en rojo · nota 72/100"},
+			[]string{"P:check", "findings", "connect"},
+		},
+		{
+			"3 with a space", idleView(cat, startData{hasRun: true, lastRun: now.Add(-3 * 24 * time.Hour), reds: 1073, score: intp(41), problems: 2193, space: true}, now, noteNone),
+			"Este ordenador",
+			[]string{"Última revisión: hace 3 días · 1073 en rojo · nota 41/100"},
+			[]string{"P:check", "findings", "space-open"},
+		},
+		{
+			"2 without a score, no problems", idleView(cat, startData{hasRun: true, lastRun: now, reds: 0}, now, noteNone),
+			"Este ordenador",
+			[]string{"Última revisión: hoy · 0 en rojo"},
+			[]string{"P:check", "connect"},
+		},
+		{
+			"2 after cancelling", idleView(cat, startData{hasRun: true, lastRun: now, reds: 2, score: intp(60), problems: 1}, now, noteCancelled),
+			"Este ordenador",
+			[]string{"Última revisión: hoy · 2 en rojo · nota 60/100", "Revisión cancelada. El informe anterior no ha cambiado."},
+			[]string{"P:check", "findings", "connect"},
+		},
+		{
+			"2 unreadable", idleView(cat, startData{hasRun: true, lastRun: now, unreadable: true, problems: 4}, now, noteNone),
+			"Este ordenador",
+			[]string{"Última revisión: hoy", "No se puede leer el último resultado."},
+			[]string{"P:check", "connect"},
+		},
+		{"failed", failedView(cat), "La revisión no ha podido terminar", []string{"Puedes volver a intentarlo."}, []string{"P:check", "close"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if c.view.Title != c.title || !reflect.DeepEqual(c.view.Lines, c.lines) || !reflect.DeepEqual(ids(c.view), c.btns) || c.view.Bar != -1 {
+				t.Errorf("got %q %q %v bar %d, want %q %q %v", c.view.Title, c.view.Lines, ids(c.view), c.view.Bar, c.title, c.lines, c.btns)
+			}
+			for _, b := range append(c.view.Secondary, derefButton(c.view.Primary)...) {
+				if b.Text == "" || !b.Enabled {
+					t.Errorf("button %s: text %q enabled %v", b.ID, b.Text, b.Enabled)
+				}
+			}
+		})
+	}
+	// The button texts.
+	v := idleView(cat, startData{hasRun: true, lastRun: now, reds: 3, problems: 5}, now, noteNone)
+	if got := []string{v.Primary.Text, v.Secondary[0].Text, v.Secondary[1].Text}; !reflect.DeepEqual(got, []string{"Revisar ahora", "Ver avisos (5)", "Conectar a mi espacio"}) {
+		t.Errorf("buttons %q", got)
+	}
+	if got := idleView(cat, startData{hasRun: true, lastRun: now, space: true}, now, noteNone).Secondary[0].Text; got != "Abrir mi espacio" {
+		t.Errorf("open my space: %q", got)
+	}
+}
+
+func derefButton(b *startButton) []startButton {
+	if b == nil {
+		return nil
+	}
+	return []startButton{*b}
+}
+
+// State 4: the bar, the agents and repositories found, the phase, and
+// «Cancel», disabled while the results are written.
+func TestStartWindowChecking(t *testing.T) {
+	cat := startCat(t, "es")
+	now := time.Date(2026, 12, 30, 18, 0, 0, 0, time.UTC)
+	p := reviewProgress{}
+	v := checkingView(cat, p, now)
+	if v.Title != "Revisando tus agentes…" || v.Bar != 0 || v.BarName != "Progreso de la revisión" ||
+		!reflect.DeepEqual(v.Lines, []string{cat.Text("console.progress.agents", nil)}) {
+		t.Errorf("before anything: %+v", v)
+	}
+	if len(v.Secondary) != 1 || v.Secondary[0].Text != "Cancelar" || !v.Secondary[0].Enabled || v.Primary != nil {
+		t.Errorf("cancel: %+v", v.Secondary)
+	}
+	p.apply("phase detecting", now)
+	if v := checkingView(cat, p, now); !reflect.DeepEqual(v.Lines, []string{cat.Text("console.first_run.detecting", nil)}) {
+		t.Errorf("detecting: %q", v.Lines)
+	}
+	p.apply("agents "+encodeLine([]string{"Claude Code", "Cursor", "Codex", "Gemini CLI"}), now)
+	p.apply("phase repos 1 4", now)
+	v = checkingView(cat, p, now.Add(10*time.Second))
+	want := []string{"Claude Code, Cursor, Codex… · 4 repositorios", cat.Text("console.progress.repos", map[string]string{"done": "1", "total": "4", "elapsed": "0:10"})}
+	if v.Bar != 25 || !reflect.DeepEqual(v.Lines, want) {
+		t.Errorf("repos: bar %d %q, want %q", v.Bar, v.Lines, want)
+	}
+	// One repository takes long: the slow note, until the count moves.
+	if v := checkingView(cat, p, now.Add(startReposSlowAfter)); v.Lines[1] != cat.Text("console.progress.repos_slow", nil) {
+		t.Errorf("slow: %q", v.Lines)
+	}
+	p.apply("phase repos 2 4", now.Add(20*time.Second))
+	if v := checkingView(cat, p, now.Add(21*time.Second)); v.Lines[1] == cat.Text("console.progress.repos_slow", nil) {
+		t.Errorf("the slow note stays after the count moved")
+	}
+	p.agents = []string{"Claude Code"}
+	p.apply("phase repos 1 1", now)
+	if v := checkingView(cat, p, now); v.Lines[0] != "Claude Code · 1 repositorio" {
+		t.Errorf("one: %q", v.Lines[0])
+	}
+	p.apply("writing", now)
+	if v := checkingView(cat, p, now); v.Secondary[0].Enabled {
+		t.Error("Cancel enabled while the results are written")
+	}
+	p.apply("phase report", now)
+	if v := checkingView(cat, p, now); v.Bar != 100 || v.Lines[1] != cat.Text("console.progress.report", nil) || v.Secondary[0].Enabled {
+		t.Errorf("report: %+v", v)
+	}
+	p.cancelling = true
+	if v := checkingView(cat, p, now); v.Secondary[0].Text != "Cancelando…" || v.Secondary[0].Enabled {
+		t.Errorf("cancelling: %+v", v.Secondary[0])
+	}
+}
+
+// State 5: reds and score, what was fixed since the last review and what
+// can be fixed, and the buttons.
+func TestStartWindowResult(t *testing.T) {
+	cat := startCat(t, "es")
+	now := time.Date(2026, 12, 30, 18, 0, 0, 0, time.Local)
+	prev := now.Add(-24 * time.Hour)
+	d := startData{hasRun: true, reds: 2, score: intp(72), problems: 5}
+	v := resultView(cat, d, startResult{Fixable: 3, Fixed: 4}, prev, now)
+	if v.Title != "2 en rojo · nota 72/100" || !reflect.DeepEqual(v.Lines, []string{"4 arreglados desde ayer · 3 arreglables"}) {
+		t.Errorf("5: %q %q", v.Title, v.Lines)
+	}
+	if v.Primary == nil || v.Primary.Text != "Ver avisos" || len(v.Secondary) != 1 || v.Secondary[0].Text != cat.Text("connect.yes", nil) {
+		t.Errorf("5 buttons: %+v %+v", v.Primary, v.Secondary)
+	}
+	d.space = true
+	if v := resultView(cat, d, startResult{Fixed: 1, Fixable: 1}, prev, now); len(v.Secondary) != 0 || v.Lines[0] != "1 arreglado desde ayer · 1 arreglable" {
+		t.Errorf("5b: %+v", v)
+	}
+	// The first review: nothing fixed «since» anything.
+	if v := resultView(cat, d, startResult{Fixed: 2}, time.Time{}, now); len(v.Lines) != 0 {
+		t.Errorf("first review: %q", v.Lines)
+	}
+	// No score: its reason.
+	d = startData{hasRun: true, reds: 2, reason: "coverage", problems: 1}
+	v = resultView(cat, d, startResult{Fixable: 2}, prev, now)
+	if v.Title != "2 en rojo" || len(v.Lines) != 2 || !strings.Contains(v.Lines[0], cat.Text("html.index.reason.coverage", nil)) {
+		t.Errorf("no score: %q %q", v.Title, v.Lines)
+	}
+	// No findings: «Close», and «Save to my space» without a space.
+	d = startData{hasRun: true, reds: 0, score: intp(100)}
+	v = resultView(cat, d, startResult{}, prev, now)
+	if v.Primary != nil || len(v.Secondary) != 2 || v.Secondary[0].ID != startBtnConnect || v.Secondary[1].Text != "Cerrar" {
+		t.Errorf("no findings: %+v", v)
+	}
+}
+
+// startWhen counts local calendar days, not 24-hour periods.
+func TestStartWhen(t *testing.T) {
+	cat := startCat(t, "en")
+	now := time.Date(2026, 12, 30, 0, 30, 0, 0, time.Local)
+	for _, c := range []struct {
+		t    time.Time
+		want string
+	}{
+		{now.Add(-10 * time.Minute), "today"},
+		{now.Add(-time.Hour), "yesterday"},
+		{now.Add(-25 * time.Hour), "2 days ago"},
+		{now.Add(-128 * 24 * time.Hour), "128 days ago"},
+		{now.Add(time.Hour), "today"},
+	} {
+		if got := startWhen(cat, c.t, now); got != c.want {
+			t.Errorf("%v: %q, want %q", c.t, got, c.want)
+		}
+	}
+}
+
+// fakeUI is the window: it records what was drawn, and the test presses.
+type fakeUI struct {
+	mu    sync.Mutex
+	views []startView
+	calls []string
+	ev    chan string
+	drawn chan startView
+}
+
+func newFakeUI() *fakeUI {
+	return &fakeUI{ev: make(chan string, 16), drawn: make(chan startView, 64)}
+}
+
+func (u *fakeUI) render(v startView) {
+	u.mu.Lock()
+	u.views = append(u.views, v)
+	u.calls = append(u.calls, "render")
+	u.mu.Unlock()
+	u.drawn <- v
+}
+func (u *fakeUI) note(s string)         { u.mu.Lock(); u.calls = append(u.calls, s); u.mu.Unlock() }
+func (u *fakeUI) hide()                 { u.note("hide") }
+func (u *fakeUI) show()                 { u.note("show") }
+func (u *fakeUI) front()                { u.note("front") }
+func (u *fakeUI) events() <-chan string { return u.ev }
+func (u *fakeUI) close()                { u.note("close") }
+
+func (u *fakeUI) has(s string) bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	for _, c := range u.calls {
+		if c == s {
+			return true
+		}
+	}
+	return false
+}
+
+// waitView waits for a view drawn that matches.
+func (u *fakeUI) waitView(t *testing.T, match func(startView) bool) startView {
+	t.Helper()
+	timeout := time.After(5 * time.Second)
+	for {
+		select {
+		case v := <-u.drawn:
+			if match(v) {
+				return v
+			}
+		case <-timeout:
+			t.Fatal("the view never came")
+		}
+	}
+}
+
+// fakeChild is a child the test drives.
+type fakeChild struct {
+	out       chan string
+	cancelled chan struct{}
+	once      sync.Once
+	code      int
+	done      chan struct{}
+}
+
+func newFakeChild() *fakeChild {
+	return &fakeChild{out: make(chan string, 16), cancelled: make(chan struct{}), done: make(chan struct{})}
+}
+func (c *fakeChild) lines() <-chan string { return c.out }
+func (c *fakeChild) cancel()              { c.once.Do(func() { close(c.cancelled) }) }
+func (c *fakeChild) finish(code int)      { c.code = code; close(c.out); close(c.done) }
+func (c *fakeChild) wait() int            { <-c.done; return c.code }
+
+type spawnLog struct {
+	mu      sync.Mutex
+	actions []string
+	child   chan *fakeChild
+}
+
+func (s *spawnLog) spawn(action string) (startChild, error) {
+	s.mu.Lock()
+	s.actions = append(s.actions, action)
+	s.mu.Unlock()
+	c := newFakeChild()
+	s.child <- c
+	return c, nil
+}
+
+func (s *spawnLog) count() int { s.mu.Lock(); defer s.mu.Unlock(); return len(s.actions) }
+
+func testHost(t *testing.T, d startData) (*startHost, *fakeUI, *spawnLog, chan struct{}, *int) {
+	t.Helper()
+	ui := newFakeUI()
+	sp := &spawnLog{child: make(chan *fakeChild, 4)}
+	front := make(chan struct{}, 1)
+	opened := 0
+	h := &startHost{
+		cat: startCat(t, "es"), load: func() startData { return d }, ui: ui, spawn: sp.spawn,
+		openSpace: func() { opened++ }, now: time.Now, frontReq: front,
+		tick: func() (<-chan time.Time, func()) { return make(chan time.Time), func() {} },
+	}
+	return h, ui, sp, front, &opened
+}
+
+func runHost(h *startHost) chan int {
+	done := make(chan int, 1)
+	go func() { done <- h.run() }()
+	return done
+}
+
+func waitCode(t *testing.T, done chan int) int {
+	t.Helper()
+	select {
+	case c := <-done:
+		return c
+	case <-time.After(5 * time.Second):
+		t.Fatal("the window did not end")
+		return -1
+	}
+}
+
+// Opening the start window and closing it starts no review: only «Review
+// now» does.
+func TestStartWindowNoReviewWithoutPress(t *testing.T) {
+	for _, d := range []startData{{}, {hasRun: true, lastRun: time.Now(), problems: 2}, {hasRun: true, space: true}} {
+		h, ui, sp, front, opened := testHost(t, d)
+		done := runHost(h)
+		ui.waitView(t, func(startView) bool { return true })
+		front <- struct{}{} // another opening only brings it forward
+		ui.ev <- "press " + startBtnSpaceOpen
+		ui.ev <- "closed"
+		if code := waitCode(t, done); code != 0 {
+			t.Errorf("exit %d", code)
+		}
+		if sp.count() != 0 {
+			t.Errorf("a child ran without «Review now»: %v", sp.actions)
+		}
+		if !ui.has("front") || *opened != 1 {
+			t.Errorf("front %v, space opened %d", ui.has("front"), *opened)
+		}
+	}
+	// The window ending (its process gone) is closing it too.
+	h, ui, sp, _, _ := testHost(t, startData{})
+	done := runHost(h)
+	ui.waitView(t, func(startView) bool { return true })
+	close(ui.ev)
+	if waitCode(t, done) != 0 || sp.count() != 0 {
+		t.Error("a window that ended started something")
+	}
+}
+
+// «Review now» runs the review in a child, shows its progress, and then
+// its result, in front.
+func TestStartWindowReview(t *testing.T) {
+	prev := time.Now().Add(-48 * time.Hour)
+	h, ui, sp, _, _ := testHost(t, startData{hasRun: true, lastRun: prev, reds: 2, score: intp(70), problems: 3})
+	done := runHost(h)
+	ui.waitView(t, func(startView) bool { return true })
+	ui.ev <- "press " + startBtnCheck
+	c := <-sp.child
+	ui.waitView(t, func(v startView) bool { return v.Bar == 0 && v.Title == "Revisando tus agentes…" })
+	c.out <- "phase agents"
+	c.out <- "agents " + encodeLine([]string{"Claude Code"})
+	c.out <- "phase repos 2 4"
+	ui.waitView(t, func(v startView) bool { return v.Bar == 50 })
+	c.out <- "writing"
+	ui.waitView(t, func(v startView) bool { return len(v.Secondary) == 1 && !v.Secondary[0].Enabled })
+	c.out <- "phase report"
+	c.out <- "result " + encodeLine(startResult{Fixable: 1, Fixed: 2})
+	c.finish(0)
+	v := ui.waitView(t, func(v startView) bool { return v.Primary != nil && v.Primary.ID == startBtnFindings })
+	if v.Title != "2 en rojo · nota 70/100" || v.Lines[0] != "2 arreglados desde hace 2 días · 1 arreglable" {
+		t.Errorf("result: %q %q", v.Title, v.Lines)
+	}
+	if !ui.has("front") {
+		t.Error("the result did not come to the front")
+	}
+	if sp.actions[0] != childReview {
+		t.Errorf("spawned %v", sp.actions)
+	}
+	ui.ev <- "closed"
+	if waitCode(t, done) != 0 {
+		t.Error("exit")
+	}
+}
+
+// «Cancel» stops the review, and the window goes back to how it was, saying
+// the previous report did not change.
+func TestStartWindowCancel(t *testing.T) {
+	h, ui, sp, _, _ := testHost(t, startData{hasRun: true, lastRun: time.Now(), reds: 1, problems: 1})
+	done := runHost(h)
+	ui.waitView(t, func(startView) bool { return true })
+	ui.ev <- "press " + startBtnCheck
+	c := <-sp.child
+	c.out <- "phase repos 0 3"
+	ui.waitView(t, func(v startView) bool { return v.Bar == 0 && len(v.Lines) == 2 })
+	ui.ev <- "press " + startBtnCancel
+	ui.waitView(t, func(v startView) bool { return v.Secondary[0].Text == "Cancelando…" && !v.Secondary[0].Enabled })
+	select {
+	case <-c.cancelled:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the child was not cancelled")
+	}
+	c.finish(exitCancelled)
+	v := ui.waitView(t, func(v startView) bool { return v.Primary != nil && v.Primary.ID == startBtnCheck })
+	if v.Lines[len(v.Lines)-1] != "Revisión cancelada. El informe anterior no ha cambiado." {
+		t.Errorf("after cancelling: %q", v.Lines)
+	}
+	ui.ev <- "closed"
+	waitCode(t, done)
+}
+
+// «Cancel» does nothing once the results are being written.
+func TestStartWindowNoCancelWhileWriting(t *testing.T) {
+	h, ui, sp, _, _ := testHost(t, startData{})
+	done := runHost(h)
+	ui.waitView(t, func(startView) bool { return true })
+	ui.ev <- "press " + startBtnCheck
+	c := <-sp.child
+	c.out <- "writing"
+	ui.waitView(t, func(v startView) bool { return !v.Secondary[0].Enabled })
+	ui.ev <- "press " + startBtnCancel
+	c.out <- "phase report"
+	ui.waitView(t, func(v startView) bool { return v.Bar == 100 })
+	select {
+	case <-c.cancelled:
+		t.Error("cancelled while writing")
+	default:
+	}
+	c.out <- "result " + encodeLine(startResult{})
+	c.finish(0)
+	ui.waitView(t, func(v startView) bool { return v.Bar == -1 })
+	ui.ev <- "closed"
+	waitCode(t, done)
+}
+
+// Closing the window while it reviews is «Cancel», and the program ends.
+func TestStartWindowCloseWhileReviewing(t *testing.T) {
+	h, ui, sp, _, _ := testHost(t, startData{})
+	done := runHost(h)
+	ui.waitView(t, func(startView) bool { return true })
+	ui.ev <- "press " + startBtnCheck
+	c := <-sp.child
+	ui.waitView(t, func(v startView) bool { return v.Bar == 0 })
+	ui.ev <- "closed"
+	<-c.cancelled
+	c.finish(exitCancelled)
+	if waitCode(t, done) != 0 {
+		t.Error("exit")
+	}
+}
+
+// A review that fails says so, and offers to try again.
+func TestStartWindowFailed(t *testing.T) {
+	h, ui, sp, _, _ := testHost(t, startData{})
+	done := runHost(h)
+	ui.waitView(t, func(startView) bool { return true })
+	ui.ev <- "press " + startBtnCheck
+	c := <-sp.child
+	c.finish(exitRunFailed)
+	ui.waitView(t, func(v startView) bool { return v.Title == "La revisión no ha podido terminar" })
+	ui.ev <- "press " + startBtnClose
+	if waitCode(t, done) != 0 || !ui.has("close") {
+		t.Error("close")
+	}
+	// A child that cannot start is a review that could not finish.
+	h, ui, _, _, _ = testHost(t, startData{})
+	h.spawn = func(string) (startChild, error) { return nil, errors.New("no") }
+	done = runHost(h)
+	ui.waitView(t, func(startView) bool { return true })
+	ui.ev <- "press " + startBtnCheck
+	ui.waitView(t, func(v startView) bool { return v.Title == "La revisión no ha podido terminar" })
+	ui.ev <- "closed"
+	waitCode(t, done)
+}
+
+// «See findings» and «Connect» hide the start window while their window is
+// open, and show it again with its data read anew.
+func TestStartWindowAside(t *testing.T) {
+	for _, btn := range []string{startBtnFindings, startBtnConnect} {
+		h, ui, sp, _, _ := testHost(t, startData{hasRun: true, problems: 1})
+		loads := 0
+		load := h.load
+		h.load = func() startData { loads++; return load() }
+		done := runHost(h)
+		ui.waitView(t, func(startView) bool { return true })
+		ui.ev <- "press " + btn
+		c := <-sp.child
+		c.finish(0)
+		ui.waitView(t, func(startView) bool { return true })
+		ui.ev <- "closed"
+		waitCode(t, done)
+		want := map[string]string{startBtnFindings: childFindings, startBtnConnect: childConnect}[btn]
+		if !reflect.DeepEqual(sp.actions, []string{want}) || !ui.has("hide") || !ui.has("show") || loads != 2 {
+			t.Errorf("%s: spawned %v, calls %v, loads %d", btn, sp.actions, ui.calls, loads)
+		}
+	}
+}
+
+// Only the bare rosmarops://run link, or no arguments, opens the start
+// window; rosmarops://run with anything after it does not.
+func TestStartWindowLaunch(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		want bool
+	}{
+		{nil, true},
+		{[]string{"rosmarops://run"}, true},
+		{[]string{"rosmarops://run/"}, false},
+		{[]string{"rosmarops://run?x=1"}, false},
+		{[]string{"rosmarops://run/0123456789abcdef"}, false},
+		{[]string{"rosmarops://run", "run"}, false},
+		{[]string{"run"}, false},
+		{[]string{"rosmarops://fix/abc"}, false},
+	} {
+		if got := startWindowLaunch(c.args); got != c.want {
+			t.Errorf("%q: %v", c.args, got)
+		}
+	}
+	for _, c := range []struct {
+		args   []string
+		action string
+		ok     bool
+	}{
+		{[]string{"start-child", "review"}, "review", true},
+		{[]string{"start-child", "findings"}, "findings", true},
+		{[]string{"start-child", "connect"}, "connect", true},
+		{[]string{"start-child", "fix"}, "", false},
+		{[]string{"start-child"}, "", false},
+		{[]string{"start-child", "review", "x"}, "", false},
+	} {
+		if a, ok := startChildArgs(c.args); a != c.action || ok != c.ok {
+			t.Errorf("%q: %q %v", c.args, a, ok)
+		}
+	}
+}
+
+// The question console shows nothing unless a question is read, and then
+// shows what was written for it.
+func TestQuestionConsole(t *testing.T) {
+	opened, freed := 0, 0
+	var shown strings.Builder
+	q := &questionConsole{
+		open: func() (io.ReadWriteCloser, io.ReadWriteCloser, bool) {
+			opened++
+			return nopRWC{strings.NewReader("s\n"), nil}, nopRWC{nil, &shown}, true
+		},
+		free: func() { freed++ },
+	}
+	_, _ = io.WriteString(q, "an info line\n")
+	q.release()
+	if opened != 0 || freed != 0 || shown.Len() != 0 {
+		t.Errorf("a line with no question opened a console: %d %d %q", opened, freed, shown.String())
+	}
+	_, _ = io.WriteString(q, "RosmarOps changed. Accept? ")
+	buf := make([]byte, 8)
+	n, _ := q.Read(buf)
+	if opened != 1 || string(buf[:n]) != "s\n" || shown.String() != "RosmarOps changed. Accept? " {
+		t.Errorf("opened %d read %q shown %q", opened, buf[:n], shown.String())
+	}
+	q.release()
+	if freed != 1 {
+		t.Errorf("freed %d", freed)
+	}
+	// Without a console a question reads nothing.
+	none := &questionConsole{open: func() (io.ReadWriteCloser, io.ReadWriteCloser, bool) { return nil, nil, false }, free: func() {}}
+	if _, err := none.Read(buf); err != io.EOF {
+		t.Errorf("no console: %v", err)
+	}
+}
+
+type nopRWC struct {
+	r io.Reader
+	w io.Writer
+}
+
+func (n nopRWC) Read(p []byte) (int, error)  { return n.r.Read(p) }
+func (n nopRWC) Write(p []byte) (int, error) { return n.w.Write(p) }
+func (n nopRWC) Close() error                { return nil }
+
+// The child's cancellation: at once before the review, after the first
+// use's writes when they are running, and the review's own during it.
+func TestStartCancel(t *testing.T) {
+	exits := 0
+	prev := cancelExit
+	t.Cleanup(func() { cancelExit = prev })
+	cancelExit = func(int) { exits++ }
+	s := &startCancel{active: true}
+	s.request()
+	if exits != 1 {
+		t.Errorf("before the review: exits %d", exits)
+	}
+	s = &startCancel{active: true}
+	s.hold()
+	s.request()
+	if exits != 1 {
+		t.Error("exited while the first use writes")
+	}
+	s.release()
+	if exits != 2 {
+		t.Error("did not exit after the first use's writes")
+	}
+	// A process that is not a start window's child never registers.
+	s = &startCancel{}
+	s.attach(&reviewCancel{})
+	if s.rc != nil {
+		t.Error("attached outside a child")
+	}
+}
+
+// reviewAgents names the products whose settings were read, once each.
+func TestReviewAgents(t *testing.T) {
+	var out strings.Builder
+	prev := startSink
+	t.Cleanup(func() { startSink = prev })
+	startSink = newStartEvents(&out)
+	reviewAgents([]platform.MCPSource{
+		{Platform: "claude-code", Status: platform.MCPSourceRead},
+		{Platform: "claude-code", Status: platform.MCPSourceRead},
+		{Platform: "cursor", Status: platform.MCPSourceMissing},
+		{Platform: "codex", Status: platform.MCPSourceRead},
+	})
+	var p reviewProgress
+	p.apply(strings.TrimSpace(out.String()), time.Now())
+	if len(p.agents) != 2 || p.agents[0] == "" {
+		t.Errorf("agents %q", p.agents)
+	}
+	// No sink, nothing: every other command.
+	startSink = nil
+	reviewAgents([]platform.MCPSource{{Platform: "codex", Status: platform.MCPSourceRead}})
+}
+
+// The start window writes nothing: on a computer never reviewed, and with
+// a real review's state and report, opening it, reading its data and
+// closing it changes no file.
+func TestStartWindowWritesNothing(t *testing.T) {
+	empty := t.TempDir()
+	for _, name := range []string{"HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"} {
+		t.Setenv(name, empty)
+	}
+	if d := loadStartData(startCat(t, "en")); d.hasRun || d.space {
+		t.Errorf("a home never reviewed: %+v", d)
+	}
+	if got := startTree(t, empty); len(got) != 1 {
+		t.Errorf("reading the data of a home never reviewed wrote %v", got)
+	}
+	_, _ = bv286Home(t, nil, false, usageWindowLater)
+	if code := runNoArgs(); code != 0 { // a review, to have a report to read
+		t.Fatalf("review: %d", code)
+	}
+	home, _ := os.UserHomeDir()
+	root := filepath.Dir(home)
+	before := startTree(t, root)
+	cat := startCat(t, "en")
+	d := loadStartData(cat)
+	if !d.hasRun || d.unreadable || d.lastRun.IsZero() {
+		t.Errorf("data %+v", d)
+	}
+	h, ui, sp, _, _ := testHost(t, d)
+	h.load = func() startData { return loadStartData(cat) }
+	done := runHost(h)
+	ui.waitView(t, func(startView) bool { return true })
+	ui.ev <- "closed"
+	waitCode(t, done)
+	if sp.count() != 0 {
+		t.Error("a child ran")
+	}
+	if after := startTree(t, root); !reflect.DeepEqual(before, after) {
+		t.Errorf("the start window changed files:\nbefore %v\nafter  %v", before, after)
+	}
+}
+
+func startTree(t *testing.T, root string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		out[p] = info.ModTime().String() + " " + info.Mode().String()
+		if !d.IsDir() {
+			raw, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			out[p] += " " + string(raw)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// «Open my space» opens the space's own address, with nothing added.
+func TestStartWindowSpaceURL(t *testing.T) {
+	if spaceURL != "https://app.rosmarops.com" {
+		t.Errorf("space URL %q", spaceURL)
+	}
+}

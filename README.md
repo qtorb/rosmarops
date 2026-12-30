@@ -29,7 +29,7 @@ How each agent behaves out of the box, version by version, is tracked in the [Ro
 
 1. Download `rosmarops.exe` from the [latest release](https://github.com/qtorb/rosmarops/releases/latest).
 2. Optional, recommended: check it (see [Check the download](#check-the-download)).
-3. Double-click `rosmarops.exe`. It finds your projects on its own; if it finds none, it asks you to choose the folder where you keep them.
+3. Double-click `rosmarops.exe` and press «Review now» in its start window ([how to](docs/how-to/use-the-start-window.md)). It finds your projects on its own; if it finds none, it asks you to choose the folder where you keep them. Nothing is reviewed until you press it.
 4. The report opens in your browser when it finishes (usually within 5 minutes; with many projects, up to 20), in your Windows language, with links to the other languages.
 
 Run it again after you change something: the report remembers the previous run and tells you which findings are new, still there or no longer observed, which agents or MCP servers are new, and which MCP servers now point somewhere else.

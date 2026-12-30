@@ -205,7 +205,7 @@ class Journey:
             expected = set(windows) | set(may_open)
             if PUBLISHED.match(self.args.version or ""):
                 expected.add("usage")
-            for w in ("usage", "connect", "findings"):
+            for w in ("usage", "connect", "findings", "start"):
                 if w in expected:
                     close += ["-close-window", CLOSE_KEYS[w]]
             cmd = [self.tool("conpty"), "-steps", steps, "-catalog", CATALOG, "-lang", lang, "-text", console] + close + ["--"] + argv
@@ -215,7 +215,8 @@ class Journey:
         env = self.env(home, lang)
         if SYSTEM == "windows":
             for w in tuple(windows) + tuple(may_open):
-                env[SELFTEST_HOOK[w]] = "1"
+                if w in SELFTEST_HOOK:  # the start window has no hook a journey sets
+                    env[SELFTEST_HOOK[w]] = "1"
             # The usage statistics window opens only in a published version,
             # which never passes the window this hook: the program keeps it
             # only to log the window's «shown» line, and the driver closes
@@ -398,8 +399,19 @@ def r1(args):
         if not args.msix_cand:
             binary = j.install(home, args.bin)
         r1_windows = usage_windows(args.version)
-        ok, why = j.drive("r1.steps", lang, [binary], home, label, windows=r1_windows)
-        j.check(f"{label}: no arguments ends without an unplanned question", ok, why)
+        if SYSTEM == "windows":
+            # Windows: no arguments opens the start window, which never reviews
+            # on its own; the driver closes it from outside, as its X does.
+            # The first review then runs from the console.
+            start_closed(j, binary, home, lang, label)
+            code = j.plain([binary, "init", "--repos-under", os.path.join(home, "projects")], home, lang, label + "-init")
+            j.check(f"{label}: init", code == 0, f"exit {code}")
+            label += "-run"
+            ok, why = j.drive("r1-run.steps", lang, [binary, "run", "--lang", lang], home, label, windows=r1_windows)
+            j.check(f"{label}: run ends without an unplanned question", ok, why)
+        else:
+            ok, why = j.drive("r1.steps", lang, [binary], home, label, windows=r1_windows)
+            j.check(f"{label}: no arguments ends without an unplanned question", ok, why)
         j.window_checks(home, os.path.join(j.out, label + ".txt"), label, r1_windows)
         rep = j.review_checks(home, lang, os.path.join(j.out, label + ".txt"), label)
         j.paperclip_checks(rep, label)
@@ -439,6 +451,34 @@ def usage_windows(version):
     return ("usage",) if PUBLISHED.match(version or "") else ()
 
 
+def files_of(home):
+    """Every file and folder under home, with its size and modification time."""
+    out = {}
+    for root, dirs, files in os.walk(home):
+        for name in dirs + files:
+            p = os.path.join(root, name)
+            try:
+                st = os.lstat(p)
+            except OSError:
+                continue
+            out[p] = (st.st_size, st.st_mtime_ns)
+    return out
+
+
+def start_closed(j, binary, home, lang, label):
+    """Windows: RosmarOps with no arguments shows the start window and starts
+    no review; the driver closes it from outside. It ends with 0, asks
+    nothing and writes nothing in the home."""
+    before = files_of(home)
+    ok, why = j.drive("start-closed.steps", lang, [binary], home, label + "-start", windows=("start",))
+    j.check(f"{label}: no arguments opens the start window and ends with 0 when it is closed", ok, why)
+    j.window_checks(home, os.path.join(j.out, label + "-start.txt"), label + " start", ("start",))
+    after = files_of(home)
+    changed = sorted(p for p in set(before) | set(after) if before.get(p) != after.get(p))
+    j.check(f"{label}: the start window wrote nothing", not changed, ", ".join(changed[:5]))
+    return ok
+
+
 # R1, the first review (BV-286): the double click shows only the usage
 # statistics window (and the problem list, if something failed, which a
 # journey's computer does not have): no connect offer and no findings window.
@@ -462,7 +502,8 @@ def r2_windows(version):
 
 
 # The text each window always shows, which the driver finds it by to close it.
-CLOSE_KEYS = {"usage": "usage.question.title", "connect": "connect.q", "findings": "findings.q.accept"}
+CLOSE_KEYS = {"usage": "usage.question.title", "connect": "connect.q", "findings": "findings.q.accept",
+              "start": "start.check"}
 
 SELFTEST_HOOK = {"connect": "ROSMAROPS_CONNECT_WINDOW_SELFTEST", "findings": "ROSMAROPS_FINDINGS_WINDOW_SELFTEST",
                  "usage": "ROSMAROPS_USAGE_WINDOW_SELFTEST"}
@@ -547,12 +588,21 @@ def r2(args):
     for label, argv, kind in R2_ROWS:
         if store and kind in ("ask", "abort"):
             kind = "store"
+        if SYSTEM == "windows" and label == "no arguments":
+            # The start window: it checks nothing when it opens, so it asks
+            # nothing; the update is asked when a review starts.
+            kind = "start"
         remove_tree(home)
         shutil.copytree(base, home, symlinks=True)
         before = os.path.join(j.work, "state-before.json")
         shutil.copyfile(os.path.join(home, state), before)
         slug = "r2-" + label.replace(" ", "-").replace("--", "")
-        if kind == "store":
+        if kind == "start":
+            start_closed(j, binary, home, lang, slug)
+            said = open(os.path.join(j.out, slug + "-start.txt"), encoding="utf-8", errors="replace").read()
+            j.check(f"{label}: the start window does not ask about the update", not (changed and changed in said),
+                    "the console shows the update question")
+        elif kind == "store":
             windows = r2_windows(args.version).get(label, ())
             if "--unattended" in argv:
                 code = j.plain([binary] + argv, home, lang, slug)
@@ -606,7 +656,10 @@ def r2(args):
         if os.path.exists(os.path.join(home, state)):
             c, why = j.run_check("salt", before, os.path.join(home, state))
             j.check(f"{label}: the same local_salt (the same computer in the space)", c == 0, why)
-        if label == "no arguments":
+        # The review after the update is checked and pictured from no
+        # arguments; on Windows from run, because no arguments opens the start
+        # window, which asks nothing and reviews nothing.
+        if label == ("run" if SYSTEM == "windows" else "no arguments"):
             rep = j.review_checks(home, lang, os.path.join(j.out, slug + ".txt"), "r2 " + label)
             if rep:
                 j.keep_report(rep, "after-update", lang, os.path.join(j.out, slug + ".txt"))

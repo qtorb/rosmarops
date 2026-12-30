@@ -1,0 +1,4 @@
+# Windows: RosmarOps with no arguments opens the start window, which never
+# starts a review on its own. The driver closes the window from outside, as
+# its X does; the program then ends with 0 without asking anything.
+expect-exit 0 timeout 120s
