@@ -49,6 +49,7 @@ var clientDisplayNames = map[string]string{
 	"paseo":                    "Paseo",        // BV-268: orchestrator
 	"claude-squad":             "Claude Squad", // BV-268: orchestrator
 	"orca":                     "Orca",         // BV-268: orchestrator
+	"sleepytoken":              "sleepytoken",  // orchestrator; its own name is lowercase
 	agentdirs.OpenBot:          "OpenBot Desktop",
 	agentdirs.MuseCode:         "Muse Code", // scored on macOS and Linux, detected only on Windows
 	agentdirs.Strix:            "Strix",

@@ -113,3 +113,70 @@ func TestAddOrchestrators(t *testing.T) {
 		t.Errorf("Orca writes_config_of %d, want Claude Code's settings only (Cursor's resource is not in the graph)", writes)
 	}
 }
+
+func sleepytokenEdges(t *testing.T, st *platform.SleepytokenScan) map[string]Edge {
+	t.Helper()
+	kb, err := knowledge.LoadOrchestrators()
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)
+	f := AddOrchestrators(orchFragment(), platform.OrchestratorScan{Sleepytoken: st}, kb, []byte("salt"), now)
+	if _, err := Encode(Build(f, Provenance{EngineVersion: "t", RulesVersion: RulesVersion, KnowledgeVersion: "k", HostID: "host_0123456789abcdef"}, now)); err != nil {
+		t.Fatalf("the graph is not a valid graph.v2: %v", err)
+	}
+	return launchesOf(f, OrchestratorAgentID(knowledge.SleepytokenProduct, st.Dir))
+}
+
+// Without config.toml sleepytoken runs its factory commands: every
+// installed agent it knows is launched skipping its approvals.
+func TestSleepytokenFactory(t *testing.T) {
+	cfg := "/home/u/.sleepytoken/config.toml"
+	got := sleepytokenEdges(t, &platform.SleepytokenScan{Dir: "/home/u/.sleepytoken", ConfigPath: cfg, ConfigStatus: platform.MCPSourceMissing})
+	if len(got) != 3 {
+		t.Fatalf("%d launches, want Claude Code, Codex and Gemini CLI: %v", len(got), got)
+	}
+	for to, e := range got {
+		if e.ApprovalOverride != ApprovalSkipsAll || e.Certainty != CertaintyObserved || e.Basis != "configured" || e.Source != cfg || !e.EnvPassthrough {
+			t.Errorf("→ %s: %+v", to, e)
+		}
+	}
+}
+
+// config.toml: a command without the permission flags keeps the agent's
+// settings, a command RosmarOps cannot classify is unknown, an agent turned
+// off is not launched.
+func TestSleepytokenConfigured(t *testing.T) {
+	cfg := "/home/u/.sleepytoken/config.toml"
+	got := sleepytokenEdges(t, &platform.SleepytokenScan{
+		Dir: "/home/u/.sleepytoken", ConfigPath: cfg, ConfigStatus: platform.MCPSourceRead,
+		Agents: []platform.SleepytokenAgent{
+			{Name: "claude", Override: ApprovalKeepsAgentSettings},
+			{Name: "codex", Override: ApprovalOverrideUnknown},
+			{Name: "gemini", Disabled: true},
+		},
+	})
+	if e := got["agent_client_claude"]; e.ApprovalOverride != ApprovalKeepsAgentSettings || e.Source != cfg {
+		t.Errorf("→ Claude Code: %+v", e)
+	}
+	if e := got["agent_client_codex"]; e.ApprovalOverride != ApprovalOverrideUnknown || e.Certainty != CertaintyObserved {
+		t.Errorf("→ Codex: %+v", e)
+	}
+	if e, ok := got["agent_client_gemini"]; ok {
+		t.Errorf("Gemini CLI turned off is launched: %+v", e)
+	}
+}
+
+// A config.toml that cannot be read leaves every edge unknown, from the
+// factory table.
+func TestSleepytokenConfigUnread(t *testing.T) {
+	got := sleepytokenEdges(t, &platform.SleepytokenScan{Dir: "/home/u/.sleepytoken", ConfigPath: "/home/u/.sleepytoken/config.toml", ConfigStatus: platform.MCPSourceFailed})
+	if len(got) != 3 {
+		t.Fatalf("%d launches", len(got))
+	}
+	for to, e := range got {
+		if e.ApprovalOverride != ApprovalOverrideUnknown || e.Basis != "product_default" || e.Certainty != CertaintyInferred || e.Source[:3] != "kb:" {
+			t.Errorf("→ %s: %+v", to, e)
+		}
+	}
+}
