@@ -127,8 +127,9 @@ func TestDiscover_LinksElsewhereNotFollowed(t *testing.T) {
 
 // BV-99b, item 2: Hermes Agent gets <repo>\.hermes\skills and
 // <repo>\.agents\skills only when the root is in
-// skills.trusted_project_dirs and project_discovery is not false. Absent
-// or unreadable, they are not attributed and go to its coverage; its user
+// skills.trusted_project_dirs and project_discovery is not false. With
+// the setting absent or empty Hermes trusts no project; with config.yaml
+// unreadable they are not attributed and go to its coverage; its user
 // skills do not change.
 func TestDiscover_HermesTrustedProjectDirs(t *testing.T) {
 	for _, c := range []struct {
@@ -142,7 +143,11 @@ func TestDiscover_HermesTrustedProjectDirs(t *testing.T) {
 		{"another root", "skills:\n  trusted_project_dirs: ['REPO-other']\n", []string{"hermes-home/skills/u/SKILL.md"}, ""},
 		{"empty list", "skills:\n  trusted_project_dirs: []\n", []string{"hermes-home/skills/u/SKILL.md"}, ""},
 		{"discovery off", "skills:\n  project_discovery: false\n  trusted_project_dirs: ['REPO']\n", []string{"hermes-home/skills/u/SKILL.md"}, ""},
-		{"setting absent", "approvals:\n  mode: manual\n", []string{"hermes-home/skills/u/SKILL.md"}, graph.ReasonSourceUnsupported},
+		// Absent, null or of another type, Hermes trusts no project: what it
+		// does out of the box, not a source RosmarOps failed to read.
+		{"setting absent", "approvals:\n  mode: manual\n", []string{"hermes-home/skills/u/SKILL.md"}, ""},
+		{"skills without the setting", "skills:\n  external_dirs: []\n", []string{"hermes-home/skills/u/SKILL.md"}, ""},
+		{"setting null", "skills:\n  trusted_project_dirs:\n", []string{"hermes-home/skills/u/SKILL.md"}, ""},
 		{"outside the YAML subset", "skills: &a\n  trusted_project_dirs: ['REPO']\n", []string{"hermes-home/skills/u/SKILL.md"}, graph.ReasonParseError},
 	} {
 		t.Run(c.name, func(t *testing.T) {

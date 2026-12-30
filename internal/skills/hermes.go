@@ -83,6 +83,14 @@ func readHermesTrust(l agentdirs.Layout, home string, env agentdirs.Env) hermesT
 	if !t.discovery {
 		return t
 	}
+	// Hermes reads the setting with _config_str_list: a string is one entry,
+	// a list its entries, and anything else, the key's absence or an empty
+	// value included, no entry (agent/skill_utils.py:425-431 and 663-672 @
+	// 7328fe24). Its factory value is an empty list
+	// (hermes_cli/config_defaults.py:1366-1368), and new default keys are
+	// not written into an existing config.yaml (hermes_cli/config.py:1219),
+	// so the key is usually absent: no project is trusted and no project
+	// skill is loaded. That is a reading, not a failed source.
 	var entries []string
 	switch v := skills["trusted_project_dirs"].(type) {
 	case yamlsubset.Seq:
@@ -92,12 +100,9 @@ func readHermesTrust(l agentdirs.Layout, home string, env agentdirs.Env) hermesT
 			}
 		}
 	case yamlsubset.Scalar:
-		if v.IsNull() {
-			return fail(graph.ReasonSourceUnsupported, "skills.trusted_project_dirs is empty")
+		if !v.IsNull() {
+			entries = []string{v.Text}
 		}
-		entries = []string{v.Text}
-	default:
-		return fail(graph.ReasonSourceUnsupported, "skills.trusted_project_dirs is absent")
 	}
 	for _, e := range entries {
 		if e = strings.TrimSpace(e); e == "" {

@@ -152,9 +152,20 @@ type Run struct {
 	RulesVersion, KnowledgeVersion string
 	Agents                         []string // evaluated agents
 	Repos                          int
-	// Complete: the graph was built and no agent configuration source
-	// failed (A1).
+	// Complete: the graph was built and at least one source was read, so
+	// this run is the base of the next comparison. A run where some sources
+	// failed is still complete; what those sources would have shown is in
+	// NotCheckedAgents, NotCheckedAll and the repositories left out of
+	// ReposComplete. A run where every source failed is not.
 	Complete bool
+	// NotCheckedAgents are the graph ids of the agents one of whose
+	// configuration sources failed in this run: their open findings that
+	// this run did not see are not checked, not resolved.
+	NotCheckedAgents []string
+	// NotCheckedAll: a source failed that belongs to no agent and no
+	// repository RosmarOps can name, so no open finding that this run did not
+	// see is resolved; each is not checked.
+	NotCheckedAll bool
 	// Seen are the agents of this run, by comparison key (A1).
 	Seen []SeenAgent
 	// MemoryLost: RosmarOps ran before on this computer, but the memory it
@@ -381,8 +392,17 @@ func Update(prev File, run Run, cur []Finding, salt []byte) (File, map[string]ru
 	for _, r := range refs(salt, run.Present) {
 		present[r] = true
 	}
+	notChecked := map[string]bool{}
+	for _, r := range refs(salt, run.NotCheckedAgents) {
+		notChecked[r] = true
+	}
 	noAgent := ref(salt, "")
 	resolvable := func(e Entry) (verdict string) {
+		// A source this run could not read hides what it would have shown:
+		// a finding that depends on it is not checked, whatever else is true.
+		if run.NotCheckedAll || notChecked[e.Agent] {
+			return VerdictNotChecked
+		}
 		if e.Repos == nil {
 			return VerdictNoLongerObserved
 		}

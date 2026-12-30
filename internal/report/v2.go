@@ -853,7 +853,10 @@ func applyMemory(v *V2, in V2Input) {
 		Date: in.GeneratedAt.Local().Format("2006-01-02"), Report: FilenameV2(in.V1, *v),
 		RulesVersion: rules.Version, KnowledgeVersion: knowledge.CompositeOf(in.bases()),
 		Agents: v.Index.Scope.Evaluated, Repos: len(in.RepoRoots),
-		Complete: in.Graph != nil && len(v.Coverage.SourcesFailed) == 0,
+		// A run is the next comparison's base when the graph was built and
+		// something was read; a failed source only leaves unchecked what it
+		// would have shown (failedSourcesScope below).
+		Complete: in.Graph != nil && (len(v.Coverage.SourcesFailed) == 0 || v.Coverage.SourcesRead > 0),
 	}
 	run.MemoryLost = in.PriorRuns && in.Memory.Runs == 0
 	if in.Graph != nil {
@@ -866,8 +869,19 @@ func applyMemory(v *V2, in V2Input) {
 			}
 		}
 	}
+	failedRepos := map[string]bool{}
+	if in.Graph != nil {
+		var repos []string
+		run.NotCheckedAgents, repos, run.NotCheckedAll = failedSourcesScope(*in.Graph, v.Coverage.SourcesFailed, in.RepoRoots)
+		for _, r := range repos {
+			failedRepos[r] = true
+		}
+	}
 	for _, r := range in.ReposCompleted {
-		run.ReposComplete = append(run.ReposComplete, graph.CanonicalPath(r))
+		// A repository holding a failed source was not checked in full.
+		if c := graph.CanonicalPath(r); !failedRepos[c] {
+			run.ReposComplete = append(run.ReposComplete, c)
+		}
 	}
 	// BV-184: the dismissed findings that appeared this run are still observed
 	// (only hidden from the score), so the memory tracks them too; this keeps
@@ -1549,4 +1563,47 @@ func desktopExtensions(s platform.ClaudeDesktopScan) []string {
 		return nil
 	}
 	return s.Extensions
+}
+
+// failedSourcesScope is what this run's failed sources leave unchecked: the
+// repositories they are in (canonical paths, the innermost root that holds
+// each), else the agents whose configuration folder holds them (graph ids).
+// all is true when a failed source is in neither, so nothing that this run
+// did not see can be called fixed.
+func failedSourcesScope(g graph.Graph, failed []graph.SourceFailed, roots []string) (agents, repos []string, all bool) {
+	seenAgent, seenRepo := map[string]bool{}, map[string]bool{}
+	for _, sf := range failed {
+		best := ""
+		for _, r := range roots {
+			if graph.Within(r, sf.Path) && len(r) > len(best) {
+				best = r
+			}
+		}
+		if best != "" {
+			if c := graph.CanonicalPath(best); !seenRepo[c] {
+				seenRepo[c] = true
+				repos = append(repos, c)
+			}
+			continue
+		}
+		owned := false
+		for _, n := range g.Nodes {
+			if n.Kind != graph.KindAgent || n.ConfigPath == "" {
+				continue
+			}
+			if graph.CanonicalPath(n.ConfigPath) == graph.CanonicalPath(sf.Path) || graph.Within(n.ConfigPath, sf.Path) {
+				owned = true
+				if !seenAgent[n.ID] {
+					seenAgent[n.ID] = true
+					agents = append(agents, n.ID)
+				}
+			}
+		}
+		if !owned {
+			all = true
+		}
+	}
+	sort.Strings(agents)
+	sort.Strings(repos)
+	return agents, repos, all
 }
