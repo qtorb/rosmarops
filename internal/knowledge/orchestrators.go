@@ -9,21 +9,23 @@ import (
 	"strings"
 )
 
-// The knowledge base of the orchestrators of CTO-76 read by BV-268: Paseo,
-// Claude Squad and Orca. For each, which agents it starts, in which of its
-// modes it skips their approvals, whether they get its environment, and its
-// secrets known by where they are. Every fact keeps its source, a URL at the
-// tool's latest release when it was checked, and that date.
+// The knowledge base of the orchestrators: Paseo, Claude Squad, Orca and
+// sleepytoken. For each, which agents it starts, in which of its modes it
+// skips their approvals, whether they get its environment, and its secrets
+// known by where they are. Every fact keeps its source, a URL at the tool's
+// release (or, for sleepytoken, at the commit that was read) when it was
+// checked, and that date.
 
 // Product codes.
 const (
 	PaseoProduct       = "paseo"
 	ClaudeSquadProduct = "claude-squad"
 	OrcaProduct        = "orca"
+	SleepytokenProduct = "sleepytoken"
 )
 
 // OrchestratorsVersion is the version of orchestrators.json.
-const OrchestratorsVersion = "2026-11-20"
+const OrchestratorsVersion = "2026-12-30"
 
 //go:embed orchestrators.json
 var orchestratorsJSON []byte
@@ -50,12 +52,19 @@ type OrchestratorProduct struct {
 // the approval override of its factory default, for an orchestrator whose
 // settings are not readable at rest (Orca). ProgramMatch is how Claude
 // Squad compares its program string to the agent (exact or prefix).
+//
+// Command is the factory command line, word by word, of an orchestrator
+// whose own settings can replace it (sleepytoken's [agents.<name>]
+// command); PermissionFlags are the options of that command that make the
+// agent act without asking. CommandOverride classifies a replacement.
 type OrchestratorLaunch struct {
 	ID              string   `json:"id"`
 	Agent           string   `json:"agent"`
 	SkipsModes      []string `json:"skips_modes,omitempty"`
 	DefaultOverride string   `json:"default_override,omitempty"`
 	ProgramMatch    string   `json:"program_match,omitempty"`
+	Command         []string `json:"command,omitempty"`
+	PermissionFlags []string `json:"permission_flags,omitempty"`
 	EnvPassthrough  bool     `json:"env_passthrough"`
 	SourceURL       string   `json:"source_url"`
 	Verified        string   `json:"verified"`
@@ -69,6 +78,55 @@ func (l OrchestratorLaunch) Skips(mode string) bool {
 		}
 	}
 	return false
+}
+
+// CommandOverride is the approval override of the agent when the person's
+// own command cmd replaces l's factory Command: the factory's own when cmd
+// is empty or the same; when cmd only keeps words of the factory command
+// (same program, nothing added), skips_all if it keeps one of the
+// permission flags and keeps_agent_settings if it drops them all; unknown
+// otherwise, and always unknown for a launch with no permission flag to
+// drop. A word that is not the factory's (another program, a flag
+// RosmarOps does not know) could make the agent skip approvals, so it is
+// never read as the agent keeping its settings.
+func (l OrchestratorLaunch) CommandOverride(cmd []string) string {
+	if len(cmd) == 0 || equalWords(cmd, l.Command) {
+		return l.DefaultOverride
+	}
+	if len(l.Command) == 0 || cmd[0] != l.Command[0] || len(l.PermissionFlags) == 0 {
+		return "unknown"
+	}
+	factory := map[string]bool{}
+	for _, w := range l.Command {
+		factory[w] = true
+	}
+	keeps := false
+	for _, w := range cmd {
+		if !factory[w] {
+			return "unknown"
+		}
+		for _, f := range l.PermissionFlags {
+			if w == f {
+				keeps = true
+			}
+		}
+	}
+	if keeps {
+		return "skips_all"
+	}
+	return "keeps_agent_settings"
+}
+
+func equalWords(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // LoadOrchestrators returns the embedded base, decoded strictly.
@@ -95,7 +153,7 @@ func decodeOrchestrators(raw []byte) (OrchestratorsBase, error) {
 	products := map[string]bool{}
 	for _, p := range b.Products {
 		switch p.Product {
-		case PaseoProduct, ClaudeSquadProduct, OrcaProduct:
+		case PaseoProduct, ClaudeSquadProduct, OrcaProduct, SleepytokenProduct:
 		default:
 			return fail("unknown product %q", p.Product)
 		}
@@ -104,8 +162,9 @@ func decodeOrchestrators(raw []byte) (OrchestratorsBase, error) {
 		}
 		products[p.Product] = true
 		sourced := func(what, url, verified string) error {
-			if !strings.Contains(url, "/blob/"+p.Release+"/") || !strings.HasPrefix(url, "https://github.com/") || !isoDate.MatchString(verified) {
-				return fmt.Errorf("knowledge base orchestrators: %s %s needs a source at %s and a YYYY-MM-DD date", p.Product, what, p.Release)
+			at := strings.Contains(url, "/blob/"+p.Release+"/") || strings.Contains(url, "/blob/"+p.SourceCommit)
+			if !at || !strings.HasPrefix(url, "https://github.com/") || !isoDate.MatchString(verified) {
+				return fmt.Errorf("knowledge base orchestrators: %s %s needs a source at %s or %s and a YYYY-MM-DD date", p.Product, what, p.Release, p.SourceCommit)
 			}
 			return nil
 		}
@@ -124,6 +183,11 @@ func decodeOrchestrators(raw []byte) (OrchestratorsBase, error) {
 			case "", "exact", "prefix":
 			default:
 				return fail("%s/%s: program match %q", p.Product, l.ID, l.ProgramMatch)
+			}
+			for _, f := range l.PermissionFlags {
+				if !equalWordIn(f, l.Command) {
+					return fail("%s/%s: permission flag %q is not in its command", p.Product, l.ID, f)
+				}
 			}
 			if err := sourced("launch "+l.ID, l.SourceURL, l.Verified); err != nil {
 				return OrchestratorsBase{}, err
@@ -149,6 +213,15 @@ func decodeOrchestrators(raw []byte) (OrchestratorsBase, error) {
 		}
 	}
 	return b, nil
+}
+
+func equalWordIn(w string, words []string) bool {
+	for _, x := range words {
+		if x == w {
+			return true
+		}
+	}
+	return false
 }
 
 // Product returns one product's entry.

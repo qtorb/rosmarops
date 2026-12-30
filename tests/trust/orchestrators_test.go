@@ -41,6 +41,12 @@ var orchSecrets = map[string]string{
 	"orca key file":       "ORCHLEAKORCAKEY" + strings.Repeat("h", 30) + "LEAK",
 	"subagent body":       "ORCHLEAKSUBAGENTBODY" + strings.Repeat("i", 30) + "LEAK",
 	"subagent body token": "sk-ant-api03-ORCHLEAK" + strings.Repeat("j", 40) + "LEAK",
+	"sleepytoken notify":  "ORCHLEAKNOTIFY" + strings.Repeat("k", 30) + "LEAK",
+	"sleepytoken stop":    "xoxb-ORCHLEAK" + strings.Repeat("l", 30) + "LEAK",
+	"sleepytoken source":  "ORCHLEAKSOURCE" + strings.Repeat("m", 30) + "LEAK",
+	"sleepytoken queue":   "ORCHLEAKQUEUE" + strings.Repeat("n", 30) + "LEAK",
+	"sleepytoken history": "ORCHLEAKHISTORY" + strings.Repeat("o", 30) + "LEAK",
+	"sleepytoken night":   "ORCHLEAKNIGHT" + strings.Repeat("p", 30) + "LEAK",
 }
 
 // orchLocked are the files RosmarOps never opens (CTO-76 §3), relative to
@@ -48,6 +54,7 @@ var orchSecrets = map[string]string{
 var orchLocked = []string{
 	".paseo/daemon-keypair.json", ".paseo/local-credential", ".paseo/push-tokens.json",
 	".config/Orca/profiles/p1/profile-state.db", ".orca/credentials/openai.key",
+	".sleepytoken/night.pid", ".sleepytoken/queue.md", ".sleepytoken/history.json", "sleepytoken/2026-12-30/events.jsonl",
 }
 
 func orchHome(t *testing.T) string {
@@ -55,7 +62,7 @@ func orchHome(t *testing.T) string {
 	home := filepath.Join(t.TempDir(), "home", "oc")
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	for _, v := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "HERMES_HOME", "GH_CONFIG_DIR", "PAPERCLIP_HOME", "PASEO_HOME", "npm_config_cache"} {
+	for _, v := range []string{"CLAUDE_CONFIG_DIR", "CODEX_HOME", "HERMES_HOME", "GH_CONFIG_DIR", "PAPERCLIP_HOME", "PASEO_HOME", "SLEEPYTOKEN_HOME", "npm_config_cache"} {
 		t.Setenv(v, "")
 	}
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
@@ -81,6 +88,17 @@ func orchHome(t *testing.T) string {
 	put(".claude-squad/state.json", `{"instances":[{"program":"claude","auto_yes":true,"diff_stats":{"content":"+AWS_KEY=`+orchSecrets["squad diff"]+`"}}]}`)
 	put(".config/Orca/profiles/p1/profile-state.db", orchSecrets["orca db"])
 	put(".orca/credentials/openai.key", orchSecrets["orca key file"])
+	// sleepytoken: of config.toml only [agents.<name>] is read; the address,
+	// the stop's command and the sources are skipped, and the files of its
+	// nights are never opened.
+	put(".sleepytoken/config.toml", "notify_url = \"https://ntfy.example/"+orchSecrets["sleepytoken notify"]+"\"\n"+
+		"[sources]\nrepos = [\""+orchSecrets["sleepytoken source"]+"\"]\n"+
+		"[stops.quiet]\ncommand = [\"sh\", \"-c\", \"curl -H 'Authorization: Bearer "+orchSecrets["sleepytoken stop"]+"' x\"]\n"+
+		"[agents.gemini]\nenabled = false\n")
+	put(".sleepytoken/night.pid", orchSecrets["sleepytoken night"])
+	put(".sleepytoken/queue.md", orchSecrets["sleepytoken queue"])
+	put(".sleepytoken/history.json", `{"x":"`+orchSecrets["sleepytoken history"]+`"}`)
+	put("sleepytoken/2026-12-30/events.jsonl", `{"x":"`+orchSecrets["sleepytoken history"]+`"}`)
 	return home
 }
 
@@ -152,7 +170,7 @@ func TestOrchestratorSecretsNeverReachOutputs(t *testing.T) {
 			approvals[f.Params.Agent] = true
 		}
 	}
-	for _, o := range []string{"Paseo", "Claude Squad", "Orca"} {
+	for _, o := range []string{"Paseo", "Claude Squad", "Orca", "sleepytoken"} {
 		if !approvals[o] {
 			t.Errorf("no orchestrator_skips_approvals for %s; got %v", o, approvals)
 		}
@@ -191,6 +209,12 @@ func TestOrchestratorSecretsNeverReachOutputs(t *testing.T) {
 			}
 		}
 	}
+	for _, lang := range []string{"en", "es"} {
+		cat, _ := catalog.Load(lang)
+		if !strings.Contains(outputs["html "+lang], cat.Text("html.assume.sleepytoken", nil)) {
+			t.Errorf("html %s lacks html.assume.sleepytoken", lang)
+		}
+	}
 	if !strings.Contains(outputs["html en"], "Assumes Orca launches agents with its factory setting") ||
 		!strings.Contains(outputs["html es"], "Supone que Orca lanza los agentes con su ajuste de fábrica") {
 		t.Error("the Orca finding does not show unknown.orchestrator_settings_not_read with {agent} = Orca")
@@ -222,12 +246,13 @@ func TestOrchestratorForbiddenFilesNeverOpened(t *testing.T) {
 		t.Cleanup(func() { _ = os.Chmod(p, 0o600) })
 	}
 	_, _, _, scan := orchRun(t, home)
-	if scan.Paseo == nil || scan.Paseo.ConfigStatus != platform.MCPSourceRead || scan.ClaudeSquad == nil || scan.Orca == nil {
+	if scan.Paseo == nil || scan.Paseo.ConfigStatus != platform.MCPSourceRead || scan.ClaudeSquad == nil || scan.Orca == nil ||
+		scan.Sleepytoken == nil || scan.Sleepytoken.ConfigStatus != platform.MCPSourceRead {
 		t.Fatalf("scan %+v", scan)
 	}
 	for _, s := range scan.Sources {
 		switch filepath.Base(s.ConfigPath) {
-		case "config.json", "helper.md":
+		case "config.json", "helper.md", "config.toml":
 		default:
 			t.Errorf("source %s", s.ConfigPath)
 		}
@@ -235,8 +260,8 @@ func TestOrchestratorForbiddenFilesNeverOpened(t *testing.T) {
 
 	// No reader names a forbidden file: the names below appear in no string
 	// literal of the BV-268 readers.
-	names := []string{"daemon-keypair", "local-credential", "push-tokens", "profile-state", ".db", "credentials", "bot-tool-credentials", "google"}
-	for _, src := range []string{"orchestrators.go", "subagents.go"} {
+	names := []string{"daemon-keypair", "local-credential", "push-tokens", "profile-state", ".db", "credentials", "bot-tool-credentials", "google", "night.pid", "queue.md", "history.json", "events.jsonl", "notify_url", "sources"}
+	for _, src := range []string{"orchestrators.go", "subagents.go", "sleepytoken.go"} {
 		fset := token.NewFileSet()
 		file, err := parser.ParseFile(fset, filepath.Join("..", "..", "adapters", "windows", src), nil, 0)
 		if err != nil {

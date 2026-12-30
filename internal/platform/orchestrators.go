@@ -12,7 +12,30 @@ type OrchestratorScan struct {
 	ClaudeSquad *ClaudeSquadScan
 	Orca        *OrcaScan
 	OpenBot     *OpenBotScan
+	Sleepytoken *SleepytokenScan
 	Sources     []MCPSource
+}
+
+// SleepytokenScan is sleepytoken's folder (SLEEPYTOKEN_HOME, else
+// ~/.sleepytoken) and, of its config.toml, only the [agents.<name>] tables
+// of the agents it knows: whether each is turned off and how its own
+// command, if it writes one, changes the factory one. The command itself is
+// not kept, nor anything else in the file ([sources], notify_url, [stops]),
+// which is skipped without being parsed.
+type SleepytokenScan struct {
+	Dir, ConfigPath string
+	ConfigStatus    MCPSourceStatus
+	Reason          string
+	Agents          []SleepytokenAgent
+}
+
+// SleepytokenAgent is one [agents.<name>] table of a built-in agent.
+// Override is the approval override of its own command ("" when it writes
+// none, so the factory one runs).
+type SleepytokenAgent struct {
+	Name     string
+	Disabled bool
+	Override string
 }
 
 // PaseoScan is PASEO_HOME, or ~/.paseo.

@@ -24,6 +24,7 @@ type fleetRow struct {
 	edgeID      string
 	orchID      string
 	orch        string // the orchestrator's display name
+	product     string // the orchestrator's product code
 	agentID     string
 	agent       string // the started agent's display name
 	override    string // approval_override
@@ -51,7 +52,7 @@ func fleetOf(g graph.Graph) []fleetRow {
 		}
 		agent := nodes[e.To]
 		r := fleetRow{
-			edgeID: e.ID, orchID: orch.ID, orch: orch.Name, agentID: agent.ID, agent: agent.Name,
+			edgeID: e.ID, orchID: orch.ID, orch: orch.Name, product: orch.Platform, agentID: agent.ID, agent: agent.Name,
 			override: e.ApprovalOverride, certainty: e.Certainty, env: e.EnvPassthrough,
 			assumptions: append([]string{}, e.Assumptions...),
 		}

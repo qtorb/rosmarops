@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-20",
+  "version": "2026-12-30",
   "products": [
     {
       "product": "paseo",
@@ -178,6 +178,305 @@
         }
       ],
       "path_secrets": []
+    },
+    {
+      "product": "sleepytoken",
+      "release": "v1.1.0",
+      "source_commit": "db9c4fe",
+      "launches": [
+        {
+          "id": "claude",
+          "agent": "claude-code",
+          "default_override": "skips_all",
+          "command": [
+            "claude",
+            "-p",
+            "{prompt}",
+            "--permission-mode",
+            "acceptEdits",
+            "--allowedTools",
+            "Bash",
+            "Read",
+            "Edit",
+            "Write",
+            "Glob",
+            "Grep",
+            "WebSearch",
+            "WebFetch",
+            "TodoWrite",
+            "--disallowedTools",
+            "Bash(git push:*)",
+            "Bash(gh:*)",
+            "Bash(npm publish:*)",
+            "Bash(cargo publish:*)"
+          ],
+          "permission_flags": [
+            "--permission-mode",
+            "--allowedTools"
+          ],
+          "env_passthrough": true,
+          "source_url": "https://github.com/erkamyaman/sleepytoken/blob/db9c4fe7c23a89274d801cf936f6efcd130cea59/src/agents.rs#L66-L93",
+          "verified": "2026-12-30"
+        },
+        {
+          "id": "codex",
+          "agent": "codex",
+          "default_override": "skips_all",
+          "command": [
+            "codex",
+            "exec",
+            "--sandbox",
+            "workspace-write",
+            "-c",
+            "sandbox_workspace_write.network_access=true",
+            "--skip-git-repo-check",
+            "{prompt}"
+          ],
+          "env_passthrough": true,
+          "source_url": "https://github.com/erkamyaman/sleepytoken/blob/db9c4fe7c23a89274d801cf936f6efcd130cea59/src/agents.rs#L94-L110",
+          "verified": "2026-12-30"
+        },
+        {
+          "id": "gemini",
+          "agent": "gemini-cli",
+          "default_override": "skips_all",
+          "command": [
+            "gemini",
+            "--approval-mode",
+            "yolo",
+            "{prompt}"
+          ],
+          "permission_flags": [
+            "--approval-mode"
+          ],
+          "env_passthrough": true,
+          "source_url": "https://github.com/erkamyaman/sleepytoken/blob/db9c4fe7c23a89274d801cf936f6efcd130cea59/src/agents.rs#L111-L121",
+          "verified": "2026-12-30"
+        },
+        {
+          "id": "agy",
+          "agent": "antigravity-cli",
+          "default_override": "skips_all",
+          "command": [
+            "agy",
+            "-p",
+            "{prompt}",
+            "--mode",
+            "accept-edits",
+            "--sandbox",
+            "--disable-slash-commands",
+            "--settings",
+            "{\"enableTerminalSandbox\":true,\"toolPermission\":\"proceed-in-sandbox\",\"permissions\":{\"deny\":[\"command(git push)\",\"command(gh)\",\"command(npm publish)\",\"command(cargo publish)\"]}}"
+          ],
+          "permission_flags": [
+            "--mode",
+            "--settings"
+          ],
+          "env_passthrough": true,
+          "source_url": "https://github.com/erkamyaman/sleepytoken/blob/db9c4fe7c23a89274d801cf936f6efcd130cea59/src/agents.rs#L122-L152",
+          "verified": "2026-12-30"
+        },
+        {
+          "id": "grok",
+          "agent": "grok-build",
+          "default_override": "skips_all",
+          "command": [
+            "grok",
+            "-p",
+            "{prompt}"
+          ],
+          "env_passthrough": true,
+          "source_url": "https://github.com/erkamyaman/sleepytoken/blob/db9c4fe7c23a89274d801cf936f6efcd130cea59/src/agents.rs#L153-L159",
+          "verified": "2026-12-30"
+        },
+        {
+          "id": "cursor",
+          "agent": "cursor",
+          "default_override": "skips_all",
+          "command": [
+            "cursor-agent",
+            "-p",
+            "--force",
+            "--output-format",
+            "text",
+            "{prompt}"
+          ],
+          "permission_flags": [
+            "--force"
+          ],
+          "env_passthrough": true,
+          "source_url": "https://github.com/erkamyaman/sleepytoken/blob/db9c4fe7c23a89274d801cf936f6efcd130cea59/src/agents.rs#L160-L173",
+          "verified": "2026-12-30"
+        },
+        {
+          "id": "copilot",
+          "agent": "github-copilot",
+          "default_override": "skips_all",
+          "command": [
+            "copilot",
+            "-p",
+            "{prompt}",
+            "--allow-all-tools",
+            "--deny-tool",
+            "shell(git push)",
+            "--deny-tool",
+            "shell(gh)",
+            "--deny-tool",
+            "shell(npm publish)",
+            "--deny-tool",
+            "shell(cargo publish)"
+          ],
+          "permission_flags": [
+            "--allow-all-tools"
+          ],
+          "env_passthrough": true,
+          "source_url": "https://github.com/erkamyaman/sleepytoken/blob/db9c4fe7c23a89274d801cf936f6efcd130cea59/src/agents.rs#L174-L200",
+          "verified": "2026-12-30"
+        },
+        {
+          "id": "opencode",
+          "agent": "opencode",
+          "default_override": "skips_all",
+          "command": [
+            "opencode",
+            "run",
+            "{prompt}"
+          ],
+          "env_passthrough": true,
+          "source_url": "https://github.com/erkamyaman/sleepytoken/blob/db9c4fe7c23a89274d801cf936f6efcd130cea59/src/agents.rs#L201-L213",
+          "verified": "2026-12-30"
+        },
+        {
+          "id": "qwen",
+          "agent": "qwen",
+          "default_override": "skips_all",
+          "command": [
+            "qwen",
+            "--yolo",
+            "{prompt}"
+          ],
+          "permission_flags": [
+            "--yolo"
+          ],
+          "env_passthrough": true,
+          "source_url": "https://github.com/erkamyaman/sleepytoken/blob/db9c4fe7c23a89274d801cf936f6efcd130cea59/src/agents.rs#L214-L227",
+          "verified": "2026-12-30"
+        },
+        {
+          "id": "droid",
+          "agent": "droid",
+          "default_override": "skips_all",
+          "command": [
+            "droid",
+            "exec",
+            "--auto",
+            "medium",
+            "{prompt}"
+          ],
+          "permission_flags": [
+            "--auto"
+          ],
+          "env_passthrough": true,
+          "source_url": "https://github.com/erkamyaman/sleepytoken/blob/db9c4fe7c23a89274d801cf936f6efcd130cea59/src/agents.rs#L228-L234",
+          "verified": "2026-12-30"
+        },
+        {
+          "id": "amp",
+          "agent": "amp",
+          "default_override": "skips_all",
+          "command": [
+            "amp",
+            "--dangerously-allow-all",
+            "-x",
+            "{prompt}"
+          ],
+          "permission_flags": [
+            "--dangerously-allow-all"
+          ],
+          "env_passthrough": true,
+          "source_url": "https://github.com/erkamyaman/sleepytoken/blob/db9c4fe7c23a89274d801cf936f6efcd130cea59/src/agents.rs#L235-L241",
+          "verified": "2026-12-30"
+        },
+        {
+          "id": "goose",
+          "agent": "goose",
+          "default_override": "skips_all",
+          "command": [
+            "goose",
+            "run",
+            "-t",
+            "{prompt}"
+          ],
+          "env_passthrough": true,
+          "source_url": "https://github.com/erkamyaman/sleepytoken/blob/db9c4fe7c23a89274d801cf936f6efcd130cea59/src/agents.rs#L242-L249",
+          "verified": "2026-12-30"
+        },
+        {
+          "id": "crush",
+          "agent": "crush",
+          "default_override": "skips_all",
+          "command": [
+            "crush",
+            "run",
+            "{prompt}"
+          ],
+          "env_passthrough": true,
+          "source_url": "https://github.com/erkamyaman/sleepytoken/blob/db9c4fe7c23a89274d801cf936f6efcd130cea59/src/agents.rs#L250-L256",
+          "verified": "2026-12-30"
+        },
+        {
+          "id": "aider",
+          "agent": "aider",
+          "default_override": "skips_all",
+          "command": [
+            "aider",
+            "--yes-always",
+            "--no-auto-commits",
+            "--no-gitignore",
+            "--message",
+            "{prompt}"
+          ],
+          "permission_flags": [
+            "--yes-always"
+          ],
+          "env_passthrough": true,
+          "source_url": "https://github.com/erkamyaman/sleepytoken/blob/db9c4fe7c23a89274d801cf936f6efcd130cea59/src/agents.rs#L257-L272",
+          "verified": "2026-12-30"
+        }
+      ],
+      "path_secrets": [],
+      "defaults": [
+        {
+          "id": "state_dir",
+          "value": "SLEEPYTOKEN_HOME, else ~/.sleepytoken",
+          "source_url": "https://github.com/erkamyaman/sleepytoken/blob/db9c4fe7c23a89274d801cf936f6efcd130cea59/src/util.rs#L133-L138",
+          "verified": "2026-12-30"
+        },
+        {
+          "id": "command_replaces_factory",
+          "value": "true",
+          "source_url": "https://github.com/erkamyaman/sleepytoken/blob/db9c4fe7c23a89274d801cf936f6efcd130cea59/src/agents.rs#L725-L733",
+          "verified": "2026-12-30"
+        },
+        {
+          "id": "enabled_false_disables",
+          "value": "true",
+          "source_url": "https://github.com/erkamyaman/sleepytoken/blob/db9c4fe7c23a89274d801cf936f6efcd130cea59/src/agents.rs#L309-L318",
+          "verified": "2026-12-30"
+        },
+        {
+          "id": "env_passthrough",
+          "value": "true",
+          "source_url": "https://github.com/erkamyaman/sleepytoken/blob/db9c4fe7c23a89274d801cf936f6efcd130cea59/src/runner.rs#L78-L83",
+          "verified": "2026-12-30"
+        },
+        {
+          "id": "blocklists_bypassable",
+          "value": "true",
+          "source_url": "https://github.com/erkamyaman/sleepytoken/blob/db9c4fe7c23a89274d801cf936f6efcd130cea59/README.md#L348-L350",
+          "verified": "2026-12-30"
+        }
+      ]
     }
   ]
 }

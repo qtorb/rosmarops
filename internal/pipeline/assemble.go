@@ -215,7 +215,7 @@ func fragment(in Input) (graph.Fragment, graph.PermissionStats, error) {
 		frag = graph.AddPaperclip(frag, in.Paperclip, kb, in.Home, in.Salt, in.Now)
 	}
 	// BV-268: the other orchestrators, last for the same reason.
-	if o := in.Orchestrators; o.Paseo != nil || o.ClaudeSquad != nil || o.Orca != nil || o.OpenBot != nil {
+	if o := in.Orchestrators; o.Paseo != nil || o.ClaudeSquad != nil || o.Orca != nil || o.OpenBot != nil || o.Sleepytoken != nil {
 		kb, err := knowledge.LoadOrchestrators()
 		if err != nil {
 			return graph.Fragment{}, graph.PermissionStats{}, err

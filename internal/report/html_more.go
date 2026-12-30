@@ -451,6 +451,15 @@ func (c htmlCtx) renderAssumeItems(anchor bool) {
 			}
 		}
 	}
+	// An orchestrator with an assumption of its own (sleepytoken: what is
+	// read of config.toml and what is not), once, when it starts an agent.
+	said := map[string]bool{}
+	for _, r := range c.v.fleet {
+		if key := "html.assume." + r.product; r.product != "" && !said[r.product] && c.cat.HasOwn(key) {
+			said[r.product] = true
+			c.w(`<li>%s</li>`, c.t(key, nil))
+		}
+	}
 	c.w(`<li>%s</li>`, c.t(c.v.osKey("html.assume.scope"), nil))
 	if len(c.v.NotChecked) > 0 {
 		id := ""
@@ -500,7 +509,7 @@ func moreKeys() []string {
 		"html.weekly.pitch.linux", "html.weekly.prompt.linux", "html.weekly.manual.step.linux", "html.weekly.no_systemd",
 		"html.assume.scope.linux",
 		"html.agentfix.title", "html.agentfix.body", "html.card.line",
-		"html.assume.open", "html.assume.title", "html.assume.common", "html.assume.claude-code", "html.assume.cursor", "html.assume.antigravity-cli", "html.assume.gemini-cli", "html.assume.codex", "html.assume.grok-build", "html.assume.grok-bot", "html.assume.github-copilot", "html.assume.cline", "html.assume.hermes", "html.assume.opencode", "html.assume.kilo-code", "html.assume.claude-desktop", "html.assume.claude-desktop.cowork", "html.assume.claude-desktop.extensions", "html.assume.muse-code", "html.assume.strix", "html.assume.shannon", "html.assume.scope", "html.assume.scope.macos",
+		"html.assume.open", "html.assume.title", "html.assume.common", "html.assume.claude-code", "html.assume.cursor", "html.assume.antigravity-cli", "html.assume.gemini-cli", "html.assume.codex", "html.assume.grok-build", "html.assume.grok-bot", "html.assume.github-copilot", "html.assume.cline", "html.assume.hermes", "html.assume.opencode", "html.assume.kilo-code", "html.assume.claude-desktop", "html.assume.claude-desktop.cowork", "html.assume.claude-desktop.extensions", "html.assume.muse-code", "html.assume.strix", "html.assume.shannon", "html.assume.sleepytoken", "html.assume.scope", "html.assume.scope.macos",
 		"html.na.title", "html.na.intro",
 		"html.na.linux.title", "html.na.linux.intro", "html.na.linux.scheduledtasks", "html.na.linux.python_cross",
 		"html.integrity.not_checked", "html.integrity.state_lost", "html.unattended.pending", "html.config.rejected",

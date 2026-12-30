@@ -18,7 +18,14 @@ import (
 //   - Orca keeps it in its database, which RosmarOps does not open, so its
 //     edges are inferred from its factory default (basis product_default,
 //     source kb:orca/<agent>@<version>) with the assumption
-//     orchestrator_settings_not_read.
+//     orchestrator_settings_not_read;
+//   - sleepytoken starts each agent with a factory command that the person
+//     can replace, or turn off, in config.toml: its launches edges are
+//     observed, basis configured, with config.toml as their source (also
+//     when there is none: then the factory table is what runs). An agent
+//     turned off has no edge; one whose own command cannot be classified
+//     is unknown. When config.toml cannot be read, every edge is unknown,
+//     from the factory table (basis product_default).
 //
 // Paseo's OpenAI keys are credentials identified by their path (as
 // Paperclip's), its active schedules agent_schedule resources that wake it;
@@ -45,10 +52,11 @@ func clientsByProduct(f Fragment) map[string][]Node {
 	return out
 }
 
-// AddOrchestrators adds scan's Paseo, Claude Squad and Orca to f. Agents
-// and their configuration resources must already be in f.
+// AddOrchestrators adds scan's Paseo, Claude Squad, Orca, OpenBot and
+// sleepytoken to f. Agents and their configuration resources must already
+// be in f.
 func AddOrchestrators(f Fragment, scan platform.OrchestratorScan, kb knowledge.OrchestratorsBase, salt []byte, now time.Time) Fragment {
-	if scan.Paseo == nil && scan.ClaudeSquad == nil && scan.Orca == nil && scan.OpenBot == nil {
+	if scan.Paseo == nil && scan.ClaudeSquad == nil && scan.Orca == nil && scan.OpenBot == nil && scan.Sleepytoken == nil {
 		return f
 	}
 	seen := now.UTC().Format(time.RFC3339)
@@ -204,6 +212,36 @@ func AddOrchestrators(f Fragment, scan platform.OrchestratorScan, kb knowledge.O
 				Source: h.ConfigPath + "#/hooks", Certainty: CertaintyInferred,
 				DerivedFrom: []string{orch, res}, Assumptions: baseAssumptions(),
 			})
+		}
+	}
+	if st := scan.Sleepytoken; st != nil {
+		ks, _ := kb.Product(knowledge.SleepytokenProduct)
+		orch := orchestrator(knowledge.SleepytokenProduct, st.Dir)
+		own := map[string]platform.SleepytokenAgent{}
+		for _, a := range st.Agents {
+			own[a.Name] = a
+		}
+		for _, l := range ks.Launches {
+			e := Edge{
+				Type: EdgeLaunches, From: orch, EnvPassthrough: l.EnvPassthrough, Assumptions: []string{},
+				Certainty: CertaintyObserved, Basis: "configured", Source: st.ConfigPath, ApprovalOverride: l.DefaultOverride,
+			}
+			switch a, ok := own[l.ID]; {
+			case st.ConfigStatus == platform.MCPSourceFailed:
+				e.Certainty, e.Basis, e.Source, e.ApprovalOverride = CertaintyInferred, "product_default", ks.Ref(l.ID), ApprovalOverrideUnknown
+				e.Assumptions = baseAssumptions()
+			case ok && a.Disabled:
+				continue
+			case ok:
+				if a.Override != "" {
+					e.ApprovalOverride = a.Override
+				}
+			}
+			for _, n := range clients[l.Agent] {
+				e := e
+				e.ID, e.To, e.DerivedFrom = edgeID(EdgeLaunches, orch, n.ID), n.ID, []string{orch, n.ID}
+				b.edge(e)
+			}
 		}
 	}
 	// OpenBot Desktop runs its Bots in its own containers, with the Claude

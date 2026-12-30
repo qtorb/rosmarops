@@ -13,6 +13,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/qtorb/rosmarops/internal/agentdirs"
+	"github.com/qtorb/rosmarops/internal/knowledge"
 	"github.com/qtorb/rosmarops/internal/platform"
 	"github.com/qtorb/rosmarops/internal/readscope"
 	"github.com/qtorb/rosmarops/internal/yamlsubset"
@@ -50,6 +51,14 @@ func ReadOrchestrators(l agentdirs.Layout, home, claudeDir string, env agentdirs
 	if c := ReadClaudeSquad(home); c != nil {
 		scan.ClaudeSquad = c
 		scan.Sources = append(scan.Sources, platform.MCPSource{Platform: "claude-squad", ConfigPath: c.ConfigPath, ConfigDir: c.Dir, Status: c.ConfigStatus, Reason: c.Reason})
+	}
+	if st := ReadSleepytoken(home, env); st != nil {
+		scan.Sleepytoken = st
+		// A missing config.toml is sleepytoken's factory table, not a
+		// source read.
+		if st.ConfigStatus != platform.MCPSourceMissing {
+			scan.Sources = append(scan.Sources, platform.MCPSource{Platform: knowledge.SleepytokenProduct, ConfigPath: st.ConfigPath, ConfigDir: st.Dir, Status: st.ConfigStatus, Reason: st.Reason})
+		}
 	}
 	scan.Orca = ReadOrca(l, home, claudeDir, env)
 	if o := ReadOpenBot(l, home, env); o != nil {
