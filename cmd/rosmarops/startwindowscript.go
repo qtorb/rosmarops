@@ -211,7 +211,8 @@ function Show-View($v) {
     $y = $l1.Bottom
   }
   $hasP = $v.primary -ne $null
-  $sec = @($v.secondary)
+  # A view with no secondary buttons sends null, which @() would count as one.
+  $sec = @($v.secondary | Where-Object { $_ -ne $null })
   $hasS = $sec.Count -gt 0
   $block = 0
   if ($hasP) { $block += (Px 40) }
@@ -313,15 +314,17 @@ function Answer-View {
     'x' { $form.Close() }
     'keys' {
       # Enter and the space bar with no button chosen: nothing is pressed.
-      $kt = New-Object System.Windows.Forms.Timer
-      $kt.Interval = 400
+      # The timer lives in the script's scope: its handler runs after this
+      # function has returned.
+      $script:kt = New-Object System.Windows.Forms.Timer
+      $script:kt.Interval = 400
       $script:kstep = 0
-      $kt.Add_Tick({
+      $script:kt.Add_Tick({
         $script:kstep++
         if ($script:kstep -eq 1) { $form.Activate(); [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); [System.Windows.Forms.SendKeys]::SendWait(' ') }
-        else { $kt.Stop(); [Console]::Out.WriteLine('AFTERKEYS=open:' + $form.Visible); [Console]::Out.Flush() }
+        else { $script:kt.Stop(); [Console]::Out.WriteLine('AFTERKEYS=open:' + $form.Visible); [Console]::Out.Flush() }
       })
-      $kt.Start()
+      $script:kt.Start()
     }
     default { foreach ($x in $script:buttons) { if ([string]$x.Tag -eq $a) { $x.PerformClick() } } }
   }

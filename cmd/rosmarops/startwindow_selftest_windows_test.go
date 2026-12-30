@@ -307,13 +307,22 @@ func startPSBool(b bool) string {
 	return "False"
 }
 
+// startFilesUnder lists what is under home, leaving out AppData\Local\Microsoft:
+// Windows itself keeps its icon and shell caches there for any program that
+// shows a window, PowerShell's included. RosmarOps writes only under
+// .rosmarops and its reports folder, which this list would show.
 func startFilesUnder(t *testing.T, dir string) []string {
 	t.Helper()
+	skip := filepath.Join(dir, "AppData", "Local", "Microsoft")
 	var out []string
 	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && p != dir {
-			out = append(out, p)
+		if err != nil || p == dir {
+			return nil
 		}
+		if p == skip {
+			return filepath.SkipDir
+		}
+		out = append(out, p)
 		return nil
 	})
 	return out
@@ -359,7 +368,7 @@ func TestStartWindowExe(t *testing.T) {
 		if code := startWaitExit(t, cmd, 90*time.Second); code != 0 {
 			t.Errorf("%q: exit %d", args, code)
 		}
-		if got := startFilesUnder(t, home); len(got) != 2 { // the two AppData folders made above
+		if got := startFilesUnder(t, home); len(got) != 3 { // AppData, Local and Roaming, made above
 			t.Errorf("%q wrote %q", args, got)
 		}
 	}
@@ -371,7 +380,7 @@ func TestStartWindowExe(t *testing.T) {
 			t.Fatal(err)
 		}
 		startWaitExit(t, cmd, 30*time.Second)
-		if got := startFilesUnder(t, home); len(got) != 2 {
+		if got := startFilesUnder(t, home); len(got) != 3 {
 			t.Errorf("%q wrote %q", link, got)
 		}
 	}

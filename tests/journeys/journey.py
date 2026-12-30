@@ -452,10 +452,21 @@ def usage_windows(version):
 
 
 def files_of(home):
-    """Every file and folder under home, with its size and modification time."""
+    """Every file and folder under home, with its size and modification time.
+    It leaves out AppData/Local/Microsoft and the AppData folders above it:
+    Windows itself keeps its icon, shell and PowerShell caches there for any
+    program that shows a window. RosmarOps writes only under .rosmarops and
+    its reports folder, which this list shows."""
+    skip = os.path.join(home, "AppData", "Local", "Microsoft")
+    above = {os.path.join(home, "AppData"), os.path.join(home, "AppData", "Local")}
     out = {}
     for root, dirs, files in os.walk(home):
+        if root == skip or root.startswith(skip + os.sep):
+            dirs[:] = []
+            continue
         for name in dirs + files:
+            if os.path.join(root, name) in above | {skip}:
+                continue
             p = os.path.join(root, name)
             try:
                 st = os.lstat(p)
