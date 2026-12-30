@@ -18,6 +18,10 @@ const linkPrefix = LinkScheme + "://fix/"
 // latest report and nothing before or after.
 const networkScanPrefix = LinkScheme + "://network/scan/"
 
+// RunLink is the space's link that opens RosmarOps's start window: the
+// scheme and the action «run», with no code and nothing before or after.
+const RunLink = LinkScheme + "://run"
+
 // NetworkScanCodeLen is the length of a scan link's code: 16 lowercase
 // hexadecimal digits.
 const NetworkScanCodeLen = 16
@@ -75,6 +79,15 @@ func ParseNetworkScanLink(arg string) (code string, ok bool) {
 		return "", false
 	}
 	return code, true
+}
+
+// IsRunLink reports whether arg is exactly the start window's link
+// rosmarops://run. Anything after it (a slash, a code, a query, a fragment),
+// anything before it and the prefix in other letter case are refused: the
+// link carries no data, and it only opens the start window, which never
+// starts a review on its own.
+func IsRunLink(arg string) bool {
+	return arg == RunLink
 }
 
 // IsNetworkScanCode reports whether s has the form of a scan link's code.

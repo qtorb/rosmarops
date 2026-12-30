@@ -55,6 +55,14 @@ var (
 )
 
 func main() {
+	// The start window has no console: opened with no arguments (the Start
+	// menu, a double click) or through rosmarops://run, the program lets go
+	// of the console Windows gave it before anything else, so it is seen for
+	// as short a time as possible. A console comes back only if the
+	// integrity check has to ask the person something.
+	if startWindowLaunch(os.Args[1:]) {
+		freeConsole()
+	}
 	if len(os.Args) == 1 {
 		os.Exit(runNoArgs()) // a double click (U1); help, --help and -h still show the help
 	}
@@ -80,6 +88,12 @@ func main() {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
+}
+
+// startWindowLaunch reports whether the command line opens the start
+// window: no arguments, or exactly the rosmarops://run link.
+func startWindowLaunch(args []string) bool {
+	return len(args) == 0 || (len(args) == 1 && guard.IsRunLink(args[0]))
 }
 
 // newRootCmd is the command tree. The startup integrity check runs before

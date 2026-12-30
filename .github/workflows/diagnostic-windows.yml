@@ -41,6 +41,9 @@ on:
       - "internal/localscan/**"
       - "tools/winres/**"
       - "assets/windows/**"
+      - "cmd/rosmarops/startwindow*.go"
+      - "cmd/rosmarops/consoleflash*.go"
+      - "cmd/rosmarops/main.go"
       - ".github/workflows/diagnostic-windows.yml"
 
 permissions:
@@ -71,6 +74,66 @@ jobs:
         env:
           ROSMAROPS_SCHEMAVAL_ORACLE: "1"
         run: go test ./internal/schemaval/ -count=20 -timeout 90m
+
+  # The start window on a real Windows desktop. First, how long the console
+  # Windows gives the program stays on screen when it opens the start window
+  # (no arguments, or rosmarops://run), which lets go of it first thing: with
+  # the runner's own console host, and then, when it can be installed, with
+  # Windows Terminal as the default terminal. The timings and the frames that
+  # show a console are uploaded. Best effort for Windows Terminal: the runner
+  # may not have it.
+  start-window:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.24.7"
+          cache: false
+      - name: Runner's Windows and default terminal
+        run: |
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber | Format-List
+          Get-ItemProperty -Path 'HKCU:\Console\%%Startup' -ErrorAction SilentlyContinue | Format-List
+          Get-AppxPackage -Name Microsoft.WindowsTerminal -ErrorAction SilentlyContinue | Select-Object Name, Version | Format-List
+      - name: Console flash, the runner's console host
+        env:
+          ROSMAROPS_CONSOLE_FLASH_DIR: ${{ github.workspace }}\console-flash
+          ROSMAROPS_CONSOLE_FLASH_LABEL: conhost
+        run: |
+          New-Item -ItemType Directory -Force -Path console-flash | Out-Null
+          go test ./cmd/rosmarops -run '^TestConsoleFlash$' -count=1 -v
+      - name: Windows Terminal as the default terminal (best effort)
+        id: wt
+        continue-on-error: true
+        run: |
+          if (-not (Get-AppxPackage -Name Microsoft.WindowsTerminal -ErrorAction SilentlyContinue)) {
+            winget install --id Microsoft.WindowsTerminal --exact --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity
+          }
+          if (-not (Get-AppxPackage -Name Microsoft.WindowsTerminal -ErrorAction SilentlyContinue)) { throw "Windows Terminal is not installed on this runner" }
+          New-Item -Path 'HKCU:\Console\%%Startup' -Force | Out-Null
+          Set-ItemProperty -Path 'HKCU:\Console\%%Startup' -Name DelegationConsole -Value '{2EACA947-7F5F-4CFA-BA87-8F7FBEEFBE69}'
+          Set-ItemProperty -Path 'HKCU:\Console\%%Startup' -Name DelegationTerminal -Value '{E12CFF52-A866-4C77-9A90-F570A7AA2C6B}'
+          Get-ItemProperty -Path 'HKCU:\Console\%%Startup' | Format-List
+      - name: Console flash, Windows Terminal
+        if: steps.wt.outcome == 'success'
+        continue-on-error: true
+        env:
+          ROSMAROPS_CONSOLE_FLASH_DIR: ${{ github.workspace }}\console-flash
+          ROSMAROPS_CONSOLE_FLASH_LABEL: windows-terminal
+        run: go test ./cmd/rosmarops -run '^TestConsoleFlash$' -count=1 -v
+      - name: Upload the console flash measurement
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: console-flash
+          path: console-flash/*
+          if-no-files-found: warn
+          retention-days: 14
 
   # BV-145/BV-146: the connect window on a real Windows desktop. The self-test
   # drives the window without a click and proves the fixed StreamReader reader
