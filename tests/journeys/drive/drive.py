@@ -31,6 +31,7 @@ written) and in --text (plain).
 """
 
 import argparse
+import codecs
 import json
 import os
 import pty
@@ -109,6 +110,10 @@ class Session:
         if termios:
             fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
         self.raw = ""
+        # One decoder for the whole session: a character whose bytes arrive
+        # in two reads is decoded whole, not as two replacement characters
+        # that no question's text would match.
+        self.decoder = codecs.getincrementaldecoder("utf-8")("replace")
         self.last_output = time.monotonic()
         self.status = None
         self.handlers = []  # [regex, answer, where it last answered]
@@ -134,7 +139,7 @@ class Session:
             return False
         if not data:
             return False
-        self.raw += data.decode("utf-8", "replace")
+        self.raw += self.decoder.decode(data)
         self.last_output = time.monotonic()
         self.answer_asked()
         return True

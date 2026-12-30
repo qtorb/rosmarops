@@ -30,15 +30,13 @@ func TestOrchestratorsLoadStrictly(t *testing.T) {
 func TestOrchestratorsRejectBadFacts(t *testing.T) {
 	good := string(orchestratorsJSON)
 	for name, raw := range map[string]string{
-		"unknown field":   strings.Replace(good, `"release": "v0.16.2"`, `"release": "v0.16.2", "x": 1`, 1),
-		"not at release":  strings.Replace(good, "paseo/blob/v0.16.2/packages/protocol", "paseo/blob/main/packages/protocol", 1),
-		"unknown product": strings.Replace(good, `"product": "orca"`, `"product": "paradev"`, 1),
-		"bad override":    strings.Replace(good, `"default_override": "skips_all"`, `"default_override": "maybe"`, 1),
-		"trailing":        good + "{}",
-		"duplicate":       strings.Replace(good, `"id": "codex"`, `"id": "claude"`, 1),
-		"flag not in command": strings.Replace(good, `"--yes-always"
-          ]`, `"--yes-never"
-          ]`, 1),
+		"unknown field":       strings.Replace(good, `"release": "v0.16.2"`, `"release": "v0.16.2", "x": 1`, 1),
+		"not at release":      strings.Replace(good, "paseo/blob/v0.16.2/packages/protocol", "paseo/blob/main/packages/protocol", 1),
+		"unknown product":     strings.Replace(good, `"product": "orca"`, `"product": "paradev"`, 1),
+		"bad override":        strings.Replace(good, `"default_override": "skips_all"`, `"default_override": "maybe"`, 1),
+		"trailing":            good + "{}",
+		"duplicate":           strings.Replace(good, `"id": "codex"`, `"id": "claude"`, 1),
+		"flag not in command": replaceLast(good, `"--yes-always"`, `"--yes-never"`),
 	} {
 		if raw == good {
 			t.Fatalf("%s: the mutation did not apply", name)
@@ -103,4 +101,14 @@ func TestSleepytokenCommandOverride(t *testing.T) {
 			t.Errorf("%s: %s, want %s", name, got, c.want)
 		}
 	}
+}
+
+// replaceLast replaces the last old in s: the mutation does not depend on
+// the file's line endings (a Windows checkout has CRLF).
+func replaceLast(s, old, new string) string {
+	i := strings.LastIndex(s, old)
+	if i < 0 {
+		return s
+	}
+	return s[:i] + new + s[i+len(old):]
 }
