@@ -83,6 +83,8 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 **Archived reference server.** One of the 13 MCP servers the MCP project published when it launched MCP and archived on 29 May 2025: eleven npm packages `@modelcontextprotocol/server-…` (aws-kb-retrieval, brave-search, everart, github, gitlab, gdrive, google-maps, postgres, puppeteer, redis, slack) and two PyPI packages (`mcp-server-sentry`, `mcp-server-sqlite`). They no longer get fixes. RosmarOps recognises them when `npx`, `bunx`, `pnpm dlx`, `uvx` or `pipx run` launches the package by name, any version. The finding is `mcp_archived_reference_server`, and it replaces `mcp_unpinned_launch` for that server (ADR 0047).
 
+**Home Assistant's MCP server.** The integration that lets an AI agent control a Home Assistant home. At `/api/mcp` the agent uses Home Assistant as an administrator; at `/api/mcp/assist` it only controls the devices exposed to voice assistants. RosmarOps recognises both from the server's URL and warns when an agent can use them without asking.
+
 **Project auto-approval.** Claude Code's `enableAllProjectMcpServers: true`: it approves on its own every MCP server a project brings, without asking. The finding is `mcp_project_autoapprove` (ADR 0026).
 
 **Fixed (resolved).** A finding that was open and is gone from a place this review checked in full: each repository it was in finished its check (no time-out, inside the global limit, its root's project search finished), and its agent is still installed with its settings read. Only these count as «You fixed …» in the report and as fixed in the space. See [the decision](decisions/0025-fixed-only-where-checked.md).

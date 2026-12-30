@@ -27,11 +27,16 @@ func mcpTitleKey(f rules.Finding) string {
 }
 
 // mcpWhyKey is the «what it means» code for a finding (BV-124): one per
-// category, with money's asking variant when a person approves.
+// category, with money's asking variant when a person approves, and Home
+// Assistant's assist variant when the server is its /api/mcp/assist entry
+// (a report without mcp_id gets the category's).
 func mcpWhyKey(f rules.Finding) string {
 	k := mcpBase + ".why." + f.Params.Category
 	if f.Params.Category == rules.CategoryMoney && f.Params.Disposition == rules.MCPApprovalPerson {
 		return k + ".asking"
+	}
+	if f.Params.MCPID == rules.MCPIDHomeAssistantAssist {
+		return k + ".assist"
 	}
 	return k
 }
@@ -53,7 +58,11 @@ func mcpWhatItMeans(cat catalog.Catalog, f rules.Finding, p map[string]string) s
 	return strings.Join(parts, " ")
 }
 
-// mcpAction is the finding's «what to do» sentence.
-func mcpAction(cat catalog.Catalog, p map[string]string) string {
+// mcpAction is the finding's «what to do» sentence: the category's own when
+// it has one (home), else the shared one.
+func mcpAction(cat catalog.Catalog, f rules.Finding, p map[string]string) string {
+	if f.Params.Category == rules.CategoryHome {
+		return cat.Text(mcpBase+".action.home", p)
+	}
 	return cat.Text(mcpBase+".action", p)
 }

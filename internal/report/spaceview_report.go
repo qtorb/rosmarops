@@ -358,7 +358,7 @@ func svFixStepsText(c htmlCtx, f rules.Finding) []string {
 	case rules.RuleProjectHookRunsRepoScript:
 		return []string{c.cat.Text("finding.project_hook_runs_repo_script.fix", p)}
 	case rules.RuleMCPExternalAction:
-		return []string{mcpAction(c.cat, p)}
+		return []string{mcpAction(c.cat, f, p)}
 	case rules.RuleN8NMCPBridge:
 		return []string{c.cat.Text("finding.n8n_mcp_bridge.step1", p), c.cat.Text("finding.n8n_mcp_bridge.step2", p)}
 	case rules.RuleN8NKeyWithData:

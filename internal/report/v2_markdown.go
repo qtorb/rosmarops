@@ -182,6 +182,7 @@ func mcpExternalKeys() []string {
 	base := "finding." + rules.RuleMCPExternalAction
 	keys := []string{
 		base + ".title.money.asking", base + ".why.money.asking", base + ".another_model", base + ".action", base + ".vendor_note",
+		base + ".why.home.assist", base + ".action.home",
 	}
 	for _, c := range knowledge.AllMCPCategories {
 		keys = append(keys, base+".title."+c, base+".why."+c)
@@ -412,7 +413,7 @@ func RenderV2Markdown(v V2, cat catalog.Catalog, loc *time.Location) string {
 			t(projectHookKey(f, "what"), p), t(projectHookKey(f, "fix"), p))
 	} else if f, ok := byID[v.Today.FindingID]; ok && f.Rule == rules.RuleMCPExternalAction {
 		p := mdParams(cat, f) // BV-117/BV-121/BV-124: title, what it means, action
-		w("**%s**\n\n%s\n\n%s\n\n", t(mcpTitleKey(f), p), mcpWhatItMeans(cat, f, p), mcpAction(cat, p))
+		w("**%s**\n\n%s\n\n%s\n\n", t(mcpTitleKey(f), p), mcpWhatItMeans(cat, f, p), mcpAction(cat, f, p))
 	} else if f, ok := byID[v.Today.FindingID]; ok && (f.Rule == rules.RuleN8NMCPBridge || f.Rule == rules.RuleN8NKeyWithData) {
 		p := mdParams(cat, f) // BV-175: title, what, steps
 		w("**%s**\n\n%s\n\n%s", t("finding."+f.Rule+".title", p), t("finding."+f.Rule+".what", p), n8nMarkdownSteps(t, f, p))
@@ -512,7 +513,7 @@ func RenderV2Markdown(v V2, cat catalog.Catalog, loc *time.Location) string {
 			}
 			w("%s\n\n", strings.Join(meta, " · "))
 			w("#### %s\n\n%s\n\n", t("finding.part.why", p), mcpWhatItMeans(cat, f, p))
-			w("#### %s\n\n%s\n\n", t("finding.part.todo", p), mcpAction(cat, p))
+			w("#### %s\n\n%s\n\n", t("finding.part.todo", p), mcpAction(cat, f, p))
 			continue
 		}
 		if f.Rule == rules.RuleN8NMCPBridge || f.Rule == rules.RuleN8NKeyWithData { // BV-175: title/why/todo(steps)

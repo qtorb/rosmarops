@@ -1,6 +1,6 @@
 {
-  "version": "2026-12-09",
-  "note": "Known MCP servers whose tools act outside the machine (AP-10 Anexo 1, BV-117/BV-121). Recognised on the mcp_server node by exact remote URL (in the url field or as an argument of a local wrapper such as npx mcp-remote <url>), by package or image in command/args, or by URL path suffix. A server is read-only (no finding, still listed) with --read-only, read_only=true in the URL, a /readonly path, or DISALLOW_WRITES in its environment. sandbox_urls never count. verified: each entry carries its own check (the date and the official repository commit read) or a «not verified» with the source that was tried and why.",
+  "version": "2026-12-29",
+  "note": "Known MCP servers whose tools act outside the machine (AP-10 Anexo 1, BV-117/BV-121). Recognised on the mcp_server node by exact remote URL (in the url field or as an argument of a local wrapper such as npx mcp-remote <url>), by package or image in command/args, or by URL path suffix or prefix. A server is read-only (no finding, still listed) with --read-only, read_only=true in the URL, a /readonly path, or DISALLOW_WRITES in its environment. sandbox_urls never count. verified: each entry carries its own check (the date and the official repository commit read) or a «not verified» with the source that was tried and why.",
   "entries": [
     {
       "id": "stripe",
@@ -175,6 +175,25 @@
       "vendor_note": true,
       "docs_url": "https://mcp.hubspot.com",
       "verified": "not verified on 2026-12-09: mcp.hubspot.com and developers.hubspot.com could not be read from this environment (HTTP 403)"
+    },
+    {
+      "id": "home_assistant_assist",
+      "service": "Home Assistant",
+      "category": "home",
+      "writes": true,
+      "url_suffix": "/api/mcp/assist",
+      "docs_url": "https://www.home-assistant.io/integrations/mcp_server/",
+      "verified": "2026-12-29: Home Assistant 2026.12.4, https://www.home-assistant.io/integrations/mcp_server/ (/api/mcp/assist: the devices exposed to voice assistants). Listed before home_assistant, which would also match it"
+    },
+    {
+      "id": "home_assistant",
+      "service": "Home Assistant",
+      "category": "home",
+      "writes": true,
+      "url_suffix": "/api/mcp",
+      "url_prefix": "/api/mcp/",
+      "docs_url": "https://www.home-assistant.io/integrations/mcp_server/",
+      "verified": "2026-12-29: Home Assistant 2026.12.4, https://www.home-assistant.io/integrations/mcp_server/ (/api/mcp and /api/mcp/<set>: Home Assistant as an administrator)"
     }
   ]
 }

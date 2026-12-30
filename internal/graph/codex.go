@@ -185,6 +185,8 @@ func CodexMCPServers(scan platform.CodexScan) []platform.MCPServer {
 				Name:       s.ID,
 				Command:    s.Command,
 				Args:       s.Args,
+				URL:        s.URL,
+				Transport:  tomlTransport(s.Command, s.URL),
 				EnvKeys:    s.EnvKeys,
 				Env:        s.Env,
 				Headers:    s.Headers,
@@ -492,4 +494,17 @@ func withoutCodexReadOnlyWrite(f Fragment, scan platform.CodexScan) Fragment {
 	}
 	f.Nodes, f.Edges = nodes, edges
 	return f
+}
+
+// tomlTransport is how Codex or Grok Build reaches a server of its
+// config.toml: "stdio" when it runs a command, "http" for a url (both read a
+// url as a streamable HTTP server), "" when neither is set.
+func tomlTransport(command, url string) string {
+	switch {
+	case strings.TrimSpace(command) != "":
+		return "stdio"
+	case url != "":
+		return "http"
+	}
+	return ""
 }

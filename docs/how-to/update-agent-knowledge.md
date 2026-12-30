@@ -98,9 +98,10 @@ When an agent's own setting removes one of its product defaults (Codex's read-on
 
 ## Steps to change the MCP catalog
 
-1. Edit `internal/knowledge/mcp_catalog.json`. Each entry needs `id`, `service`, `category`, `verified`, and at least one way to recognise it: `remote_urls`, `packages`, `images` or `url_suffix`.
+1. Edit `internal/knowledge/mcp_catalog.json`. Each entry needs `id`, `service`, `category`, `verified`, and at least one way to recognise it: `remote_urls`, `packages`, `images`, `url_suffix` or `url_prefix`. `url_prefix` matches a URL path that starts with it and goes on after it, so `/api/mcp/` matches `/api/mcp/office` but not `/other/api/mcp/x`. The first entry that matches wins, so put a more specific entry first (`home_assistant_assist` before `home_assistant`).
 2. `category` is one of `AllMCPCategories` in `internal/knowledge/mcp_catalog.go`. A new category needs its `category.<code>` text (see [change-a-text.md](change-a-text.md)).
 3. Set `version` in the file and `MCPCatalogVersion` in `mcp_catalog.go` to the same date.
+4. The finding records the entry's `id` in `report.v2.json` (`params.mcp_id`). A text that depends on the entry, not only on its category (Home Assistant's `/api/mcp/assist`, a provider note), is chosen with it in `internal/report/mcpexternal.go`, and the findings window gets it back when it reads the report (`rules.RestoreMCPParams`).
 
 ## Steps to change the startup files
 

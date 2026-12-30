@@ -494,6 +494,8 @@ func GrokMCPServers(scan platform.GrokScan) []platform.MCPServer {
 				Name:       s.ID,
 				Command:    s.Command,
 				Args:       s.Args,
+				URL:        s.URL,
+				Transport:  tomlTransport(s.Command, s.URL),
 				EnvKeys:    s.EnvKeys,
 				Env:        s.Env,
 				Headers:    s.Headers,

@@ -297,7 +297,7 @@ func codexHasRules(dir string) bool {
 	return false
 }
 
-// codexMCPServers reads [mcp_servers.<id>] with its command, args and the
+// codexMCPServers reads [mcp_servers.<id>] with its command, args, url and the
 // secret env and http_headers (CTO-16 §3, by fingerprint only).
 func codexMCPServers(m tomlsubset.Map) []platform.CodexMCPServer {
 	servers, ok := m["mcp_servers"].(tomlsubset.Map)
@@ -318,6 +318,9 @@ func codexMCPServers(m tomlsubset.Map) []platform.CodexMCPServer {
 		s := platform.CodexMCPServer{ID: id}
 		s.Command, _ = tomlString(sm, "command")
 		s.Args = tomlStringArray(sm, "args")
+		if u, ok := tomlString(sm, "url"); ok {
+			s.URL = strings.TrimSpace(u)
+		}
 		s.EnvKeys, s.Env = tomlSecretTable(sm, "env")
 		s.HeaderKeys, s.Headers = tomlSecretTable(sm, "http_headers")
 		if enabled, ok := tomlBool(sm, "enabled"); ok && !enabled {

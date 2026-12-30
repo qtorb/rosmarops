@@ -812,7 +812,7 @@ func (c htmlCtx) renderRowFix(f rules.Finding) {
 	} else if f.Rule == rules.RuleProjectHookRunsRepoScript {
 		c.w(`<p>%s</p>`, html.EscapeString(c.cat.Text("finding.project_hook_runs_repo_script.fix", c.params(f)))) // BV-107
 	} else if f.Rule == rules.RuleMCPExternalAction {
-		c.w(`<p>%s</p>`, html.EscapeString(mcpAction(c.cat, c.params(f)))) // BV-124: the «what to do»
+		c.w(`<p>%s</p>`, html.EscapeString(mcpAction(c.cat, f, c.params(f)))) // BV-124: the «what to do»
 	} else if f.Rule == rules.RuleN8NMCPBridge || f.Rule == rules.RuleN8NKeyWithData {
 		c.w(`%s`, c.n8nSteps(f)) // BV-175: the steps
 	} else if a, ok := rules.BestAction(f, c.v.Findings); ok {

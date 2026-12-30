@@ -25,7 +25,12 @@ const (
 	CategoryMoney          = knowledge.CategoryMoney
 	CategoryInfrastructure = knowledge.CategoryInfrastructure
 	CategoryDatabase       = knowledge.CategoryDatabase
+	CategoryHome           = knowledge.CategoryHome
 )
+
+// MCPIDHomeAssistantAssist is the catalog id of Home Assistant's
+// /api/mcp/assist endpoint, whose «why» differs from its /api/mcp one.
+const MCPIDHomeAssistantAssist = "home_assistant_assist"
 
 // MCP dispositions (who stands between the agent and a write tool of the
 // server): the values of agents_overview.services[].approval.
@@ -437,4 +442,47 @@ func loadedServers(g graph.Graph) map[string]bool {
 		}
 	}
 	return out
+}
+
+// RestoreMCPParams gives the mcp_external_action findings of a report read
+// back from report.v2.json the in-memory params their texts need: the
+// category and the provider note from the catalog entry the server matched
+// (mcp_id), and who approves from the agent's services line that names the
+// finding. A report written before mcp_id gets its category from that line
+// too, so it shows the category's general texts.
+func RestoreMCPParams(fs []Finding, overview []OverviewAgent) {
+	byFinding := map[string]OverviewService{}
+	for _, a := range overview {
+		for _, s := range a.Services {
+			if s.FindingID != nil {
+				byFinding[*s.FindingID] = s
+			}
+		}
+	}
+	entries := map[string]knowledge.MCPCatalogEntry{}
+	if c, err := knowledge.LoadMCPCatalog(); err == nil {
+		for _, e := range c.Entries {
+			entries[e.ID] = e
+		}
+	}
+	for i := range fs {
+		f := &fs[i]
+		if f.Rule != RuleMCPExternalAction {
+			continue
+		}
+		if s, ok := byFinding[f.ID]; ok {
+			if f.Params.Category == "" {
+				f.Params.Category = s.Category
+			}
+			if f.Params.Disposition == "" {
+				f.Params.Disposition = s.Approval
+			}
+		}
+		if e, ok := entries[f.Params.MCPID]; ok {
+			f.Params.Category = e.Category
+		}
+		if f.Params.MCPID != "" {
+			f.Params.VendorNote = mcpVendorNotes[f.Params.MCPID]
+		}
+	}
 }
