@@ -51,6 +51,8 @@ var clientDisplayNames = map[string]string{
 	"orca":                     "Orca",         // BV-268: orchestrator
 	agentdirs.OpenBot:          "OpenBot Desktop",
 	agentdirs.MuseCode:         "Muse Code", // scored on macOS and Linux, detected only on Windows
+	agentdirs.Strix:            "Strix",
+	agentdirs.Shannon:          "Shannon", // scored on macOS and Linux; on Windows it runs in WSL2
 }
 
 // clientDisplayName returns the display name for a client product, never

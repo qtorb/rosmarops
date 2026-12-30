@@ -109,6 +109,7 @@ func TestBV235R2ClassesUnchanged(t *testing.T) {
 		"opencode":        "C", "kilo-code": "B", // signed by Albert, 22-11
 		"claude-desktop": "A", // signed by Albert, 23-11 08:49
 		"muse-code":      "C",
+		"strix":          "B", "shannon": "B",
 	}
 	got := r2ExposureAgents(t)
 	if len(got) != len(want) {

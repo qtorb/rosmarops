@@ -128,6 +128,10 @@ The factory score of a new agent is a published figure. The owner signs it befor
 
 Muse Code (ADR 0066) documents its paths for macOS and Linux only. Its reader reads nothing on Windows and only checks that the assumed settings file exists (`DetectedOnly`), its instruction and skills folders are not attributed there, and `knowledge.ForSystem` takes its base out of the run on Windows, so the report shows it as «detected, not evaluated yet» with the generic reason. Do the same for any agent whose documentation leaves a system out: never guess its paths.
 
+## An agent whose keys are known by name only
+
+Strix and Shannon (ADR 0092) keep the person's AI keys in a file of their own. Their readers keep only which keys are there, never a value, and the graph builder makes each one a credential node identified by its path (`IdentifiedBy: graph.IdentifiedByPath`, `PathFingerprint: graph.PathFingerprint(salt, "<file>#<pointer>")`), as Paperclip does. Pass the run's salt to the builder (`graph.FromStrix(in.Strix, in.Salt, in.Now)`). For a TOML file, use `credfiles.TOMLKeyNames`, which returns section and key names and never decodes a value. List the agent's own key files in its knowledge base's `session_files`, so its keys are not a finding against the agent itself. Add the fake keys to a test in `tests/trust/no_full_secret_leak_test.go` (`TestNoStrixOrShannonKeyInOutputs`) and check every output.
+
 ## Two products that share one model
 
 OpenCode and Kilo Code (ADR 0027) share their configuration model, so one reader serves both. `adapters/windows/opencode.go` describes what tells them apart in an `openCodeFamily` value (file names, dot folders, the managed folder's name), and `internal/graph/opencode.go` builds both fragments from the product's own knowledge base. A third product of the same model is a new `openCodeFamily` and a knowledge file, not a new reader.

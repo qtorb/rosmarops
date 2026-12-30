@@ -61,6 +61,15 @@ const (
 	// its published documentation; on Windows it is only detected, because
 	// the documentation gives no Windows paths (see ForSystem).
 	MuseCodeProduct = "muse-code"
+
+	// StrixProduct is Strix, an AI agent that runs penetration tests from a
+	// container; its settings and keys are in ~/.strix on every system.
+	StrixProduct = "strix"
+
+	// ShannonProduct is Keygraph's Shannon, an AI agent that runs
+	// penetration tests from Docker; its keys are in ~/.shannon/config.toml.
+	// It is read on macOS and Linux only: on Windows it runs inside WSL2.
+	ShannonProduct = "shannon"
 )
 
 // Version is the version of the embedded Claude Code base. It must equal the
@@ -119,6 +128,13 @@ const GrokBotVersion = "2026-12-23"
 // on the day its documentation was read.
 const MuseCodeVersion = "2026-12-29"
 
+// StrixVersion is the version of strix.json, read at usestrix/strix 0477eb6.
+const StrixVersion = "2026-12-29"
+
+// ShannonVersion is the version of shannon.json, read at KeygraphHQ/shannon
+// 3bee258.
+const ShannonVersion = "2026-12-29"
+
 // ReviewedOn (YYYY-MM-DD) is the date of the last weekly review of the
 // knowledge base against the Observatory (BV-148): every Tuesday the new
 // Observatory findings move into these bases and a version goes out. The
@@ -136,7 +152,7 @@ const ReviewedOn = "2026-12-29"
 // CompositeOf sorts them.
 // The parts are sorted by product (claude-code < codex < cursor <
 // github-copilot < grok-build < hermes), as CompositeOf sorts them.
-const Composite = AntigravityCLIProduct + "@" + AntigravityCLIVersion + ";" + ClaudeCodeProduct + "@" + Version + ";" + ClaudeDesktopProduct + "@" + ClaudeDesktopVersion + ";" + ClineProduct + "@" + ClineVersion + ";" + CodexProduct + "@" + CodexVersion + ";" + CursorProduct + "@" + CursorVersion + ";" + GeminiCLIProduct + "@" + GeminiCLIVersion + ";" + GitHubCopilotProduct + "@" + GitHubCopilotVersion + ";" + GrokBotProduct + "@" + GrokBotVersion + ";" + GrokBuildProduct + "@" + GrokBuildVersion + ";" + HermesProduct + "@" + HermesVersion + ";" + KiloCodeProduct + "@" + KiloCodeVersion + ";" + MuseCodeProduct + "@" + MuseCodeVersion + ";" + OpenCodeProduct + "@" + OpenCodeVersion
+const Composite = AntigravityCLIProduct + "@" + AntigravityCLIVersion + ";" + ClaudeCodeProduct + "@" + Version + ";" + ClaudeDesktopProduct + "@" + ClaudeDesktopVersion + ";" + ClineProduct + "@" + ClineVersion + ";" + CodexProduct + "@" + CodexVersion + ";" + CursorProduct + "@" + CursorVersion + ";" + GeminiCLIProduct + "@" + GeminiCLIVersion + ";" + GitHubCopilotProduct + "@" + GitHubCopilotVersion + ";" + GrokBotProduct + "@" + GrokBotVersion + ";" + GrokBuildProduct + "@" + GrokBuildVersion + ";" + HermesProduct + "@" + HermesVersion + ";" + KiloCodeProduct + "@" + KiloCodeVersion + ";" + MuseCodeProduct + "@" + MuseCodeVersion + ";" + OpenCodeProduct + "@" + OpenCodeVersion + ";" + ShannonProduct + "@" + ShannonVersion + ";" + StrixProduct + "@" + StrixVersion
 
 // CompositeOf is the composite knowledge_version of bases.
 func CompositeOf(bases map[string]Base) string {
@@ -168,6 +184,12 @@ var gitHubCopilotJSON []byte
 
 //go:embed muse-code.json
 var museCodeJSON []byte
+
+//go:embed strix.json
+var strixJSON []byte
+
+//go:embed shannon.json
+var shannonJSON []byte
 
 //go:embed antigravity-cli.json
 var antigravityCLIJSON []byte
@@ -268,10 +290,14 @@ type MakerSend struct {
 	// Setting is the key that turns it off, as the settings file writes it
 	// (an env block variable for Claude Code, a dotted key for the others);
 	// Legacy an older name of the same key that the agent still reads; Off
-	// the value that turns it off.
-	Setting string `json:"setting"`
-	Legacy  string `json:"legacy,omitempty"`
-	Off     string `json:"off"`
+	// the value that turns it off, or the values when the agent accepts
+	// several (a JSON string or a list of strings). OffAnyCase compares them
+	// without case, for an agent that reads the value that way; otherwise
+	// the comparison is exact.
+	Setting    string    `json:"setting"`
+	Legacy     string    `json:"legacy,omitempty"`
+	Off        OffValues `json:"off"`
+	OffAnyCase bool      `json:"off_any_case,omitempty"`
 
 	// ProviderOff are the model recipients under which it is off as the
 	// agent comes (the rules layer's recipient codes).
@@ -283,6 +309,54 @@ type MakerSend struct {
 	Verified string `json:"verified"`
 }
 
+// OffValues are the values that turn a MakerSend off: one, written as a
+// JSON string, or several, written as a list of strings.
+type OffValues []string
+
+// UnmarshalJSON reads a string or a list of strings.
+func (o *OffValues) UnmarshalJSON(raw []byte) error {
+	var one string
+	if err := json.Unmarshal(raw, &one); err == nil {
+		*o = OffValues{one}
+		return nil
+	}
+	var many []string
+	if err := json.Unmarshal(raw, &many); err != nil {
+		return fmt.Errorf("off: a string or a list of strings: %w", err)
+	}
+	*o = many
+	return nil
+}
+
+// String is the values joined by "|", for messages and tests.
+func (o OffValues) String() string { return strings.Join(o, "|") }
+
+// Has reports whether v is one of the values, exactly.
+func (o OffValues) Has(v string) bool {
+	for _, x := range o {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+// TurnsOff reports whether the value v, as read from the settings file,
+// turns it off: one of the off values, exactly or, with OffAnyCase, without
+// case and surrounding spaces.
+func (m MakerSend) TurnsOff(v string) bool {
+	if !m.OffAnyCase {
+		return m.Off.Has(v)
+	}
+	v = strings.TrimSpace(v)
+	for _, x := range m.Off {
+		if strings.EqualFold(x, v) {
+			return true
+		}
+	}
+	return false
+}
+
 func checkMakerSends(ms []MakerSend) error {
 	seen := map[string]bool{}
 	for i, m := range ms {
@@ -292,7 +366,7 @@ func checkMakerSends(ms []MakerSend) error {
 		if m.Default != MakerDefaultOn && m.Default != MakerDefaultUnset {
 			return fmt.Errorf("maker send %s: default %q", m.Kind, m.Default)
 		}
-		if m.Maker == "" || m.Setting == "" || m.Off == "" || !strings.HasPrefix(m.SourceURL, "https://") || !isoDate.MatchString(m.Verified) {
+		if m.Maker == "" || m.Setting == "" || len(m.Off) == 0 || m.Off.Has("") || !strings.HasPrefix(m.SourceURL, "https://") || !isoDate.MatchString(m.Verified) {
 			return fmt.Errorf("maker send %s: needs a maker, a setting, an off value, an https source and a YYYY-MM-DD date", m.Kind)
 		}
 		for _, r := range m.ProviderOff {
@@ -591,6 +665,12 @@ func OpenCode() (Base, error) { return familyBase(openCodeJSON, OpenCodeVersion)
 // MuseCode returns the embedded Muse Code base.
 func MuseCode() (Base, error) { return familyBase(museCodeJSON, MuseCodeVersion) }
 
+// Strix returns the embedded Strix base.
+func Strix() (Base, error) { return familyBase(strixJSON, StrixVersion) }
+
+// Shannon returns the embedded Shannon base.
+func Shannon() (Base, error) { return familyBase(shannonJSON, ShannonVersion) }
+
 // ForSystem returns bases without the products that are only detected on
 // goos: Muse Code publishes no Windows paths (settings, data, credentials),
 // so on Windows it is shown as detected and not evaluated.
@@ -637,7 +717,7 @@ func familyBase(raw []byte, version string) (Base, error) {
 // CLI and Cline join the same way.
 func All() (map[string]Base, error) {
 	out := map[string]Base{}
-	for _, load := range []func() (Base, error){ClaudeCode, Cursor, Hermes, Codex, GrokBuild, GitHubCopilot, AntigravityCLI, GeminiCLI, Cline, GrokBot, OpenCode, KiloCode, ClaudeDesktop, MuseCode} {
+	for _, load := range []func() (Base, error){ClaudeCode, Cursor, Hermes, Codex, GrokBuild, GitHubCopilot, AntigravityCLI, GeminiCLI, Cline, GrokBot, OpenCode, KiloCode, ClaudeDesktop, MuseCode, Strix, Shannon} {
 		b, err := load()
 		if err != nil {
 			return nil, err

@@ -1,6 +1,8 @@
 package rules
 
 import (
+	"strings"
+
 	"github.com/qtorb/rosmarops/internal/knowledge"
 	"github.com/qtorb/rosmarops/internal/platform"
 )
@@ -32,7 +34,8 @@ type MakerSendState struct {
 
 // makerSends reads the state of each entry of the base's maker_sends from the
 // settings the review already read: Claude Code's env blocks, Gemini CLI's
-// settings.json layers, Codex's user config.toml, Muse Code's settings.json. A value is compared and
+// settings.json layers, Codex's user config.toml, Muse Code's settings.json, Strix's
+// cli-config.json. A value is compared and
 // never kept. An agent whose base has no entry, or whose reader is not here,
 // gets none.
 func (oi overviewInputs) makerSends(product string, base knowledge.Base) []MakerSendState {
@@ -49,6 +52,11 @@ func (oi overviewInputs) makerSends(product string, base knowledge.Base) []Maker
 		case knowledge.MuseCodeProduct:
 			var ok bool
 			if st.State, st.Where, ok = museMakerState(oi.in.Muse, m); !ok {
+				continue
+			}
+		case knowledge.StrixProduct:
+			var ok bool
+			if st.State, st.Where, ok = strixMakerState(oi.in.Strix, m); !ok {
 				continue
 			}
 		default:
@@ -69,7 +77,7 @@ func claudeMakerState(scan *platform.ClaudeSettingsScan, m knowledge.MakerSend) 
 			if ev.Key != m.Setting {
 				continue
 			}
-			if ev.Value.Reveal() == m.Off {
+			if m.TurnsOff(ev.Value.Reveal()) {
 				return MakerOffSet, l.path, ""
 			}
 			return MakerUnknown, l.path, ""
@@ -157,13 +165,44 @@ func museMakerState(scan platform.MuseScan, m knowledge.MakerSend) (state, where
 	return defaultMakerState(m), "", true
 }
 
+// strixMakerState: STRIX_TELEMETRY in the env block of Strix's
+// cli-config.json, the only place read for it (a variable set in the
+// terminal is not readable at rest). One of the off values, without case,
+// turns it off; a value Strix reads as true turns it on; anything else is
+// unknown.
+func strixMakerState(scan platform.StrixScan, m knowledge.MakerSend) (state, where string, ok bool) {
+	if !scan.Present {
+		return "", "", false
+	}
+	c := scan.Config
+	if c.Status == platform.MCPSourceRead && c.TelemetrySet {
+		switch {
+		case m.TurnsOff(c.Telemetry):
+			return MakerOffSet, c.Path, true
+		case strixTrue(c.Telemetry):
+			return MakerOnSet, c.Path, true
+		}
+		return MakerUnknown, c.Path, true
+	}
+	return defaultMakerState(m), "", true
+}
+
+// strixTrue reports a value Strix's settings read as true.
+func strixTrue(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "1", "true", "yes", "on", "t", "y":
+		return true
+	}
+	return false
+}
+
 // optMakerState is a true/false setting's state: the documented off value
 // turns it off, its opposite turns it on, anything else is unknown.
 func optMakerState(v platform.OptBool, m knowledge.MakerSend) string {
 	switch {
-	case string(v) == m.Off:
+	case m.TurnsOff(string(v)):
 		return MakerOffSet
-	case v == platform.OptTrue && m.Off == string(platform.OptFalse):
+	case v == platform.OptTrue && m.Off.Has(string(platform.OptFalse)):
 		return MakerOnSet
 	}
 	return MakerUnknown

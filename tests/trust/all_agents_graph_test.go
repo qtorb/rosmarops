@@ -32,6 +32,8 @@ type allAgentScans struct {
 	openCode    []platform.OpenCodeScan    // BV-276: OpenCode and Kilo Code
 	desktop     platform.ClaudeDesktopScan // BV-277: Claude Desktop
 	muse        platform.MuseScan
+	strix       platform.StrixScan
+	shannon     platform.ShannonScan
 	instr       platform.InstructionScan
 }
 
@@ -57,6 +59,15 @@ func allAgents(configured bool) allAgentScans {
 		},
 		desktop: platform.ClaudeDesktopScan{Present: true, ConfigDir: fcHome + "/AppData/Roaming/Claude", Extensions: []string{"ant.dir.filesystem"}},
 		muse:    platform.MuseScan{ConfigDir: fcHome + "/.config/muse", Present: true, Settings: platform.MuseSettings{Path: fcHome + "/.config/muse/settings.json", Status: st}},
+		strix: platform.StrixScan{
+			ConfigDir: fcHome + "/.strix", Present: true,
+			Config:       platform.StrixConfig{Path: fcHome + "/.strix/cli-config.json", Status: st, Mode: "0600", Owner: graph.OwnerCurrentUser, Keys: []string{"LLM_API_KEY", "STRIX_MODEL_CONNECTIONS"}},
+			PlatformAuth: platform.StrixFile{Path: fcHome + "/.strix/platform-auth.json", Exists: true, Set: true, Status: st},
+		},
+		shannon: platform.ShannonScan{
+			ConfigDir: fcHome + "/.shannon", Present: true,
+			Config: platform.ShannonConfig{Path: fcHome + "/.shannon/config.toml", Status: st, Mode: "0600", Owner: graph.OwnerCurrentUser, Keys: []string{"anthropic.oauth_token", "xai.api_key"}},
+		},
 	}
 	if configured {
 		s.codex.Layers = []platform.CodexLayer{
@@ -97,6 +108,8 @@ func allAgents(configured bool) allAgentScans {
 			Client: "kilo-code", Name: "fs", Command: "npx", Args: []string{"-y", "fs-mcp"}, ConfigPath: fcHome + "/.config/kilo/kilo.jsonc",
 			ConfigDir: fcHome + "/.config/kilo", Pointer: "/mcp/fs", LoadsMCP: true, Scope: platform.MCPScopeUser, Transport: "stdio",
 		}}
+		// Strix with approvals on: a configured permission_mode with its rule.
+		s.strix.Config.Approvals = platform.OptTrue
 		// Cline auto-approval (BV-202 C5): puts the five capabilities at
 		// basis=configured, which must each carry a rule or the encode fails.
 		s.cline.HasAutoApproval = true
@@ -164,6 +177,8 @@ func buildAllAgentsGraph(t *testing.T, s allAgentScans) graph.Graph {
 		OpenCode:      s.openCode,
 		ClaudeDesktop: s.desktop,
 		Muse:          s.muse,
+		Strix:         s.strix,
+		Shannon:       s.shannon,
 		Instructions:  s.instr,
 		CredFiles:     creds,
 		Extensions:    []platform.VSCodeExtension{{ID: "github.copilot"}, {ID: "saoudrizwan.claude-dev"}},

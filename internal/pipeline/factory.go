@@ -37,6 +37,7 @@ func Factory(in Input) Input {
 	out.Cline = FactoryCline(in.Cline)
 	out.OpenCode = factoryOpenCode(in.OpenCode)
 	out.Muse = factoryMuse(in.Muse)
+	out.Strix = FactoryStrix(in.Strix)
 	out.ClaudeDesktop = FactoryClaudeDesktop(in.ClaudeDesktop)
 	// BV-251: inbound channels and scheduled tasks are set up by the person,
 	// not defaults: taken out. The memory files stay, like the instruction
@@ -270,4 +271,13 @@ func factoryMuse(s platform.MuseScan) platform.MuseScan {
 	st := s.Settings
 	out.Settings = platform.MuseSettings{Path: st.Path, Status: st.Status, Reason: st.Reason, HasHooks: st.HasHooks}
 	return out
+}
+
+// FactoryStrix is Strix as it comes: STRIX_ACTION_APPROVALS and
+// STRIX_TELEMETRY taken out; the file and the credentials it holds stay.
+// Shannon has no setting of its own to take out.
+func FactoryStrix(s platform.StrixScan) platform.StrixScan {
+	s.Config.Approvals = platform.OptAbsent
+	s.Config.Telemetry, s.Config.TelemetrySet = "", false
+	return s
 }

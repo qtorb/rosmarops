@@ -14,6 +14,10 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 **Muse Code.** Meta's coding agent for the terminal. RosmarOps scores it on macOS and Linux from its documentation (version 1.5.5): by default it runs in Auto-review, where another AI model decides what a person would otherwise be asked. On Windows its documentation gives no paths, so it is only detected (ADR 0066, ADR 0091).
 
+**Shannon.** Keygraph's AI agent that runs real attacks against an application from Docker. It reads the repository it is given without changing it, and attacks the target it is given without asking. RosmarOps reads only the names of the keys in its `~/.shannon/config.toml`, on macOS and Linux, to know which AI provider receives what it reads. What it attacks is decided on each run and is not read.
+
+**Strix.** An AI agent that runs penetration tests from a container. As it comes it asks nobody before it acts, reads and writes the folder it mounts and reaches any address. RosmarOps reads its `~/.strix/cli-config.json`: which keys it keeps (by name), whether it asks before acting, and whether it sends usage statistics to its maker.
+
 **«Your orchestrators».** The report's card that lists, per orchestrator, the agents it can start, whether it removes their questions, how RosmarOps knows it and each agent's own score. It explains and asks for no action, so it carries the «To understand» treatment.
 
 **Subagent.** A helper agent of Claude Code, defined in a Markdown file in `~/.claude/agents/` or a project's `.claude/agents/`. RosmarOps reads only its header: which tools it may use, its permission mode, its hooks and the MCP servers it defines. One in the user's folder runs in every project without the folder-trust question.

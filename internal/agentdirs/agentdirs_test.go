@@ -204,3 +204,49 @@ func TestMacOSLayout(t *testing.T) {
 		t.Errorf("HermesHome = %q, want the Windows layout", HermesHome(home, env))
 	}
 }
+
+// Strix is detected by ~/.strix/bin/strix on every system; Shannon by
+// ~/.shannon/config.toml on macOS and Linux only.
+func TestDetectStrixShannon(t *testing.T) {
+	for _, l := range []Layout{WindowsLayout, MacOSLayout, LinuxLayout} {
+		home := t.TempDir()
+		got := func() map[string]Present {
+			out := map[string]Present{}
+			for _, p := range l.Detect(home, func(string) (string, bool) { return "", false }) {
+				out[p.Product] = p
+			}
+			return out
+		}
+		if d := got(); d[Strix].Product != "" || d[Shannon].Product != "" {
+			t.Fatalf("%v: detected in an empty home: %+v", l, d)
+		}
+		for _, f := range []string{filepath.Join(".strix", "cli-config.json"), filepath.Join(".shannon", "config.toml"), filepath.Join(".strix", "bin", "strix")} {
+			p := filepath.Join(home, f)
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		d := got()
+		if s := d[Strix]; s.ConfigDir != filepath.Join(home, ".strix") || s.Marker != filepath.Join(home, ".strix", "bin", "strix") {
+			t.Errorf("%v: strix %+v", l, s)
+		}
+		if s, ok := d[Shannon]; ok == (l == WindowsLayout) || (ok && s.ConfigDir != filepath.Join(home, ".shannon")) {
+			t.Errorf("%v: shannon %+v (present %v)", l, s, ok)
+		}
+		// strix.exe alone: present on Windows only.
+		exe := t.TempDir()
+		touch(t, filepath.Join(exe, ".strix", "bin", "strix.exe"))
+		var found bool
+		for _, p := range l.Detect(exe, func(string) (string, bool) { return "", false }) {
+			if p.Product == Strix {
+				found = p.Marker == filepath.Join(exe, ".strix", "bin", "strix.exe")
+			}
+		}
+		if found != (l == WindowsLayout) {
+			t.Errorf("%v: strix.exe detected %v", l, found)
+		}
+	}
+}

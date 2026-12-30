@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/qtorb/rosmarops/internal/knowledge"
@@ -221,13 +222,69 @@ func TestMakerSendsMuseCode(t *testing.T) {
 	}
 }
 
+// Strix: STRIX_TELEMETRY in the env block of cli-config.json. Its four off
+// values, without case, turn it off; a value it reads as true turns it on;
+// anything else is unknown; nothing set, or no file, keeps it on as it comes.
+func TestMakerSendsStrix(t *testing.T) {
+	base := makerBase(t, knowledge.Strix)
+	const path = "/h/.strix/cli-config.json"
+	scan := func(status platform.MCPSourceStatus, set bool, v string) platform.StrixScan {
+		return platform.StrixScan{Present: true, Config: platform.StrixConfig{Path: path, Status: status, TelemetrySet: set, Telemetry: v}}
+	}
+	for _, off := range []string{"0", "false", "no", "off", "OFF", "False", " No "} {
+		oi := overviewInputs{in: Input{Strix: scan(platform.MCPSourceRead, true, off)}}
+		checkMakerOn(t, oi.makerSends(knowledge.StrixProduct, base), []makerWant{{"usage", MakerOffSet, path, ""}}, "2026-12-29")
+	}
+	for _, tc := range []struct {
+		name string
+		scan platform.StrixScan
+		want makerWant
+	}{
+		{"one that does not turn it off", scan(platform.MCPSourceRead, true, "1"), makerWant{"usage", MakerOnSet, path, ""}},
+		{"true", scan(platform.MCPSourceRead, true, "TRUE"), makerWant{"usage", MakerOnSet, path, ""}},
+		{"a value it does not know", scan(platform.MCPSourceRead, true, "disabled"), makerWant{"usage", MakerUnknown, path, ""}},
+		{"nothing set", scan(platform.MCPSourceRead, false, ""), makerWant{"usage", MakerOnDefault, "", ""}},
+		{"no file", scan(platform.MCPSourceMissing, false, ""), makerWant{"usage", MakerOnDefault, "", ""}},
+		{"a file that is not read", scan(platform.MCPSourceFailed, true, "0"), makerWant{"usage", MakerOnDefault, "", ""}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			oi := overviewInputs{in: Input{Strix: tc.scan}}
+			checkMakerOn(t, oi.makerSends(knowledge.StrixProduct, base), []makerWant{tc.want}, "2026-12-29")
+		})
+	}
+	if got := (overviewInputs{in: Input{}}).makerSends(knowledge.StrixProduct, base); got != nil {
+		t.Errorf("not present: %+v", got)
+	}
+}
+
+// The other agents keep their single off value, compared exactly.
+func TestMakerOffExactForTheOthers(t *testing.T) {
+	bases, err := knowledge.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for p, b := range bases {
+		for _, m := range b.MakerSends {
+			if p == knowledge.StrixProduct {
+				continue
+			}
+			if len(m.Off) != 1 || m.OffAnyCase {
+				t.Errorf("%s %s: off %v any case %v", p, m.Kind, m.Off, m.OffAnyCase)
+			}
+			if up := strings.ToUpper(m.Off[0]); up != m.Off[0] && m.TurnsOff(up) {
+				t.Errorf("%s %s: %q turns it off", p, m.Kind, up)
+			}
+		}
+	}
+}
+
 // An agent whose knowledge base has no maker_sends gets no entry.
 func TestMakerSendsNoneWithoutTheBlock(t *testing.T) {
 	bases, err := knowledge.All()
 	if err != nil {
 		t.Fatal(err)
 	}
-	with := map[string]bool{knowledge.ClaudeCodeProduct: true, knowledge.GeminiCLIProduct: true, knowledge.CodexProduct: true, knowledge.MuseCodeProduct: true}
+	with := map[string]bool{knowledge.ClaudeCodeProduct: true, knowledge.GeminiCLIProduct: true, knowledge.CodexProduct: true, knowledge.MuseCodeProduct: true, knowledge.StrixProduct: true}
 	oi := overviewInputs{in: Input{}}
 	for p, b := range bases {
 		if with[p] != (len(b.MakerSends) > 0) {

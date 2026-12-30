@@ -332,6 +332,15 @@ type Input struct {
 	// what it sends to Meta. Optional.
 	Muse platform.MuseScan
 
+	// Strix is the Strix scan: the overview reads STRIX_TELEMETRY from it
+	// for what it sends to its maker. Optional.
+	Strix platform.StrixScan
+
+	// Shannon is the Shannon scan: the overview reads which provider
+	// sections its config.toml holds for who receives what it reads.
+	// Optional.
+	Shannon platform.ShannonScan
+
 	// Grok is the xAI Grok Build scan (BV-140): the overview reads its compat
 	// cells to know when a cell has no value in the file and could be decided
 	// remotely (compat_cell_remote_unknown). Optional.

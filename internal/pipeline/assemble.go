@@ -42,7 +42,11 @@ type Input struct {
 	// (BV-277); its MCP servers are in MCP.
 	ClaudeDesktop platform.ClaudeDesktopScan
 	// Muse is Meta's Muse Code at rest; on Windows it is only detected.
-	Muse         platform.MuseScan
+	Muse platform.MuseScan
+	// Strix and Shannon, the penetration-testing agents: their settings and
+	// which credentials they keep, by path only.
+	Strix        platform.StrixScan
+	Shannon      platform.ShannonScan
 	Cline        platform.ClineScan
 	Instructions platform.InstructionScan
 	Skills       platform.SkillScan
@@ -168,6 +172,10 @@ func fragment(in Input) (graph.Fragment, graph.PermissionStats, error) {
 	// Muse Code, before the shared files too: its CLAUDE.md, AGENTS.md and
 	// skills folders attach to its ai_client.
 	frag = graph.Merge(frag, graph.FromMuse(in.Muse, in.Now))
+	// Strix and Shannon: their credentials are identified by path, with the
+	// run's salt.
+	frag = graph.Merge(frag, graph.FromStrix(in.Strix, in.Salt, in.Now))
+	frag = graph.Merge(frag, graph.FromShannon(in.Shannon, in.Salt, in.Now))
 	// OpenCode and Kilo Code (BV-276), before the shared files too.
 	for _, s := range in.OpenCode {
 		base, err := openCodeBase(s.Product)

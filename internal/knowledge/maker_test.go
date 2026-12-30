@@ -36,9 +36,29 @@ func TestDecodeMakerSends(t *testing.T) {
 	if _, err := decode([]byte(wrap(good, good))); err == nil {
 		t.Error("the same kind twice: accepted")
 	}
+	// Off as a list of values, compared exactly unless off_any_case.
+	list := strings.Replace(good, `"off":"1"`, `"off":["0","no"]`, 1)
+	b, err := decode([]byte(wrap(list)))
+	if err != nil || !b.MakerSends[0].TurnsOff("no") || b.MakerSends[0].TurnsOff("NO") || b.MakerSends[0].TurnsOff("1") {
+		t.Fatalf("a list: %v %+v", err, b.MakerSends)
+	}
+	anyCase := strings.Replace(list, `"off":["0","no"]`, `"off":["0","no"],"off_any_case":true`, 1)
+	if b, err := decode([]byte(wrap(anyCase))); err != nil || !b.MakerSends[0].TurnsOff(" NO ") || b.MakerSends[0].TurnsOff("1") {
+		t.Fatalf("any case: %v %+v", err, b.MakerSends)
+	}
+	for name, bad := range map[string]string{
+		"an empty list":       `"off":[]`,
+		"an empty value":      `"off":["0",""]`,
+		"not a string":        `"off":0`,
+		"a list of non-texts": `"off":[0]`,
+	} {
+		if _, err := decode([]byte(wrap(strings.Replace(good, `"off":"1"`, bad, 1)))); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
 }
 
-// The four bases carry the table of the decision, in its order.
+// The bases carry the table of the decision, in its order.
 func TestMakerSendsOfTheFourAgents(t *testing.T) {
 	for _, tc := range []struct {
 		load     func() (Base, error)
@@ -49,6 +69,7 @@ func TestMakerSendsOfTheFourAgents(t *testing.T) {
 		{GeminiCLI, "usage Google on privacy.usageStatisticsEnabled|usageStatisticsEnabled=false []", "2026-12-28"},
 		{Codex, "usage OpenAI unset analytics.enabled=false []", "2026-12-28"},
 		{MuseCode, "usage Meta on telemetry.enabled=false [];training Meta unset contributor_mode_enabled=false []", "2026-12-29"},
+		{Strix, "usage Strix on STRIX_TELEMETRY=0|false|no|off []", "2026-12-29"},
 	} {
 		b, err := tc.load()
 		if err != nil {
@@ -60,7 +81,7 @@ func TestMakerSendsOfTheFourAgents(t *testing.T) {
 			if m.Legacy != "" {
 				s += "|" + m.Legacy
 			}
-			got = append(got, m.Kind+" "+m.Maker+" "+m.Default+" "+s+"="+m.Off+" ["+strings.Join(m.ProviderOff, " ")+"]")
+			got = append(got, m.Kind+" "+m.Maker+" "+m.Default+" "+s+"="+m.Off.String()+" ["+strings.Join(m.ProviderOff, " ")+"]")
 			if m.Verified != tc.verified {
 				t.Errorf("%s %s: verified %s", b.Product, m.Kind, m.Verified)
 			}

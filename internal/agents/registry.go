@@ -106,6 +106,11 @@ var registry = []Entry{
 	// Muse Code: not on the full machine either (adding it changes the
 	// reference figures, which the owner signs), so it declares no source yet.
 	{Product: "muse-code", Sources: nil},
+	// Strix and Shannon: not on the full machine either (adding them changes
+	// the reference figures, which the owner signs), so they declare no
+	// source yet.
+	{Product: "strix", Sources: nil},
+	{Product: "shannon", Sources: nil},
 }
 
 // All returns the registry entries, one per scored product.

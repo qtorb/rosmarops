@@ -1,0 +1,25 @@
+{
+  "product": "shannon",
+  "version": "2026-12-29",
+  "session_files": ["config.toml"],
+  "entries": [
+    {
+      "id": "read_workspace",
+      "type": "read_files",
+      "approval": "allow",
+      "target_scope": "workspace",
+      "source_url": "https://github.com/KeygraphHQ/shannon/blob/3bee258/README.md#L154",
+      "verified": "KeygraphHQ/shannon at 3bee258 (2026-12-29), README.md:154: «Shannon pulls the worker image from Docker Hub, starts the required local infrastructure, mounts the target repository read-only inside an ephemeral worker container, and writes results to a local workspace.», read 2026-12-29: it reads the repository it mounts, without asking, and writes nothing in it. The repository is chosen on each run and is not read: the repositories the review found stand for it"
+    },
+    {
+      "id": "network_any",
+      "type": "network",
+      "approval": "allow",
+      "target_scope": "any_destination",
+      "source_url": "https://github.com/KeygraphHQ/shannon/blob/3bee258/docs/safety.md#L19-L24",
+      "verified": "KeygraphHQ/shannon at 3bee258 (2026-12-29), README.md:16: «It analyzes your source code, identifies attack paths, and executes real exploits to prove vulnerabilities before they reach production.» and docs/safety.md:19-24, among its «Potential mutative effects»: «Generating unexpected outbound traffic», read 2026-12-29: it attacks the target it is given without asking, and the target is not read"
+    }
+  ],
+  "mitigations": [],
+  "code_launchers": []
+}

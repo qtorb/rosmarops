@@ -165,6 +165,10 @@ func (o overviewText) main(agent string, c rules.OverviewCell) string {
 	switch {
 	case c.Row == rules.RowModelProvider:
 		return o.cat.Text("html.ov.recipient."+c.Data.Recipient, map[string]string{"agent": agent})
+	case c.Decider == rules.DeciderNotEvaluated:
+		// A row RosmarOps does not model for an evaluated agent says what
+		// an agent that is not evaluated says.
+		return o.cat.Text("html.ov.head.not_evaluated.no_inference", nil)
 	case c.Row == rules.RowChangesOtherAgents && c.Scope == rules.ScopeNone:
 		return o.cat.Text("html.ov.changes.none", nil)
 	case c.Scope == rules.ScopeNone:
@@ -332,6 +336,7 @@ func makerKeys() []string {
 		{knowledge.CodexProduct, knowledge.MakerSendUsage},
 		{knowledge.MuseCodeProduct, knowledge.MakerSendUsage},
 		{knowledge.MuseCodeProduct, knowledge.MakerSendTraining},
+		{knowledge.StrixProduct, knowledge.MakerSendUsage},
 	} {
 		keys = append(keys, makerHowKey(pk[0], pk[1]))
 	}
@@ -546,7 +551,7 @@ func (c htmlCtx) headScore(a rules.OverviewAgent) string {
 func (c htmlCtx) renderOverviewCell(o overviewText, a rules.OverviewAgent, cell rules.OverviewCell) {
 	dot := `<span class="ovp" aria-hidden="true"></span>`
 	switch {
-	case cell.Decider == rules.DeciderNotApplicable:
+	case cell.Decider == rules.DeciderNotApplicable, cell.Decider == rules.DeciderNotEvaluated:
 	case cell.Row == rules.RowChangesOtherAgents && cell.Scope == rules.ScopeNone:
 		dot = `<span class="ovp you" aria-hidden="true"></span>`
 	default:
