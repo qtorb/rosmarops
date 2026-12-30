@@ -75,10 +75,14 @@ func upnpClient(n Network, p *pacer) *http.Client {
 			if !inNetwork(n, ap.Addr().Unmap()) {
 				return nil, errUPnPOutside
 			}
-			if err := p.wait(ctx); err != nil {
-				return nil, err
-			}
-			return dialer.DialContext(ctx, "tcp4", addr)
+			// The connection is the send: it is timed once it has been made.
+			var conn net.Conn
+			err = p.send(ctx, func() error {
+				var err error
+				conn, err = dialer.DialContext(ctx, "tcp4", addr)
+				return err
+			})
+			return conn, err
 		},
 		DisableKeepAlives:      true,
 		DisableCompression:     true,

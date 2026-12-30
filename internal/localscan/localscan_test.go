@@ -48,10 +48,18 @@ func TestPacerAllowsFivePerSecond(t *testing.T) {
 	}
 	var at []time.Time
 	for i := 0; i < 23; i++ {
-		if err := p.wait(context.Background()); err != nil {
+		// Every fourth send takes 300 ms to leave, as on a busy computer: the
+		// next sends still count from when it left.
+		err := p.send(context.Background(), func() error {
+			if i%4 == 0 {
+				clock = clock.Add(300 * time.Millisecond)
+			}
+			at = append(at, clock)
+			return nil
+		})
+		if err != nil {
 			t.Fatal(err)
 		}
-		at = append(at, clock)
 		clock = clock.Add(time.Millisecond)
 	}
 	for i := MaxSendsPerSecond; i < len(at); i++ {
@@ -68,12 +76,13 @@ func TestPacerStopsWithContext(t *testing.T) {
 	p := newPacer()
 	ctx, cancel := context.WithCancel(context.Background())
 	for i := 0; i < MaxSendsPerSecond; i++ {
-		if err := p.wait(ctx); err != nil {
+		if err := p.send(ctx, func() error { return nil }); err != nil {
 			t.Fatal(err)
 		}
 	}
 	cancel()
-	if err := p.wait(ctx); err == nil {
+	sent := false
+	if err := p.send(ctx, func() error { sent = true; return nil }); err == nil || sent {
 		t.Fatal("a cancelled scan must not send")
 	}
 	if p.sends() != MaxSendsPerSecond {
@@ -333,5 +342,17 @@ func TestScanRefusesAnUnidentifiedNetwork(t *testing.T) {
 	n.GatewayMAC = ""
 	if _, err := Scan(context.Background(), n, nil); !errors.Is(err, ErrNoNetwork) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// A send that fails still counts, and its error is the caller's.
+func TestPacerCountsFailedSends(t *testing.T) {
+	p := newPacer()
+	boom := errors.New("refused")
+	if err := p.send(context.Background(), func() error { return boom }); !errors.Is(err, boom) {
+		t.Fatalf("err = %v", err)
+	}
+	if p.sends() != 1 {
+		t.Fatalf("sends = %d", p.sends())
 	}
 }

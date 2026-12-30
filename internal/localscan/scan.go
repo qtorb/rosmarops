@@ -229,11 +229,10 @@ func send(ctx context.Context, p *pacer, c *net.UDPConn, group string, msg []byt
 	if err != nil {
 		return err
 	}
-	if err := p.wait(ctx); err != nil {
+	return p.send(ctx, func() error {
+		_, err := c.WriteToUDP(msg, to)
 		return err
-	}
-	_, err = c.WriteToUDP(msg, to)
-	return err
+	})
 }
 
 // receive reads answers on the socket that asked until the deadline and
