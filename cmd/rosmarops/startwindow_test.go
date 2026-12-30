@@ -273,6 +273,18 @@ func (u *fakeUI) has(s string) bool {
 	return false
 }
 
+// waitCall waits until the host has called the window with s.
+func (u *fakeUI) waitCall(t *testing.T, s string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !u.has(s) {
+		if time.Now().After(deadline) {
+			t.Fatalf("the window was never called with %q", s)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
 // waitView waits for a view drawn that matches.
 func (u *fakeUI) waitView(t *testing.T, match func(startView) bool) startView {
 	t.Helper()
@@ -362,6 +374,10 @@ func TestStartWindowNoReviewWithoutPress(t *testing.T) {
 		done := runHost(h)
 		ui.waitView(t, func(startView) bool { return true })
 		front <- struct{}{} // another opening only brings it forward
+		// The window waits for a second opening and for its own events at
+		// once, and takes whichever is ready first: the press is sent once the
+		// window has come to the front, or it could close before it does.
+		ui.waitCall(t, "front")
 		ui.ev <- "press " + startBtnSpaceOpen
 		ui.ev <- "closed"
 		if code := waitCode(t, done); code != 0 {
