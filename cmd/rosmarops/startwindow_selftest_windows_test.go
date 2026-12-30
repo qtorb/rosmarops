@@ -187,6 +187,7 @@ func TestStartWindowSelfTest(t *testing.T) {
 		}
 		lines := runStartScript(t, views, nil, dir)
 		for i, s := range shots {
+			shot := i
 			raw := startLayoutOf(lines, i+1)
 			if raw["CLIENT"] == "" {
 				t.Fatalf("%s %s: no layout", lang, s.name)
@@ -237,8 +238,8 @@ func TestStartWindowSelfTest(t *testing.T) {
 			// The window's accessible name is the state's title, and each
 			// state after the first was announced once, by UI Automation.
 			// Every view here is a different state.
-			wantAcc := fmt.Sprintf("True,%d,uia", i)
-			if i == 0 {
+			wantAcc := fmt.Sprintf("True,%d,uia", shot)
+			if shot == 0 {
 				wantAcc = "True,0,none"
 			}
 			if raw["ACCESSIBLE"] != wantAcc {
