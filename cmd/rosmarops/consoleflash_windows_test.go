@@ -130,10 +130,17 @@ func visibleConsoles() []string {
 // measureFlash starts exe with a console of its own and watches for 2.5 s.
 func measureFlash(t *testing.T, exe string, args []string, prefix string) flashResult {
 	t.Helper()
+	// Windows already on screen are known by class and handle: one that only
+	// changes its title is not new.
+	key := func(w string) string {
+		parts := strings.SplitN(w, ":", 3)
+		return parts[0] + ":" + parts[1]
+	}
 	before := map[string]bool{}
 	for _, w := range visibleConsoles() {
-		before[w] = true
+		before[key(w)] = true
 	}
+	baseline := captureScreen()
 	home := t.TempDir()
 	cmd := exec.Command(exe, args...)
 	cmd.Env = append(os.Environ(), "USERPROFILE="+home, "HOME="+home, "LOCALAPPDATA="+filepath.Join(home, "AppData", "Local"), "APPDATA="+filepath.Join(home, "AppData", "Roaming"))
@@ -160,7 +167,7 @@ func measureFlash(t *testing.T, exe string, args []string, prefix string) flashR
 		ms := time.Since(start).Milliseconds()
 		var now []string
 		for _, w := range visibleConsoles() {
-			if !before[w] {
+			if !before[key(w)] {
 				now = append(now, w)
 			}
 		}
@@ -199,14 +206,13 @@ func measureFlash(t *testing.T, exe string, args []string, prefix string) flashR
 		r.FirstMS = 0
 	}
 	r.Frames = len(frames)
-	var sheet []*image.RGBA
+	// The screen just before the launch beside the first frame with a new
+	// console, at half size: what the person sees appear.
 	for _, f := range frames {
-		if f.console && len(sheet) < 4 {
-			sheet = append(sheet, f.img)
+		if f.console && baseline != nil {
+			writePNG(t, prefix+"-sheet.png", contactSheet([]*image.RGBA{baseline, f.img}))
+			break
 		}
-	}
-	if len(sheet) > 0 {
-		writePNG(t, prefix+"-sheet.png", contactSheet(sheet))
 	}
 	for i, f := range frames {
 		if f.console {
@@ -271,14 +277,14 @@ func captureScreen() *image.RGBA {
 	return img
 }
 
-// contactSheet puts the frames side by side at a quarter of their size.
+// contactSheet puts the frames side by side at half their size.
 func contactSheet(imgs []*image.RGBA) *image.RGBA {
-	w, h := imgs[0].Bounds().Dx()/4, imgs[0].Bounds().Dy()/4
+	w, h := imgs[0].Bounds().Dx()/2, imgs[0].Bounds().Dy()/2
 	out := image.NewRGBA(image.Rect(0, 0, w*len(imgs), h))
 	for k, img := range imgs {
 		for y := 0; y < h; y++ {
 			for x := 0; x < w; x++ {
-				out.Set(k*w+x, y, img.At(x*4, y*4))
+				out.Set(k*w+x, y, img.At(x*2, y*2))
 			}
 		}
 	}
