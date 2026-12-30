@@ -716,8 +716,13 @@ func startTree(t *testing.T, root string) map[string]string {
 		if err != nil {
 			return err
 		}
-		out[p] = info.ModTime().String() + " " + info.Mode().String()
+		// A folder counts by being there: NTFS updates the time it lists for
+		// a folder lazily, after the files in it were written, so that time
+		// can move with nothing written. A file counts by its time, mode
+		// and content.
+		out[p] = info.Mode().String()
 		if !d.IsDir() {
+			out[p] += " " + info.ModTime().String()
 			raw, err := os.ReadFile(p)
 			if err != nil {
 				return err
