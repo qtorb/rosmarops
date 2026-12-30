@@ -24,14 +24,16 @@ const (
 	listenFor = 4 * time.Second
 )
 
-// pacerWindow is the window the pacer keeps: a little over a second, so
-// that the few milliseconds between letting a send through and the system
-// call that makes it can never put a sixth send inside one second.
+// pacerWindow is the window the pacer keeps: a little over a second, as a
+// margin on top of timing each send from after it has left.
 const pacerWindow = 1100 * time.Millisecond
 
 // pacer spaces sends so that no second holds more than MaxSendsPerSecond of
 // them: each send waits until the send MaxSendsPerSecond places before it is
-// pacerWindow old.
+// pacerWindow old. A send is timed once it has been made, not when it was let
+// through: on a slow or busy computer the system call can come well after
+// the turn was given, and a time taken before it could let a sixth send into
+// the same second. Sends go one at a time.
 type pacer struct {
 	mu    sync.Mutex
 	now   func() time.Time
@@ -44,9 +46,11 @@ func newPacer() *pacer {
 	return &pacer{now: time.Now, sleep: sleepCtx}
 }
 
-// wait blocks until one more send is allowed, and counts it. It returns the
-// context's error when the scan's time is up first.
-func (p *pacer) wait(ctx context.Context) error {
+// send waits until one more send is allowed, makes it with do, and counts
+// it, timed from when do returned. It returns the context's error, without
+// sending, when the scan's time is up first; otherwise do's error. A send
+// that fails still counts: what do sends may have left before it failed.
+func (p *pacer) send(ctx context.Context, do func() error) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if err := ctx.Err(); err != nil {
@@ -60,12 +64,13 @@ func (p *pacer) wait(ctx context.Context) error {
 			}
 		}
 	}
+	err := do()
 	p.sent = append(p.sent, p.now())
 	if len(p.sent) > MaxSendsPerSecond {
 		p.sent = p.sent[len(p.sent)-MaxSendsPerSecond:]
 	}
 	p.total++
-	return nil
+	return err
 }
 
 // sends is how many sends the pacer let through.
