@@ -188,7 +188,11 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 **Fix it (Guard).** The one case where RosmarOps changes an agent's settings: the person presses «Fix it» on a finding in the findings window, or answers `y` to `rosmarops fix <id>`, and RosmarOps changes the one setting the finding's fix recipe names. Never from a review, the hooks, the plugin or the HTML report; the report's «Fix it» is only a link that opens RosmarOps's window. See [the decision](decisions/0070-fix-with-one-click.md) and [how to use it](how-to/fix-a-finding-with-one-click.md).
 
-**Fix link.** A link `rosmarops://fix/<finding id>` that a report or the space can show. On a computer with RosmarOps from the Microsoft Store it opens the findings window on that finding, with its panel open; it never applies anything by itself, and a finding not in the last review, or without a fix, opens nothing. See [the decision](decisions/0077-fix-link-opens-the-window.md). The only other link RosmarOps opens is the scan link.
+**Fix link.** A link `rosmarops://fix/<finding id>` that a report or the space can show. On a computer with RosmarOps from the Microsoft Store it opens the findings window on that finding, with its panel open; it never applies anything by itself, and a finding not in the last review, or without a fix, opens nothing. See [the decision](decisions/0077-fix-link-opens-the-window.md). The other links RosmarOps opens are the scan link and the run link.
+
+**Run link.** The link `rosmarops://run` that the space can show as a button. On a computer with RosmarOps from the Microsoft Store it opens the start window; it carries no code and never starts a review. Anything after it is refused. See [the decision](decisions/0094-start-window.md).
+
+**Start window.** What RosmarOps shows on Windows when it is opened with no arguments (the Start menu, a double click) or through the run link: the last review, «Review now», «See findings» and the space. It writes nothing; a review starts only when the person presses «Review now». See [the decision](decisions/0094-start-window.md) and [how to use it](how-to/use-the-start-window.md).
 
 **Scan link.** A link `rosmarops://network/scan/<code>` that the empty «My home» shows as a «Scan my network» button. The code is the first 16 hexadecimal digits of the SHA-256 of the last review's `report.v2.json`. It opens the «Scan my network» window only when the code is the last review's; it never scans by itself. See [the decision](decisions/0087-scan-my-network-from-the-report.md).
 

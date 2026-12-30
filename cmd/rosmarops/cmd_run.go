@@ -289,7 +289,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 	// against the references init recorded; a change is confirmed in the
 	// console or the run stops with a red report. A scheduled review never
 	// reads input.
-	ask := asker{in: runInput, out: os.Stdout, terminal: runCanAsk(), cat: cat}
+	ask := asker{in: runInput, out: questionOut(), terminal: runCanAsk(), cat: cat}
 	if unattended {
 		ask.in, ask.out, ask.terminal = strings.NewReader(""), io.Discard, false
 	}
@@ -302,6 +302,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 		store: realStoreCheck, accepted: &storeUpd,
 		adminList: adminListed, company: comp,
 	}.check()
+	afterQuestions() // a console opened only to ask closes now
 	if err != nil {
 		return "", err
 	}
@@ -665,6 +666,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 			mcpResult := mcp.ScanMCPServers(scanned.Servers, cfg.AllowList.MCPServers, homeDir,
 				mcp.Binding{Salt: salt, Baseline: st.Baselines.MCPServers, Now: time.Now()})
 			return func() {
+				reviewAgents(scanned.Sources)
 				mcpScan, mcpErr = scanned, listErr
 				if mcpErr != nil {
 					slog.Warn("mcp: could not list MCP servers", "err", mcpErr)
@@ -1337,6 +1339,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 	// This review, for the usage package sent after the report.
 	ui2 := usageInputOf(v2, st.SpacePermission, builtSettings, exePath)
 	lastUsageInput = &ui2
+	lastReviewV2 = &v2
 
 	// BV-151: the report is written — the window says so and the taskbar clears,
 	// just before the summary (and, on a double click, report_opened).

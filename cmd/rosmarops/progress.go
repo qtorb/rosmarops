@@ -97,6 +97,9 @@ func (p *progress) line(key string, params map[string]string) {
 		p.bar.report()
 	}
 	fmt.Fprintln(p.out, p.cat.Text(key, params))
+	if ph := progressPhase(key); ph != "" {
+		startSink.phase(ph)
+	}
 }
 
 func (p *progress) end() {
@@ -122,6 +125,7 @@ func (p *progress) repos(done, total int) {
 	}
 	p.reposTotal = total
 	last := total > 0 && done >= total
+	startSink.repos(done, total)
 
 	if !p.terminal {
 		if first || last {

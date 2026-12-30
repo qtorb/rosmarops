@@ -81,3 +81,20 @@ func TestParseNetworkScanLink(t *testing.T) {
 		}
 	}
 }
+
+// The start window's link is rosmarops://run exactly: anything after it,
+// before it or in other letter case is refused.
+func TestIsRunLink(t *testing.T) {
+	if !IsRunLink("rosmarops://run") {
+		t.Fatal("rosmarops://run refused")
+	}
+	for _, s := range []string{
+		"rosmarops://run/", "rosmarops://run/abc", "rosmarops://run?x=1", "rosmarops://run#x",
+		"rosmarops://run%20", " rosmarops://run", "rosmarops://run ", "ROSMAROPS://run", "rosmarops://RUN",
+		"rosmarops:run", "rosmarops://runx", "rosmarops://run/0123456789abcdef", "",
+	} {
+		if IsRunLink(s) {
+			t.Errorf("%q accepted", s)
+		}
+	}
+}

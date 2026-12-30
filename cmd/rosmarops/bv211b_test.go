@@ -71,6 +71,7 @@ func TestWindowScriptsKeepTheBootstrapInput(t *testing.T) {
 		"problemBoxScript":    problemBoxScript,
 		"usageWindowScript":   usageWindowScript,
 		"networkWindowScript": networkWindowScript,
+		"startWindowScript":   startWindowScript,
 	}
 	for name, sc := range scripts {
 		if strings.Contains(sc, "InputEncoding") {
@@ -89,6 +90,7 @@ func TestBV211bScriptsAsciiNoSentinel(t *testing.T) {
 		"problemBoxScript":    problemBoxScript,
 		"usageWindowScript":   usageWindowScript,
 		"networkWindowScript": networkWindowScript,
+		"startWindowScript":   startWindowScript,
 	}
 	for name, sc := range scripts {
 		for i, r := range sc {

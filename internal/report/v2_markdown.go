@@ -145,6 +145,13 @@ var staticKeys = []string{
 	// BV-286: the usage statistics window on Windows (cmd/rosmarops).
 	"usage.window.yes", "usage.window.no", "usage.window.thanks", "usage.window.ok",
 	"usage.question.title", "usage.question.body", "usage.question.allow", "usage.question.deny",
+	// The start window (cmd/rosmarops), opened with no arguments or through
+	// rosmarops://run.
+	"start.title", "start.title.first", "start.first.text", "start.last", "start.when.today", "start.when.yesterday",
+	"start.when.days", "start.reds", "start.score", "start.check", "start.findings", "start.space.open",
+	"start.space.connect", "start.checking", "start.checking.agents", "start.checking.projects.one",
+	"start.checking.projects.other", "start.checking.bar", "start.cancel", "start.cancelling", "start.unavailable", "start.cancelled.first",
+	"start.failed", "start.failed.text", "start.fixed.one", "start.fixed.other", "start.result.findings", "start.unreadable",
 	// BV-271: the team mark (rosmarops usage team on|off)
 	"console.usage_team_on", "console.usage_team_off",
 	// The local network scan (rosmarops network scan, cmd/rosmarops).
