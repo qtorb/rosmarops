@@ -326,3 +326,82 @@ func TestMacGatekeeperCheck(t *testing.T) {
 		}
 	}
 }
+
+// macSecrets are the secrets of the environment release-macos.
+var macSecrets = []string{"MACOS_CERT_P12_BASE64", "MACOS_CERT_PASSWORD", "ASC_API_KEY_P8_BASE64", "ASC_API_KEY_ID", "ASC_API_ISSUER_ID"}
+
+// jobsOf splits a workflow's jobs: job id to its text.
+func jobsOf(wf string) map[string]string {
+	out := map[string]string{}
+	i := strings.Index(wf, "\njobs:\n")
+	if i < 0 {
+		return out
+	}
+	body := wf[i+len("\njobs:\n")-1:]
+	starts := regexp.MustCompile(`\n  ([A-Za-z0-9_-]+):\n`).FindAllStringSubmatchIndex(body, -1)
+	for k, m := range starts {
+		end := len(body)
+		if k+1 < len(starts) {
+			end = starts[k+1][0]
+		}
+		out[body[m[2]:m[3]]] = body[m[0]:end]
+	}
+	return out
+}
+
+// The signing secrets live only in the environment release-macos. A job that
+// reads them must be in that environment; a job that calls macos-sign.yml
+// must pass each of them by name, since a called workflow sees an
+// environment secret only when its caller passes it (otherwise it reads as
+// an empty string, with no error); and macos-sign.yml requires each one.
+func TestMacSigningSecretsComeFromTheEnvironment(t *testing.T) {
+	sign := workflowText(t, "macos-sign.yml")
+	call := sign[strings.Index(sign, "\non:\n"):strings.Index(sign, "\npermissions:")]
+	at := strings.Index(call, "\n    secrets:\n")
+	if at < 0 {
+		t.Fatal("macos-sign.yml declares no secrets under on.workflow_call: its callers cannot pass the environment's secrets")
+	}
+	declared := call[at:]
+	for _, n := range macSecrets {
+		if !strings.Contains(declared, "\n      "+n+":\n        required: true\n") {
+			t.Errorf("macos-sign.yml does not require the secret %s from its callers", n)
+		}
+	}
+	entries, err := os.ReadDir(filepath.Join("..", "..", ".github", "workflows"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	callers := 0
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), ".yml") {
+			continue
+		}
+		wf := workflowText(t, e.Name())
+		for id, jb := range jobsOf(wf) {
+			reads := false
+			for _, n := range macSecrets {
+				if strings.Contains(jb, "secrets."+n) {
+					reads = true
+				}
+			}
+			if strings.Contains(jb, "uses: ./.github/workflows/macos-sign.yml") {
+				callers++
+				if strings.Contains(jb, "secrets: inherit") {
+					t.Errorf("%s job %s passes every secret to macos-sign.yml; pass the five by name", e.Name(), id)
+				}
+				for _, n := range macSecrets {
+					if !strings.Contains(jb, "\n      "+n+": ${{ secrets."+n+" }}\n") {
+						t.Errorf("%s job %s calls macos-sign.yml without passing %s", e.Name(), id, n)
+					}
+				}
+				continue
+			}
+			if reads && !strings.Contains(jb, "\n    environment: release-macos\n") {
+				t.Errorf("%s job %s reads a signing secret outside the environment release-macos", e.Name(), id)
+			}
+		}
+	}
+	if callers != 2 {
+		t.Errorf("%d jobs call macos-sign.yml; want release.yml's macos and the dry run's sign", callers)
+	}
+}

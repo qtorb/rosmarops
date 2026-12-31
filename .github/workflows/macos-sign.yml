@@ -47,6 +47,24 @@ on:
         required: false
         type: string
         default: ""
+    # The five secrets live only in the environment «release-macos». A called
+    # workflow sees an environment secret only if its caller passes it, by
+    # name: the caller cannot set the environment, but the job here that sets
+    # it receives the environment's value. A secret the caller does not pass
+    # reads as an empty string, with no error; required makes a caller that
+    # forgets one fail instead.
+    # https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow
+    secrets:
+      MACOS_CERT_P12_BASE64:
+        required: true
+      MACOS_CERT_PASSWORD:
+        required: true
+      ASC_API_KEY_P8_BASE64:
+        required: true
+      ASC_API_KEY_ID:
+        required: true
+      ASC_API_ISSUER_ID:
+        required: true
 
 permissions: {}
 

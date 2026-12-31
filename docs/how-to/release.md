@@ -90,6 +90,8 @@ The secrets of `release-macos`, set by the owner only:
 
 No agent keeps the private key or the `.p12`. They exist only in these secrets.
 
+`macos-sign.yml` is a reusable workflow. A reusable workflow gets an environment secret only when the job that calls it passes that secret by name. That job cannot set the environment itself. The job in `macos-sign.yml` that sets `release-macos` then gets the environment's value. A secret the caller does not pass reads as empty, and GitHub shows no error. So `macos-sign.yml` declares the five secrets as required. `release.yml`'s `macos` job and the dry run's `sign` job each pass the five by name (`MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}`), never `secrets: inherit`. They are still environment secrets only, not repository or organization secrets. See [GitHub's documentation](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow).
+
 **Dry run.** In GitHub Actions, open `macos-sign-dry-run`, choose «Run workflow» on `master`, and approve `release-macos` when the run asks. It builds the two Mac binaries of `master` with the version `0.0.0-signing-dry-run.<run>`, then signs, notarises and checks them exactly as a release does. Its job `gatekeeper` then checks the signed binaries as a person gets them (below). It publishes nothing. The signed binaries stay as the run's artifact `dry-run-macos-signed` for three days. Use it after creating or renewing a secret.
 
 **The Gatekeeper check** (`.github/scripts/macos-gatekeeper.sh`, on a macOS runner) runs in `release.yml`'s job `gatekeeper` after `publish`, and in the dry run. For each Mac binary it:
