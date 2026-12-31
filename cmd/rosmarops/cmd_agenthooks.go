@@ -246,14 +246,8 @@ func writeAbortedStatusline(reportDir string, checked time.Time) {
 }
 
 func statuslineScore(v report.V2) (int, bool) {
-	if m := v.Index.Machine.Value; m != nil {
+	if m := report.ShownScore(v).Value; m != nil {
 		return *m, true
 	}
-	best, ok := 0, false
-	for _, a := range v.Index.Agents {
-		if a.Value != nil && (!ok || *a.Value < best) {
-			best, ok = *a.Value, true
-		}
-	}
-	return best, ok
+	return 0, false
 }

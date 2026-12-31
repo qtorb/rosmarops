@@ -1023,7 +1023,7 @@ func svTopAction(v V2) *SVTopAction {
 // rest keep their score, and the computer takes the lowest again. When the
 // computer has no score because an agent was not evaluated, the figures are
 // those of the lowest-scored evaluated agent, the score the report's first
-// screen shows then (sheetScore). to equals from when the action does not move
+// screen shows then (ShownScore). to equals from when the action does not move
 // that score. ok is false when there is no today action, its finding is not in
 // the report, or there is no score to show.
 func TodayFigures(v V2) (from, to int, ok bool) {
@@ -1039,31 +1039,24 @@ func TodayFigures(v V2) (from, to int, ok bool) {
 		}
 		return *a.Value
 	}
-	if m := v.Index.Machine.Value; m != nil {
-		low := -1
-		for i := range v.Index.Agents {
-			a := &v.Index.Agents[i]
-			if a.Value == nil {
-				continue
-			}
-			if s := after(a); low < 0 || s < low {
-				low = s
-			}
-		}
-		if low < 0 {
-			return 0, 0, false
-		}
-		return *m, max(low, *m), true
-	}
-	s := scoredAgentsOf(v)
-	if len(s) == 0 {
+	shown := ShownScore(v).Value
+	if shown == nil {
 		return 0, 0, false
 	}
-	low := after(s[0])
-	for _, a := range s[1:] {
-		low = min(low, after(a))
+	low := -1
+	for i := range v.Index.Agents {
+		a := &v.Index.Agents[i]
+		if a.Value == nil {
+			continue
+		}
+		if s := after(a); low < 0 || s < low {
+			low = s
+		}
 	}
-	return *s[0].Value, max(low, *s[0].Value), true
+	if low < 0 {
+		return 0, 0, false
+	}
+	return *shown, max(low, *shown), true
 }
 
 // SchemaErrorFields extracts the field paths from a space-view schema-validation

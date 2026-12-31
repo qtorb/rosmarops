@@ -103,6 +103,8 @@ The words RosmarOps uses, as the code uses them. The map of the code is in [ARCH
 
 **Posture score.** A score out of 100 for each evaluated agent. Higher is better. It is computed from the agent's v2 findings and their weights. See [the decision](decisions/0010-posture-score.md).
 
+**Computer's score.** The score shown for the whole computer: the lowest score of its agents. When an agent found cannot be evaluated yet, `index.machine` has none, and the report, the start window, the status line and the space show the lowest evaluated agent's score; «No score» appears only when no agent is evaluated. See [the decision](decisions/0099-one-score-on-every-surface.md).
+
 **Band.** The range a posture score falls in, set by the agent's worst finding: `exposed` (a red finding, 0-49), `open_gaps` (a yellow finding that weighs, 50-79), `contained` (neither, 80-100). A yellow finding of weight 0 is shown, not counted: it does not set the band.
 
 **Exposure class.** A letter from A to D for each agent, from six axes: autonomy, reach, contagion, delegation, opacity and complexity. A is the least exposed. It is `provisional` while an axis has no data. See [the decision](decisions/0011-exposure-class.md).

@@ -19,6 +19,27 @@ type contentCache struct {
 	mu      sync.Mutex
 	blobs   map[contentKey][]secrets.SecretMatch
 	commits map[string][]secrets.SecretMatch
+	// byBlob is what a tracked file read in this run turned out to be,
+	// by the blob id the index gave it and the size it had on disk: binary,
+	// or its matches. It lets a file the index says still holds that blob
+	// (indexBlobKey) be answered without opening it: in another worktree or
+	// clone, or a copy of the same file in this repository.
+	byBlob map[blobKey]blobVerdict
+}
+
+// blobKey is a blob id and the size of the working-tree file that held it.
+// The size is part of the key because one blob can be checked out as
+// different bytes (line-ending conversion, a filter): their sizes differ.
+type blobKey struct {
+	id   string
+	size int64
+}
+
+// blobVerdict is a tracked file's result: binary (not scanned), or the
+// matches of its bytes.
+type blobVerdict struct {
+	binary  bool
+	matches []secrets.SecretMatch
 }
 
 // contentKey identifies a tracked file's content by the SHA-256 of the bytes
@@ -29,7 +50,10 @@ type contentCache struct {
 type contentKey [sha256.Size]byte
 
 func newContentCache() *contentCache {
-	return &contentCache{blobs: map[contentKey][]secrets.SecretMatch{}, commits: map[string][]secrets.SecretMatch{}}
+	return &contentCache{
+		blobs: map[contentKey][]secrets.SecretMatch{}, commits: map[string][]secrets.SecretMatch{},
+		byBlob: map[blobKey]blobVerdict{},
+	}
 }
 
 func (c *contentCache) blob(k contentKey) ([]secrets.SecretMatch, bool) {
@@ -50,6 +74,27 @@ func (c *contentCache) putBlob(k contentKey, m []secrets.SecretMatch) {
 	defer c.mu.Unlock()
 	if _, ok := c.blobs[k]; !ok {
 		c.blobs[k] = m
+	}
+}
+
+func (c *contentCache) blobByID(k blobKey) (blobVerdict, bool) {
+	if c == nil {
+		return blobVerdict{}, false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	v, ok := c.byBlob[k]
+	return v, ok
+}
+
+func (c *contentCache) putBlobByID(k blobKey, v blobVerdict) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, ok := c.byBlob[k]; !ok {
+		c.byBlob[k] = v
 	}
 }
 

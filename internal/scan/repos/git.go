@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -286,21 +287,63 @@ func safeShort(hash string) string {
 
 // indexEntry is one line of `git ls-files -v -s`: the tag (H for a normal
 // cached entry; lowercase for assume-unchanged, S for skip-worktree), mode,
-// blob id, stage and path as git prints it.
+// blob id, stage and path as git prints it; and, from --debug, what the index
+// recorded about the working-tree file when it last matched the blob: its
+// size and modification time (hasStat false when git printed none).
 type indexEntry struct {
 	tag, mode, blob, stage, path string
+
+	hasStat             bool
+	size                int64
+	mtimeSec, mtimeNsec int64
 }
 
 // gitLsFilesStaged lists the index with blob ids, in the order and with the
 // path spelling of gitLsFiles (`git ls-files -v -s --full-name`). The path is
 // what follows the tab, trimmed as splitLines trims gitLsFiles lines.
+//
+// --debug adds, under each entry, the stat data the index keeps for it (lines
+// that start with two spaces). It only reads the index: git compares nothing
+// with the working tree, so no filter or other program of the repository's
+// configuration runs.
 func gitLsFilesStaged(ctx context.Context, repoRoot string) ([]indexEntry, error) {
-	out, err := runGit(ctx, repoRoot, "ls-files", "-v", "-s", "--full-name")
+	out, err := runGit(ctx, repoRoot, "ls-files", "-v", "-s", "--debug", "--full-name")
 	if err != nil {
 		return nil, fmt.Errorf("git ls-files -s: %w", err)
 	}
+	return parseLsFilesStaged(out), nil
+}
+
+// parseLsFilesStaged parses the output of gitLsFilesStaged. An entry whose
+// debug lines are missing or malformed has no stat data, and is read from
+// disk as before.
+func parseLsFilesStaged(out string) []indexEntry {
 	var entries []indexEntry
+	var mtime, size bool
 	for _, line := range strings.Split(strings.TrimRight(out, "\n"), "\n") {
+		if strings.HasPrefix(line, "  ") {
+			if len(entries) == 0 {
+				continue
+			}
+			e := &entries[len(entries)-1]
+			f := strings.Fields(line)
+			switch {
+			case len(f) == 2 && f[0] == "mtime:":
+				sec, nsec, ok := strings.Cut(f[1], ":")
+				s, err1 := strconv.ParseInt(sec, 10, 64)
+				n, err2 := strconv.ParseInt(nsec, 10, 64)
+				if ok && err1 == nil && err2 == nil {
+					e.mtimeSec, e.mtimeNsec, mtime = s, n, true
+				}
+			case len(f) >= 2 && f[0] == "size:":
+				if n, err := strconv.ParseInt(f[1], 10, 64); err == nil {
+					e.size, size = n, true
+				}
+			}
+			e.hasStat = mtime && size
+			continue
+		}
+		mtime, size = false, false
 		meta, path, ok := strings.Cut(line, "\t")
 		f := strings.Fields(meta)
 		if !ok || len(f) != 4 || strings.TrimSpace(path) == "" {
@@ -308,7 +351,24 @@ func gitLsFilesStaged(ctx context.Context, repoRoot string) ([]indexEntry, error
 		}
 		entries = append(entries, indexEntry{tag: f[0], mode: f[1], blob: f[2], stage: f[3], path: strings.TrimSpace(path)})
 	}
-	return entries, nil
+	return entries
+}
+
+// gitIndexFile is the path of the repository's index file (a worktree has its
+// own), from `git rev-parse --git-path index`, absolute.
+func gitIndexFile(ctx context.Context, repoRoot string) (string, error) {
+	out, err := runGit(ctx, repoRoot, "rev-parse", "--git-path", "index")
+	if err != nil {
+		return "", fmt.Errorf("git rev-parse --git-path index: %w", err)
+	}
+	p := strings.TrimSpace(out)
+	if p == "" {
+		return "", fmt.Errorf("git rev-parse --git-path index: empty")
+	}
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(repoRoot, p)
+	}
+	return p, nil
 }
 
 // gitStreamDiffs writes hashes to `git log --no-walk=unsorted --stdin --cc`

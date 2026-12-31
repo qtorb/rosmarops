@@ -123,14 +123,15 @@ func startSpaceConnected(stPath string) bool {
 }
 
 // startCounts are the report's red findings not accepted, as the report's
-// first screen counts them, and the machine score or why there is none.
+// first screen counts them, and the score the report shows (ShownScore) or
+// why there is none.
 func startCounts(v report.V2) (reds int, score *int, reason string) {
 	for _, f := range v.Findings {
 		if f.Severity == rules.SeverityRed && f.Accepted == nil {
 			reds++
 		}
 	}
-	m := v.Index.Machine
+	m := report.ShownScore(v)
 	if m.Value != nil {
 		n := *m.Value
 		return reds, &n, ""

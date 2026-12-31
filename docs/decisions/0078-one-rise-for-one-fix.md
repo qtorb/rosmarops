@@ -2,6 +2,8 @@
 
 Date: 2026-12-21
 
+Extended by [0099](0099-one-score-on-every-surface.md): one function, `report.ShownScore`, gives that score to every surface, the start window included.
+
 ## Context
 
 The owner signed the program's part of the UX review of the space (UXR-7) on 21 December 2026.
