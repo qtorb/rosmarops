@@ -147,13 +147,15 @@ func (c htmlCtx) evaluated() []rules.OverviewAgent {
 // «Your space», filled in brand, with the green dot when connected; it leads
 // to today's «Your space» section.
 func (c htmlCtx) renderBar() {
-	dot := ""
+	dot, label := "", c.t("report.space_h2", nil)
 	if c.v.SpaceConnected {
-		dot = `<i aria-hidden="true"></i>`
+		dot, label = `<i aria-hidden="true"></i>`, c.t("start.space.open", nil)
 	}
 	// data-copyfail is C1, for today's copies when the browser refuses to copy.
+	// The button leads to the «Your Workspace» section, where the page's one
+	// link to the Workspace is.
 	c.w(`<header class="bar" data-copyfail="%s">%s<span class="sp"></span>%s<a class="spacego" href="#your-space">%s%s</a></header>`,
-		c.t("copy.C1", nil), sheetLogo, c.langLinks(), dot, c.t("report.space_h2", nil))
+		c.t("copy.C1", nil), sheetLogo, c.langLinks(), dot, label)
 }
 
 // osName is the computer's system as the sheet names it: the name of the

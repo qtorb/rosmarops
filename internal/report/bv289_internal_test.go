@@ -64,7 +64,10 @@ func TestStartCardCases(t *testing.T) {
 		c.sb = &b23
 		c.renderR3Findings(iss)
 		c.renderR3Template(iss)
-		if !strings.Contains(b23.String(), escapeHTML(c.r3Count("html.r3.urgent", urgent))) ||
+		// Block 2 counts problems now (Tally), as the header and the
+		// Workspace do; the template's figures are block 3's.
+		tally := Tally(c.v)
+		if !strings.Contains(b23.String(), c.tallyHTML("start.problems.red", tally.Red)) ||
 			!strings.Contains(b23.String(), escapeHTML(cat.Text("html.r3.tpl.fixes", map[string]string{"k": "2", "groups": "2"}))) &&
 				!strings.Contains(b23.String(), escapeHTML(cat.Text("html.r3.tpl.fixes", map[string]string{"k": "2", "groups": "1"}))) {
 			t.Errorf("%s A: blocks 2 and 3 do not show urgent %d and k 2:\n%s", lang, urgent, b23.String())

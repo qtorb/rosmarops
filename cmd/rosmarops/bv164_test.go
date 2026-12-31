@@ -37,7 +37,7 @@ func TestBV164_NoNumberKeys(t *testing.T) {
 // BV-164 point 2/6: the connect offer's main button (connect.yes) now says
 // «Guardar en mi espacio» / «Save to my space».
 func TestBV164_OfferButtonText(t *testing.T) {
-	for lang, want := range map[string]string{"en": "Save to my space", "es": "Guardar en mi espacio"} {
+	for lang, want := range map[string]string{"en": "Save to my Workspace", "es": "Guardar en mi Workspace"} {
 		cat, err := catalog.Load(lang)
 		if err != nil {
 			t.Fatal(err)
@@ -53,10 +53,10 @@ func TestBV164_OfferButtonText(t *testing.T) {
 // removed with report.space_pitch and the «Create your space» button.)
 func TestBV196_SpaceKeepText(t *testing.T) {
 	want := map[string]string{
-		"es": "Guarda este informe y mira cómo cambia tu nota con el tiempo: vuelve a abrir RosmarOps y, al terminar la revisión, pulsa «Guardar en mi espacio». Si no tienes espacio, lo creas en ese momento.",
-		"en": "Keep this report and see how your score changes over time: open RosmarOps again and, when the check finishes, click «Save to my space». If you don't have a space, you create it right then.",
+		"es": "Guarda este informe y mira cómo cambia tu nota con el tiempo: vuelve a abrir RosmarOps y, al terminar la revisión, pulsa «Guardar en mi Workspace». Si no tienes Workspace, lo creas en ese momento.",
+		"en": "Keep this report and see how your score changes over time: open RosmarOps again and, when the check finishes, click «Save to my Workspace». If you don't have a Workspace, you create it right then.",
 	}
-	link := map[string]string{"es": "Ya tengo espacio: abrirlo", "en": "I already have a space: open it"}
+	link := map[string]string{"es": "Ya tengo Workspace: abrirlo", "en": "I already have a Workspace: open it"}
 	for lang, w := range want {
 		cat, err := catalog.Load(lang)
 		if err != nil {

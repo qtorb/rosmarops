@@ -167,7 +167,7 @@ func runStartWindow() int {
 	if err != nil {
 		cat, _ = catalog.Load(catalog.DefaultLang)
 	}
-	first := idleView(cat, loadStartData(cat), time.Now(), noteNone)
+	first := idleView(cat, loadStartData(), time.Now(), noteNone)
 	ui, err := newPSStartUI(first)
 	if err == nil && !ui.waitShown(startShowLimit) {
 		err = errStartNotShown
@@ -180,12 +180,15 @@ func runStartWindow() int {
 	}
 	h := &startHost{
 		cat:       cat,
-		load:      func() startData { return loadStartData(cat) },
+		load:      loadStartData,
 		ui:        &firstRendered{startUI: ui},
 		spawn:     spawnStartChild,
 		openSpace: func() { openSpaceURL(spaceURL) },
-		now:       time.Now,
-		frontReq:  front,
+		// The report is a file of this computer: the browser opens it from
+		// disk, and nothing is sent.
+		openReport: func(path string) { openReport(path) },
+		now:        time.Now,
+		frontReq:   front,
 		tick: func() (<-chan time.Time, func()) {
 			t := time.NewTicker(time.Second)
 			return t.C, t.Stop

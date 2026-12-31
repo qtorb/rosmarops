@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/qtorb/rosmarops/internal/catalog"
+	"github.com/qtorb/rosmarops/internal/report"
 	"github.com/qtorb/rosmarops/tests/journeys/drive/winclose"
 )
 
@@ -35,17 +36,17 @@ func startShots(cat catalog.Catalog) []struct {
 		v    startView
 	}{
 		{"1-first-time", idleView(cat, startData{}, now, noteNone)},
-		{"2-review-no-space", idleView(cat, startData{hasRun: true, lastRun: yesterday, reds: 3, score: intp(72), problems: 5}, now, noteNone)},
-		{"3-review-and-space", idleView(cat, startData{hasRun: true, lastRun: yesterday, reds: 3, score: intp(72), problems: 5, space: true}, now, noteNone)},
+		{"2-review-no-space", idleView(cat, startData{hasRun: true, lastRun: yesterday, reds: 3, score: intp(72), band: "exposed", tally: report.ProblemTally{Red: 5, Yellow: 2}}, now, noteNone)},
+		{"3-review-and-space", idleView(cat, startData{hasRun: true, lastRun: yesterday, reds: 3, score: intp(72), band: "exposed", tally: report.ProblemTally{Red: 5, Yellow: 2}, space: true}, now, noteNone)},
 		{"4-reviewing", checkingView(cat, p, now)},
-		{"5-result-no-space", resultView(cat, startData{hasRun: true, reds: 2, score: intp(78), problems: 4}, startResult{Fixable: 3, Fixed: 1}, yesterday, now)},
-		{"5b-result-space", resultView(cat, startData{hasRun: true, reds: 2, score: intp(78), problems: 4, space: true}, startResult{Fixable: 3, Fixed: 1}, yesterday, now)},
-		{"6-cancelled", idleView(cat, startData{hasRun: true, lastRun: yesterday, reds: 3, score: intp(72), problems: 5}, now, noteCancelled)},
+		{"5-result-no-space", resultView(cat, startData{hasRun: true, reds: 2, score: intp(78), band: "exposed", tally: report.ProblemTally{Red: 4, Yellow: 2}}, startResult{Fixable: 3, Fixed: 1, Report: `C:\r\report.html`}, yesterday, now)},
+		{"5b-result-space", resultView(cat, startData{hasRun: true, reds: 2, score: intp(78), band: "exposed", tally: report.ProblemTally{Red: 4, Yellow: 2}, space: true}, startResult{Fixable: 3, Fixed: 1, Sent: true, Report: `C:\r\report.html`}, yesterday, now)},
+		{"6-cancelled", idleView(cat, startData{hasRun: true, lastRun: yesterday, reds: 3, score: intp(72), band: "exposed", tally: report.ProblemTally{Red: 5, Yellow: 2}}, now, noteCancelled)},
 		{"7-cancelled-first", idleView(cat, startData{}, now, noteCancelled)},
 		{"8-failed", failedView(cat)},
-		{"9-result-no-findings", resultView(cat, startData{hasRun: true, reds: 0, score: intp(100)}, startResult{}, yesterday, now)},
+		{"9-result-no-findings", resultView(cat, startData{hasRun: true, reds: 0, score: intp(100), band: "contained"}, startResult{Report: `C:\r\report.html`}, yesterday, now)},
 		{"10-unreadable", idleView(cat, startData{hasRun: true, lastRun: yesterday, unreadable: true}, now, noteNone)},
-		{"11-long-numbers", idleView(cat, startData{hasRun: true, lastRun: now.Add(-128 * 24 * time.Hour), reds: 1073, score: intp(9), problems: 2193}, now, noteNone)},
+		{"11-long-numbers", idleView(cat, startData{hasRun: true, lastRun: now.Add(-128 * 24 * time.Hour), reds: 1073, score: intp(9), band: "exposed", tally: report.ProblemTally{Red: 2193, Yellow: 2}}, now, noteNone)},
 	}
 }
 
@@ -268,7 +269,7 @@ func TestStartWindowPresses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v := idleView(cat, startData{hasRun: true, lastRun: time.Now(), reds: 1, problems: 2}, time.Now(), noteNone)
+	v := idleView(cat, startData{hasRun: true, lastRun: time.Now(), reds: 1, band: "exposed", tally: report.ProblemTally{Red: 2, Yellow: 2}}, time.Now(), noteNone)
 	lines := runStartScript(t, []startView{v, v, v, v, v}, []string{"keys", startBtnCheck, startBtnFindings, startBtnConnect, "x"}, "")
 	var got []string
 	for _, l := range lines {

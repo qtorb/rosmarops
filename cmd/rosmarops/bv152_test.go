@@ -105,7 +105,7 @@ func TestDoubleClickPackageFailDoesNotKillReview(t *testing.T) {
 	page := string(raw)
 	// The «Your space» section shows report.space_rejected (its apostrophe is
 	// HTML-escaped in the page).
-	if !strings.Contains(page, "This check couldn&#39;t be sent to your space.") {
+	if !strings.Contains(page, "This check couldn&#39;t be sent to your Workspace.") {
 		t.Error("the «Your space» section does not show report.space_rejected")
 	}
 	// It is the normal report: it has the first screen in three blocks,

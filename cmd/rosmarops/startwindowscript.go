@@ -244,15 +244,19 @@ function Show-View($v) {
   # A view with no secondary buttons sends null, which @() would count as one.
   $sec = @($v.secondary | Where-Object { $_ -ne $null })
   $hasS = $sec.Count -gt 0
+  # Secondary buttons go two to a row (206 each); an odd last one takes the
+  # whole width.
+  $rowsS = [int][math]::Ceiling($sec.Count / 2)
   $block = 0
   if ($hasP) { $block += (Px 40) }
-  if ($hasS) { $block += (Px 40) }
+  if ($hasS) { $block += $rowsS * (Px 40) + ($rowsS - 1) * (Px 12) }
   if ($hasP -and $hasS) { $block += (Px 12) }
   $clientH = Px 248
   $need = $y + (Px 24) + $block + (Px 28)
   if ($need -gt $clientH) { $clientH = $need }
   $form.ClientSize = New-Object System.Drawing.Size((Px 480), $clientH)
-  $rowS = $clientH - (Px 28) - (Px 40)
+  $rowS = $clientH - (Px 28) - $rowsS * (Px 40) - ($rowsS - 1) * (Px 12)
+  if (-not $hasS) { $rowS = $clientH - (Px 28) - (Px 40) }
   $rowP = $rowS
   if ($hasS) { $rowP = $rowS - (Px 12) - (Px 40) }
   $tab = 0
@@ -262,20 +266,23 @@ function Show-View($v) {
     $b.TabIndex = $tab; $tab++
     $script:buttons += $b
   }
-  if ($sec.Count -eq 1) {
-    $b = New-FlatButton $sec[0] $false (Px 424)
-    $b.Location = New-Object System.Drawing.Point((Px 28), $rowS)
-    $b.TabIndex = $tab; $tab++
-    $script:buttons += $b
-  } elseif ($sec.Count -ge 2) {
-    $w = [int][math]::Floor(((Px 424) - (Px 12)) / 2)
-    $x = Px 28
-    foreach ($bd in $sec[0..1]) {
-      $b = New-FlatButton $bd $false $w
-      $b.Location = New-Object System.Drawing.Point($x, $rowS)
+  $w = [int][math]::Floor(((Px 424) - (Px 12)) / 2)
+  for ($i = 0; $i -lt $sec.Count; $i += 2) {
+    $ry = $rowS + ($i / 2) * ((Px 40) + (Px 12))
+    if ($i + 1 -ge $sec.Count) {
+      $b = New-FlatButton $sec[$i] $false (Px 424)
+      $b.Location = New-Object System.Drawing.Point((Px 28), $ry)
       $b.TabIndex = $tab; $tab++
       $script:buttons += $b
-      $x = (Px 480) - (Px 28) - $w
+    } else {
+      $x = Px 28
+      foreach ($bd in $sec[$i..($i + 1)]) {
+        $b = New-FlatButton $bd $false $w
+        $b.Location = New-Object System.Drawing.Point($x, $ry)
+        $b.TabIndex = $tab; $tab++
+        $script:buttons += $b
+        $x = (Px 480) - (Px 28) - $w
+      }
     }
   }
   # A new view: no button has the focus, and Enter and the space bar do
