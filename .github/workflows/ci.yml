@@ -262,7 +262,7 @@ jobs:
             echo "== $arch"
             ./.github/scripts/macos-compare-unsigned.sh "$t/a/$arch/rosmarops" "$t/b/$arch/rosmarops"
             ./.github/scripts/macos-compare-unsigned.sh "$t/a/$arch/rosmarops" "$t/b/$arch/signed"
-            cmp -s "$t/a/$arch/rosmarops" "$t/b/$arch/signed" && { echo "the signed copy should differ from the build"; exit 1; }
+            if cmp -s "$t/a/$arch/rosmarops" "$t/b/$arch/signed"; then echo "the signed copy should differ from the build"; exit 1; fi
           done
 
   linux-smoke:
