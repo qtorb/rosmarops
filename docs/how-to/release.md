@@ -63,7 +63,7 @@ Every executable is built with `CGO_ENABLED=0`, `-trimpath` and `-ldflags="-X ma
 - **`sign`** runs on macOS in the environment `release-macos`, which only the owner can approve. It does not check out the repository.
   1. It puts the Developer ID Application certificate in a temporary keychain.
   2. It signs each binary with `codesign --force --options runtime --timestamp --identifier com.rosmarops.cli`.
-  3. It sends each one to Apple's notary service as a zip, with `xcrun notarytool submit --wait`. Each one must come back `Accepted`. If one does not, the job prints the notary's log for it.
+  3. It sends both binaries to Apple's notary service as zips, one right after the other, with `xcrun notarytool submit --no-wait`, and writes the two submission ids to the run's summary as soon as they are sent. Then it waits for both at the same time, one `xcrun notarytool wait <id> --timeout 110m` each. Each one must come back `Accepted`. If one comes back `Invalid`, the job prints the notary's log for that id and fails. If the wait runs out first, the summary names the ids still pending and points to `notary-status`. The job allows 120 minutes in all.
   4. Its last step deletes the keychain and the key files, whatever happened.
 - **`rebuild`** builds the two Mac binaries again from the same commit, on Linux.
 - **`check`** runs on macOS with no secret. It checks that:
@@ -91,6 +91,10 @@ The secrets of `release-macos`, set by the owner only:
 No agent keeps the private key or the `.p12`. They exist only in these secrets.
 
 `macos-sign.yml` is a reusable workflow. A reusable workflow gets an environment secret only when the job that calls it passes that secret by name. That job cannot set the environment itself. The job in `macos-sign.yml` that sets `release-macos` then gets the environment's value. A secret the caller does not pass reads as empty, and GitHub shows no error. So `macos-sign.yml` declares the five secrets as required. `release.yml`'s `macos` job and the dry run's `sign` job each pass the five by name (`MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}`), never `secrets: inherit`. They are still environment secrets only, not repository or organization secrets. See [GitHub's documentation](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow).
+
+**Waiting for Apple.** The first notarisation of an Apple account can take hours, while Apple reviews it; later ones usually take minutes. Until both binaries come back `Accepted`, the release waits and publishes nothing: `candidate`, `journeys` and `publish` need `macos`. If the wait runs out, the job fails and nothing is published. Start the release again once the notary service shows the submissions as `Accepted`.
+
+**What the notary service has.** In GitHub Actions, open `notary-status`, choose «Run workflow» on `master`, and approve `release-macos` when the run asks. It lists every submission of the App Store Connect key: `xcrun notarytool history`, then `xcrun notarytool info` for each. The log shows each one's id, date, name and status. Give it a submission id (the input `id`, as the signing run's summary shows it) and it also prints `xcrun notarytool log` for that submission. It sends nothing for review, publishes nothing and writes no secret to the log. Use it while a signing run waits on Apple, or after one ran out of time.
 
 **Dry run.** In GitHub Actions, open `macos-sign-dry-run`, choose «Run workflow» on `master`, and approve `release-macos` when the run asks. It builds the two Mac binaries of `master` with the version `0.0.0-signing-dry-run.<run>`, then signs, notarises and checks them exactly as a release does. Its job `gatekeeper` then checks the signed binaries as a person gets them (below). It publishes nothing. The signed binaries stay as the run's artifact `dry-run-macos-signed` for three days. Use it after creating or renewing a secret.
 

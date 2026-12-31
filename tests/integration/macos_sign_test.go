@@ -76,8 +76,12 @@ func TestMacSigningJob(t *testing.T) {
 		`--keychain "$KEYCHAIN" --sign "$IDENTITY"`,
 		"security create-keychain",
 		"xcrun notarytool submit",
-		`--key "$key" --key-id "$ASC_API_KEY_ID" --issuer "$ASC_API_ISSUER_ID"`,
-		"--wait",
+		`auth=(--key "$key" --key-id "$ASC_API_KEY_ID" --issuer "$ASC_API_ISSUER_ID")`,
+		"timeout-minutes: 120",
+		`--no-wait --output-format json`,
+		`xcrun notarytool wait "$(cat "$RUNNER_TEMP/notary/$f.id")" "${auth[@]}"`,
+		"--timeout 110m",
+		`xcrun notarytool log "$id" "${auth[@]}"`,
 		`if [ "$status" != "Accepted" ]; then`,
 		"if: always()",
 		`security delete-keychain "$KEYCHAIN"`,
@@ -85,6 +89,20 @@ func TestMacSigningJob(t *testing.T) {
 		if !strings.Contains(sign, want) {
 			t.Errorf("macos-sign.yml sign lacks %q", want)
 		}
+	}
+	// Both binaries go to Apple before either is waited for.
+	if strings.Contains(sign, "submit \"$zip\" \"${auth[@]}\" --wait") || strings.Index(sign, "xcrun notarytool wait") < strings.LastIndex(sign, "xcrun notarytool submit") {
+		t.Error("the signing job must send both binaries before it waits for them")
+	}
+	// Each submission id reaches the run's summary as soon as it is sent,
+	// before anything waits, so a wait that runs out still leaves the ids
+	// to look up with notary-status.yml.
+	sent := strings.Index(sign, `echo "$f: sent to the notary service as $id" | tee -a "$GITHUB_STEP_SUMMARY"`)
+	if sent < 0 || sent > strings.Index(sign, "xcrun notarytool wait") {
+		t.Error("the signing job must write each submission id to the summary before it waits")
+	}
+	if !strings.Contains(sign, "Run the workflow notary-status (with id $id for its log)") {
+		t.Error("a wait that runs out must point to notary-status with the id")
 	}
 	// It runs only its own commands: no checkout, so no repository code
 	// runs next to the secrets.
@@ -399,6 +417,35 @@ func TestMacSigningSecretsComeFromTheEnvironment(t *testing.T) {
 			if reads && !strings.Contains(jb, "\n    environment: release-macos\n") {
 				t.Errorf("%s job %s reads a signing secret outside the environment release-macos", e.Name(), id)
 			}
+		}
+	}
+	// notary-status.yml reads the notary key: only from master, only in
+	// release-macos, and it never sends anything for review.
+	ns := job(t, workflowText(t, "notary-status.yml"), "status")
+	for _, want := range []string{
+		"if: github.ref == 'refs/heads/master'",
+		"\n    environment: release-macos\n",
+		"xcrun notarytool history",
+		`xcrun notarytool info "$id"`,
+		"SUBMISSION_ID: ${{ inputs.id }}",
+		`xcrun notarytool log "$SUBMISSION_ID"`,
+	} {
+		if !strings.Contains(ns, want) {
+			t.Errorf("notary-status.yml lacks %q", want)
+		}
+	}
+	for _, n := range []string{"ASC_API_KEY_P8_BASE64", "ASC_API_KEY_ID", "ASC_API_ISSUER_ID"} {
+		if !strings.Contains(ns, "\n          "+n+": ${{ secrets."+n+" }}\n") {
+			t.Errorf("notary-status.yml does not pass %s by name", n)
+		}
+	}
+	// The id input reaches the shell only through the environment.
+	if strings.Contains(ns[strings.Index(ns, "run: |"):], "${{") {
+		t.Error("notary-status.yml must not put an expression into its script")
+	}
+	for _, bad := range []string{"notarytool submit", "secrets: inherit", "set -x", "actions/checkout", "MACOS_CERT"} {
+		if strings.Contains(ns, bad) {
+			t.Errorf("notary-status.yml must not use %q", bad)
 		}
 	}
 	if callers != 2 {
