@@ -209,12 +209,17 @@ func TestJourneysCompareBothMacBinaries(t *testing.T) {
 }
 
 // The comparison script removes a signature only where there is one, and
-// compares the whole files.
+// compares the files with tools/machocmp; every job that runs it has Go.
 func TestMacCompareScript(t *testing.T) {
 	raw := readRepoFile(t, ".github/scripts/macos-compare-unsigned.sh")
-	for _, want := range []string{"set -euo pipefail", `codesign --display "$2"`, `codesign --remove-signature "$2"`, `cmp -s "$work/a" "$work/b"`, "exit 1"} {
+	for _, want := range []string{"set -euo pipefail", `codesign --display "$2"`, `codesign --remove-signature "$2"`, `go run ./tools/machocmp "$work/a" "$work/b"`} {
 		if !strings.Contains(raw, want) {
 			t.Errorf("macos-compare-unsigned.sh lacks %q", want)
+		}
+	}
+	for name, jobName := range map[string]string{"macos-sign.yml": "check", "journeys.yml": "previous-macos"} {
+		if !strings.Contains(job(t, workflowText(t, name), jobName), "actions/setup-go@") {
+			t.Errorf("%s %s runs the comparison without Go", name, jobName)
 		}
 	}
 	ci := job(t, workflowText(t, "ci.yml"), "verify-macos")

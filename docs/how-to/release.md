@@ -1,6 +1,6 @@
 # How to release a version
 
-A release is a version tag `vX.Y.Z` on `master`. The tag starts `.github/workflows/release.yml`, which checks, builds, attests and publishes the GitHub release. The Microsoft Store, winget and Homebrew are separate steps after it. The owner decides and starts every release, and the Partner Center upload is the owner's alone.
+A release is a version tag `vX.Y.Z` on `master`. The tag starts `.github/workflows/release.yml`, which checks, builds, signs and notarises the Mac binaries with Apple, attests and publishes the GitHub release. The Microsoft Store, winget and Homebrew are separate steps after it. The owner decides and starts every release, and the Partner Center upload is the owner's alone.
 
 A tag with a hyphen (`v0.5.0-alpha.1`, `v0.5.0-rc.1`) is published as a prerelease and never as «latest» (`.github/scripts/release-flags.sh`).
 
@@ -34,7 +34,7 @@ Either way works:
   git push origin vX.Y.Z
   ```
 
-- **Run workflow:** in GitHub Actions, open `release`, choose «Run workflow» on `master`, and enter the tag (`vX.Y.Z`). The `tag` job checks that it runs on `master`, that the tag has the form `vX.Y.Z` or `vX.Y.Z-prerelease`, that the tag does not exist yet, that `docs/release-notes/vX.Y.Z.md` exists, that `ci.yml` is green on the commit, and that the agent knowledge was reviewed at most 7 days ago. It does not create the tag yet: `publish` creates the annotated tag on that same `master` commit, after `verify`, `build` and `journeys` have passed. A run that stops before `publish` (a failed check, a failed build, the journeys gate) leaves no tag, so you can fix the cause and start «Run workflow» again with the same version.
+- **Run workflow:** in GitHub Actions, open `release`, choose «Run workflow» on `master`, and enter the tag (`vX.Y.Z`). The `tag` job checks that it runs on `master`, that the tag has the form `vX.Y.Z` or `vX.Y.Z-prerelease`, that the tag does not exist yet, that `docs/release-notes/vX.Y.Z.md` exists, that `ci.yml` is green on the commit, and that the agent knowledge was reviewed at most 7 days ago. It does not create the tag yet: `publish` creates the annotated tag on that same `master` commit, after `verify`, `build`, the Mac signing and `journeys` have passed. A run that stops before `publish` (a failed check, a failed build, the journeys gate) leaves no tag, so you can fix the cause and start «Run workflow» again with the same version.
 
 ## 4. What `release.yml` does
 
@@ -42,16 +42,54 @@ Either way works:
 |---|---|---|
 | `tag` | manual runs only | The checks above, the agent knowledge review age included. It does not create the tag. |
 | `verify` | Linux | On a tag push, first the agent knowledge review age (step 1). Then the same checks as CI: `go vet` and `staticcheck` for Linux, Windows and macOS, `gofumpt`, the release flags, `go test -count=1 ./...`. |
-| `build` | Linux | Builds `rosmarops.exe` (with the icon and version resource from `go run ./tools/winres -version X.Y.Z`), runs `govulncheck` on it, builds `rosmarops-macos-apple-silicon`, `rosmarops-macos-intel`, `rosmarops-linux-amd64` and `rosmarops-linux-arm64`, runs the network trust tests, writes `SHA256SUMS.txt`, and keeps them as the artifact `release-candidate`. |
+| `build` | Linux | Builds `rosmarops.exe` (with the icon and version resource from `go run ./tools/winres -version X.Y.Z`), runs `govulncheck` on it, builds `rosmarops-macos-apple-silicon`, `rosmarops-macos-intel`, `rosmarops-linux-amd64` and `rosmarops-linux-arm64`, and runs the network trust tests. It keeps the two Mac binaries as the artifact `release-macos-unsigned` and the others as `release-unsigned`. |
+| `macos` | macOS and Linux | Signs and notarises the two Mac binaries (`macos-sign.yml`): see «Signing the Mac binaries» below. It waits until the owner approves the environment `release-macos`. |
+| `candidate` | Linux | Writes `SHA256SUMS.txt` over the five binaries as they will be published, the Mac ones signed, and keeps them as the artifact `release-candidate`. |
 | `journeys` | Linux, Windows, macOS | The journey tests (`journeys.yml`) on exactly those binaries: see [journeys](journeys.md). They block `publish` only when the repository variable `JOURNEYS_GATE` is `on`. |
-| `publish` | Linux | On a manual run, first creates and pushes the annotated tag on the run's `master` commit (and stops if it already exists). Then checks every file against `build`'s `SHA256SUMS.txt`, creates the build provenance attestation and the GitHub release. |
+| `publish` | Linux | On a manual run, first creates and pushes the annotated tag on the run's `master` commit (and stops if it already exists). Then checks every file against `candidate`'s `SHA256SUMS.txt`, creates the build provenance attestation and the GitHub release. |
 | `sample-report` | Windows | Checks the released `rosmarops.exe` by its SHA-256, makes the sample report with `scripts/sample-report/generate.ps1`, and adds `sample-report.en.html` and `sample-report.es.html` to the release. |
 | `factory-scores` | Linux | Runs `TestR2FactoryScores`, `TestExposurePotential` and `TestProfileScores` in `tests/trust` with their output variables set, and adds `factory-scores.json`, `exposure-potential.json` and `profile-scores.json` to the release. |
 | `e2e-realistic` | Windows | Runs the released `rosmarops.exe` on a test computer with 48 projects (`scripts/e2e/make-home.ps1`, `scripts/e2e/run.ps1`). A failure turns the whole run red. |
 
 Until `publish`, every job checks out the run's own commit (`github.sha`): on a manual run, the `master` commit the run started on; on a tag push, the tagged commit. The version comes from the tag's name, never from the tag itself, so nothing before `publish` needs the tag to exist. One thing does read the checkout's tags: Go stamps the main module's version into the binary from them (`go version -m rosmarops.exe`, line `mod`). So on a manual run `build` first creates the tag locally, never pushed, and the binaries carry `vX.Y.Z` as a build of the tag would. v0.17.0 was built without it and carries a pseudo-version (`v0.0.0-20261120161256-3e9d09c6fb3b`).
 
-Every executable is built with `CGO_ENABLED=0`, `-trimpath` and `-ldflags="-X main.version=X.Y.Z"`. `SHA256SUMS.txt` covers only the executables, not the JSON files or the sample report.
+Every executable is built with `CGO_ENABLED=0`, `-trimpath` and `-ldflags="-X main.version=X.Y.Z"`. `SHA256SUMS.txt` covers only the executables, not the JSON files or the sample report. For the Mac binaries it covers the signed files.
+
+### Signing the Mac binaries
+
+`macos-sign.yml` has three jobs ([ADR 0097](../decisions/0097-mac-binaries-signed-and-notarised.md)). If any of them fails, nothing is published.
+
+- **`sign`** runs on macOS in the environment `release-macos`, which only the owner can approve. It does not check out the repository.
+  1. It puts the Developer ID Application certificate in a temporary keychain.
+  2. It signs each binary with `codesign --force --options runtime --timestamp --identifier com.rosmarops.cli`.
+  3. It sends each one to Apple's notary service as a zip, with `xcrun notarytool submit --wait`. Each one must come back `Accepted`. If one does not, the job prints the notary's log for it.
+  4. Its last step deletes the keychain and the key files, whatever happened.
+- **`rebuild`** builds the two Mac binaries again from the same commit, on Linux.
+- **`check`** runs on macOS with no secret. It checks that:
+  - the signature is valid;
+  - it is a Developer ID signature with the hardened runtime, a timestamp and the identifier `com.rosmarops.cli`;
+  - Gatekeeper accepts it as notarised;
+  - each signed binary is the same build as the binary it was made from and as the rebuild.
+
+«The same build» for a Mac binary: once `codesign --remove-signature` has run on both, they are byte for byte identical except the `vmsize` field (8 bytes) of the `__LINKEDIT` segment command. Removing a signature does not put that field back. They must also agree on the number and size of the load commands, each segment's `filesize` and the file size. `tools/machocmp` checks this, and `.github/scripts/macos-compare-unsigned.sh` removes the signatures first. To check by hand on a Mac, from the repository root:
+
+```
+.github/scripts/macos-compare-unsigned.sh <downloaded rosmarops-macos-apple-silicon> <your build of the tag>
+```
+
+The secrets of `release-macos`, set by the owner only:
+
+| Secret | What it is |
+|---|---|
+| `MACOS_CERT_P12_BASE64` | The Developer ID Application certificate and its private key, as a `.p12`, in base64. |
+| `MACOS_CERT_PASSWORD` | The `.p12`'s password. |
+| `ASC_API_KEY_P8_BASE64` | The App Store Connect API key used to notarise, as its `.p8`, in base64. |
+| `ASC_API_KEY_ID` | That key's id. |
+| `ASC_API_ISSUER_ID` | Its issuer id. |
+
+No agent keeps the private key or the `.p12`. They exist only in these secrets.
+
+**Dry run.** In GitHub Actions, open `macos-sign-dry-run`, choose «Run workflow» on `master`, and approve `release-macos` when the run asks. It builds the two Mac binaries of `master` with the version `0.0.0-signing-dry-run.<run>`, then signs, notarises and checks them exactly as a release does. It publishes nothing. The signed binaries stay as the run's artifact `dry-run-macos-signed` for three days. Use it after creating or renewing a secret.
 
 If a job after `publish` fails, the GitHub release already exists. Fix the cause and re-run the failed job within a day (the jobs after `publish` take `rosmarops.exe` from an Actions artifact kept for one day). Do not delete and re-create the tag. If `journeys` fails with the gate on, nothing is published and, on a manual run, no tag exists: fix the cause, then re-run the failed jobs of the run, or start «Run workflow» again with the same version from the new `master`. On a tag push the tag is yours: delete it by hand before you push it again.
 
@@ -118,6 +156,7 @@ The program Homebrew builds does not match `SHA256SUMS.txt`, because it is built
 
 - `rosmarops --version` on the downloaded program prints the version `X.Y.Z`.
 - The `msix` run shows that x64 reproduces the release exactly.
+- The `macos` jobs of the `release` run show both Mac binaries `Accepted` by the notary, accepted by Gatekeeper, and the same build as the rebuild.
 - The winget pull request in `microsoft/winget-pkgs` is open and its checks pass.
 - `brew install qtorb/rosmarops/rosmarops` (or `brew upgrade rosmarops`) installs `X.Y.Z` on macOS or Linux.
 - If the Go version in `release.yml` changed, the reproducible build commands in [the trust model](../trust-model.md) («At release») name the new version.

@@ -3,10 +3,13 @@
 #
 # A published Mac binary is the reproducible build plus Apple's signature,
 # so it can no longer equal a rebuild byte for byte. What must still hold is
-# that removing the signature from both leaves the same bytes: the signature
-# is the only difference. A binary with no signature at all (an Intel build
-# straight from the Go linker) is compared as it is. Runs only on macOS,
-# where codesign is.
+# that, once codesign --remove-signature has run on both, they are byte for
+# byte identical except the vmsize field (8 bytes) of the __LINKEDIT
+# segment command, which removing a signature does not put back
+# (tools/machocmp says why and checks it). Any other difference fails. A
+# binary with no signature at all (an Intel build straight from the Go
+# linker) is compared as it is. Runs only on macOS, where codesign is, from
+# the repository root, with Go on the PATH.
 #
 # Usage: macos-compare-unsigned.sh <binary> <binary>
 set -euo pipefail
@@ -28,8 +31,4 @@ a=$(unsigned "$1" "$work/a")
 b=$(unsigned "$2" "$work/b")
 echo "$1 without its signature: $a"
 echo "$2 without its signature: $b"
-if ! cmp -s "$work/a" "$work/b"; then
-  echo "they differ once their signatures are removed"
-  exit 1
-fi
-echo "identical once their signatures are removed"
+go run ./tools/machocmp "$work/a" "$work/b"

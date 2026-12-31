@@ -204,6 +204,8 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 **Undo (of a fix).** Puts back what the fix log recorded, only if the key still holds the value the fix set; otherwise nothing is written and RosmarOps says the setting changed after the fix. `rosmarops fix <id> --undo`, or «Undo» in the findings window.
 
+**Signed and notarised (Mac binaries).** From the first release signed by Apple on, the published `rosmarops-macos-apple-silicon` and `rosmarops-macos-intel` carry a Developer ID signature and were checked by Apple's notary service, so macOS opens them without the «unidentified developer» warning. They are still the reproducible build: with the signature removed from both, a published Mac binary and a rebuild of its tag differ only in the 8 bytes of `__LINKEDIT`'s `vmsize` (ADR 0097).
+
 ## Problems and statistics
 
 **First review.** The installation's first review: no review ran before, so the state has no `last_run` and the reports folder has no earlier report. It shows only the usage statistics question and, if something failed, the problem list ([ADR 0034](decisions/0034-one-question-after-the-first-review.md)).

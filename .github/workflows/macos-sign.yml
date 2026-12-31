@@ -17,9 +17,10 @@
 #   - «check», on macOS, with no secret: the signature is valid, it is a
 #     Developer ID signature with the hardened runtime, a timestamp and the
 #     identifier com.rosmarops.cli, Gatekeeper accepts it as notarised, and,
-#     with the signature removed, each signed binary is byte for byte both the
-#     binary it was made from and the rebuild
-#     (.github/scripts/macos-compare-unsigned.sh).
+#     with the signature removed from both, each signed binary is byte for
+#     byte both the binary it was made from and the rebuild, except the
+#     vmsize field of __LINKEDIT (.github/scripts/macos-compare-unsigned.sh,
+#     tools/machocmp).
 # A failure in any of them fails the caller, so no release goes out.
 #
 # Only codesign, security, notarytool (Xcode), ditto, plutil and spctl, which
@@ -204,6 +205,10 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.27.5"
+          cache: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: ${{ inputs.unsigned }}
@@ -245,7 +250,7 @@ jobs:
             done
             [ "$ok" -eq 1 ] || { echo "$f: Gatekeeper does not accept it as notarised"; exit 1; }
           done
-      - name: With the signature removed, the build and the rebuild byte for byte
+      - name: With the signatures removed, the build and the rebuild (all but __LINKEDIT's vmsize)
         run: |
           set -euo pipefail
           for f in rosmarops-macos-apple-silicon rosmarops-macos-intel; do
