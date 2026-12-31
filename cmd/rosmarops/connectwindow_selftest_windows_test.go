@@ -318,7 +318,7 @@ loop:
 func runSelfWindow(t *testing.T, readmode string) (<-chan string, func(string) error, func()) {
 	t.Helper()
 	ps1 := filepath.Join(t.TempDir(), "connectwindow.ps1")
-	if err := os.WriteFile(ps1, []byte(connectWindowScript), 0o600); err != nil {
+	if err := os.WriteFile(ps1, []byte(windowScript(connectWindowScript)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-STA", "-File", ps1)
@@ -337,6 +337,7 @@ func runSelfWindow(t *testing.T, readmode string) (<-chan string, func(string) e
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
+	writeHarnessIdentity(stdin)
 	lines := make(chan string, 256)
 	go func() {
 		sc := bufio.NewScanner(stdout)

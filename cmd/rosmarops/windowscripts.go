@@ -76,6 +76,7 @@ $fBody   = New-Object System.Drawing.Font('Segoe UI', [single](10.5 * $f))
 $fBtnP   = New-Object System.Drawing.Font('Segoe UI Semibold', [single](10.5 * $f))
 $fBtnS   = New-Object System.Drawing.Font('Segoe UI', [single](10.5 * $f))
 $form = New-Object System.Windows.Forms.Form
+Set-RosmarOpsWindowIdentity $form
 $form.Text = $cfg.title
 if ($shot) { $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::None }
 else { $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::Dpi; $form.AutoScaleDimensions = New-Object System.Drawing.SizeF(96, 96) }
@@ -404,6 +405,7 @@ $fBody  = New-Object System.Drawing.Font('Segoe UI',10)
 $fMono  = New-Object System.Drawing.Font('Consolas',9)
 
 $form = New-Object System.Windows.Forms.Form
+Set-RosmarOpsWindowIdentity $form
 $form.Text = 'RosmarOps'
 $form.StartPosition = 'CenterScreen'
 $form.FormBorderStyle = 'FixedDialog'
@@ -568,6 +570,7 @@ $cWhite  = [System.Drawing.Color]::White
 $cBorder = [System.Drawing.Color]::FromArgb(209,213,219)
 
 $form = New-Object System.Windows.Forms.Form
+Set-RosmarOpsWindowIdentity $form
 $form.Text = 'RosmarOps'
 $form.StartPosition = 'CenterScreen'
 $form.FormBorderStyle = 'FixedDialog'
@@ -675,6 +678,7 @@ $fStrong = New-Object System.Drawing.Font('Segoe UI Semibold', [single](10.5 * $
 $fBtnP   = New-Object System.Drawing.Font('Segoe UI Semibold', [single](10.5 * $f))
 $fBtnS   = New-Object System.Drawing.Font('Segoe UI', [single](10.5 * $f))
 $form = New-Object System.Windows.Forms.Form
+Set-RosmarOpsWindowIdentity $form
 $form.Text = $cfg.title
 if ($shot) { $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::None }
 else { $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::Dpi; $form.AutoScaleDimensions = New-Object System.Drawing.SizeF(96, 96) }
@@ -921,6 +925,7 @@ $fBody   = New-Object System.Drawing.Font('Segoe UI', [single](10.5 * $f))
 $fBtnP   = New-Object System.Drawing.Font('Segoe UI Semibold', [single](10.5 * $f))
 $fBtnS   = New-Object System.Drawing.Font('Segoe UI', [single](10.5 * $f))
 $form = New-Object System.Windows.Forms.Form
+Set-RosmarOpsWindowIdentity $form
 $form.Text = $cfg.title
 if ($shotDir) { $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::None }
 else { $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::Dpi; $form.AutoScaleDimensions = New-Object System.Drawing.SizeF(96, 96) }

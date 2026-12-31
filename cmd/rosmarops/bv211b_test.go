@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/qtorb/rosmarops/internal/winpkg"
 )
 
 // TestBV211bWriteWindowScript checks the platform-neutral launcher writes the
@@ -72,6 +74,7 @@ func TestWindowScriptsKeepTheBootstrapInput(t *testing.T) {
 		"usageWindowScript":   usageWindowScript,
 		"networkWindowScript": networkWindowScript,
 		"startWindowScript":   startWindowScript,
+		"TaskbarScript":       winpkg.TaskbarScript,
 	}
 	for name, sc := range scripts {
 		if strings.Contains(sc, "InputEncoding") {
@@ -91,6 +94,7 @@ func TestBV211bScriptsAsciiNoSentinel(t *testing.T) {
 		"usageWindowScript":   usageWindowScript,
 		"networkWindowScript": networkWindowScript,
 		"startWindowScript":   startWindowScript,
+		"TaskbarScript":       winpkg.TaskbarScript,
 	}
 	for name, sc := range scripts {
 		for i, r := range sc {

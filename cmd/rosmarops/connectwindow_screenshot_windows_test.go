@@ -25,7 +25,7 @@ func TestConnectWindowScreenshots(t *testing.T) {
 		t.Skip("set ROSMAROPS_CONNECT_WINDOW_SHOT_DIR to capture the connect-window screenshots on a Windows runner")
 	}
 	ps1 := filepath.Join(t.TempDir(), "connectwindow.ps1")
-	if err := os.WriteFile(ps1, []byte(connectWindowScript), 0o600); err != nil {
+	if err := os.WriteFile(ps1, []byte(windowScript(connectWindowScript)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, lang := range []string{"en", "es"} {
@@ -53,6 +53,7 @@ func TestConnectWindowScreenshots(t *testing.T) {
 			if err := cmd.Start(); err != nil {
 				t.Fatal(err)
 			}
+			writeHarnessIdentity(stdin)
 			if _, err := stdin.Write([]byte(connectWindowInput(cfg) + "\n")); err != nil {
 				t.Fatal(err)
 			}

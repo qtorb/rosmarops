@@ -77,7 +77,7 @@ func runStartScript(t *testing.T, views []startView, answers []string, shotDir s
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeWindowScript(stdin, startWindowScript); err != nil {
+	if err := writeWindow(stdin, startWindowScript); err != nil {
 		t.Fatal(err)
 	}
 	icon, _ := filepath.Abs(filepath.Join("..", "..", "assets", "windows", "rosmarops.ico"))

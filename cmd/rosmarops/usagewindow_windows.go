@@ -89,7 +89,7 @@ func askUsageWindow(cat catalog.Catalog) (usageWindowAnswer, func()) {
 		recordWindowFailure()
 		return usageWindowNotShown, nil
 	}
-	if err := writeWindowScript(stdin, usageWindowScript); err != nil {
+	if err := writeWindow(stdin, usageWindowScript); err != nil {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 		recordWindowFailure()

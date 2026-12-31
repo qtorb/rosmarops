@@ -53,6 +53,7 @@ $fBody   = New-Object System.Drawing.Font('Segoe UI', [single](10.5 * $f))
 $fBtnP   = New-Object System.Drawing.Font('Segoe UI Semibold', [single](10.5 * $f))
 $fBtnS   = New-Object System.Drawing.Font('Segoe UI', [single](10.5 * $f))
 $form = New-Object System.Windows.Forms.Form
+Set-RosmarOpsWindowIdentity $form
 $form.Text = $cfg.title
 if ($shotDir) { $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::None }
 else { $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::Dpi; $form.AutoScaleDimensions = New-Object System.Drawing.SizeF(96, 96) }

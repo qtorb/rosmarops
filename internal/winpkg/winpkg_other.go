@@ -10,3 +10,6 @@ func FullName() string { return "" }
 
 // Path is "" outside Windows.
 func Path() string { return "" }
+
+// AppUserModelID is "" outside Windows.
+func AppUserModelID() string { return "" }

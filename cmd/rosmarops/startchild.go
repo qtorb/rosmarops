@@ -339,7 +339,9 @@ func childConnectRun() int {
 
 // reviewAgents tells the start window the agents the review found: the
 // products whose settings it read, by their display names, in the order
-// found.
+// found. Each name is said once: the scanner gives one product more than one
+// label (Claude Code's own settings and a repository's), and the person sees
+// the product.
 func reviewAgents(sources []platform.MCPSource) {
 	if startSink == nil {
 		return
@@ -347,11 +349,15 @@ func reviewAgents(sources []platform.MCPSource) {
 	seen := map[string]bool{}
 	var names []string
 	for _, s := range sources {
-		if s.Status != platform.MCPSourceRead || s.Platform == "" || seen[s.Platform] {
+		if s.Status != platform.MCPSourceRead || s.Platform == "" {
 			continue
 		}
-		seen[s.Platform] = true
-		names = append(names, graph.ClientDisplayName(s.Platform))
+		name := graph.ClientDisplayName(s.Platform)
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		names = append(names, name)
 	}
 	if len(names) > 0 {
 		startSink.agents(names)
