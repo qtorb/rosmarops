@@ -52,7 +52,7 @@ func TestIssueID(t *testing.T) {
 	if !regexp.MustCompile(`^p_[0-9a-f]{16}$`).MatchString(IssueID("one:f_x")) {
 		t.Error("IssueID does not match ^p_[0-9a-f]{16}$")
 	}
-	if IssueID(key) != IssueID(key) || IssueID(key) == IssueID("cfg:agent_ai_client_bbbb") {
+	if again := IssueID(key); again != IssueID(key) || again == IssueID("cfg:agent_ai_client_bbbb") {
 		t.Error("IssueID must be stable for a key and differ between keys")
 	}
 }

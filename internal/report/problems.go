@@ -199,22 +199,50 @@ func Tally(v V2) ProblemTally {
 	return t
 }
 
-// ProblemFindings are, for the problem whose id (issues[].id) is id, its
-// findings in review v: the pending ones first, then the accepted ones, in
-// the review's order. ok is false when no finding of the review is in that
-// problem, so a link with any other id opens nothing.
-func ProblemFindings(v V2, id string) (pending, accepted []string, ok bool) {
-	_, of := issueKeys(v)
+// IssueInfo is one problem of a review, found by its id (issues[].id): the
+// report's title for it, the level of its worst finding, and its findings,
+// the pending ones and the accepted ones, in the review's order.
+type IssueInfo struct {
+	Title    string
+	Severity string
+	Pending  []string
+	Accepted []string
+}
+
+// IssueByID is the problem of review v whose id is id. ok is false when no
+// finding of the review is in that problem, so a link with any other id
+// opens nothing. The title and the level are the pending problem's, as the
+// package sends them; a problem with only accepted findings takes them from
+// the same grouping over every finding.
+func IssueByID(v V2, cat catalog.Catalog, home, id string) (IssueInfo, bool) {
+	var out IssueInfo
+	pending, of := issueKeys(v)
 	for _, f := range v.Findings {
 		if key, in := of[f.ID]; in && IssueID(key) == id {
 			if f.Accepted == nil {
-				pending = append(pending, f.ID)
+				out.Pending = append(out.Pending, f.ID)
 			} else {
-				accepted = append(accepted, f.ID)
+				out.Accepted = append(out.Accepted, f.ID)
 			}
 		}
 	}
-	return pending, accepted, len(pending)+len(accepted) > 0
+	if len(out.Pending)+len(out.Accepted) == 0 {
+		return IssueInfo{}, false
+	}
+	c := htmlCtx{v: v, cat: cat, home: home, score: map[string]*index.AgentIndex{}, rows: credRows(v)}
+	pick := func(list []issue) bool {
+		for _, is := range list {
+			if IssueID(svIssueKey(is)) == id {
+				out.Title, out.Severity = c.issueTitleText(is), issueSeverity(is)
+				return true
+			}
+		}
+		return false
+	}
+	if !pick(pending) {
+		pick(groupIssues(v.Findings, v.credServices))
+	}
+	return out, true
 }
 
 // IssueID is a problem's id from its key (issues[].key): "p_" and the first
@@ -222,4 +250,15 @@ func ProblemFindings(v V2, id string) (pending, accepted []string, ok bool) {
 func IssueID(key string) string {
 	sum := sha256.Sum256([]byte(key))
 	return "p_" + hex.EncodeToString(sum[:8])
+}
+
+// ProblemIDs are the ids of review v's pending problems (issues[].id), in
+// the package's order.
+func ProblemIDs(v V2) []string {
+	pending, _ := issueKeys(v)
+	out := make([]string, 0, len(pending))
+	for _, is := range pending {
+		out = append(out, IssueID(svIssueKey(is)))
+	}
+	return out
 }

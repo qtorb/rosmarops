@@ -155,7 +155,12 @@ func askStartWindowFront() {
 
 // runStartWindow is RosmarOps opened with no arguments or through
 // rosmarops://run. It writes nothing: no log, no state, no report.
-func runStartWindow() int {
+func runStartWindow() int { return runStartWindowWith(false) }
+
+// runStartWindowWith is the start window; with review, it starts the review
+// at once, as «Review now» does: the person pressed «Check it now» in the
+// confirmation window. A start window already open only comes to the front.
+func runStartWindowWith(review bool) int {
 	slog.SetDefault(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	release, front, ok := lockStartWindow()
 	if !ok {
@@ -189,6 +194,7 @@ func runStartWindow() int {
 		openReport: func(path string) { openReport(path) },
 		now:        time.Now,
 		frontReq:   front,
+		reviewNow:  review,
 		tick: func() (<-chan time.Time, func()) {
 			t := time.NewTicker(time.Second)
 			return t.C, t.Stop

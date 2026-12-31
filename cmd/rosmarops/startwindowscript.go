@@ -5,8 +5,10 @@ package main
 // base64 JSON config (the title bar's text, the icon and the first view),
 // and RosmarOps then sends "view <base64 JSON>" for each new state, and
 // "hide", "show" and "front". The window draws each view in place: the
-// title, the progress bar when there is one, up to two lines, the primary
-// button across the whole width and the secondary ones under it. A button
+// title, the progress bar when there is one, a notice with the stripe of its
+// colour when the view has one, up to two lines, the box of a change when
+// the view has one (the confirmation window's), the primary button across
+// the whole width and the secondary ones under it, two to a row. A button
 // writes "press <id>"; the X or Esc write "closed" and close the window; the
 // end of stdin closes it. A dedicated runspace reads stdin into a concurrent
 // queue that a UI Timer drains, as in the connect and network windows, so
@@ -86,6 +88,74 @@ function New-Para($font, $fore) {
 $tl = New-Para $fTitle $cInk
 $l0 = New-Para $fBody $cMuted
 $l1 = New-Para $fBody $cMuted
+# The confirmation window's two pieces, hidden in the start window's views.
+# The notice: a stripe of its colour, 24 x 16 (red stroke 4, amber 2.5),
+# named for screen readers, and at 10 from it the notice's title.
+$cRed    = Col '#C2381C'
+$cAmber  = Col '#B07A00'
+$cBoxBg  = Col '#F6F5F2'
+$cBoxLn  = Col '#E3E0D8'
+$fNotice = New-Object System.Drawing.Font('Segoe UI Semibold', [single](10.5 * $f))
+$fLabel  = New-Object System.Drawing.Font('Segoe UI', [single](9 * $f))
+$fMono   = New-Object System.Drawing.Font('Consolas', [single](9.75 * $f))
+$stripe = New-Object System.Windows.Forms.Panel
+$stripe.Size = New-Object System.Drawing.Size((Px 24), (Px 16))
+$stripe.BackColor = $cWhite
+$stripe.AccessibleRole = [System.Windows.Forms.AccessibleRole]::Graphic
+$stripe.Visible = $false
+$script:stripeRed = $true
+$stripe.Add_Paint({
+  param($s, $e)
+  $w = 2.5
+  $c = $cAmber
+  if ($script:stripeRed) { $w = 4; $c = $cRed }
+  $pen = New-Object System.Drawing.Pen($c, [single]($w * $f))
+  $mid = [single]($s.Height / 2)
+  $e.Graphics.DrawLine($pen, 0, $mid, $s.Width, $mid)
+  $pen.Dispose()
+})
+$form.Controls.Add($stripe)
+$nt = New-Para $fNotice $cInk
+$nt.MaximumSize = New-Object System.Drawing.Size((Px 390), 0)
+$nt.Visible = $false
+# The change: a box 424 wide, its background and a 1 px line, 12 inside;
+# 'File that changes' and the path, which wraps and is never cut, then
+# 'What it adds' and one line per entry, in a list that scrolls inside the
+# box past 8 lines. The box is read as a group: label and value.
+$box = New-Object System.Windows.Forms.Panel
+$box.Width = Px 424
+$box.BackColor = $cBoxBg
+$box.Visible = $false
+$box.AccessibleRole = [System.Windows.Forms.AccessibleRole]::Grouping
+$box.Add_Paint({
+  param($s, $e)
+  $pen = New-Object System.Drawing.Pen($cBoxLn, 1)
+  $e.Graphics.DrawRectangle($pen, 0, 0, $s.Width - 1, $s.Height - 1)
+  $pen.Dispose()
+})
+$form.Controls.Add($box)
+function New-BoxLabel($font, $fore) {
+  $l = New-Object System.Windows.Forms.Label
+  $l.AutoSize = $true
+  $l.MaximumSize = New-Object System.Drawing.Size((Px 400), 0)
+  $l.Font = $font; $l.ForeColor = $fore; $l.BackColor = $cBoxBg
+  $l.UseMnemonic = $false
+  $box.Controls.Add($l)
+  return $l
+}
+$bFileL = New-BoxLabel $fLabel $cMuted
+$bFile  = New-BoxLabel $fMono $cInk
+$bAddsL = New-BoxLabel $fLabel $cMuted
+$bAdds = New-Object System.Windows.Forms.TextBox
+$bAdds.Multiline = $true
+$bAdds.ReadOnly = $true
+$bAdds.WordWrap = $true
+$bAdds.BorderStyle = [System.Windows.Forms.BorderStyle]::None
+$bAdds.BackColor = $cBoxBg
+$bAdds.ForeColor = $cInk
+$bAdds.Font = $fMono
+$bAdds.Width = Px 400
+$box.Controls.Add($bAdds)
 # The progress bar: 424 x 6, a flat track and its fill, square corners and
 # no animation. Screen readers see a progress bar with its name and value.
 $bar = New-Object System.Windows.Forms.Panel
@@ -226,6 +296,18 @@ function Show-View($v) {
     $bar.Invalidate()
     $y = $bar.Bottom
   }
+  $hasNotice = $v.notice -ne $null
+  $stripe.Visible = $hasNotice
+  $nt.Visible = $hasNotice
+  if ($hasNotice) {
+    $script:stripeRed = ([string]$v.notice.severity -eq 'red')
+    $stripe.AccessibleName = [string]$v.notice.name
+    $nt.Text = [string]$v.notice.text
+    $stripe.Location = New-Object System.Drawing.Point((Px 28), ($y + (Px 16)))
+    $nt.Location = New-Object System.Drawing.Point((Px 62), ($y + (Px 16)))
+    $stripe.Invalidate()
+    $y = [math]::Max($stripe.Bottom, $nt.Bottom)
+  }
   $lines = @($v.lines)
   $script:lineCount = $lines.Count
   $l0.Visible = $lines.Count -ge 1
@@ -239,6 +321,35 @@ function Show-View($v) {
     $l1.Text = [string]$lines[1]
     $l1.Location = New-Object System.Drawing.Point((Px 28), ($y + (Px 4)))
     $y = $l1.Bottom
+  }
+  $hasBox = $v.box -ne $null
+  $box.Visible = $hasBox
+  if ($hasBox) {
+    $bFileL.Text = [string]$v.box.filelabel
+    $bFileL.Location = New-Object System.Drawing.Point((Px 12), (Px 12))
+    $bFile.Text = [string]$v.box.file
+    $bFile.Location = New-Object System.Drawing.Point((Px 12), ($bFileL.Bottom + (Px 4)))
+    $bAddsL.Text = [string]$v.box.addslabel
+    $bAddsL.Location = New-Object System.Drawing.Point((Px 12), ($bFile.Bottom + (Px 12)))
+    $adds = @($v.box.adds)
+    $bAdds.Text = ($adds -join [Environment]::NewLine)
+    $lineH = $fMono.Height
+    $shown = [math]::Min([math]::Max($adds.Count, 1), 8)
+    # The buttons never leave the screen: the list gives up lines first,
+    # down to 3.
+    $screenH = [System.Windows.Forms.Screen]::FromControl($form).WorkingArea.Height - (Px 80)
+    $rest = ($y + (Px 16)) + $bAddsL.Bottom + (Px 4) + (Px 12) + (Px 24) + (Px 40) * 2 + (Px 12) + (Px 28)
+    while ($shown -gt 3 -and ($rest + $shown * $lineH) -gt $screenH) { $shown-- }
+    $bAdds.Height = $shown * $lineH + (Px 4)
+    if ($adds.Count -gt $shown) { $bAdds.ScrollBars = [System.Windows.Forms.ScrollBars]::Vertical; $bAdds.TabStop = $true }
+    else { $bAdds.ScrollBars = [System.Windows.Forms.ScrollBars]::None; $bAdds.TabStop = $false }
+    $bAdds.AccessibleName = [string]$v.box.addslabel
+    $bAdds.Location = New-Object System.Drawing.Point((Px 12), ($bAddsL.Bottom + (Px 4)))
+    $box.Height = $bAdds.Bottom + (Px 12)
+    $box.AccessibleName = [string]$v.box.filelabel + ' ' + [string]$v.box.file
+    $box.Location = New-Object System.Drawing.Point((Px 28), ($y + (Px 16)))
+    $box.Invalidate()
+    $y = $box.Bottom
   }
   $hasP = $v.primary -ne $null
   # A view with no secondary buttons sends null, which @() would count as one.
@@ -260,6 +371,7 @@ function Show-View($v) {
   $rowP = $rowS
   if ($hasS) { $rowP = $rowS - (Px 12) - (Px 40) }
   $tab = 0
+  if ($hasBox -and $bAdds.TabStop) { $bAdds.TabIndex = $tab; $tab++ }
   if ($hasP) {
     $b = New-FlatButton $v.primary $true (Px 424)
     $b.Location = New-Object System.Drawing.Point((Px 28), $rowP)
@@ -293,6 +405,7 @@ function Show-View($v) {
   $said = [string]$v.title
   $key = $said
   if (([int]$v.bar) -lt 0) {
+    if ($hasNotice) { $said = $said + '. ' + [string]$v.notice.name + ': ' + [string]$v.notice.text }
     if ($lines.Count -gt 0) { $said = $said + '. ' + ($lines -join ' ') }
     $key = $said + '|' + (($script:buttons | ForEach-Object { [string]$_.Tag }) -join ',')
   }
@@ -330,6 +443,8 @@ function Write-Layout {
   [Console]::Out.WriteLine('TITLE=' + $tl.Left + ',' + $tl.Top + ',' + $tl.Width + ',' + $tl.Height + ',' + ($tl.Text -eq [string]$script:view.title))
   [Console]::Out.WriteLine('LINES=' + $script:lineCount + ',' + $l0.Top + ',' + $l1.Top)
   [Console]::Out.WriteLine('ACCESSIBLE=' + ($form.AccessibleName -eq [string]$script:view.title) + ',' + $script:announceCount + ',' + $script:announceHow)
+  [Console]::Out.WriteLine('NOTICE=' + $stripe.Visible + ',' + $stripe.Left + ',' + $stripe.Top + ',' + $nt.Left + ',' + $stripe.AccessibleName)
+  [Console]::Out.WriteLine('BOX=' + $box.Visible + ',' + $box.Left + ',' + $box.Top + ',' + $box.Width + ',' + $box.Height + ',' + $bAdds.Height + ',' + $bAdds.TabStop)
   [Console]::Out.WriteLine('BAR=' + $bar.Left + ',' + $bar.Top + ',' + $bar.Width + ',' + $bar.Height + ',' + ([int]$script:view.bar -ge 0) + ',' + $script:pct)
   $i = 0
   foreach ($c in $script:buttons) {

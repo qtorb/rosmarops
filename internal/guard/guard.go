@@ -94,6 +94,13 @@ type Prepared struct {
 	none   bool // the key already holds the recipe's value
 }
 
+// Before is the value the recipe's key holds before the change, as Prepare
+// read it: what the confirmation shows as replaced.
+func (pp *Prepared) Before() Before { return pp.ed.before }
+
+// NoChange reports whether the key already holds the recipe's value.
+func (pp *Prepared) NoChange() bool { return pp.none }
+
 // Prepare reads the recipe's file and computes the change, without writing.
 func Prepare(p Plan) (*Prepared, error) {
 	if err := checkPath(p.Path, p.Home); err != nil {

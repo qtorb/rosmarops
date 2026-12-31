@@ -29,6 +29,34 @@ func linkArgs(args []string) ([]string, bool) {
 	return []string{"findings", "--" + linkFindingFlag, id}, true
 }
 
+// The hidden flags of `rosmarops findings` a Workspace link to accept or
+// dismiss a problem becomes: the problem the confirmation window opens on.
+const (
+	linkAcceptFlag  = "accept"
+	linkDismissFlag = "dismiss"
+)
+
+// problemLinkArgs turns the command line of an accept or dismiss link into
+// the command it opens: `rosmarops findings --accept <problem id>` or
+// `--dismiss <problem id>`. ok is false unless the link is the only argument
+// and has the exact form. Nothing of the link but the id reaches the
+// program, and the id only chooses which problem the confirmation shows:
+// the notices it covers are worked out from the latest review.
+func problemLinkArgs(args []string) ([]string, bool) {
+	if len(args) != 1 {
+		return nil, false
+	}
+	action, id, ok := guard.ParseProblemLink(args[0])
+	if !ok {
+		return nil, false
+	}
+	flag := linkAcceptFlag
+	if action == guard.ProblemDismiss {
+		flag = linkDismissFlag
+	}
+	return []string{"findings", "--" + flag, id}, true
+}
+
 // refuseLink says that a link was not one RosmarOps opens, and does nothing
 // else: it reads no file and writes none.
 func refuseLink() {

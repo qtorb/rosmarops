@@ -82,11 +82,14 @@ func main() {
 		// A rosmarops:// link, which Windows passes as the only argument when
 		// the person opens one from the report or the space. It is never read
 		// as a command: rosmarops://run opens the start window (above), a
-		// valid «Fix it» link opens the findings window on that finding, a
+		// valid «Fix it» link opens the confirmation window on that finding,
+		// an accept or dismiss link the confirmation window on that problem, a
 		// «Scan my network» link with the latest report's code opens the
 		// «Scan my network» window, and anything else is refused.
 		if fix, ok := linkArgs(args); ok {
 			args = fix
+		} else if decide, ok := problemLinkArgs(args); ok {
+			args = decide
 		} else if scan, ok := scanLinkArgs(args); ok {
 			args = scan
 		} else {

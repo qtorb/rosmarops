@@ -372,7 +372,7 @@ func testHost(t *testing.T, d startData) (*startHost, *fakeUI, *spawnLog, chan s
 		cat: startCat(t, "es"), load: func() startData { return d }, ui: ui, spawn: sp.spawn,
 		openSpace: func() { opened++ }, now: time.Now, frontReq: front,
 		openReport: func(string) {},
-		tick: func() (<-chan time.Time, func()) { return make(chan time.Time), func() {} },
+		tick:       func() (<-chan time.Time, func()) { return make(chan time.Time), func() {} },
 	}
 	return h, ui, sp, front, &opened
 }

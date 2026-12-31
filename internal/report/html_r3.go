@@ -151,10 +151,6 @@ func (c htmlCtx) r3Findings(n int) string {
 	return c.cat.Text(key, map[string]string{"n": strconv.Itoa(n), "k": strconv.Itoa(k)})
 }
 
-// r3LinkMark stands for the findings' count in the problems' line until the
-// line has been escaped.
-const r3LinkMark = "\x01"
-
 // r3FindingsHTML is r3Findings, escaped, with the projects that did not
 // finish («{k} projects not finished», the piece after the last « · ») as a
 // link to the paragraph that names them in «What we could not read».

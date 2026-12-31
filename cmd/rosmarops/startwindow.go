@@ -157,6 +157,28 @@ type startView struct {
 	BarName   string        `json:"barname"`
 	Primary   *startButton  `json:"primary"`
 	Secondary []startButton `json:"secondary"`
+	// Notice and Box are the confirmation window's: the notice the
+	// question is about, and the change it makes. The start window's
+	// views have neither.
+	Notice *viewNotice `json:"notice,omitempty"`
+	Box    *viewBox    `json:"box,omitempty"`
+}
+
+// viewNotice is the notice a confirmation is about: its level, the
+// level's name for screen readers, and its title.
+type viewNotice struct {
+	Severity string `json:"severity"`
+	Name     string `json:"name"`
+	Text     string `json:"text"`
+}
+
+// viewBox is the change a confirmation makes: the file that changes, and
+// what it adds, one line per entry.
+type viewBox struct {
+	FileLabel string   `json:"filelabel"`
+	File      string   `json:"file"`
+	AddsLabel string   `json:"addslabel"`
+	Adds      []string `json:"adds"`
 }
 
 func button(cat catalog.Catalog, id, key string, params map[string]string) startButton {
@@ -493,12 +515,21 @@ type startHost struct {
 	now      func() time.Time
 	frontReq <-chan struct{} // another opening asks to bring the window forward
 	tick     func() (<-chan time.Time, func())
+	// reviewNow starts a review as soon as the window shows: «Check it
+	// now» in the confirmation window.
+	reviewNow bool
 }
 
 // run shows the window until the person closes it. It returns the exit code.
 func (h *startHost) run() int {
 	d := h.load()
 	h.ui.render(idleView(h.cat, d, h.now(), noteNone))
+	if h.reviewNow {
+		var closed bool
+		if d, closed = h.review(d); closed {
+			return 0
+		}
+	}
 	for {
 		select {
 		case <-h.frontReq:
