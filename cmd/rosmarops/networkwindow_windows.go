@@ -73,7 +73,7 @@ func startNetworkWindow(first netWindowStep, noConsole bool) (*netWindowProc, bo
 		return nil, false
 	}
 	kill := func() { _ = cmd.Process.Kill() }
-	if err := writeWindowScript(stdin, networkWindowScript); err != nil {
+	if err := writeWindow(stdin, networkWindowScript); err != nil {
 		kill()
 		_ = cmd.Wait()
 		return nil, false

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/qtorb/rosmarops/internal/winpath"
+	"github.com/qtorb/rosmarops/internal/winpkg"
 )
 
 // Pick opens the folder picker with title and returns the folder chosen, ""
@@ -29,7 +30,7 @@ func Pick(title string) (string, error) {
 	}
 	cmd := exec.Command(ps, PickerArgs()...)
 	cmd.Env = winpath.ChildEnv(os.Environ())
-	cmd.Stdin = strings.NewReader(pickerInput(title))
+	cmd.Stdin = strings.NewReader(pickerStdin(winpkg.Window(), title))
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {

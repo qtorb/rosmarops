@@ -97,7 +97,7 @@ func mapSample(t *testing.T, lang string) (dismissWindowConfig, *mapWindowSessio
 func runMapWindow(t *testing.T, env []string, cfg dismissWindowConfig, s *mapWindowSession, limit time.Duration, onLine func(string)) {
 	t.Helper()
 	ps1 := filepath.Join(t.TempDir(), "mapwindow.ps1")
-	if err := os.WriteFile(ps1, []byte(mapWindowScript), 0o600); err != nil {
+	if err := os.WriteFile(ps1, []byte(windowScript(mapWindowScript)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-STA", "-File", ps1)
@@ -108,6 +108,7 @@ func runMapWindow(t *testing.T, env []string, cfg dismissWindowConfig, s *mapWin
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
+	writeHarnessIdentity(stdin)
 	if _, err := io.WriteString(stdin, dismissWindowInput(cfg)+"\n"); err != nil {
 		t.Fatal(err)
 	}

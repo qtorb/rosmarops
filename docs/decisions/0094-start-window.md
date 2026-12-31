@@ -4,6 +4,8 @@ Date: 2026-12-30
 
 Replaces, on Windows, the double click that reviewed at once ([ADR 0034](0034-one-question-after-the-first-review.md) still decides which questions come after a review).
 
+Extended by [0098](0098-windows-on-the-taskbar.md): the start window, and every other RosmarOps window drawn by PowerShell, shows as RosmarOps on the taskbar.
+
 ## Context
 
 Until now, opening RosmarOps with no arguments (the Start menu, a double click on `rosmarops.exe`) started a review straight away, in a console. The person could not see the last result without reviewing again, and the space had no way to send them back to the program. Albert signed the start window, its link from the space, its texts and the invariants below on 30 December 2026, with the advisor's review of the spec (research note `2026-12-30-uxr-12-ventana-de-inicio.md`, section A and its review).

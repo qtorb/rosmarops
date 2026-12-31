@@ -354,7 +354,7 @@ func showDismiss(cards []report.FindingCard, cat catalog.Catalog, mapOf func() r
 		recordWindowFailure()
 		return findingChoice{}, false
 	}
-	if err := writeWindowScript(stdin, mapWindowScript); err != nil {
+	if err := writeWindow(stdin, mapWindowScript); err != nil {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 		recordWindowFailure()

@@ -43,3 +43,8 @@ func FullName() string { return query("GetCurrentPackageFullName") }
 // Path is GetCurrentPackagePath, the package's installed folder, "" when
 // unpackaged.
 func Path() string { return query("GetCurrentPackagePath") }
+
+// AppUserModelID is GetCurrentApplicationUserModelId, the application's
+// identity in the package («<family>!<application id>»), "" when the
+// process has no application identity (unpackaged) or on any error.
+func AppUserModelID() string { return query("GetCurrentApplicationUserModelId") }

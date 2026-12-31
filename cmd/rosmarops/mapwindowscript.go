@@ -700,6 +700,7 @@ function ItemBox($i) {
 # screen and kept on top, as before.
 if ($shotFormT) { $form = [Activator]::CreateInstance($shotFormT); $form.MaximumSize = New-Object System.Drawing.Size(6000, 6000) }
 else { $form = New-Object System.Windows.Forms.Form }
+Set-RosmarOpsWindowIdentity $form
 $form.Text = $cfg.title
 $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::None
 $form.TopMost = $true
