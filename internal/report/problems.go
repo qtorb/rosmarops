@@ -95,6 +95,10 @@ func (c htmlCtx) issueTitleText(is issue) string {
 // level of its findings, how many findings it has and the report's title for
 // it in every language of the package.
 type SVIssue struct {
+	// ID is the problem's id outside the package: "p_" and the first 16
+	// hexadecimal characters of the SHA-256 of its key, stable while the key
+	// is. The Workspace's accept and dismiss links carry it.
+	ID       string                 `json:"id,omitempty"`
 	Key      string                 `json:"key"`
 	Kind     string                 `json:"kind"`
 	Severity string                 `json:"severity"`
@@ -123,13 +127,14 @@ func svIssueKey(is issue) string {
 
 // svIssues are the package's problems, in the report's order, and each
 // finding's problem by finding id. As in the report, only the findings the
-// person has not accepted are in a problem.
+// person has not accepted are in a problem of issues[]; an accepted
+// finding still names the problem it belongs to.
 func svIssues(v V2, ctxs map[string]htmlCtx) ([]SVIssue, map[string]string) {
 	out := []SVIssue{}
 	of := map[string]string{}
 	c := svPickCtx(ctxs)
 	for _, is := range groupIssues(c.pendingFindings(), v.credServices) {
-		si := SVIssue{Key: svIssueKey(is), Kind: is.kind, Severity: issueSeverity(is), Count: len(is.findings), Text: map[string]SVIssueText{}}
+		si := SVIssue{ID: IssueID(svIssueKey(is)), Key: svIssueKey(is), Kind: is.kind, Severity: issueSeverity(is), Count: len(is.findings), Text: map[string]SVIssueText{}}
 		for lang, lc := range ctxs {
 			si.Text[lang] = SVIssueText{Title: clipRunes(lc.issueTitleText(is), svMax200)}
 		}
@@ -138,5 +143,24 @@ func svIssues(v V2, ctxs map[string]htmlCtx) ([]SVIssue, map[string]string) {
 		}
 		out = append(out, si)
 	}
+	// A finding the person accepted keeps its problem: the same grouping,
+	// over every finding, gives its key. The pending findings' keys stay the
+	// ones above, so issues[] does not change.
+	var all []rules.Finding
+	all = append(all, c.v.Findings...)
+	for _, is := range groupIssues(all, v.credServices) {
+		for _, f := range is.findings {
+			if f.Accepted != nil {
+				of[f.ID] = svIssueKey(is)
+			}
+		}
+	}
 	return out, of
+}
+
+// IssueID is a problem's id from its key (issues[].key): "p_" and the first
+// 16 hexadecimal characters of the key's SHA-256.
+func IssueID(key string) string {
+	sum := sha256.Sum256([]byte(key))
+	return "p_" + hex.EncodeToString(sum[:8])
 }

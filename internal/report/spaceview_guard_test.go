@@ -90,6 +90,20 @@ func TestBuildSpaceView_Fixable(t *testing.T) {
 	if n, want := strings.Count(js, `"fixable":`), len(sv.Findings); n != want {
 		t.Errorf("fixable written %d times, want %d (one per finding)", n, want)
 	}
+	// fix_kind says the same, on every finding: "removes" for the one whose
+	// recipe takes it away, "none" for the others here.
+	for _, sf := range sv.Findings {
+		want := report.FixKindNone
+		if sf.ID == f.ID {
+			want = report.FixKindRemoves
+		}
+		if sf.FixKind != want {
+			t.Errorf("%s (%s): fix_kind %q, want %q", sf.ID, sf.Rule, sf.FixKind, want)
+		}
+	}
+	if n, want := strings.Count(js, `"fix_kind":`), len(sv.Findings); n != want {
+		t.Errorf("fix_kind written %d times, want %d (one per finding)", n, want)
+	}
 }
 
 // A computer with nothing fixable and nothing fixed still carries
