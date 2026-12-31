@@ -161,7 +161,7 @@ func TestNetworkWindowScreenshots(t *testing.T) {
 func runNetworkConversation(t *testing.T, cat catalog.Catalog, steps []netStep, answers []string, shotDir string, scale ...string) []string {
 	t.Helper()
 	ps1 := filepath.Join(t.TempDir(), "networkwindow.ps1")
-	if err := os.WriteFile(ps1, []byte(networkWindowScript), 0o600); err != nil {
+	if err := os.WriteFile(ps1, []byte(windowScript(networkWindowScript)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-STA", "-File", ps1)
@@ -185,6 +185,7 @@ func runNetworkConversation(t *testing.T, cat catalog.Catalog, steps []netStep, 
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
+	writeHarnessIdentity(stdin)
 	cfg := networkWindowConfig{Title: "RosmarOps", Step: windowStep(cat, steps[0], 1)}
 	if ico, err := filepath.Abs(filepath.Join("..", "..", "assets", "windows", "rosmarops.ico")); err == nil {
 		cfg.IconFallback = ico

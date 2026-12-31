@@ -49,7 +49,7 @@ func runUsageWindow(t *testing.T, lang, answer string) []string {
 		cfg.IconFallback = ico
 	}
 	ps1 := filepath.Join(t.TempDir(), "usagewindow.ps1")
-	if err := os.WriteFile(ps1, []byte(usageWindowScript), 0o600); err != nil {
+	if err := os.WriteFile(ps1, []byte(windowScript(usageWindowScript)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-STA", "-File", ps1)
@@ -66,6 +66,7 @@ func runUsageWindow(t *testing.T, lang, answer string) []string {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
+	writeHarnessIdentity(stdin)
 	if _, err := stdin.Write([]byte(usageWindowInput(cfg) + "\n")); err != nil {
 		t.Fatal(err)
 	}

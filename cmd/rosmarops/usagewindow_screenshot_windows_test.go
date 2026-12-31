@@ -24,7 +24,7 @@ func TestUsageWindowScreenshots(t *testing.T) {
 		t.Skip("set ROSMAROPS_USAGE_WINDOW_SHOT_DIR to capture the usage-window screenshots on a Windows runner")
 	}
 	ps1 := filepath.Join(t.TempDir(), "usagewindow.ps1")
-	if err := os.WriteFile(ps1, []byte(usageWindowScript), 0o600); err != nil {
+	if err := os.WriteFile(ps1, []byte(windowScript(usageWindowScript)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, lang := range []string{"es", "en"} {
@@ -54,6 +54,7 @@ func TestUsageWindowScreenshots(t *testing.T) {
 				if err := cmd.Start(); err != nil {
 					t.Fatal(err)
 				}
+				writeHarnessIdentity(stdin)
 				if _, err := stdin.Write([]byte(usageWindowInput(cfg) + "\n")); err != nil {
 					t.Fatal(err)
 				}
