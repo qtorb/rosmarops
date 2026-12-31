@@ -94,6 +94,16 @@ func TestMacSigningJob(t *testing.T) {
 	if strings.Contains(sign, "submit \"$zip\" \"${auth[@]}\" --wait") || strings.Index(sign, "xcrun notarytool wait") < strings.LastIndex(sign, "xcrun notarytool submit") {
 		t.Error("the signing job must send both binaries before it waits for them")
 	}
+	// Each submission id reaches the run's summary as soon as it is sent,
+	// before anything waits, so a wait that runs out still leaves the ids
+	// to look up with notary-status.yml.
+	sent := strings.Index(sign, `echo "$f: sent to the notary service as $id" | tee -a "$GITHUB_STEP_SUMMARY"`)
+	if sent < 0 || sent > strings.Index(sign, "xcrun notarytool wait") {
+		t.Error("the signing job must write each submission id to the summary before it waits")
+	}
+	if !strings.Contains(sign, "Run the workflow notary-status (with id $id for its log)") {
+		t.Error("a wait that runs out must point to notary-status with the id")
+	}
 	// It runs only its own commands: no checkout, so no repository code
 	// runs next to the secrets.
 	if strings.Contains(sign, "actions/checkout") {
@@ -417,6 +427,8 @@ func TestMacSigningSecretsComeFromTheEnvironment(t *testing.T) {
 		"\n    environment: release-macos\n",
 		"xcrun notarytool history",
 		`xcrun notarytool info "$id"`,
+		"SUBMISSION_ID: ${{ inputs.id }}",
+		`xcrun notarytool log "$SUBMISSION_ID"`,
 	} {
 		if !strings.Contains(ns, want) {
 			t.Errorf("notary-status.yml lacks %q", want)
@@ -426,6 +438,10 @@ func TestMacSigningSecretsComeFromTheEnvironment(t *testing.T) {
 		if !strings.Contains(ns, "\n          "+n+": ${{ secrets."+n+" }}\n") {
 			t.Errorf("notary-status.yml does not pass %s by name", n)
 		}
+	}
+	// The id input reaches the shell only through the environment.
+	if strings.Contains(ns[strings.Index(ns, "run: |"):], "${{") {
+		t.Error("notary-status.yml must not put an expression into its script")
 	}
 	for _, bad := range []string{"notarytool submit", "secrets: inherit", "set -x", "actions/checkout", "MACOS_CERT"} {
 		if strings.Contains(ns, bad) {

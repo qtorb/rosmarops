@@ -1,5 +1,6 @@
 # Shows what Apple's notary service has for RosmarOps's App Store Connect key:
-# every submission, with its id, date, name and status. It reads only: it
+# every submission, with its id, date, name and status, and, given an id, that
+# submission's notary log. It reads only: it
 # sends nothing to Apple for review, publishes nothing, and writes no secret
 # to the log. The owner starts it by hand («Run workflow» on master), for
 # example while a signing run waits on a notarisation, and approves the
@@ -8,6 +9,12 @@ name: notary-status
 
 on:
   workflow_dispatch:
+    inputs:
+      id:
+        description: "Optional: a submission id, to show its notary log too"
+        required: false
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -24,6 +31,7 @@ jobs:
           ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          SUBMISSION_ID: ${{ inputs.id }}
         run: |
           set -euo pipefail
           for v in ASC_API_KEY_P8_BASE64 ASC_API_KEY_ID ASC_API_ISSUER_ID; do
@@ -48,3 +56,8 @@ jobs:
             done
             echo "$line" | tee -a "$GITHUB_STEP_SUMMARY"
           done
+          if [ -n "$SUBMISSION_ID" ]; then
+            [[ "$SUBMISSION_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || { echo "the id is not a submission id"; exit 1; }
+            echo "Notary log of $SUBMISSION_ID:"
+            xcrun notarytool log "$SUBMISSION_ID" "${auth[@]}"
+          fi
