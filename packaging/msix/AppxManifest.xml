@@ -19,8 +19,11 @@
   finding with a link rosmarops://fix/<finding id>. Windows registers it when it
   installs this package and removes it when it uninstalls it: the program
   itself never writes the registry. The link is passed as the only argument;
-  it only opens the findings window on that finding, and only «Fix it» in the
-  window changes anything. The same protocol also carries the report's
+  it only opens the confirmation window on that finding, and only the
+  person's confirmation in it changes anything. The Workspace's
+  rosmarops://accept/<problem id> and rosmarops://dismiss/<problem id> links
+  only open the confirmation window on that problem of the latest report;
+  they accept or dismiss nothing by themselves. The same protocol also carries the report's
   rosmarops://network/scan/<code> link, which only opens the «Scan my
   network» window when the code is the latest report's; the scan still needs
   «Scan my network» in that window.

@@ -59,9 +59,17 @@ The console still asks before a fix, as below.
 A link `rosmarops://fix/<finding id>` opens RosmarOps on your computer on that finding ([ADR 0077](../decisions/0077-fix-link-opens-the-window.md)). It works only with RosmarOps from the Microsoft Store, whose package tells Windows to open these links with RosmarOps; RosmarOps itself never writes the registry. With winget or the zip, the report keeps showing the command. The same package also opens the report's `rosmarops://network/scan/<code>` link, which opens the «Scan my network» window ([ADR 0087](../decisions/0087-scan-my-network-from-the-report.md)); any other `rosmarops://` link is refused.
 
 1. Open the link. Your browser may ask whether to open RosmarOps; that is the browser's question, not RosmarOps's.
-2. RosmarOps checks that the finding is in your last review and has a one-click fix. If it is not in the last review, it says «This finding is not in the last review of this computer. Nothing was changed.»; if it is there and has no one-click fix, «RosmarOps has no one-click fix for {id}. The report shows how to fix it by hand.». In both cases it opens nothing. Any other link, or a link with anything more, gets «This is not a link RosmarOps can open. Nothing was changed.»
-3. The findings window opens on that finding, with the panel that says which file changes and what. Opening it changes nothing.
-4. Press «Fix it» (or «Apply it») to apply it, as above; close the window to leave everything as it was. The foot's «Not now» and «Save» are not shown in a window opened from a link until you choose «Lo asumo» or «Descartar» on a finding.
+2. RosmarOps checks that the finding is in your last review and has a one-click fix. If it is not in the last review, the window says «This finding is not in the last review of this computer. Nothing was changed.»; if it is there and has no one-click fix, «RosmarOps has no one-click fix for {id}. The report shows how to fix it by hand.». Any other link, or a link with anything more, gets «This is not a link RosmarOps can open. Nothing was changed.»
+3. The confirmation window opens on that finding ([ADR 0101](../decisions/0101-confirmation-window-and-problem-links.md)): the notice with its colour, what the fix does, the file that changes and what it adds, then «Fix it» (or «Reduce it» for a fix that lowers the exposure without removing the notice) and «Not now». Opening it changes nothing. For a key saved in git, the window offers «I have changed it», which records the key in `config.json` as changed.
+4. Press the action to apply it; the buttons are off while RosmarOps writes. The window then says what changed and offers «Check it now» (the start window, reviewing), «Undo» and «Close». «Not now», Esc or the X leave everything as it was.
+
+## Accept or dismiss a problem from your Workspace
+
+Your Workspace can show, for each problem, a link `rosmarops://accept/<problem id>` or `rosmarops://dismiss/<problem id>`. The problem id is the package's `issues[].id`: `p_` and 16 hexadecimal digits. RosmarOps accepts only that exact form and looks the id up among the problems of its own latest report.
+
+1. The confirmation window opens on that problem: its title, «This applies to the {n} notices of this problem.» when it has more than one, what accepting or dismissing means, and the file that changes (`~/.rosmarops/config.json`) with the entries it adds to `allow_list.accepted` or `allow_list.dismissed`.
+2. Accepting covers every pending notice of the problem; dismissing covers its accepted ones too. What you had already accepted, dismissed or marked as changed stays as it is in `config.json`, even if you decided it after the last review.
+3. «Undo» puts the lists back as they were. A problem whose notices are all accepted already opens nothing to accept.
 
 The link carries only the finding's id. What changes is always worked out by RosmarOps from your own last review, never from the link, so a page that imitates the link cannot change anything: the change still needs your «Fix it» in the window.
 

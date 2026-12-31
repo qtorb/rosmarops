@@ -132,7 +132,7 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 ## Space and kit
 
-**Space.** The person's area on `app.rosmarops.com`, where the results of all their computers can be seen together. A computer sends to it only after the person connects it.
+**Space.** The person's area on `app.rosmarops.com`, where the results of all their computers can be seen together. A computer sends to it only after the person connects it. The texts the person reads call it the Workspace.
 
 **Kit.** The person's key, which locks their results so only they can open them. It is created on one computer and imported on the others. It is protected with a secret phrase and a recovery code.
 
@@ -190,7 +190,11 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 **Fix it (Guard).** The one case where RosmarOps changes an agent's settings: the person presses «Fix it» on a finding in the findings window, or answers `y` to `rosmarops fix <id>`, and RosmarOps changes the one setting the finding's fix recipe names. Never from a review, the hooks, the plugin or the HTML report; the report's «Fix it» is only a link that opens RosmarOps's window. See [the decision](decisions/0070-fix-with-one-click.md) and [how to use it](how-to/fix-a-finding-with-one-click.md).
 
-**Fix link.** A link `rosmarops://fix/<finding id>` that a report or the space can show. On a computer with RosmarOps from the Microsoft Store it opens the findings window on that finding, with its panel open; it never applies anything by itself, and a finding not in the last review, or without a fix, opens nothing. See [the decision](decisions/0077-fix-link-opens-the-window.md). The other links RosmarOps opens are the scan link and the run link.
+**Confirmation window.** The small window a link from the Workspace or the report opens: one notice or one problem, the file that changes and what it adds, and the one thing to do with it («Fix it», «Reduce it», «I accept it», «Dismiss» or «I have changed it») with «Not now» under it. Opening it writes nothing; only the person's confirmation does, and «Undo» puts the change back. See [ADR 0101](decisions/0101-confirmation-window-and-problem-links.md).
+
+**Accept and dismiss links.** The links `rosmarops://accept/<problem id>` and `rosmarops://dismiss/<problem id>` that the Workspace can show for a problem. They carry only the problem id (`issues[].id`, `p_` and 16 hexadecimal digits), open the confirmation window on that problem if it is in the latest report, and never accept or dismiss anything by themselves. See [ADR 0101](decisions/0101-confirmation-window-and-problem-links.md).
+
+**Fix link.** A link `rosmarops://fix/<finding id>` that a report or the space can show. On a computer with RosmarOps from the Microsoft Store it opens the confirmation window on that finding; it never applies anything by itself, and a finding not in the last review, or without a fix, opens nothing. See [the decision](decisions/0077-fix-link-opens-the-window.md) and [ADR 0101](decisions/0101-confirmation-window-and-problem-links.md). The other links RosmarOps opens are the scan link and the run link.
 
 **Run link.** The link `rosmarops://run` that the space can show as a button. On a computer with RosmarOps from the Microsoft Store it opens the start window; it carries no code and never starts a review. Anything after it is refused. See [the decision](decisions/0094-start-window.md).
 
