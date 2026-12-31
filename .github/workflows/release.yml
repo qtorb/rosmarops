@@ -10,11 +10,13 @@
 # then the released rosmarops.exe, checked against SHA256SUMS.txt, makes the
 # sample report on Windows (scripts/sample-report/generate.ps1), and its
 # English and Spanish pages are added to the release. BV-230: the jobs after
-# the release take rosmarops.exe from this run's release job (an Actions
-# artifact), never by downloading the published asset, so our checks do not
-# add to the public download counter. Before using it they check its SHA-256
-# against SHA256SUMS.txt of the release and against the published asset's
-# digest (from the releases API): the same published bytes, by their hash.
+# the release take rosmarops.exe from this run's release job, and the two Mac
+# binaries from this run's signing job (Actions artifacts), never by
+# downloading the published assets, so our checks do not add to the public
+# download counter. Before using them they check each one's SHA-256 against
+# SHA256SUMS.txt of the release and against the published asset's digest
+# (from the releases API): the same published bytes, by their hash
+# (check-release-exe.ps1, check-release-mac.sh).
 # The only release asset this workflow downloads is SHA256SUMS.txt.
 #
 # Third-party actions are pinned by commit SHA (the tag in the comment).
@@ -38,6 +40,11 @@
 # the publication only when the repository variable JOURNEYS_GATE is «on»
 # (Settings > Secrets and variables > Actions > Variables); until then they run
 # and are reported, and publish goes on whatever their result.
+# After publish, «gatekeeper» takes the two signed Mac binaries from this
+# run's artifact, checks them against the release by their SHA-256, marks
+# them as a browser download, and requires that Gatekeeper accept them as
+# notarised, that their signature verify and that the one for the runner's
+# processor run (.github/scripts/macos-gatekeeper.sh).
 name: release
 
 on:
@@ -377,6 +384,41 @@ jobs:
           path: dist/rosmarops.exe
           if-no-files-found: error
           retention-days: 1
+
+  gatekeeper:
+    # The two Mac binaries as a person gets them. They come from this run's
+    # signing job (the artifact release-macos-signed), never downloaded from
+    # the release (BV-230). Before they are used, each one's SHA-256 is
+    # checked against the release's SHA256SUMS.txt and against the published
+    # asset's digest (.github/scripts/check-release-mac.sh). Then they are
+    # marked as a browser download, and Gatekeeper must accept them as
+    # notarised, their signature must verify, and the one for this runner's
+    # processor must run with --version (.github/scripts/macos-gatekeeper.sh).
+    # A failure turns the whole run red. Explicit `if`, like the other
+    # post-release jobs.
+    needs: [build, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      VERSION: ${{ needs.build.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-macos-signed
+          path: ${{ runner.temp }}/signed
+      - name: The signed Mac binaries, checked by their SHA-256
+        run: ./.github/scripts/check-release-mac.sh "$TAG" "$RUNNER_TEMP/signed"
+      - name: Gatekeeper, the signature and --version
+        run: ./.github/scripts/macos-gatekeeper.sh "$RUNNER_TEMP/signed" "$VERSION"
 
   sample-report:
     needs: publish

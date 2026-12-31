@@ -246,8 +246,10 @@ func readRepoFile(t *testing.T, rel string) string {
 
 // The Mac binaries are checked as a person gets them: marked as downloaded by
 // a browser, accepted by Gatekeeper as notarised, the signature verified, and
-// the one for the runner's processor run with --version. The dry run does it
-// on the signed binaries it publishes nowhere.
+// the one for the runner's processor run with --version. After a release it
+// is done on this run's signed binaries, checked against the published ones
+// by their SHA-256; the dry run does it on the signed binaries it publishes
+// nowhere.
 func TestMacGatekeeperCheck(t *testing.T) {
 	dry := job(t, workflowText(t, "macos-sign-dry-run.yml"), "gatekeeper")
 	for _, want := range []string{
@@ -261,6 +263,44 @@ func TestMacGatekeeperCheck(t *testing.T) {
 			t.Errorf("the dry run's gatekeeper job lacks %q:\n%s", want, dry)
 		}
 	}
+	// After publish: the bytes of this run's signing job, checked against the
+	// release by their SHA-256 before they are used, never downloaded.
+	rel := job(t, workflowText(t, "release.yml"), "gatekeeper")
+	for _, want := range []string{
+		"needs: [build, publish]",
+		"runs-on: macos-latest",
+		"name: release-macos-signed",
+		`./.github/scripts/check-release-mac.sh "$TAG" "$RUNNER_TEMP/signed"`,
+		`./.github/scripts/macos-gatekeeper.sh "$RUNNER_TEMP/signed" "$VERSION"`,
+		"VERSION: ${{ needs.build.outputs.version }}",
+	} {
+		if !strings.Contains(rel, want) {
+			t.Errorf("release.yml's gatekeeper job lacks %q:\n%s", want, rel)
+		}
+	}
+	if strings.Index(rel, "check-release-mac.sh") > strings.Index(rel, "macos-gatekeeper.sh") {
+		t.Error("the Mac binaries must be checked by their SHA-256 before they are used")
+	}
+	if strings.Contains(rel, "curl") {
+		t.Error("the gatekeeper job must not download the published binaries")
+	}
+	chk, err := os.ReadFile(filepath.Join("..", "..", ".github", "scripts", "check-release-mac.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"set -euo pipefail",
+		`--pattern SHA256SUMS.txt`,
+		`releases/tags/$tag`,
+		`^sha256:[0-9a-f]{64}$`,
+		"does not match SHA256SUMS.txt",
+		"does not match the published asset's digest",
+	} {
+		if !strings.Contains(string(chk), want) {
+			t.Errorf("check-release-mac.sh lacks %q", want)
+		}
+	}
+
 	raw, err := os.ReadFile(filepath.Join("..", "..", ".github", "scripts", "macos-gatekeeper.sh"))
 	if err != nil {
 		t.Fatal(err)

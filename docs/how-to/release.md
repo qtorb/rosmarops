@@ -50,6 +50,7 @@ Either way works:
 | `sample-report` | Windows | Checks the released `rosmarops.exe` by its SHA-256, makes the sample report with `scripts/sample-report/generate.ps1`, and adds `sample-report.en.html` and `sample-report.es.html` to the release. |
 | `factory-scores` | Linux | Runs `TestR2FactoryScores`, `TestExposurePotential` and `TestProfileScores` in `tests/trust` with their output variables set, and adds `factory-scores.json`, `exposure-potential.json` and `profile-scores.json` to the release. |
 | `e2e-realistic` | Windows | Runs the released `rosmarops.exe` on a test computer with 48 projects (`scripts/e2e/make-home.ps1`, `scripts/e2e/run.ps1`). A failure turns the whole run red. |
+| `gatekeeper` | macOS | Takes the two signed Mac binaries from this run's artifact `release-macos-signed`, never from the release. It checks each one's SHA-256 against the release's `SHA256SUMS.txt` and against the published asset's digest from the releases API (`.github/scripts/check-release-mac.sh`). Then it runs the Gatekeeper check below. A failure turns the whole run red. |
 
 Until `publish`, every job checks out the run's own commit (`github.sha`): on a manual run, the `master` commit the run started on; on a tag push, the tagged commit. The version comes from the tag's name, never from the tag itself, so nothing before `publish` needs the tag to exist. One thing does read the checkout's tags: Go stamps the main module's version into the binary from them (`go version -m rosmarops.exe`, line `mod`). So on a manual run `build` first creates the tag locally, never pushed, and the binaries carry `vX.Y.Z` as a build of the tag would. v0.17.0 was built without it and carries a pseudo-version (`v0.0.0-20261120161256-3e9d09c6fb3b`).
 
@@ -91,7 +92,7 @@ No agent keeps the private key or the `.p12`. They exist only in these secrets.
 
 **Dry run.** In GitHub Actions, open `macos-sign-dry-run`, choose «Run workflow» on `master`, and approve `release-macos` when the run asks. It builds the two Mac binaries of `master` with the version `0.0.0-signing-dry-run.<run>`, then signs, notarises and checks them exactly as a release does. Its job `gatekeeper` then checks the signed binaries as a person gets them (below). It publishes nothing. The signed binaries stay as the run's artifact `dry-run-macos-signed` for three days. Use it after creating or renewing a secret.
 
-**The Gatekeeper check** (`.github/scripts/macos-gatekeeper.sh`, on a macOS runner). For each Mac binary it:
+**The Gatekeeper check** (`.github/scripts/macos-gatekeeper.sh`, on a macOS runner) runs in `release.yml`'s job `gatekeeper` after `publish`, and in the dry run. For each Mac binary it:
 
 1. marks the file as a browser download would, with `xattr -w com.apple.quarantine "0081;<time in hex>;Safari;"`, and makes it executable;
 2. requires that Gatekeeper accept it as notarised: `spctl --assess` must answer `accepted` and `source=Notarized Developer ID`. It asks with `--type execute -vv` first. Gatekeeper may refuse a bare command-line tool under that type as «not an app». It then asks with `--type open --context context:primary-signature -vv`, the form for code that is not an app. A bare binary cannot carry the notarisation ticket, so Gatekeeper looks it up online, and the script tries five times, 30 seconds apart;
@@ -100,7 +101,7 @@ No agent keeps the private key or the `.p12`. They exist only in these secrets.
 
 If anything fails, the job fails, and its log keeps the output of `spctl` and `codesign`.
 
-If a job after `publish` fails, the GitHub release already exists. Fix the cause and re-run the failed job within a day (the jobs after `publish` take `rosmarops.exe` from an Actions artifact kept for one day). Do not delete and re-create the tag. If `journeys` fails with the gate on, nothing is published and, on a manual run, no tag exists: fix the cause, then re-run the failed jobs of the run, or start «Run workflow» again with the same version from the new `master`. On a tag push the tag is yours: delete it by hand before you push it again.
+If a job after `publish` fails, the GitHub release already exists. Fix the cause and re-run the failed job within a day. The jobs after `publish` never download the published binaries, so as not to add to the public download counter. They take `rosmarops.exe` from an Actions artifact kept for one day, and `gatekeeper` takes the Mac binaries from one kept for three days. Each checks them against the release by their SHA-256 first. Do not delete and re-create the tag. If `journeys` fails with the gate on, nothing is published and, on a manual run, no tag exists: fix the cause, then re-run the failed jobs of the run, or start «Run workflow» again with the same version from the new `master`. On a tag push the tag is yours: delete it by hand before you push it again.
 
 Check the candidate with Microsoft Defender and at least two other antivirus products: see [check a release with antivirus products](check-antivirus.md).
 
@@ -166,6 +167,7 @@ The program Homebrew builds does not match `SHA256SUMS.txt`, because it is built
 - `rosmarops --version` on the downloaded program prints the version `X.Y.Z`.
 - The `msix` run shows that x64 reproduces the release exactly.
 - The `macos` jobs of the `release` run show both Mac binaries `Accepted` by the notary, accepted by Gatekeeper, and the same build as the rebuild.
+- The `gatekeeper` job shows both Mac binaries equal to the published assets, accepted by Gatekeeper as notarised with the quarantine attribute set, and `rosmarops version X.Y.Z` from the Apple silicon one.
 - The winget pull request in `microsoft/winget-pkgs` is open and its checks pass.
 - `brew install qtorb/rosmarops/rosmarops` (or `brew upgrade rosmarops`) installs `X.Y.Z` on macOS or Linux.
 - If the Go version in `release.yml` changed, the reproducible build commands in [the trust model](../trust-model.md) («At release») name the new version.
