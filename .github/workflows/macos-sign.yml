@@ -10,8 +10,10 @@
 #     ASC_API_KEY_ID, ASC_API_ISSUER_ID). It does not check out the repository:
 #     it runs only the commands written here. The certificate lives in a
 #     temporary keychain that the last step deletes whatever happened. Each
-#     binary is signed with the hardened runtime and a timestamp, sent as a
-#     zip to Apple's notary service, and must come back «Accepted».
+#     binary is signed with the hardened runtime and a timestamp, and sent as
+#     a zip to Apple's notary service. Both are sent at once and waited for
+#     together, up to 110 minutes (the first notarisation of an account can
+#     take hours), and each must come back «Accepted».
 #   - «rebuild», on Linux: the same two binaries built again from the same
 #     commit with release.yml's recipe.
 #   - «check», on macOS, with no secret: the signature is valid, it is a
@@ -72,7 +74,7 @@ jobs:
   sign:
     runs-on: macos-latest
     environment: release-macos
-    timeout-minutes: 60
+    timeout-minutes: 120
     permissions: {}
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -127,6 +129,11 @@ jobs:
           ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        # Both binaries are sent first, without waiting, so Apple reviews them
+        # at the same time; then one `notarytool wait` per submission runs in
+        # parallel. The first notarisation of an account can take hours: the
+        # wait allows 110 minutes, and until both come back Accepted nothing
+        # is published.
         run: |
           set -euo pipefail
           for v in ASC_API_KEY_P8_BASE64 ASC_API_KEY_ID ASC_API_ISSUER_ID; do
@@ -134,26 +141,34 @@ jobs:
           done
           umask 077
           key="$RUNNER_TEMP/notary-key.p8"
+          trap 'rm -f "$key"' EXIT
           printf '%s' "$ASC_API_KEY_P8_BASE64" | base64 --decode > "$key"
+          auth=(--key "$key" --key-id "$ASC_API_KEY_ID" --issuer "$ASC_API_ISSUER_ID")
           mkdir -p "$RUNNER_TEMP/notary"
-          bad=0
           for f in rosmarops-macos-apple-silicon rosmarops-macos-intel; do
             zip="$RUNNER_TEMP/notary/$f.zip"
-            out="$RUNNER_TEMP/notary/$f.json"
             ditto -c -k --keepParent "mac/$f" "$zip"
-            xcrun notarytool submit "$zip" --key "$key" --key-id "$ASC_API_KEY_ID" --issuer "$ASC_API_ISSUER_ID" \
-              --wait --timeout 45m --output-format json > "$out" || true
-            status=$(plutil -extract status raw -o - "$out" 2>/dev/null || echo "none")
-            id=$(plutil -extract id raw -o - "$out" 2>/dev/null || echo "none")
+            xcrun notarytool submit "$zip" "${auth[@]}" --no-wait --output-format json > "$RUNNER_TEMP/notary/$f.submit.json"
+            id=$(plutil -extract id raw -o - "$RUNNER_TEMP/notary/$f.submit.json" 2>/dev/null || echo "none")
+            [ "$id" != "none" ] || { echo "$f: the notary service gave no submission id"; exit 1; }
+            echo "$id" > "$RUNNER_TEMP/notary/$f.id"
+            echo "$f: sent to the notary service as $id" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          for f in rosmarops-macos-apple-silicon rosmarops-macos-intel; do
+            xcrun notarytool wait "$(cat "$RUNNER_TEMP/notary/$f.id")" "${auth[@]}" \
+              --timeout 110m --output-format json > "$RUNNER_TEMP/notary/$f.json" &
+          done
+          wait
+          bad=0
+          for f in rosmarops-macos-apple-silicon rosmarops-macos-intel; do
+            id=$(cat "$RUNNER_TEMP/notary/$f.id")
+            status=$(plutil -extract status raw -o - "$RUNNER_TEMP/notary/$f.json" 2>/dev/null || echo "none")
             echo "$f: notarisation $id: $status" | tee -a "$GITHUB_STEP_SUMMARY"
             if [ "$status" != "Accepted" ]; then
               bad=1
-              if [ "$id" != "none" ]; then
-                xcrun notarytool log "$id" --key "$key" --key-id "$ASC_API_KEY_ID" --issuer "$ASC_API_ISSUER_ID" || true
-              fi
+              xcrun notarytool log "$id" "${auth[@]}" || true
             fi
           done
-          rm -f "$key"
           [ "$bad" -eq 0 ] || { echo "Apple did not accept every binary: nothing is published"; exit 1; }
       - name: Delete the keychain and the key files
         if: always()
