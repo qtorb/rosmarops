@@ -1,6 +1,6 @@
 # Shows what Apple's notary service has for RosmarOps's App Store Connect key:
 # every submission, with its id, date, name and status, and, given an id, that
-# submission's notary log. It reads only: it
+# submission's notary log once Apple has finished with it. It reads only: it
 # sends nothing to Apple for review, publishes nothing, and writes no secret
 # to the log. The owner starts it by hand («Run workflow» on master), for
 # example while a signing run waits on a notarisation, and approves the
@@ -58,6 +58,16 @@ jobs:
           done
           if [ -n "$SUBMISSION_ID" ]; then
             [[ "$SUBMISSION_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || { echo "the id is not a submission id"; exit 1; }
-            echo "Notary log of $SUBMISSION_ID:"
+            # Apple gives a submission's log only once it is finished:
+            # Accepted or Invalid. Until then there is nothing to show, and
+            # that is not a failure.
+            info="$RUNNER_TEMP/info.json"
+            xcrun notarytool info "$SUBMISSION_ID" "${auth[@]}" --output-format json > "$info"
+            status=$(plutil -extract status raw -o - "$info")
+            if [ "$status" != "Accepted" ] && [ "$status" != "Invalid" ]; then
+              echo "$SUBMISSION_ID: $status, no log yet" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Notary log of $SUBMISSION_ID ($status):"
             xcrun notarytool log "$SUBMISSION_ID" "${auth[@]}"
           fi
