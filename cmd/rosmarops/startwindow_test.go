@@ -667,14 +667,20 @@ func TestReviewAgents(t *testing.T) {
 	startSink = newStartEvents(&out)
 	reviewAgents([]platform.MCPSource{
 		{Platform: "claude-code", Status: platform.MCPSourceRead},
+		{Platform: "claude-code-project", Status: platform.MCPSourceRead},
 		{Platform: "claude-code", Status: platform.MCPSourceRead},
 		{Platform: "cursor", Status: platform.MCPSourceMissing},
+		{Platform: "claude-code-project", Status: platform.MCPSourceRead},
 		{Platform: "codex", Status: platform.MCPSourceRead},
+		{Platform: "cline", Status: platform.MCPSourceRead},
 	})
 	var p reviewProgress
 	p.apply(strings.TrimSpace(out.String()), time.Now())
-	if len(p.agents) != 2 || p.agents[0] == "" {
-		t.Errorf("agents %q", p.agents)
+	// Claude Code once, whichever label its settings came under; Cursor's
+	// source was not read.
+	want := []string{"Claude Code", "Codex", "Cline"}
+	if strings.Join(p.agents, "|") != strings.Join(want, "|") {
+		t.Errorf("agents %q, want %q", p.agents, want)
 	}
 	// No sink, nothing: every other command.
 	startSink = nil

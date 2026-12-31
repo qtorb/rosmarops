@@ -18,11 +18,13 @@ On Windows, opening RosmarOps from the Start menu, with a double click on `rosma
 - Only one start window is open. Opening RosmarOps again brings it to the front.
 - If the window cannot open (PowerShell is missing or blocked on the computer), a Windows message says so and how to review anyway: open a terminal and run `rosmarops run`.
 - With a screen reader, the window is named after what it shows, and each change (reviewing, the result, cancelled) is read out once; the review's progress is not read out at every step.
+- On the taskbar the window shows as RosmarOps, with its icon, and so do RosmarOps's other windows ([ADR 0098](../decisions/0098-windows-on-the-taskbar.md)).
 - The keyboard: no button is chosen when the window opens, so Enter and the space bar do nothing until you press Tab. Esc closes the window.
 
 ## For developers
 
 - What each state shows is in `cmd/rosmarops/startwindow.go`; the window script, which only draws it, is `startwindowscript.go`; the Windows parts (the lock, the hidden child, the console for a question) are in `startwindow_windows.go`; the child is `startchild.go`.
 - `TestStartWindowUnavailable` runs the start window with PowerShell missing and checks the message, the exit code 1 and that nothing is written; on the runner it also runs the real exe with `ROSMAROPS_START_WINDOW_SELFTEST_NO_POWERSHELL` (development builds only) and closes its message box from outside.
+- `TestWindowsSetTheirIdentityBeforeTheForm` checks that every window script sets the taskbar identity before its form; on Windows, `TestTaskbarIdentityOnWindows` runs it on PowerShell 5.1 and reads back what it set.
 - `go test ./cmd/rosmarops -run 'TestStartWindow'` runs the states, the window's logic with a fake window, and the check that it writes nothing.
 - On Windows, with `ROSMAROPS_START_WINDOW_SELFTEST_RUN=1`, `TestStartWindowSelfTest`, `TestStartWindowPresses` and `TestStartWindowExe` open the real window; with `ROSMAROPS_START_WINDOW_SHOT_DIR` they also save a picture of each state. Only a development build lets the window answer by itself. The `start-window` job of `diagnostic-windows.yml` runs them.

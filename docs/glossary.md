@@ -204,6 +204,8 @@ The engine measures P0, P1 and P2 by applying them to this computer's settings. 
 
 **Undo (of a fix).** Puts back what the fix log recorded, only if the key still holds the value the fix set; otherwise nothing is written and RosmarOps says the setting changed after the fix. `rosmarops fix <id> --undo`, or «Undo» in the findings window.
 
+**Taskbar identity (Windows).** The AppUserModelID RosmarOps gives each of its windows, so the taskbar shows them as RosmarOps and not as PowerShell, which draws them: the package's own when RosmarOps runs from the Microsoft Store, otherwise `RosmarOps.RosmarOps` with the program's icon. Nothing is written to the registry and no shortcut is made. See [the decision](decisions/0098-windows-on-the-taskbar.md).
+
 ## Problems and statistics
 
 **First review.** The installation's first review: no review ran before, so the state has no `last_run` and the reports folder has no earlier report. It shows only the usage statistics question and, if something failed, the problem list ([ADR 0034](decisions/0034-one-question-after-the-first-review.md)).

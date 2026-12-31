@@ -124,7 +124,7 @@ func askProblem(a problemAsk) (problemAnswer, bool) {
 		recordWindowFailure()
 		return problemAnswer{}, false
 	}
-	if err := writeWindowScript(stdin, problemWindowScript); err != nil {
+	if err := writeWindow(stdin, problemWindowScript); err != nil {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 		recordWindowFailure()
@@ -188,7 +188,7 @@ func runProblemBox(cfg problemBoxConfig) bool {
 		slog.Info("problem box not shown", "err", err)
 		return false
 	}
-	if err := writeWindowScript(stdin, problemBoxScript); err != nil {
+	if err := writeWindow(stdin, problemBoxScript); err != nil {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 		return false

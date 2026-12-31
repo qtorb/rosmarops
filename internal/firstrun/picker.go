@@ -4,6 +4,8 @@ import (
 	"encoding/base64"
 	"fmt"
 	"strings"
+
+	"github.com/qtorb/rosmarops/internal/winpkg"
 )
 
 // PickerScript opens Windows's folder picker (System.Windows.Forms
@@ -12,11 +14,14 @@ import (
 // standard output, both base64 of UTF-8, so that no code page touches them.
 // It prints nothing when cancelled; under Constrained Language Mode Add-Type
 // fails, PowerShell exits with an error and the caller treats it as
-// cancelled.
-const PickerScript = `$ErrorActionPreference = 'Stop'
+// cancelled. In front of it, winpkg.TaskbarScript reads the first line of
+// the input and gives the picker RosmarOps's identity on the taskbar; the
+// title is the rest of the input.
+const PickerScript = winpkg.TaskbarScript + `$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 $t = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim()))
 $o = New-Object System.Windows.Forms.Form
+Set-RosmarOpsWindowIdentity $o
 $o.TopMost = $true
 $d = New-Object System.Windows.Forms.FolderBrowserDialog
 $d.Description = $t
@@ -32,6 +37,12 @@ func PickerArgs() []string {
 
 // pickerInput is the title as the script reads it.
 func pickerInput(title string) string { return base64.StdEncoding.EncodeToString([]byte(title)) }
+
+// pickerStdin is the picker's whole input: the taskbar identity line, then
+// the title.
+func pickerStdin(id winpkg.WindowIdentity, title string) string {
+	return id.Line() + "\n" + pickerInput(title)
+}
 
 // pickerOutput is the chosen folder from the script's output; "" when
 // cancelled.

@@ -265,7 +265,7 @@ func newPSStartUI(first startView) (*psStartUI, error) {
 		return nil, err
 	}
 	u := &psStartUI{cmd: cmd, stdin: stdin, ev: make(chan string, 64), shown: make(chan struct{}), ended: make(chan struct{})}
-	if err := writeWindowScript(stdin, startWindowScript); err != nil {
+	if err := writeWindow(stdin, startWindowScript); err != nil {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 		return nil, err

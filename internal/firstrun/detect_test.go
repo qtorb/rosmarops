@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/qtorb/rosmarops/internal/winpkg"
 )
 
 // U3 b): only a local file:// URI is a folder; remote, WSL and UNC are not.
@@ -96,5 +98,18 @@ func TestPickerDataStaysData(t *testing.T) {
 	}
 	if _, err := pickerOutput("not base64!"); err == nil {
 		t.Error("bad output accepted")
+	}
+}
+
+// The picker's input: the taskbar identity line its script reads first, then
+// the title, both plain base64.
+func TestPickerInputCarriesTheIdentityFirst(t *testing.T) {
+	id := winpkg.WindowIdentity{AppID: winpkg.UnpackagedAppID, RelaunchIcon: `C:\x\rosmarops.exe,-1`}
+	lines := strings.Split(pickerStdin(id, "Elige la carpeta"), "\n")
+	if len(lines) != 2 || lines[0] != id.Line() || lines[1] != pickerInput("Elige la carpeta") {
+		t.Errorf("input %q", lines)
+	}
+	if !strings.HasPrefix(PickerScript, winpkg.TaskbarScript) {
+		t.Error("the picker does not start with the taskbar identity")
 	}
 }

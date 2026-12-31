@@ -99,7 +99,7 @@ func connectOffer(paths spacePaths, cat catalog.Catalog) connectResult {
 		recordWindowFailure()
 		return connectNotOffered
 	}
-	if err := writeWindowScript(stdin, connectWindowScript); err != nil {
+	if err := writeWindow(stdin, connectWindowScript); err != nil {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 		recordWindowFailure()

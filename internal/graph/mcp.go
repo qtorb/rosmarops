@@ -25,11 +25,13 @@ const (
 // clientDisplayNames maps a client product to the name shown in reports.
 // Products not listed fall back to the product label itself.
 var clientDisplayNames = map[string]string{
-	"claude-code":    "Claude Code",
-	"cline":          "Cline",
-	"cursor":         "Grok Build (ex Cursor)",
-	"github-copilot": "GitHub Copilot", // BV-140: scored ai_client in VS Code
-	"grok-bot":       "Grok Bot",       // BV-248: declared by the person
+	"claude-code": "Claude Code",
+	// Claude Code read from a repository: the same product, so the same name.
+	"claude-code-project": "Claude Code",
+	"cline":               "Cline",
+	"cursor":              "Grok Build (ex Cursor)",
+	"github-copilot":      "GitHub Copilot", // BV-140: scored ai_client in VS Code
+	"grok-bot":            "Grok Bot",       // BV-248: declared by the person
 
 	// Detected and not evaluated (decision 2026-10-27, agentes nuevos, N1).
 	agentdirs.Codex:            "Codex",
