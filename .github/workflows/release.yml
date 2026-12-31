@@ -10,28 +10,41 @@
 # then the released rosmarops.exe, checked against SHA256SUMS.txt, makes the
 # sample report on Windows (scripts/sample-report/generate.ps1), and its
 # English and Spanish pages are added to the release. BV-230: the jobs after
-# the release take rosmarops.exe from this run's release job (an Actions
-# artifact), never by downloading the published asset, so our checks do not
-# add to the public download counter. Before using it they check its SHA-256
-# against SHA256SUMS.txt of the release and against the published asset's
-# digest (from the releases API): the same published bytes, by their hash.
+# the release take rosmarops.exe from this run's release job, and the two Mac
+# binaries from this run's signing job (Actions artifacts), never by
+# downloading the published assets, so our checks do not add to the public
+# download counter. Before using them they check each one's SHA-256 against
+# SHA256SUMS.txt of the release and against the published asset's digest
+# (from the releases API): the same published bytes, by their hash
+# (check-release-exe.ps1, check-release-mac.sh).
 # The only release asset this workflow downloads is SHA256SUMS.txt.
 #
 # Third-party actions are pinned by commit SHA (the tag in the comment).
 # The release is created with the GitHub CLI that the runner ships with.
 # BV-127: it can also be started by hand (Run workflow) with a tag. The «tag»
 # job only checks the request; the tag is created on that master commit at
-# the start of «publish», after verify, build and the journeys, so a run
+# the start of «publish», after verify, build, the Mac signing and the journeys, so a run
 # stopped before publish leaves no tag behind. Until then every job checks out
 # the run's commit (github.sha), which is the tagged commit on a tag push.
 #
-# Building and publishing are two jobs with the journey tests between them
-# (journeys.yml): «build» makes the binaries and SHA256SUMS.txt; «journeys»
-# runs R1-R3 on exactly those bytes; «publish» checks every file against
-# build's SHA256SUMS.txt, attests and creates the release. The journeys block
+# Building and publishing are separate jobs with the Mac signing and the
+# journey tests between them: «build» makes the binaries; «macos»
+# (macos-sign.yml) signs and notarises the two Mac binaries with Apple, in the
+# environment «release-macos» that only the owner approves, and checks that
+# with the signature removed they are byte for byte the build and a rebuild;
+# «candidate» writes SHA256SUMS.txt over the binaries as they will be
+# published, the Mac ones signed; «journeys» (journeys.yml) runs R1-R3 on
+# exactly those bytes; «publish» checks every file against candidate's
+# SHA256SUMS.txt, attests and creates the release. If the signing, the
+# notarisation or a check fails, nothing is published. The journeys block
 # the publication only when the repository variable JOURNEYS_GATE is «on»
 # (Settings > Secrets and variables > Actions > Variables); until then they run
 # and are reported, and publish goes on whatever their result.
+# After publish, «gatekeeper» takes the two signed Mac binaries from this
+# run's artifact, checks them against the release by their SHA-256, marks
+# them as a browser download, and requires that Gatekeeper accept them as
+# notarised, that their signature verify and that the one for the runner's
+# processor run (.github/scripts/macos-gatekeeper.sh).
 name: release
 
 on:
@@ -215,10 +228,63 @@ jobs:
       - name: Network only through internal/spacenet
         run: |
           go test ./tests/trust -count=1 -run '^TestNoNetwork_(OnlySpacenetImportsNetwork|NetworkPackagesOnlyViaSpacenet|NoDirectSocketCalls|ChecksCatch|BinaryPinsHostAgainstLdflags)$' -v
+      - name: The built binaries
+        run: sha256sum dist/pkg/*
+      - name: The Windows and Linux binaries, for candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-unsigned
+          path: |
+            dist/pkg/rosmarops.exe
+            dist/pkg/rosmarops-linux-amd64
+            dist/pkg/rosmarops-linux-arm64
+          if-no-files-found: error
+          retention-days: 3
+      - name: The Mac binaries, unsigned, for macos
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-macos-unsigned
+          path: |
+            dist/pkg/rosmarops-macos-apple-silicon
+            dist/pkg/rosmarops-macos-intel
+          if-no-files-found: error
+          retention-days: 3
+
+  macos:
+    # Signs and notarises the Mac binaries, then checks them (macos-sign.yml).
+    # Its «sign» job waits for the owner's approval of «release-macos».
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/macos-sign.yml
+    with:
+      unsigned: release-macos-unsigned
+      signed: release-macos-signed
+      version: ${{ needs.build.outputs.version }}
+      tag: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+
+  candidate:
+    # SHA256SUMS.txt over the five binaries as they will be published: the
+    # Windows and Linux ones as build made them, the Mac ones signed.
+    needs: [build, macos]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.macos.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-unsigned
+          path: dist
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-macos-signed
+          path: dist
       - name: Checksums
         run: |
+          set -euo pipefail
           cd dist
-          cp pkg/rosmarops.exe pkg/rosmarops-macos-apple-silicon pkg/rosmarops-macos-intel pkg/rosmarops-linux-amd64 pkg/rosmarops-linux-arm64 .
+          test "$(ls | wc -l)" -eq 5
           sha256sum rosmarops.exe rosmarops-macos-apple-silicon rosmarops-macos-intel rosmarops-linux-amd64 rosmarops-linux-arm64 > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: The candidate, for the journeys and for publish
@@ -236,9 +302,9 @@ jobs:
           retention-days: 3
 
   journeys:
-    # The journey tests on exactly the bytes build made (CTO-74 §1).
-    needs: build
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    # The journey tests on exactly the bytes that will be published.
+    needs: [build, candidate]
+    if: ${{ !cancelled() && needs.candidate.result == 'success' }}
     permissions:
       contents: read
       actions: read
@@ -248,10 +314,11 @@ jobs:
       version: ${{ needs.build.outputs.version }}
 
   publish:
-    needs: [build, journeys]
+    needs: [build, candidate, journeys]
     # The journeys block only with the repository variable JOURNEYS_GATE set to
-    # «on»; otherwise publish runs once build succeeded, whatever they gave.
-    if: ${{ !cancelled() && needs.build.result == 'success' && (vars.JOURNEYS_GATE != 'on' || needs.journeys.result == 'success') }}
+    # «on»; otherwise publish runs once candidate succeeded (so the Mac
+    # binaries are signed, notarised and checked), whatever they gave.
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.candidate.result == 'success' && (vars.JOURNEYS_GATE != 'on' || needs.journeys.result == 'success') }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -265,7 +332,7 @@ jobs:
           persist-credentials: ${{ github.event_name == 'workflow_dispatch' }}
           ref: ${{ github.sha }}
       - name: Create the tag on the master commit (Run workflow only)
-        # Only now, after verify, build and the journeys: a run stopped before
+        # Only now, after verify, build, the Mac signing and the journeys: a run stopped before
         # publish leaves no tag. A tag pushed with GITHUB_TOKEN does not start
         # another workflow run, so there is no double publish. On a tag push
         # the tag already exists and this step is skipped.
@@ -285,7 +352,7 @@ jobs:
         with:
           name: release-candidate
           path: dist
-      - name: The same bytes build made (SHA256SUMS.txt of build)
+      - name: The same bytes candidate checked (its SHA256SUMS.txt)
         run: |
           set -euo pipefail
           cd dist
@@ -317,6 +384,41 @@ jobs:
           path: dist/rosmarops.exe
           if-no-files-found: error
           retention-days: 1
+
+  gatekeeper:
+    # The two Mac binaries as a person gets them. They come from this run's
+    # signing job (the artifact release-macos-signed), never downloaded from
+    # the release (BV-230). Before they are used, each one's SHA-256 is
+    # checked against the release's SHA256SUMS.txt and against the published
+    # asset's digest (.github/scripts/check-release-mac.sh). Then they are
+    # marked as a browser download, and Gatekeeper must accept them as
+    # notarised, their signature must verify, and the one for this runner's
+    # processor must run with --version (.github/scripts/macos-gatekeeper.sh).
+    # A failure turns the whole run red. Explicit `if`, like the other
+    # post-release jobs.
+    needs: [build, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+      VERSION: ${{ needs.build.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-macos-signed
+          path: ${{ runner.temp }}/signed
+      - name: The signed Mac binaries, checked by their SHA-256
+        run: ./.github/scripts/check-release-mac.sh "$TAG" "$RUNNER_TEMP/signed"
+      - name: Gatekeeper, the signature and --version
+        run: ./.github/scripts/macos-gatekeeper.sh "$RUNNER_TEMP/signed" "$VERSION"
 
   sample-report:
     needs: publish

@@ -18,9 +18,15 @@
 #   - pull_request and workflow_dispatch: the candidate is built here from
 #     the commit, with release.yml's recipe, as <next patch>-journeys.<run>.
 # The previous version is rebuilt from its tag with that tag's recipe and Go,
-# and must reproduce the SHA256SUMS.txt of its release byte for byte; the
-# published binaries are never downloaded (they would add to the public
-# download counter). No secret and no network beyond GitHub: GITHUB_TOKEN reads
+# and must reproduce the SHA256SUMS.txt of its release byte for byte. A
+# release whose Mac binaries Apple signed (macos-sign.yml) cannot match a
+# rebuild byte for byte: «previous-macos» then downloads those two published
+# binaries, checks them against SHA256SUMS.txt, and compares them with the
+# rebuild once the signature is removed from both: byte for byte except the
+# vmsize field of __LINKEDIT (.github/scripts/macos-compare-unsigned.sh). Every published binary
+# downloaded here adds to the public download counter: «previous» downloads
+# rosmarops.exe to read its module version, and «previous-macos» the two Mac
+# binaries, only when they are signed. No secret and no network beyond GitHub: GITHUB_TOKEN reads
 # the public release list.
 name: journeys
 
@@ -172,10 +178,15 @@ jobs:
           ( cd src
             CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-X main.version=$v" -o ../prev/rosmarops.exe ./cmd/rosmarops
             CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-X main.version=$v" -o ../prev/rosmarops-linux-amd64 ./cmd/rosmarops
-            CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-X main.version=$v" -o ../prev/rosmarops-macos-apple-silicon ./cmd/rosmarops )
+            CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-X main.version=$v" -o ../prev/rosmarops-macos-apple-silicon ./cmd/rosmarops
+            CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags="-X main.version=$v" -o ../prev/rosmarops-macos-intel ./cmd/rosmarops )
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP"
+          cp "$RUNNER_TEMP/SHA256SUMS.txt" prev/SHA256SUMS.txt
+          echo "$TAG" > prev/TAG
+          # The Mac binaries are compared in previous-macos, which can remove
+          # a signature.
           bad=0
-          for f in rosmarops.exe rosmarops-linux-amd64 rosmarops-macos-apple-silicon; do
+          for f in rosmarops.exe rosmarops-linux-amd64; do
             built=$(sha256sum "prev/$f" | cut -d' ' -f1)
             released=$(grep -E "[0-9a-fA-F]{64}[[:space:]]+\*?$f\$" "$RUNNER_TEMP/SHA256SUMS.txt" | grep -oE '^[0-9a-fA-F]{64}' || true)
             echo "$f built=$built released=${released:-none}" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -189,8 +200,57 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  previous-macos:
+    # The previous version's two Mac binaries against its SHA256SUMS.txt:
+    # byte for byte when the release was not signed; otherwise the published
+    # binary, checked against SHA256SUMS.txt, and the rebuild, compared with
+    # their signatures removed: identical except the vmsize field of
+    # __LINKEDIT (tools/machocmp).
+    needs: previous
+    runs-on: macos-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: journeys-previous
+          path: prev
+      - name: Compare with the release's SHA256SUMS.txt
+        run: |
+          set -euo pipefail
+          tag=$(cat prev/TAG)
+          bad=0
+          for f in rosmarops-macos-apple-silicon rosmarops-macos-intel; do
+            built=$(shasum -a 256 "prev/$f" | cut -d' ' -f1)
+            released=$(grep -E "[0-9a-fA-F]{64}[[:space:]]+\*?$f\$" prev/SHA256SUMS.txt | grep -oE '^[0-9a-fA-F]{64}' || true)
+            echo "$f built=$built released=${released:-none}" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ -z "$released" ]; then bad=1; continue; fi
+            [ "$built" = "$released" ] && continue
+            # Not the same bytes: a signed release. Its published binary, then.
+            mkdir -p "$RUNNER_TEMP/released"
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$f" --dir "$RUNNER_TEMP/released" --clobber
+            got=$(shasum -a 256 "$RUNNER_TEMP/released/$f" | cut -d' ' -f1)
+            if [ "$got" != "$released" ]; then
+              echo "$f: the published binary is $got, not the one in SHA256SUMS.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+              bad=1; continue
+            fi
+            codesign --verify --strict "$RUNNER_TEMP/released/$f" || { echo "$f: the published signature is not valid" | tee -a "$GITHUB_STEP_SUMMARY"; bad=1; continue; }
+            ./.github/scripts/macos-compare-unsigned.sh "$RUNNER_TEMP/released/$f" "prev/$f" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY" || bad=1
+          done
+          if [ $bad -ne 0 ]; then echo "the previous version's Mac binaries do not reproduce: R2 would test other bytes" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; fi
+
   journey:
-    needs: [candidate, previous]
+    needs: [candidate, previous, previous-macos]
     strategy:
       fail-fast: false
       matrix:

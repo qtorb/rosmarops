@@ -1,0 +1,261 @@
+# Signs and notarises the two Mac binaries with Apple, and checks the result.
+# Called by release.yml, before SHA256SUMS.txt, the attestation and the
+# GitHub release, and by macos-sign-dry-run.yml, which publishes nothing.
+#
+# Three jobs:
+#   - «sign», on macOS in the environment «release-macos», which only the
+#     owner can approve and which holds the five secrets: the Developer ID
+#     Application certificate (MACOS_CERT_P12_BASE64, MACOS_CERT_PASSWORD) and
+#     the App Store Connect API key used to notarise (ASC_API_KEY_P8_BASE64,
+#     ASC_API_KEY_ID, ASC_API_ISSUER_ID). It does not check out the repository:
+#     it runs only the commands written here. The certificate lives in a
+#     temporary keychain that the last step deletes whatever happened. Each
+#     binary is signed with the hardened runtime and a timestamp, sent as a
+#     zip to Apple's notary service, and must come back «Accepted».
+#   - «rebuild», on Linux: the same two binaries built again from the same
+#     commit with release.yml's recipe.
+#   - «check», on macOS, with no secret: the signature is valid, it is a
+#     Developer ID signature with the hardened runtime, a timestamp and the
+#     identifier com.rosmarops.cli, Gatekeeper accepts it as notarised, and,
+#     with the signature removed from both, each signed binary is byte for
+#     byte both the binary it was made from and the rebuild, except the
+#     vmsize field of __LINKEDIT (.github/scripts/macos-compare-unsigned.sh,
+#     tools/machocmp).
+# A failure in any of them fails the caller, so no release goes out.
+#
+# Only codesign, security, notarytool (Xcode), ditto, plutil and spctl, which
+# the macOS runner already has, and the actions the repository already pins.
+name: macos-sign
+
+on:
+  workflow_call:
+    inputs:
+      unsigned:
+        description: "Artifact with rosmarops-macos-apple-silicon and rosmarops-macos-intel as build made them"
+        required: true
+        type: string
+      signed:
+        description: "Name of the artifact this workflow writes, with the two signed binaries"
+        required: true
+        type: string
+      version:
+        description: "The version in main.version, as build used it"
+        required: true
+        type: string
+      tag:
+        description: "The release tag (empty on a dry run): on a manual release the rebuild tags its checkout locally, as build does"
+        required: false
+        type: string
+        default: ""
+
+permissions: {}
+
+jobs:
+  sign:
+    runs-on: macos-latest
+    environment: release-macos
+    timeout-minutes: 60
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ inputs.unsigned }}
+          path: mac
+      - name: The two binaries
+        run: |
+          set -euo pipefail
+          ls -l mac
+          test -f mac/rosmarops-macos-apple-silicon
+          test -f mac/rosmarops-macos-intel
+          test "$(ls mac | wc -l | tr -d ' ')" -eq 2
+          shasum -a 256 mac/rosmarops-macos-apple-silicon mac/rosmarops-macos-intel
+      - name: A temporary keychain with the certificate
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for v in MACOS_CERT_P12_BASE64 MACOS_CERT_PASSWORD; do
+            [ -n "${!v}" ] || { echo "the environment release-macos has no secret $v"; exit 1; }
+          done
+          kc="$RUNNER_TEMP/release.keychain-db"
+          kcpw=$(openssl rand -hex 32)
+          echo "::add-mask::$kcpw"
+          umask 077
+          printf '%s' "$MACOS_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$kcpw" "$kc"
+          security set-keychain-settings -lut 3600 "$kc"
+          security unlock-keychain -p "$kcpw" "$kc"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -f pkcs12 -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign >/dev/null
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kcpw" "$kc" >/dev/null
+          # The temporary keychain first in the search list, the others kept.
+          # shellcheck disable=SC2046 # one word per keychain path
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          ids=$(security find-identity -v -p codesigning "$kc" | sed -n 's/^.*"\(Developer ID Application: .*\)"$/\1/p' | sort -u)
+          [ "$(printf '%s\n' "$ids" | grep -c .)" -eq 1 ] || { echo "the keychain must hold exactly one Developer ID Application identity; it holds:"; printf '%s\n' "$ids"; exit 1; }
+          echo "signing as: $ids"
+          { echo "KEYCHAIN=$kc"; echo "IDENTITY=$ids"; } >> "$GITHUB_ENV"
+      - name: Sign
+        run: |
+          set -euo pipefail
+          for f in rosmarops-macos-apple-silicon rosmarops-macos-intel; do
+            codesign --force --options runtime --timestamp --identifier com.rosmarops.cli \
+              --keychain "$KEYCHAIN" --sign "$IDENTITY" "mac/$f"
+            codesign --verify --strict --verbose=2 "mac/$f"
+          done
+      - name: Notarise (each binary must come back Accepted)
+        env:
+          ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          for v in ASC_API_KEY_P8_BASE64 ASC_API_KEY_ID ASC_API_ISSUER_ID; do
+            [ -n "${!v}" ] || { echo "the environment release-macos has no secret $v"; exit 1; }
+          done
+          umask 077
+          key="$RUNNER_TEMP/notary-key.p8"
+          printf '%s' "$ASC_API_KEY_P8_BASE64" | base64 --decode > "$key"
+          mkdir -p "$RUNNER_TEMP/notary"
+          bad=0
+          for f in rosmarops-macos-apple-silicon rosmarops-macos-intel; do
+            zip="$RUNNER_TEMP/notary/$f.zip"
+            out="$RUNNER_TEMP/notary/$f.json"
+            ditto -c -k --keepParent "mac/$f" "$zip"
+            xcrun notarytool submit "$zip" --key "$key" --key-id "$ASC_API_KEY_ID" --issuer "$ASC_API_ISSUER_ID" \
+              --wait --timeout 45m --output-format json > "$out" || true
+            status=$(plutil -extract status raw -o - "$out" 2>/dev/null || echo "none")
+            id=$(plutil -extract id raw -o - "$out" 2>/dev/null || echo "none")
+            echo "$f: notarisation $id: $status" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$status" != "Accepted" ]; then
+              bad=1
+              if [ "$id" != "none" ]; then
+                xcrun notarytool log "$id" --key "$key" --key-id "$ASC_API_KEY_ID" --issuer "$ASC_API_ISSUER_ID" || true
+              fi
+            fi
+          done
+          rm -f "$key"
+          [ "$bad" -eq 0 ] || { echo "Apple did not accept every binary: nothing is published"; exit 1; }
+      - name: Delete the keychain and the key files
+        if: always()
+        run: |
+          if [ -n "${KEYCHAIN:-}" ]; then security delete-keychain "$KEYCHAIN" || true; fi
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/notary-key.p8" "$RUNNER_TEMP/release.keychain-db"
+      - name: The signed binaries
+        run: shasum -a 256 mac/rosmarops-macos-apple-silicon mac/rosmarops-macos-intel
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ inputs.signed }}
+          path: |
+            mac/rosmarops-macos-apple-silicon
+            mac/rosmarops-macos-intel
+          if-no-files-found: error
+          retention-days: 3
+
+  rebuild:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ inputs.tag }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: The tag, locally, as build does on a manual release
+        if: inputs.tag != '' && github.event_name == 'workflow_dispatch'
+        run: git tag "$TAG"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - name: Rebuild with release.yml's recipe
+        env:
+          CGO_ENABLED: "0"
+          GOOS: darwin
+        run: |
+          set -euo pipefail
+          mkdir -p rebuilt
+          for arch in arm64 amd64; do
+            case $arch in
+              arm64) name=rosmarops-macos-apple-silicon ;;
+              amd64) name=rosmarops-macos-intel ;;
+            esac
+            GOARCH=$arch go build -trimpath -ldflags="-X main.version=$VERSION" -o "rebuilt/$name" ./cmd/rosmarops
+          done
+          sha256sum rebuilt/*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ inputs.signed }}-rebuilt
+          path: rebuilt/
+          if-no-files-found: error
+          retention-days: 3
+
+  check:
+    needs: [sign, rebuild]
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ inputs.unsigned }}
+          path: ${{ runner.temp }}/unsigned
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ inputs.signed }}
+          path: ${{ runner.temp }}/signed
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ inputs.signed }}-rebuilt
+          path: ${{ runner.temp }}/rebuilt
+      - name: The signature
+        run: |
+          set -euo pipefail
+          for f in rosmarops-macos-apple-silicon rosmarops-macos-intel; do
+            s="$RUNNER_TEMP/signed/$f"
+            codesign --verify --strict --verbose=2 "$s"
+            d=$(codesign --display --verbose=4 "$s" 2>&1)
+            printf '%s\n' "$d" | grep -E '^(Identifier|CodeDirectory|Authority|Timestamp|TeamIdentifier)'
+            printf '%s\n' "$d" | grep -qx 'Identifier=com.rosmarops.cli' || { echo "$f: identifier is not com.rosmarops.cli"; exit 1; }
+            printf '%s\n' "$d" | grep -q 'flags=0x10000(runtime)' || { echo "$f: no hardened runtime"; exit 1; }
+            printf '%s\n' "$d" | grep -q '^Authority=Developer ID Application: ' || { echo "$f: not a Developer ID Application signature"; exit 1; }
+            printf '%s\n' "$d" | grep -q '^Timestamp=' || { echo "$f: no secure timestamp"; exit 1; }
+          done
+      - name: Gatekeeper accepts it as notarised
+        # A bare command-line binary cannot carry the notarisation ticket, so
+        # Gatekeeper looks it up online; the lookup can lag a little behind
+        # the notary's answer, hence the retries.
+        run: |
+          set -euo pipefail
+          for f in rosmarops-macos-apple-silicon rosmarops-macos-intel; do
+            ok=0
+            for i in 1 2 3 4 5; do
+              out=$(spctl --assess --type open --context context:primary-signature --verbose=2 "$RUNNER_TEMP/signed/$f" 2>&1 || true)
+              echo "$out"
+              if printf '%s\n' "$out" | grep -q 'source=Notarized Developer ID'; then ok=1; break; fi
+              sleep 30
+            done
+            [ "$ok" -eq 1 ] || { echo "$f: Gatekeeper does not accept it as notarised"; exit 1; }
+          done
+      - name: With the signatures removed, the build and the rebuild (all but __LINKEDIT's vmsize)
+        run: |
+          set -euo pipefail
+          for f in rosmarops-macos-apple-silicon rosmarops-macos-intel; do
+            echo "== $f: signed and as build made it"
+            ./.github/scripts/macos-compare-unsigned.sh "$RUNNER_TEMP/signed/$f" "$RUNNER_TEMP/unsigned/$f"
+            echo "== $f: signed and the rebuild"
+            ./.github/scripts/macos-compare-unsigned.sh "$RUNNER_TEMP/signed/$f" "$RUNNER_TEMP/rebuilt/$f"
+          done 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"

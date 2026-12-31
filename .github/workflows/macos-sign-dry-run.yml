@@ -1,0 +1,91 @@
+# A dry run of the Mac signing: builds the two Mac binaries of master with
+# release.yml's recipe, then signs, notarises and checks them exactly as a
+# release does (macos-sign.yml), runs release.yml's Gatekeeper check on the
+# signed binaries (macos-gatekeeper.sh), and publishes nothing: no tag, no release,
+# no attestation, no checksums file. The signed binaries stay as an artifact
+# of the run for three days. The owner starts it by hand («Run workflow» on
+# master), for example once the secrets of the environment «release-macos»
+# exist, and approves the environment when the run asks.
+name: macos-sign-dry-run
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - name: Version
+        id: version
+        run: echo "version=0.0.0-signing-dry-run.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+      - name: Build rosmarops-macos-apple-silicon and rosmarops-macos-intel
+        env:
+          CGO_ENABLED: "0"
+          GOOS: darwin
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for arch in arm64 amd64; do
+            case $arch in
+              arm64) name=rosmarops-macos-apple-silicon ;;
+              amd64) name=rosmarops-macos-intel ;;
+            esac
+            GOARCH=$arch go build -trimpath -ldflags="-X main.version=$VERSION" -o "dist/$name" ./cmd/rosmarops
+          done
+          sha256sum dist/*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: dry-run-macos-unsigned
+          path: |
+            dist/rosmarops-macos-apple-silicon
+            dist/rosmarops-macos-intel
+          if-no-files-found: error
+          retention-days: 3
+
+  sign:
+    needs: build
+    permissions:
+      contents: read
+    uses: ./.github/workflows/macos-sign.yml
+    with:
+      unsigned: dry-run-macos-unsigned
+      signed: dry-run-macos-signed
+      version: ${{ needs.build.outputs.version }}
+
+  gatekeeper:
+    # release.yml's «gatekeeper» job on the signed binaries, without the
+    # download: they come from this run's artifact, not from a release.
+    needs: [build, sign]
+    runs-on: macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: dry-run-macos-signed
+          path: ${{ runner.temp }}/signed
+      - name: Gatekeeper, the signature and --version
+        run: ./.github/scripts/macos-gatekeeper.sh "$RUNNER_TEMP/signed" "$VERSION"
