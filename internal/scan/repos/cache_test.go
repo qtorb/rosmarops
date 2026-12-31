@@ -58,8 +58,11 @@ func TestTrackedCache_AutocrlfWorktreesShare(t *testing.T) {
 	if t1.blobMisses != 2 || t1.blobHits != 0 {
 		t.Errorf("first worktree: %d hits, %d misses; want 0 and 2", t1.blobHits, t1.blobMisses)
 	}
-	if t2.blobHits != 2 || t2.blobMisses != 0 {
-		t.Errorf("second worktree: %d hits, %d misses; want 2 and 0", t2.blobHits, t2.blobMisses)
+	// The second worktree is answered from the cache: by the bytes' hash, or,
+	// where the file system's times let the index vouch for the files, by
+	// their blob id without reading them. Either way nothing is scanned again.
+	if t2.blobHits+t2.blobIDHits != 2 || t2.blobMisses != 0 || t2.filesRead != 0 {
+		t.Errorf("second worktree: %d hits, %d by blob id, %d misses, %d scanned; want 2 answered from the cache and none scanned", t2.blobHits, t2.blobIDHits, t2.blobMisses, t2.filesRead)
 	}
 	if len(f2) != 1 || f1[0].Evidence.Line != f2[0].Evidence.Line || f1[0].Evidence.RedactedPreview != f2[0].Evidence.RedactedPreview {
 		t.Errorf("second worktree's findings differ:\n%+v\n%+v", f1, f2)
