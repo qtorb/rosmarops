@@ -89,7 +89,16 @@ The secrets of `release-macos`, set by the owner only:
 
 No agent keeps the private key or the `.p12`. They exist only in these secrets.
 
-**Dry run.** In GitHub Actions, open `macos-sign-dry-run`, choose «Run workflow» on `master`, and approve `release-macos` when the run asks. It builds the two Mac binaries of `master` with the version `0.0.0-signing-dry-run.<run>`, then signs, notarises and checks them exactly as a release does. It publishes nothing. The signed binaries stay as the run's artifact `dry-run-macos-signed` for three days. Use it after creating or renewing a secret.
+**Dry run.** In GitHub Actions, open `macos-sign-dry-run`, choose «Run workflow» on `master`, and approve `release-macos` when the run asks. It builds the two Mac binaries of `master` with the version `0.0.0-signing-dry-run.<run>`, then signs, notarises and checks them exactly as a release does. Its job `gatekeeper` then checks the signed binaries as a person gets them (below). It publishes nothing. The signed binaries stay as the run's artifact `dry-run-macos-signed` for three days. Use it after creating or renewing a secret.
+
+**The Gatekeeper check** (`.github/scripts/macos-gatekeeper.sh`, on a macOS runner). For each Mac binary it:
+
+1. marks the file as a browser download would, with `xattr -w com.apple.quarantine "0081;<time in hex>;Safari;"`, and makes it executable;
+2. requires that Gatekeeper accept it as notarised: `spctl --assess` must answer `accepted` and `source=Notarized Developer ID`. It asks with `--type execute -vv` first. Gatekeeper may refuse a bare command-line tool under that type as «not an app». It then asks with `--type open --context context:primary-signature -vv`, the form for code that is not an app. A bare binary cannot carry the notarisation ticket, so Gatekeeper looks it up online, and the script tries five times, 30 seconds apart;
+3. requires `codesign --verify --strict --verbose=2` to pass;
+4. runs the binary for the runner's processor (Apple silicon on `macos-latest`) with `--version`, which must print `rosmarops version X.Y.Z`. The other binary gets steps 1 to 3 only.
+
+If anything fails, the job fails, and its log keeps the output of `spctl` and `codesign`.
 
 If a job after `publish` fails, the GitHub release already exists. Fix the cause and re-run the failed job within a day (the jobs after `publish` take `rosmarops.exe` from an Actions artifact kept for one day). Do not delete and re-create the tag. If `journeys` fails with the gate on, nothing is published and, on a manual run, no tag exists: fix the cause, then re-run the failed jobs of the run, or start «Run workflow» again with the same version from the new `master`. On a tag push the tag is yours: delete it by hand before you push it again.
 

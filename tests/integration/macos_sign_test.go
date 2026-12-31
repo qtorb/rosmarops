@@ -243,3 +243,46 @@ func readRepoFile(t *testing.T, rel string) string {
 	}
 	return strings.ReplaceAll(string(raw), "\r\n", "\n")
 }
+
+// The Mac binaries are checked as a person gets them: marked as downloaded by
+// a browser, accepted by Gatekeeper as notarised, the signature verified, and
+// the one for the runner's processor run with --version. The dry run does it
+// on the signed binaries it publishes nowhere.
+func TestMacGatekeeperCheck(t *testing.T) {
+	dry := job(t, workflowText(t, "macos-sign-dry-run.yml"), "gatekeeper")
+	for _, want := range []string{
+		"needs: [build, sign]",
+		"runs-on: macos-latest",
+		"name: dry-run-macos-signed",
+		`./.github/scripts/macos-gatekeeper.sh "$RUNNER_TEMP/signed" "$VERSION"`,
+		"VERSION: ${{ needs.build.outputs.version }}",
+	} {
+		if !strings.Contains(dry, want) {
+			t.Errorf("the dry run's gatekeeper job lacks %q:\n%s", want, dry)
+		}
+	}
+	raw, err := os.ReadFile(filepath.Join("..", "..", ".github", "scripts", "macos-gatekeeper.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sh := string(raw)
+	for _, want := range []string{
+		"set -uo pipefail",
+		`xattr -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" "$p"`,
+		`chmod +x "$p"`,
+		`spctl --assess --type execute -vv "$p"`,
+		`spctl --assess --type open --context context:primary-signature -vv "$p"`,
+		`grep -q ': accepted$'`,
+		`grep -qx 'source=Notarized Developer ID'`,
+		`codesign --verify --strict --verbose=2 "$p"`,
+		`"$p" --version`,
+		`"rosmarops version $version"`,
+		"arm64) native=rosmarops-macos-apple-silicon",
+		"x86_64) native=rosmarops-macos-intel",
+		"exit 1",
+	} {
+		if !strings.Contains(sh, want) {
+			t.Errorf("macos-gatekeeper.sh lacks %q", want)
+		}
+	}
+}
