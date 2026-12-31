@@ -236,6 +236,33 @@ jobs:
         run: go test -count=1 ./internal/schemaval/
       - name: Full-machine pipeline (BV-203 E8, required on all three systems)
         run: go test -count=1 -run TestFullMachinePipeline ./tests/integration/
+      - name: Two Mac builds are identical once their signatures are removed
+        # The release signs the Mac binaries, and every check that they
+        # reproduce the build compares them with the signature removed
+        # (.github/scripts/macos-compare-unsigned.sh). This proves on every
+        # change that the comparison holds: two builds with release.yml's
+        # recipe, one of them signed again the way the release signs it (ad hoc
+        # here, with no certificate and no timestamp), are the same bytes once
+        # the signatures are removed. For each architecture, also the two
+        # unsigned builds between themselves.
+        env:
+          CGO_ENABLED: "0"
+          GOOS: darwin
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/unsigned"
+          for arch in arm64 amd64; do
+            mkdir -p "$t/a/$arch" "$t/b/$arch"
+            GOARCH=$arch go build -trimpath -ldflags="-X main.version=0.0.0-check" -o "$t/a/$arch/rosmarops" ./cmd/rosmarops
+            GOARCH=$arch go build -trimpath -ldflags="-X main.version=0.0.0-check" -o "$t/b/$arch/rosmarops" ./cmd/rosmarops
+            cp "$t/b/$arch/rosmarops" "$t/b/$arch/signed"
+            codesign --force --options runtime --identifier com.rosmarops.cli --sign - "$t/b/$arch/signed"
+            codesign --verify --strict "$t/b/$arch/signed"
+            echo "== $arch"
+            ./.github/scripts/macos-compare-unsigned.sh "$t/a/$arch/rosmarops" "$t/b/$arch/rosmarops"
+            ./.github/scripts/macos-compare-unsigned.sh "$t/a/$arch/rosmarops" "$t/b/$arch/signed"
+            cmp -s "$t/a/$arch/rosmarops" "$t/b/$arch/signed" && { echo "the signed copy should differ from the build"; exit 1; }
+          done
 
   linux-smoke:
     # BV-165: a real Linux run of the program. It builds the Linux binary, makes
