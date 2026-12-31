@@ -2,6 +2,8 @@
 
 Date: 2026-12-19
 
+Extended by [0100](0100-tracked-files-by-blob-id.md): a file the index vouches for, already read in the run, is not opened again.
+
 ## Context
 
 Each repository runs seven checks: hooks, `core.hooksPath`, the secrets in tracked files, the secrets in the history, `.env` files tracked, `package.json` lifecycle scripts and workflows, under one 60-second limit per repository (invariant 6).

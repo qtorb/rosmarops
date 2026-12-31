@@ -54,6 +54,9 @@ type repoTrace struct {
 	bytesRead                                 int64
 	blobHits, blobMisses                      int
 	lsFilesStagedMs                           int64
+	// Files opened from disk, and files answered by their blob id without
+	// being opened (indexBlobKey).
+	filesOpened, blobIDHits int
 
 	// history_secrets: commit cache lookups.
 	commitHits, commitMisses int
@@ -94,6 +97,7 @@ func (t *repoTrace) trackedAttrs() []any {
 		"tracked_files", t.trackedFiles, "files_read", t.filesRead, "bytes_read", t.bytesRead,
 		"files_skipped_size", t.filesSkippedSize, "files_skipped_binary", t.filesSkippedBinary,
 		"blob_cache_hits", t.blobHits, "blob_cache_misses", t.blobMisses,
+		"files_opened", t.filesOpened, "blob_id_hits", t.blobIDHits,
 		"ls_files_staged_ms", t.lsFilesStagedMs,
 		"read_ms", t.readTime.Milliseconds(), "match_ms", t.matchTime.Milliseconds(), "top_patterns_ms", t.topPatterns(3),
 	}

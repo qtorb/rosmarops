@@ -85,8 +85,8 @@ func TestTrackedSecrets_ChangedFileIsScannedAgain(t *testing.T) {
 	if got := checkTrackedSecrets(withTrace(ctx, trace), clone, secrets.BuiltinPatterns()); len(got) != 0 {
 		t.Errorf("changed clone: %d findings from the cache, want 0", len(got))
 	}
-	if trace.blobHits != 0 {
-		t.Errorf("changed content served from the cache: %d hits", trace.blobHits)
+	if trace.blobHits != 0 || trace.blobIDHits != 0 {
+		t.Errorf("changed content served from the cache: %d hits, %d by blob id", trace.blobHits, trace.blobIDHits)
 	}
 }
 

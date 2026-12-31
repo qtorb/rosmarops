@@ -221,6 +221,18 @@ var standardHookNames = map[string]bool{
 
 func checkTrackedSecrets(ctx context.Context, repoRoot string, patterns []secrets.Pattern) []finding.Finding {
 	trace := traceOf(ctx)
+	cache := cacheOf(ctx)
+	// The index file's time, taken before the listing: an entry whose file
+	// is not older than the index may have changed without the index seeing
+	// it (indexBlobKey). Only with a run's cache, the one thing it serves.
+	var indexTime time.Time
+	if cache != nil {
+		if p, err := gitIndexFile(ctx, repoRoot); err != nil {
+			slog.Debug("repos: index file not found; tracked files are read", "repo", repoRoot, "err", err)
+		} else if fi, err := os.Stat(p); err == nil {
+			indexTime = fi.ModTime()
+		}
+	}
 	start := time.Now()
 	entries, err := gitLsFilesStaged(ctx, repoRoot)
 	trace.lsFilesStagedMs = time.Since(start).Milliseconds()
@@ -230,7 +242,6 @@ func checkTrackedSecrets(ctx context.Context, repoRoot string, patterns []secret
 		markCheckFailed(ctx, "tracked_secrets")
 		return nil
 	}
-	cache := cacheOf(ctx)
 
 	var findings []finding.Finding
 	for _, e := range entries {
@@ -249,7 +260,7 @@ func checkTrackedSecrets(ctx context.Context, repoRoot string, patterns []secret
 		}
 
 		absPath := repoRelPath(repoRoot, relPath)
-		matches, ok := trackedMatches(trace, cache, absPath, patterns, identifyOf(ctx).identify)
+		matches, ok := trackedMatches(trace, cache, absPath, e, indexTime, patterns, identifyOf(ctx).identify)
 		if !ok {
 			continue
 		}
@@ -258,15 +269,71 @@ func checkTrackedSecrets(ctx context.Context, repoRoot string, patterns []secret
 	return findings
 }
 
+// trackedByBlobID turns on answering a vouched file by its blob id; a test
+// turns it off to compare with the scan that opens every file.
+var trackedByBlobID = true
+
+// indexBlobKey is the key of a tracked file by its blob id when the index
+// vouches that the file on disk still holds that blob, decided as git decides
+// it without reading the file: a normal entry (not assume-unchanged or
+// skip-worktree, not in a conflict) of a regular file, whose size and
+// modification time on disk are the ones the index recorded, and whose time
+// is older than the index file's; a file changed in the same instant the
+// index was written could otherwise go unseen (a racily clean entry, in git's
+// words). ok is false otherwise, and the file is read as before.
+func indexBlobKey(e indexEntry, info os.FileInfo, indexTime time.Time) (blobKey, bool) {
+	if !e.hasStat || e.tag != "H" || e.stage != "0" || (e.mode != "100644" && e.mode != "100755") {
+		return blobKey{}, false
+	}
+	// git writes size 0 for an entry it could not vouch for; an empty file
+	// costs nothing to read.
+	if e.size <= 0 || indexTime.IsZero() || info == nil || !info.Mode().IsRegular() || info.Size() != e.size {
+		return blobKey{}, false
+	}
+	mt := info.ModTime()
+	if mt.Unix() != e.mtimeSec || int64(mt.Nanosecond()) != e.mtimeNsec {
+		return blobKey{}, false
+	}
+	if !time.Unix(e.mtimeSec, e.mtimeNsec).Before(indexTime) {
+		return blobKey{}, false
+	}
+	return blobKey{id: e.blob, size: e.size}, true
+}
+
 // trackedMatches returns the secret matches of one tracked file as it is on
 // disk; ok is false when the file is not read (unreadable or over the size
-// limit) or looks binary. The file is opened once: the cache key is the
-// SHA-256 of the bytes that read returned, so a content already scanned in
-// this run (another worktree or clone) is matched from the cache, and a file
-// changed on disk simply has another key.
-func trackedMatches(trace *repoTrace, cache *contentCache, absPath string, patterns []secrets.Pattern, identify secrets.Identify) ([]secrets.SecretMatch, bool) {
+// limit) or looks binary.
+//
+// A file the index vouches for (indexBlobKey) whose blob and size were
+// already read in this run is answered from the cache without being opened:
+// binary, or the matches of those bytes. Any other file is opened once: the
+// cache key is the SHA-256 of the bytes that read returned, so a content
+// already scanned in this run (another worktree or clone) is matched from the
+// cache, and a file changed on disk simply has another key. What a vouched
+// file turns out to be is kept by its blob id for the next one.
+func trackedMatches(trace *repoTrace, cache *contentCache, absPath string, e indexEntry, indexTime time.Time, patterns []secrets.Pattern, identify secrets.Identify) ([]secrets.SecretMatch, bool) {
 	readStart := time.Now()
-	content, err := readFileSized(absPath)
+	var info os.FileInfo
+	var bk blobKey
+	byID := false
+	if cache != nil && trackedByBlobID && e.hasStat && !indexTime.IsZero() {
+		if fi, err := os.Lstat(absPath); err == nil {
+			info = fi
+			bk, byID = indexBlobKey(e, fi, indexTime)
+		}
+	}
+	if byID {
+		if v, ok := cache.blobByID(bk); ok {
+			trace.readTime += time.Since(readStart)
+			trace.blobIDHits++
+			if v.binary {
+				trace.filesSkippedBinary++
+				return nil, false
+			}
+			return v.matches, true
+		}
+	}
+	content, err := readTracked(trace, absPath, info)
 	trace.readTime += time.Since(readStart)
 	if err != nil {
 		slog.Debug("repos: could not read tracked file", "path", absPath, "err", err)
@@ -276,10 +343,19 @@ func trackedMatches(trace *repoTrace, cache *contentCache, absPath string, patte
 		trace.filesSkippedSize++
 		return nil, false // oversized
 	}
+	// The bytes read are the blob's only if the file did not change in
+	// between; a different length says it did.
+	if byID && int64(len(content)) != bk.size {
+		byID = false
+	}
 	// BV-186: a binary file with no listed extension — a NUL byte in the first
-	// bytes. It was read from disk but is not scanned and not cached.
+	// bytes. It was read from disk but is not scanned; only its blob id keeps
+	// the verdict.
 	if looksBinary(content) {
 		trace.filesSkippedBinary++
+		if byID {
+			cache.putBlobByID(bk, blobVerdict{binary: true})
+		}
 		return nil, false
 	}
 	var key contentKey
@@ -287,6 +363,9 @@ func trackedMatches(trace *repoTrace, cache *contentCache, absPath string, patte
 		key = sha256.Sum256(content)
 		if m, ok := cache.blob(key); ok {
 			trace.blobHits++
+			if byID {
+				cache.putBlobByID(bk, blobVerdict{matches: m})
+			}
 			return m, true
 		}
 		trace.blobMisses++
@@ -300,7 +379,32 @@ func trackedMatches(trace *repoTrace, cache *contentCache, absPath string, patte
 	m := secrets.MatchRefs(content, patterns, trace.patternTime, identify)
 	trace.matchTime += time.Since(matchStart)
 	cache.putBlob(key, m)
+	if byID {
+		cache.putBlobByID(bk, blobVerdict{matches: m})
+	}
 	return m, true
+}
+
+// readTracked is readFileSized for a tracked file, counting the files it
+// opens. info, when it is the Lstat of a regular file, stands for the Stat
+// readFileSized makes (a regular file is not a link, so both are the same).
+func readTracked(trace *repoTrace, absPath string, info os.FileInfo) ([]byte, error) {
+	if info == nil || !info.Mode().IsRegular() {
+		var err error
+		if info, err = os.Stat(absPath); err != nil {
+			return nil, fmt.Errorf("stat: %w", err)
+		}
+	}
+	if info.Size() > MaxFileBytes {
+		slog.Debug("repos: skipping oversized file", "path", absPath, "size", info.Size())
+		return nil, nil
+	}
+	trace.filesOpened++
+	data, err := os.ReadFile(absPath)
+	if err != nil {
+		return nil, fmt.Errorf("read: %w", err)
+	}
+	return data, nil
 }
 
 // trackedFindings emits the findings of one tracked file of this repo.

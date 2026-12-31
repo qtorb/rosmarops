@@ -8,6 +8,7 @@ On Windows, opening RosmarOps from the Start menu, with a double click on `rosma
 - **After a review:** the day of the last review, how many findings are red and the score, and «Review now», «See findings (n)» and «Connect to my space» (or «Open my space» when the computer is connected).
 - **While it reviews:** a progress bar, the agents and repositories found, what it is doing, and «Cancel».
 - **When the review ends:** the red findings and the score, how many findings are gone since the previous review and how many can be fixed, «See findings», and «Save to my space» if the computer is not connected. The report opens in your browser as before.
+- **The score** is the one the report shows. When an agent found cannot be evaluated yet, it is the score of the lowest evaluated agent. «No score» appears only when no agent found can be evaluated.
 
 ## What it does and does not do
 

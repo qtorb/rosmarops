@@ -872,22 +872,8 @@ func sheetKeys() []string {
 	}
 }
 
-// sheetScore is the score the sheet shows: the machine's (index.machine);
-// when the machine has none because an agent present was not evaluated
-// (I5) but another one was, the lowest evaluated agent's, with its class and
-// factory score, as the old step 1 showed it (v3 §3 point 6).
+// sheetScore is the score the sheet shows: ShownScore, the one every surface
+// shows.
 func (c htmlCtx) sheetScore() index.MachineScore {
-	m := c.v.Index.Machine
-	if m.Value != nil {
-		return m
-	}
-	a, ok := c.scored()
-	if !ok {
-		return m
-	}
-	out := index.MachineScore{Score: index.Score{Value: a.Value, Band: a.Band}, AgentID: a.AgentID}
-	l := a.Letter
-	out.Letter = &l
-	out.FactoryValue = a.Factory.Value
-	return out
+	return ShownScore(c.v)
 }
