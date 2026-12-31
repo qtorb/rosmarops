@@ -210,13 +210,17 @@ func TestStartWindowSelfTest(t *testing.T) {
 			} else if bar[4] != "False" {
 				t.Errorf("%s %s: a bar where there is none", lang, s.name)
 			}
+			// The secondary buttons go two to a row, the last one alone
+			// across the whole width; the last row sits 28 from the bottom.
+			rows := (len(s.v.Secondary) + 1) / 2
 			rowS := client[1] - 28 - 40
+			firstRow := rowS - (rows-1)*(40+12)
 			i := 0
 			if s.v.Primary != nil {
 				n := startNums(raw["BUTTON0"])
 				want := []int{28, rowS, 424, 40}
-				if len(s.v.Secondary) > 0 {
-					want[1] = rowS - 12 - 40
+				if rows > 0 {
+					want[1] = firstRow - 12 - 40
 				}
 				if !reflect.DeepEqual(n[:4], want) {
 					t.Errorf("%s %s: primary at %v, want %v", lang, s.name, n, want)
@@ -225,8 +229,8 @@ func TestStartWindowSelfTest(t *testing.T) {
 			}
 			for j, b := range s.v.Secondary {
 				n := startNums(raw[fmt.Sprintf("BUTTON%d", i+j)])
-				want := []int{28 + j*218, rowS, 206, 40}
-				if len(s.v.Secondary) == 1 {
+				want := []int{28 + (j%2)*218, firstRow + (j/2)*(40+12), 206, 40}
+				if j == len(s.v.Secondary)-1 && j%2 == 0 {
 					want[2] = 424
 				}
 				if !reflect.DeepEqual(n[:4], want) {
