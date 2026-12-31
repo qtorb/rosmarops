@@ -264,6 +264,67 @@ jobs:
             cmp -s "$t/a/$arch/rosmarops" "$t/b/$arch/signed" && { echo "the signed copy should differ from the build"; exit 1; }
           done
 
+  macos-signature-diagnosis:
+    # Diagnosis only, no secret: how two Mac builds of the same commit differ
+    # raw, with their signatures removed, and with one signed ad hoc and then
+    # removed (.github/scripts/macos-sign-diagnose.py). It keeps the binaries
+    # as an artifact for a week.
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - name: Builds A and B, raw, signature removed, and signed ad hoc then removed
+        env:
+          CGO_ENABLED: "0"
+          GOOS: darwin
+        run: |
+          set -uo pipefail
+          d="$RUNNER_TEMP/diag"
+          for arch in arm64 amd64; do
+            case $arch in
+              arm64) name=rosmarops-macos-apple-silicon ;;
+              amd64) name=rosmarops-macos-intel ;;
+            esac
+            o="$d/$name"; mkdir -p "$o"
+            GOARCH=$arch go build -trimpath -ldflags="-X main.version=0.0.0-check" -o "$o/A" ./cmd/rosmarops || exit 1
+            GOARCH=$arch go build -trimpath -ldflags="-X main.version=0.0.0-check" -o "$o/B" ./cmd/rosmarops || exit 1
+            cp "$o/A" "$o/A-removed"; cp "$o/B" "$o/B-removed"; cp "$o/A" "$o/A-adhoc"
+            for f in A-removed B-removed; do
+              codesign --remove-signature "$o/$f"; echo "$name $f: codesign --remove-signature exit $?"
+            done
+            codesign --force --options runtime --sign - "$o/A-adhoc"; echo "$name A-adhoc: codesign --force --options runtime --sign - exit $?"
+            cp "$o/A-adhoc" "$o/A-adhoc-removed"
+            codesign --remove-signature "$o/A-adhoc-removed"; echo "$name A-adhoc-removed: codesign --remove-signature exit $?"
+            for f in A B A-removed B-removed A-adhoc A-adhoc-removed; do
+              echo "== otool -l $name $f: __LINKEDIT and LC_CODE_SIGNATURE"
+              otool -l "$o/$f" | grep -A7 -E 'segname __LINKEDIT|cmd LC_CODE_SIGNATURE' | grep -E 'cmd |segname|vmsize|fileoff|filesize|dataoff|datasize'
+            done
+          done
+      - name: Diagnosis
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/diag"
+          for name in rosmarops-macos-apple-silicon rosmarops-macos-intel; do
+            o="$d/$name"
+            python3 -I .github/scripts/macos-sign-diagnose.py "$name a. A against B" "$o/A" "$o/B"
+            python3 -I .github/scripts/macos-sign-diagnose.py "$name b. A removed against B removed" "$o/A-removed" "$o/B-removed"
+            python3 -I .github/scripts/macos-sign-diagnose.py "$name c. A signed ad hoc then removed against B removed" "$o/A-adhoc-removed" "$o/B-removed"
+          done | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: macos-signature-diagnosis
+          path: ${{ runner.temp }}/diag/
+          retention-days: 7
+
   linux-smoke:
     # BV-165: a real Linux run of the program. It builds the Linux binary, makes
     # a fake HOME with one file per agent and a repo with a planted secret, runs
