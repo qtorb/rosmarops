@@ -35,7 +35,7 @@ type cssToken struct{ Name, Light, Dark string }
 // htmlTokens are the colour tokens of informe HTML v2 §1.
 var htmlTokens = []cssToken{
 	{"ink", "#1B1A18", "#EDEBE6"},
-	{"mut", "#4D4A45", "#C4C1BA"},
+	{"mut", "#4F4C46", "#C4C1BA"},
 	{"red", "#94200B", "#FF9A85"},
 	{"amb", "#6B4700", "#F5C451"},
 	{"grn", "#1A5532", "#6FD6A3"},
@@ -44,12 +44,14 @@ var htmlTokens = []cssToken{
 	{"grnfill", "#2E8B57", "#4CC38A"},
 	{"bg", "#F6F5F2", "#131311"},
 	{"card", "#FFFFFF", "#1D1C1A"},
-	{"line", "#D9D5CC", "#3A3833"},
+	{"line", "#E3E0D8", "#3A3833"},
+	{"mapline", "#D9D5CC", "#3A3833"},
+	{"ctlline", "#8A867D", "#8A867D"},
 	{"red-bg", "#FDECE7", "#2E1913"},
 	{"amb-bg", "#FDF5DF", "#2A2310"},
 	{"grn-bg", "#E8F5EE", "#12281D"},
 	{"code", "#F0EEE8", "#2A2926"},
-	{"focus", "#1F4FD1", "#8FB1FF"},
+	{"focus", "#2346B8", "#8FB1FF"},
 }
 
 // textTokens and fillTokens are the text and fill colours of §1: text at
@@ -82,7 +84,7 @@ main{max-width:1320px;margin:0 auto;padding:16px 32px 16px}
 code,pre{font-family:ui-monospace,Consolas,monospace}
 code{font-size:.88em}
 a{color:var(--ink);text-decoration:underline}
-:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:6px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
 .hdr{font-size:14px;font-weight:400;color:var(--mut);margin:0 0 16px;display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap}
 a.lang{font-size:14px;font-weight:400;color:var(--mut);text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
 a.lang:hover,a.lang:focus-visible{color:var(--ink)}
@@ -172,7 +174,7 @@ pre{background:var(--code);padding:10px 12px;font-size:13px;white-space:pre-wrap
 .more h3{font-size:14px;font-weight:700;margin:0 0 6px}
 .more p{font-size:14px;color:var(--mut);line-height:1.45;margin:0 0 8px}
 .more details>summary{font-size:14px;color:var(--mut);min-height:44px;display:flex;align-items:center;cursor:pointer}
-button.b2{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:14px;font-weight:600;margin:0 6px 6px 0}
+button.b2{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--ctlline);background:var(--card);color:var(--ink);font-size:15px;font-weight:600;margin:0 6px 6px 0}
 .foot{font-size:13px;color:var(--mut);margin:12px 0 0}
 button.i{width:28px;height:28px;min-height:28px;padding:0;margin:0 2px;border:2px solid var(--mut);background:transparent;color:var(--mut);border-radius:50%;position:relative;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;font:700 14px Georgia,serif;text-transform:none;letter-spacing:0}
 button.i::after{content:"";position:absolute;inset:-8px}
