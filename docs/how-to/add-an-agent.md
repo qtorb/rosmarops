@@ -134,7 +134,7 @@ Strix and Shannon (ADR 0092) keep the person's AI keys in a file of their own. T
 
 ## An agent recognised by its clone
 
-ARTEX (ADR 0102) keeps nothing in the home folder: its settings are the `.env` of the repository it was cloned into. An agent like that has no marker in `internal/agentdirs` and is not found by `Layout.Detect`. Its reader takes the repositories the review found instead:
+ARTEX (ADR 0103) keeps nothing in the home folder: its settings are the `.env` of the repository it was cloned into. An agent like that has no marker in `internal/agentdirs` and is not found by `Layout.Detect`. Its reader takes the repositories the review found instead:
 
 1. Add `List<Agent>(ctx, repoRoots)` to `platform.Platform` and call it in `cmd/rosmarops/cmd_run.go` after the project search, with `repoList`. The reader is the same on every system.
 2. Recognise the clone by one fixed file at its root whose content names the project (for ARTEX, the `module` line of `go.mod`). Compare the whole value, so a project that only depends on it is not taken for it. Read the file bounded (`readBounded`), and never follow a symbolic link. Each clone is one agent: use the clone's root as its `ConfigPath`, so `clientID` tells two clones apart.
