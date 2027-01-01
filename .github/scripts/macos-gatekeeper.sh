@@ -75,11 +75,18 @@ for f in rosmarops-macos-apple-silicon rosmarops-macos-intel; do
 
   if [ "$f" = "$native" ]; then
     echo "-- $f --version"
-    out=$("$p" --version 2>&1)
+    # Only stdout is compared: the program logs to stderr (for example the
+    # language it chose), which is shown apart but is not the version line.
+    errf=$(mktemp)
+    out=$("$p" --version 2>"$errf")
     rc=$?
-    echo "$out (exit $rc)"
+    echo "stdout: $out (exit $rc)"
+    if [ -s "$errf" ]; then echo "stderr:"; cat "$errf"; fi
+    rm -f "$errf"
+    # ${version} in braces: macOS's bash reads a non-ASCII character right
+    # after a bare $version as part of the name.
     if [ "$rc" -ne 0 ] || [ "$out" != "rosmarops version $version" ]; then
-      echo "$f: --version did not print «rosmarops version $version»"
+      echo "$f: --version did not print «rosmarops version ${version}»"
       bad=1
     fi
   fi
