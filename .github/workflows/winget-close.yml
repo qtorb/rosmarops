@@ -1,0 +1,76 @@
+# winget-close: comment on and close RosmarOps pull requests in
+# microsoft/winget-pkgs that a newer version replaces. By hand only (Run
+# workflow); it never runs on push or on a tag.
+#
+# It uses the repository secret WINGET_TOKEN, the same token of the qtorb
+# account that winget-submit.yml uses to open those pull requests: the author
+# of a pull request may comment on it and close it. It touches only pull
+# requests that are open, were opened by qtorb and whose title starts with
+# «RosmarOps.RosmarOps version »; any other number stops the job before it
+# writes anything. It comments and closes; it never merges, reopens, edits or
+# pushes.
+name: winget-close
+
+on:
+  workflow_dispatch:
+    inputs:
+      prs:
+        description: "microsoft/winget-pkgs pull request numbers, separated by spaces"
+        required: true
+        type: string
+      comment:
+        description: "Comment posted on each pull request before it is closed"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  winget-close:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    env:
+      # Inputs reach the script only through the environment, never pasted
+      # into it.
+      PRS: ${{ inputs.prs }}
+      COMMENT: ${{ inputs.comment }}
+      GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
+      REPO: microsoft/winget-pkgs
+    steps:
+      - name: WINGET_TOKEN must be set
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "WINGET_TOKEN missing" >&2; exit 1; fi
+
+      - name: Every number is a RosmarOps pull request of qtorb that is open
+        run: |
+          set -euo pipefail
+          if [ -z "$(printf '%s' "$COMMENT" | tr -d '[:space:]')" ]; then
+            echo "the comment is empty" >&2; exit 1
+          fi
+          n=0
+          for pr in $PRS; do
+            case $pr in
+              ''|*[!0-9]*) echo "not a pull request number: $pr" >&2; exit 1 ;;
+            esac
+            info=$(gh api "repos/$REPO/pulls/$pr" --jq '[.state, .user.login, .title] | @tsv')
+            IFS=$'\t' read -r state login title <<<"$info"
+            echo "#$pr: $state, by $login: $title"
+            [ "$state" = open ] || { echo "#$pr is not open" >&2; exit 1; }
+            [ "$login" = qtorb ] || { echo "#$pr was not opened by qtorb" >&2; exit 1; }
+            case $title in
+              "RosmarOps.RosmarOps version "*) ;;
+              *) echo "#$pr is not a RosmarOps submission" >&2; exit 1 ;;
+            esac
+            n=$((n + 1))
+          done
+          [ "$n" -gt 0 ] || { echo "no pull request numbers" >&2; exit 1; }
+
+      - name: Comment and close
+        run: |
+          set -euo pipefail
+          for pr in $PRS; do
+            jq -n --arg body "$COMMENT" '{body: $body}' |
+              gh api -X POST "repos/$REPO/issues/$pr/comments" --input - --jq '.html_url'
+            gh api -X PATCH "repos/$REPO/pulls/$pr" -f state=closed --jq '"#\(.number): \(.state)"'
+            echo "- https://github.com/$REPO/pull/$pr commented and closed" >> "$GITHUB_STEP_SUMMARY"
+          done

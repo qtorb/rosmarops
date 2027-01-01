@@ -152,6 +152,7 @@ Do sections 6 and 7 for every version, patch versions included, as soon as the r
    It writes four files under `packaging/winget/X.Y.Z/` and reads `InstallerSha256` from the release's `SHA256SUMS.txt` (or from a local copy given with `-Sha256Sums`). Merge them to `master` in a pull request.
 2. Optional: run `.github/workflows/winget-check.yml` («Run workflow», version `X.Y.Z`). It validates the manifests and installs from them on a Windows runner. Each run downloads `rosmarops.exe` and adds one to the public download count.
 3. Run `.github/workflows/winget-submit.yml` («Run workflow», version `X.Y.Z`). It needs the repository secret `WINGET_TOKEN`, which the owner sets. It downloads a pinned `wingetcreate.exe` and checks its SHA-256, runs `winget validate` (a warning is a failure), checks that the manifest's `InstallerSha256` equals `rosmarops.exe` in `SHA256SUMS.txt`, and opens the pull request to `microsoft/winget-pkgs`. The link is in the run's summary.
+4. If earlier RosmarOps pull requests in `microsoft/winget-pkgs` are still open and this version replaces them, run `.github/workflows/winget-close.yml` («Run workflow») with their numbers and the comment to post. It uses the same `WINGET_TOKEN`, checks that each one is open, was opened by `qtorb` and is a RosmarOps submission, then comments on it and closes it. It never merges, reopens or pushes.
 
 ## 7. Homebrew
 
