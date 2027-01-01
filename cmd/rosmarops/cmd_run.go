@@ -43,6 +43,7 @@ import (
 	"github.com/qtorb/rosmarops/internal/scan/globals"
 	"github.com/qtorb/rosmarops/internal/scan/mcp"
 	n8nscan "github.com/qtorb/rosmarops/internal/scan/n8n"
+	personalappscan "github.com/qtorb/rosmarops/internal/scan/personalapps"
 	"github.com/qtorb/rosmarops/internal/scan/pyenv"
 	"github.com/qtorb/rosmarops/internal/scan/repos"
 	"github.com/qtorb/rosmarops/internal/scan/scheduledtasks"
@@ -62,6 +63,13 @@ var runLangs = map[string]bool{"en": true, "es": true}
 // writeResultsPkg builds and seals this run's results package. A package-level
 // var so a test can make it fail and check the review still finishes (BV-152).
 var writeResultsPkg = report.WriteResultsPackage
+
+// personalAppDirs are the personal-data apps' folders a review asks about:
+// the fixed Windows list under the folders Windows gives, none on macOS and
+// Linux. A variable so a test can point it at folders of its own.
+var personalAppDirs = func() []agentdirs.PersonalAppDir {
+	return agentdirs.Current().PersonalAppDirs(knownfolders.ResolveApps())
+}
 
 func newRunCmd() *cli.Command {
 	return &cli.Command{
@@ -545,6 +553,9 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 		// globalObs are the global npm/pnpm packages read this run, for the
 		// threat-intel cross (BV-100).
 		globalObs []globals.ObservedGlobal
+		// personalApps are the personal-data apps whose folder exists
+		// (Windows only), for home_folder_trusted's list. In memory only.
+		personalApps []platform.PersonalApp
 	)
 	salt, saltErr := st.Salt()
 	graphDone := false
@@ -783,6 +794,14 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 					walletFolders, walletErrs := walletscan.Scan(agentdirs.Current().WalletDirs(homeDir, nil))
 					for _, e := range walletErrs {
 						scanErrors = append(scanErrors, finding.ScanError{Scope: "wallets", Message: e.Error()})
+					}
+					// Personal-data apps (Windows only): only whether each folder
+					// exists, never anything inside it. An error carries only
+					// its kind, never the path or the app.
+					var appErrs []error
+					personalApps, appErrs = personalappscan.Scan(personalAppDirs())
+					for _, e := range appErrs {
+						scanErrors = append(scanErrors, finding.ScanError{Scope: "personal_apps", Message: e.Error()})
 					}
 					pkgObs := packageObservations(pyResult, globalObs)
 					for _, p := range n8nResult.Packages {
@@ -1096,7 +1115,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 			AllowHits:        allowHits,
 			Rotated:          cfg.AllowList.RotatedCredentials, Fixtures: cfg.AllowList.TestFixtures, Dismissed: cfg.AllowList.Dismissed, Accepted: cfg.AllowList.Accepted, ConfigFile: absPath(cfgPath),
 			FactoryGraph: builtFactory, Profiles: builtProfiles,
-			VSCodeFirstRun: vscodeFirstRun, ClaudeSettings: builtSettings, Home: homeDir, KnownFolders: knownfolders.Resolve(homeDir), TeamRepos: teamRepos, Gemini: geminiScan, Hermes: hermesScan, Paperclip: paperclipScan, Orchestrators: orchScan, Codex: codexScan, Muse: museScan, Strix: strixScan, Shannon: shannonScan, Grok: grokScan, Cline: clineScan, Antigravity: antigravityScan, ClaudeDesktop: desktopScan, OpenCode: openCodeScans,
+			VSCodeFirstRun: vscodeFirstRun, ClaudeSettings: builtSettings, Home: homeDir, KnownFolders: knownfolders.Resolve(homeDir), PersonalApps: personalApps, TeamRepos: teamRepos, Gemini: geminiScan, Hermes: hermesScan, Paperclip: paperclipScan, Orchestrators: orchScan, Codex: codexScan, Muse: museScan, Strix: strixScan, Shannon: shannonScan, Grok: grokScan, Cline: clineScan, Antigravity: antigravityScan, ClaudeDesktop: desktopScan, OpenCode: openCodeScans,
 			IntegrityNotChecked: integrityNotChecked,
 			StoreUpdateOld:      storeUpd.Old, StoreUpdateNew: storeUpd.New,
 			AdminListOld: comp.adminOld, AdminListNew: comp.adminNew,

@@ -777,10 +777,7 @@ func (c htmlCtx) renderRow(f rules.Finding) {
 	c.findingWhere(f)
 	// A finding with no impact paragraph of its own says what it means here,
 	// in the HTML report only.
-	what := c.impact(f)
-	if what == "" {
-		what = html.EscapeString(c.meaningText(f))
-	}
+	what := c.whatItMeansHTML(f)
 	c.w(`<p>%s%s</p>`, what, c.configHelp(f)+c.gitEnvHelp(f))
 	if o := c.others(f); o != "" {
 		c.w(`<p>%s</p>`, o)
@@ -1575,6 +1572,20 @@ func (c htmlCtx) others(f rules.Finding) string {
 	return `<span class="tchip">` + html.EscapeString(c.cat.Plural("html.f.cred.others", n, map[string]string{"count": strconv.Itoa(n)})) + `</span>`
 }
 
+// whatItMeansHTML is a finding's «What it means» paragraph in the HTML
+// report, escaped: its impact, else its meaning sentence, and for
+// home_folder_trusted the personal-data apps inside the folder.
+func (c htmlCtx) whatItMeansHTML(f rules.Finding) string {
+	what := c.impact(f)
+	if what == "" {
+		what = html.EscapeString(c.meaningText(f))
+	}
+	if apps := homeAppsText(c.cat, f); apps != "" {
+		what = withSentence(what, html.EscapeString(apps))
+	}
+	return what
+}
+
 // impact is the finding's impact (§4), escaped.
 func (c htmlCtx) impact(f rules.Finding) string { return html.EscapeString(c.impactText(f)) }
 
@@ -1707,6 +1718,7 @@ func HTMLKeys() []string {
 	keys = append(keys, r3Keys()...)
 	keys = append(keys, mapKeys()...) // the report as a map
 	keys = append(keys, MeaningKeys...)
+	keys = append(keys, homeAppsKey)
 	keys = append(keys, SourceKeys...)
 	keys = append(keys, fleetKeys()...)
 	// v3

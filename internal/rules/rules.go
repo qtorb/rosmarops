@@ -385,6 +385,10 @@ type Input struct {
 	// KnownFolders are the person's home, Downloads and Desktop folders, for
 	// home_folder_trusted. Optional: without a home folder the rule is off.
 	KnownFolders knownfolders.Folders
+	// PersonalApps are the personal-data apps whose folder exists (Windows
+	// only): home_folder_trusted names those inside the trusted folder.
+	// Optional; in memory only.
+	PersonalApps []platform.PersonalApp
 
 	// WSL: this review runs inside WSL (hostenv, BV-252). The reads row of an
 	// agent that does not keep its reads out of /mnt carries
@@ -553,6 +557,13 @@ type Params struct {
 	Files     []string `json:"-"`
 	FilesMore int      `json:"-"`
 	Staged    bool     `json:"-"`
+
+	// Apps are home_folder_trusted's personal-data apps inside the trusted
+	// folder (agentdirs.App* codes, in the list's order; {apps}). In memory
+	// only: which apps are on the computer is personal, so report.v2's
+	// params, the memory and the state never carry it, and a report read
+	// back has none.
+	Apps []string `json:"-"`
 }
 
 // Evidence is what the finding rests on.
