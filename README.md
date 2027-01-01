@@ -52,12 +52,11 @@ To update: `brew upgrade rosmarops`. The first run after an update asks you to c
 3. In Terminal, in the folder where you saved it:
 
        chmod +x rosmarops-macos-apple-silicon
-       xattr -d com.apple.quarantine rosmarops-macos-apple-silicon
        ./rosmarops-macos-apple-silicon
 
 4. The report opens in your browser when it finishes.
 
-The macOS version is a preview. The report lists what it does not check yet on macOS; none of that counts as clean. It is not signed or notarised by Apple: the `xattr` command removes the warning macOS shows for downloaded programs.
+The macOS version is a preview. The report lists what it does not check yet on macOS; none of that counts as clean. It is signed with a Developer ID and notarised by Apple, so macOS opens it without the warning for downloaded programs.
 
 ## Install and run (Linux)
 
