@@ -212,21 +212,24 @@ jobs:
         env:
           CGO_ENABLED: "0"
           GOOS: darwin
+        # Outside the checkout: a binary written inside it is an untracked
+        # file, so git reports the tree as modified and Go stamps the next
+        # binary «+dirty», which makes it differ from the build's.
         run: |
           set -euo pipefail
-          mkdir -p rebuilt
+          mkdir -p "$RUNNER_TEMP/rebuilt"
           for arch in arm64 amd64; do
             case $arch in
               arm64) name=rosmarops-macos-apple-silicon ;;
               amd64) name=rosmarops-macos-intel ;;
             esac
-            GOARCH=$arch go build -trimpath -ldflags="-X main.version=$VERSION" -o "rebuilt/$name" ./cmd/rosmarops
+            GOARCH=$arch go build -trimpath -ldflags="-X main.version=$VERSION" -o "$RUNNER_TEMP/rebuilt/$name" ./cmd/rosmarops
           done
-          sha256sum rebuilt/*
+          sha256sum "$RUNNER_TEMP"/rebuilt/*
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ inputs.signed }}-rebuilt
-          path: rebuilt/
+          path: ${{ runner.temp }}/rebuilt/
           if-no-files-found: error
           retention-days: 3
 
