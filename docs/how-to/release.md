@@ -150,8 +150,10 @@ Do sections 6 and 7 for every version, patch versions included, as soon as the r
    ```
 
    It writes four files under `packaging/winget/X.Y.Z/` and reads `InstallerSha256` from the release's `SHA256SUMS.txt` (or from a local copy given with `-Sha256Sums`). Merge them to `master` in a pull request.
-2. Optional: run `.github/workflows/winget-check.yml` («Run workflow», version `X.Y.Z`). It validates the manifests and installs from them on a Windows runner. Each run downloads `rosmarops.exe` and adds one to the public download count.
-3. Run `.github/workflows/winget-submit.yml` («Run workflow», version `X.Y.Z`). It needs the repository secret `WINGET_TOKEN`, which the owner sets. It downloads a pinned `wingetcreate.exe` and checks its SHA-256, runs `winget validate` (a warning is a failure), checks that the manifest's `InstallerSha256` equals `rosmarops.exe` in `SHA256SUMS.txt`, and opens the pull request to `microsoft/winget-pkgs`. The link is in the run's summary.
+2. Optional: run `.github/workflows/winget-check.yml` («Run workflow», version `X.Y.Z`). It installs from the manifests on a Windows runner; it does not validate them. Each run downloads `rosmarops.exe` and adds one to the public download count.
+3. Run `.github/workflows/winget-submit.yml` («Run workflow», version `X.Y.Z`). It needs the repository secret `WINGET_TOKEN`, which the owner sets. It downloads a pinned `wingetcreate.exe` and checks its SHA-256, checks that the manifest's `InstallerSha256` equals `rosmarops.exe` in `SHA256SUMS.txt`, and opens the pull request to `microsoft/winget-pkgs`; wingetcreate validates the manifests first and, if they are invalid, fails the job without submitting. The link is in the run's summary.
+
+   From v0.30.0 the manifests use schema 1.28.0, as winget-pkgs asks. wingetcreate validates them; the runner's winget client (v1.11.510) does not know that schema, so it no longer validates.
 
 ## 7. Homebrew
 

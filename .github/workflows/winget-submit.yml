@@ -6,9 +6,12 @@
 # It needs the repository secret WINGET_TOKEN: a classic GitHub token of the
 # qtorb account with the public_repo scope (it forks winget-pkgs and opens the
 # PR). Without it the job fails at once. wingetcreate.exe is downloaded at a
-# fixed version and checked against its published SHA-256 before it runs, and
-# the manifests are validated and their InstallerSha256 checked against the
-# release's SHA256SUMS.txt before anything is submitted.
+# fixed version and checked against its published SHA-256 before it runs. The
+# manifests' InstallerSha256 is checked against the release's SHA256SUMS.txt
+# before anything is submitted, and wingetcreate validates the manifests before
+# it opens the PR: an invalid manifest makes it exit non-zero with nothing
+# submitted, which fails the job. The runner's winget client is not used as a
+# validator: it does not know the manifests' schema (1.28.0).
 name: winget-submit
 
 on:
@@ -65,17 +68,6 @@ jobs:
           }
           Write-Output "wingetcreate verified: $got"
 
-      - name: winget validate (strict — a warning is a failure)
-        shell: pwsh
-        run: |
-          $w = Get-Command winget -ErrorAction SilentlyContinue
-          if (-not $w) { throw "winget is not on this runner" }
-          winget --version
-          $out = winget validate --manifest "$env:MANIFESTS" 2>&1 | Out-String
-          Write-Output $out
-          if ($LASTEXITCODE -ne 0) { throw "winget validate exited $LASTEXITCODE" }
-          if ($out -match '(?i)warning') { throw "winget validate reported a warning — treated as a failure" }
-
       - name: The manifest InstallerSha256 matches the release SHA256SUMS.txt
         shell: pwsh
         run: |
@@ -98,7 +90,8 @@ jobs:
         run: |
           $exe = Join-Path $env:RUNNER_TEMP 'wingetcreate.exe'
           # The token is read from the environment and passed to --token; it is
-          # never written to the log.
+          # never written to the log. wingetcreate validates the manifests first
+          # and exits non-zero without submitting if they are invalid.
           & $exe submit --token $env:WINGET_TOKEN "$env:MANIFESTS" 2>&1 |
             Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'submit.log')
           if ($LASTEXITCODE -ne 0) { throw "wingetcreate submit exited $LASTEXITCODE" }
