@@ -45,8 +45,11 @@ type Input struct {
 	Muse platform.MuseScan
 	// Strix and Shannon, the penetration-testing agents: their settings and
 	// which credentials they keep, by path only.
-	Strix        platform.StrixScan
-	Shannon      platform.ShannonScan
+	Strix   platform.StrixScan
+	Shannon platform.ShannonScan
+	// ARTEX: the clones of it among the repositories, and what was read of
+	// each clone's .env.
+	Artex        platform.ArtexScan
 	Cline        platform.ClineScan
 	Instructions platform.InstructionScan
 	Skills       platform.SkillScan
@@ -176,6 +179,9 @@ func fragment(in Input) (graph.Fragment, graph.PermissionStats, error) {
 	// run's salt.
 	frag = graph.Merge(frag, graph.FromStrix(in.Strix, in.Salt, in.Now))
 	frag = graph.Merge(frag, graph.FromShannon(in.Shannon, in.Salt, in.Now))
+	// ARTEX, one agent per clone. It takes the credential files too, so a
+	// key of its .env the collector already found is one credential.
+	frag = graph.Merge(frag, graph.FromArtex(in.Artex, in.CredFiles, in.Salt, in.Now))
 	// OpenCode and Kilo Code (BV-276), before the shared files too.
 	for _, s := range in.OpenCode {
 		base, err := openCodeBase(s.Product)

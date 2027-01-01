@@ -132,6 +132,17 @@ Muse Code (ADR 0066) documents its paths for macOS and Linux only. Its reader re
 
 Strix and Shannon (ADR 0092) keep the person's AI keys in a file of their own. Their readers keep only which keys are there, never a value, and the graph builder makes each one a credential node identified by its path (`IdentifiedBy: graph.IdentifiedByPath`, `PathFingerprint: graph.PathFingerprint(salt, "<file>#<pointer>")`), as Paperclip does. Pass the run's salt to the builder (`graph.FromStrix(in.Strix, in.Salt, in.Now)`). For a TOML file, use `credfiles.TOMLKeyNames`, which returns section and key names and never decodes a value. List the agent's own key files in its knowledge base's `session_files`, so its keys are not a finding against the agent itself. Add the fake keys to a test in `tests/trust/no_full_secret_leak_test.go` (`TestNoStrixOrShannonKeyInOutputs`) and check every output.
 
+## An agent recognised by its clone
+
+ARTEX (ADR 0102) keeps nothing in the home folder: its settings are the `.env` of the repository it was cloned into. An agent like that has no marker in `internal/agentdirs` and is not found by `Layout.Detect`. Its reader takes the repositories the review found instead:
+
+1. Add `List<Agent>(ctx, repoRoots)` to `platform.Platform` and call it in `cmd/rosmarops/cmd_run.go` after the project search, with `repoList`. The reader is the same on every system.
+2. Recognise the clone by one fixed file at its root whose content names the project (for ARTEX, the `module` line of `go.mod`). Compare the whole value, so a project that only depends on it is not taken for it. Read the file bounded (`readBounded`), and never follow a symbolic link. Each clone is one agent: use the clone's root as its `ConfigPath`, so `clientID` tells two clones apart.
+3. Read the clone's `.env` with `credfiles.EnvSettings(raw, want...)`. It returns the names of the keys that have a value, and the values of the variables you ask for and no other. Ask only for settings, never for a key. Turn each setting into its class in the reader (`platform.ArtexSandbox`, `platform.ArtexBind`), so a value the report must not show, like an address or a folder, never leaves the reader.
+4. The credential files collector already reads every repository's `.env`. Give its scan to the graph builder (`graph.FromArtex(in.Artex, in.CredFiles, in.Salt, in.Now)`) and skip the keys it made a credential of, so one key is one credential. The others are credentials identified by their path.
+5. Decide whether the agent's own keys count against it. For ARTEX they do when its sandbox is off, so its knowledge base lists no `session_files`.
+6. Add the three kinds of test ARTEX has: the reader over temporary folders (`adapters/windows/artex_test.go`), one that checks from the reader's source that it names only its files (`tests/trust/artex_files_test.go`), and one that writes fake values and checks they are in no output (`TestNoArtexValueInOutputs`).
+
 ## Two products that share one model
 
 OpenCode and Kilo Code (ADR 0027) share their configuration model, so one reader serves both. `adapters/windows/opencode.go` describes what tells them apart in an `openCodeFamily` value (file names, dot folders, the managed folder's name), and `internal/graph/opencode.go` builds both fragments from the product's own knowledge base. A third product of the same model is a new `openCodeFamily` and a knowledge file, not a new reader.

@@ -111,6 +111,8 @@ var registry = []Entry{
 	// source yet.
 	{Product: "strix", Sources: nil},
 	{Product: "shannon", Sources: nil},
+	// ARTEX: not on the full machine either, so it declares no source yet.
+	{Product: "artex", Sources: nil},
 }
 
 // All returns the registry entries, one per scored product.

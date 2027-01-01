@@ -203,33 +203,9 @@ func paperclipListensOnNetwork(inst platform.PaperclipInstance, svc *platform.Pa
 	return !loopbackHost(inst.Host)
 }
 
-// loopbackHost reports a host that only this computer reaches: empty (the
-// default, 127.0.0.1), localhost, 127.0.0.0/8 or ::1. Parsed by hand: no
-// package but internal/spacenet may import net (invariant 1).
-func loopbackHost(host string) bool {
-	h := strings.ToLower(strings.Trim(strings.TrimSpace(host), "[]"))
-	switch h {
-	case "", "localhost", "::1", "0:0:0:0:0:0:0:1":
-		return true
-	}
-	parts := strings.Split(h, ".")
-	if len(parts) != 4 || parts[0] != "127" {
-		return false
-	}
-	for _, p := range parts {
-		if p == "" || len(p) > 3 || strings.Trim(p, "0123456789") != "" {
-			return false
-		}
-		n := 0
-		for _, c := range p {
-			n = n*10 + int(c-'0')
-		}
-		if n > 255 {
-			return false
-		}
-	}
-	return true
-}
+// loopbackHost reports a host that only this computer reaches
+// (platform.LoopbackHost, shared with the readers).
+func loopbackHost(host string) bool { return platform.LoopbackHost(host) }
 
 // PaseoListen is Params.Scope of Paseo's orchestrator_network_listen: its
 // step names daemon.listen, not Paperclip's bind.

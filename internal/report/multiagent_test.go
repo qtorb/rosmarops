@@ -228,6 +228,8 @@ func TestRenderHTML_MultiAgentReading(t *testing.T) {
 // its «model provider» cell (checked: only those three lines);
 // with the knowledge review date of 29 December 2026, the day Muse Code's
 // base was read (checked: only that date, once on each page);
+// with the knowledge review date of 31 December 2026, the day ARTEX's base
+// was read (checked: only that date, once on each page);
 // before, at 7b41e35 with the changes of BV-51 and BV-54). A change to it
 // is a change to review.
 // goldenScanCode is the golden page's review code: every real review has

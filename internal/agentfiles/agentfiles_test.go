@@ -37,8 +37,10 @@ func TestMatch(t *testing.T) {
 
 // outsideList are the paths an adapter reads inside a project that are not
 // agent settings or instruction files of the signed list: memory, scheduled
-// tasks, a Python environment, Cursor's trust marker and Paperclip's
-// company file. They do not count for the team-repository check.
+// tasks, a Python environment, Cursor's trust marker, Paperclip's company
+// file, and the go.mod and .env of a clone of ARTEX (which every project
+// may have for its own reasons). They do not count for the team-repository
+// check.
 var outsideList = map[string]bool{
 	".github/copilot-memories.jsonl": true,
 	".claude/scheduled_tasks.json":   true,
@@ -47,6 +49,8 @@ var outsideList = map[string]bool{
 	"venv/Lib/site-packages":         true,
 	".cursor/.workspace-trusted":     true,
 	".paperclip.yaml":                true,
+	"go.mod":                         true,
+	".env":                           true,
 }
 
 // TestAdaptersReadOnlyListedFiles: every project path the adapters build as

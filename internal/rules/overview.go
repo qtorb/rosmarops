@@ -476,6 +476,9 @@ func (oi overviewInputs) cells(v *agentView) []OverviewCell {
 	if v.node.Platform == knowledge.ShannonProduct {
 		return oi.shannonCells(v)
 	}
+	if v.node.Platform == knowledge.ArtexProduct {
+		return oi.artexCells(v)
+	}
 	return []OverviewCell{
 		oi.readsCell(v), oi.writesCell(v), oi.runsCell(v), oi.sendsCell(v), oi.changesCell(v), oi.providerCell(v),
 	}

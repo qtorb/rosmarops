@@ -521,6 +521,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 		museScan        platform.MuseScan          // Muse Code: settings.json drives its caps
 		strixScan       platform.StrixScan         // Strix: cli-config.json and its account files
 		shannonScan     platform.ShannonScan       // Shannon: config.toml's key names
+		artexScan       platform.ArtexScan         // ARTEX: its clones among the repositories, and their .env
 		credFiles       platform.CredentialFileScan
 		built           *graph.Graph // the graph written this run, for the v2 report
 		builtSHA        string
@@ -660,7 +661,11 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 			strixScan = strix
 			shannon, shannonErr := plat.ListShannon(ctx)
 			shannonScan = shannon
-			listErr = errors.Join(listErr, hermesErr, paperclipErr, orchErr, codexErr, grokErr, copilotErr, antigravityErr, geminiErr, clineErr, openCodeErr, desktopErr, museErr, strixErr, shannonErr)
+			// ARTEX has no folder of its own: its clones are looked for among
+			// the repositories the review found.
+			artex, artexErr := plat.ListArtex(ctx, repoList)
+			artexScan = artex
+			listErr = errors.Join(listErr, hermesErr, paperclipErr, orchErr, codexErr, grokErr, copilotErr, antigravityErr, geminiErr, clineErr, openCodeErr, desktopErr, museErr, strixErr, shannonErr, artexErr)
 			// Only the servers a client loads (A4); no reference: new and
 			// modified servers are the v2 memory's, or retired.
 			mcpResult := mcp.ScanMCPServers(scanned.Servers, cfg.AllowList.MCPServers, homeDir,
@@ -794,7 +799,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 					// gives at the end of the review (a pass in memory; the
 					// graph file is rewritten in the reports directory).
 					regraph = func(s state.State) bool {
-						g, graphSHA, _, factoryGraph, graphErr := writeGraph(mcpScan, listErr, settingsScan, cursorScan, hermesScan, codexScan, grokScan, copilotScan, antigravityScan, geminiScan, clineScan, instructions, skillScan, credFiles, vscodeExts, repoGraph, repoList, homeDir, s, report.DataDir(reportDir), start, intelMatcher, pkgObs, n8nResult.Folder, n8nResult.KeyAndData(), walletFolders, grokBotScan, alwaysOnScan, paperclipScan, orchScan, openCodeScans, desktopScan, museScan, strixScan, shannonScan)
+						g, graphSHA, _, factoryGraph, graphErr := writeGraph(mcpScan, listErr, settingsScan, cursorScan, hermesScan, codexScan, grokScan, copilotScan, antigravityScan, geminiScan, clineScan, instructions, skillScan, credFiles, vscodeExts, repoGraph, repoList, homeDir, s, report.DataDir(reportDir), start, intelMatcher, pkgObs, n8nResult.Folder, n8nResult.KeyAndData(), walletFolders, grokBotScan, alwaysOnScan, paperclipScan, orchScan, openCodeScans, desktopScan, museScan, strixScan, shannonScan, artexScan)
 						if graphErr != nil {
 							slog.Warn("graph: rebuild with the answers failed", "err", graphErr)
 							return false
@@ -802,7 +807,7 @@ func runWith(lang string, m runMode) (htmlPath string, err error) {
 						built, builtSHA, builtFactory, builtProfiles = g, graphSHA, factoryGraph.factory, factoryGraph.profiles
 						return true
 					}
-					g, graphSHA, graphPath, factoryGraph, graphErr := writeGraph(mcpScan, listErr, settingsScan, cursorScan, hermesScan, codexScan, grokScan, copilotScan, antigravityScan, geminiScan, clineScan, instructions, skillScan, credFiles, vscodeExts, repoGraph, repoList, homeDir, st, report.DataDir(reportDir), start, intelMatcher, pkgObs, n8nResult.Folder, n8nResult.KeyAndData(), walletFolders, grokBotScan, alwaysOnScan, paperclipScan, orchScan, openCodeScans, desktopScan, museScan, strixScan, shannonScan)
+					g, graphSHA, graphPath, factoryGraph, graphErr := writeGraph(mcpScan, listErr, settingsScan, cursorScan, hermesScan, codexScan, grokScan, copilotScan, antigravityScan, geminiScan, clineScan, instructions, skillScan, credFiles, vscodeExts, repoGraph, repoList, homeDir, st, report.DataDir(reportDir), start, intelMatcher, pkgObs, n8nResult.Folder, n8nResult.KeyAndData(), walletFolders, grokBotScan, alwaysOnScan, paperclipScan, orchScan, openCodeScans, desktopScan, museScan, strixScan, shannonScan, artexScan)
 					if graphErr == nil {
 						built, builtSHA, builtSettings, builtFactory, builtProfiles = g, graphSHA, &settingsScan, factoryGraph.factory, factoryGraph.profiles
 					}
@@ -1433,6 +1438,7 @@ func writeGraph(
 	muse platform.MuseScan,
 	strix platform.StrixScan,
 	shannon platform.ShannonScan,
+	artex platform.ArtexScan,
 ) (*graph.Graph, string, string, passGraphs, error) {
 	fail := func(err error) (*graph.Graph, string, string, passGraphs, error) {
 		if rmErr := graph.RemoveStale(dir); rmErr != nil {
@@ -1462,6 +1468,7 @@ func writeGraph(
 		Muse:          muse,
 		Strix:         strix,
 		Shannon:       shannon,
+		Artex:         artex,
 		Codex:         codex,
 		Grok:          grok,
 		Copilot:       copilot,

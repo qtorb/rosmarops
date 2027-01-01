@@ -70,6 +70,11 @@ const (
 	// penetration tests from Docker; its keys are in ~/.shannon/config.toml.
 	// It is read on macOS and Linux only: on Windows it runs inside WSL2.
 	ShannonProduct = "shannon"
+
+	// ArtexProduct is ARTEX, an AI agent that runs penetration tests from
+	// Docker. It has no folder in the home folder: it is recognised by its
+	// clone, a repository whose go.mod names its module.
+	ArtexProduct = "artex"
 )
 
 // Version is the version of the embedded Claude Code base. It must equal the
@@ -135,6 +140,10 @@ const StrixVersion = "2026-12-29"
 // 3bee258.
 const ShannonVersion = "2026-12-29"
 
+// ArtexVersion is the version of artex.json, read at BaaRai/ARTEX 9ec6a65,
+// the fork that can be read: the original is no longer public.
+const ArtexVersion = "2026-12-31"
+
 // ReviewedOn (YYYY-MM-DD) is the date of the last weekly review of the
 // knowledge base against the Observatory (BV-148): every Tuesday the new
 // Observatory findings move into these bases and a version goes out. The
@@ -142,7 +151,7 @@ const ShannonVersion = "2026-12-29"
 // older than it, warns that the program may be out of date (compared offline
 // against the run's own local date). It is not before any embedded base's
 // Version (checked by tests).
-const ReviewedOn = "2026-12-29"
+const ReviewedOn = "2026-12-31"
 
 // Composite is the knowledge_version recorded in the graph's and the
 // report's provenance: every embedded base as product@version, sorted by
@@ -152,7 +161,7 @@ const ReviewedOn = "2026-12-29"
 // CompositeOf sorts them.
 // The parts are sorted by product (claude-code < codex < cursor <
 // github-copilot < grok-build < hermes), as CompositeOf sorts them.
-const Composite = AntigravityCLIProduct + "@" + AntigravityCLIVersion + ";" + ClaudeCodeProduct + "@" + Version + ";" + ClaudeDesktopProduct + "@" + ClaudeDesktopVersion + ";" + ClineProduct + "@" + ClineVersion + ";" + CodexProduct + "@" + CodexVersion + ";" + CursorProduct + "@" + CursorVersion + ";" + GeminiCLIProduct + "@" + GeminiCLIVersion + ";" + GitHubCopilotProduct + "@" + GitHubCopilotVersion + ";" + GrokBotProduct + "@" + GrokBotVersion + ";" + GrokBuildProduct + "@" + GrokBuildVersion + ";" + HermesProduct + "@" + HermesVersion + ";" + KiloCodeProduct + "@" + KiloCodeVersion + ";" + MuseCodeProduct + "@" + MuseCodeVersion + ";" + OpenCodeProduct + "@" + OpenCodeVersion + ";" + ShannonProduct + "@" + ShannonVersion + ";" + StrixProduct + "@" + StrixVersion
+const Composite = AntigravityCLIProduct + "@" + AntigravityCLIVersion + ";" + ArtexProduct + "@" + ArtexVersion + ";" + ClaudeCodeProduct + "@" + Version + ";" + ClaudeDesktopProduct + "@" + ClaudeDesktopVersion + ";" + ClineProduct + "@" + ClineVersion + ";" + CodexProduct + "@" + CodexVersion + ";" + CursorProduct + "@" + CursorVersion + ";" + GeminiCLIProduct + "@" + GeminiCLIVersion + ";" + GitHubCopilotProduct + "@" + GitHubCopilotVersion + ";" + GrokBotProduct + "@" + GrokBotVersion + ";" + GrokBuildProduct + "@" + GrokBuildVersion + ";" + HermesProduct + "@" + HermesVersion + ";" + KiloCodeProduct + "@" + KiloCodeVersion + ";" + MuseCodeProduct + "@" + MuseCodeVersion + ";" + OpenCodeProduct + "@" + OpenCodeVersion + ";" + ShannonProduct + "@" + ShannonVersion + ";" + StrixProduct + "@" + StrixVersion
 
 // CompositeOf is the composite knowledge_version of bases.
 func CompositeOf(bases map[string]Base) string {
@@ -190,6 +199,9 @@ var strixJSON []byte
 
 //go:embed shannon.json
 var shannonJSON []byte
+
+//go:embed artex.json
+var artexJSON []byte
 
 //go:embed antigravity-cli.json
 var antigravityCLIJSON []byte
@@ -671,6 +683,9 @@ func Strix() (Base, error) { return familyBase(strixJSON, StrixVersion) }
 // Shannon returns the embedded Shannon base.
 func Shannon() (Base, error) { return familyBase(shannonJSON, ShannonVersion) }
 
+// Artex returns the embedded ARTEX base.
+func Artex() (Base, error) { return familyBase(artexJSON, ArtexVersion) }
+
 // ForSystem returns bases without the products that are only detected on
 // goos: Muse Code publishes no Windows paths (settings, data, credentials),
 // so on Windows it is shown as detected and not evaluated.
@@ -717,7 +732,7 @@ func familyBase(raw []byte, version string) (Base, error) {
 // CLI and Cline join the same way.
 func All() (map[string]Base, error) {
 	out := map[string]Base{}
-	for _, load := range []func() (Base, error){ClaudeCode, Cursor, Hermes, Codex, GrokBuild, GitHubCopilot, AntigravityCLI, GeminiCLI, Cline, GrokBot, OpenCode, KiloCode, ClaudeDesktop, MuseCode, Strix, Shannon} {
+	for _, load := range []func() (Base, error){ClaudeCode, Cursor, Hermes, Codex, GrokBuild, GitHubCopilot, AntigravityCLI, GeminiCLI, Cline, GrokBot, OpenCode, KiloCode, ClaudeDesktop, MuseCode, Strix, Shannon, Artex} {
 		b, err := load()
 		if err != nil {
 			return nil, err

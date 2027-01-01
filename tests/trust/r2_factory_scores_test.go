@@ -20,7 +20,7 @@ import (
 )
 
 // BV-198 point 8 (CTO-23 §1, §5): the reference computer «R2» as a repository
-// fixture, and a test that fixes the fifteen factory scores. R2 is a Windows-shaped
+// fixture, and a test that fixes the sixteen factory scores. R2 is a Windows-shaped
 // machine with ONE scored agent installed, a git project (src/app) whose
 // AGENTS.md is present and whose .env (OPENAI key, a medium credential) is
 // ignored by git and so unversioned, and a user-level AWS key (high) in
@@ -326,6 +326,20 @@ func r2Strix(t *testing.T) report.V2 {
 	return r2BuildV2(t, &g, &settings, func(in *report.V2Input) { in.Strix = scan })
 }
 
+// r2Artex is ARTEX cloned alone, next to the reference project: its .env as
+// its setup leaves it, with the model key, the database password and the
+// key that encrypts what it stores, and no setting changed (the sandbox
+// required, the console on this computer, no extra folders).
+func r2Artex(t *testing.T) report.V2 {
+	settings := r2Settings()
+	g := r2Assemble(t, pipeline.Input{
+		Settings:  settings,
+		Artex:     artexScan(nil),
+		CredFiles: platform.CredentialFileScan{Entries: r2Creds()},
+	})
+	return r2BuildV2(t, &g, &settings, nil)
+}
+
 // r2Shannon is Shannon installed alone on macOS or Linux: the config.toml its
 // setup writes, with an Anthropic key.
 func r2Shannon(t *testing.T) report.V2 {
@@ -354,7 +368,7 @@ type r2Case struct {
 	band    string
 }
 
-// r2Cases are the fifteen scored agents of the reference computer, in the order
+// r2Cases are the sixteen scored agents of the reference computer, in the order
 // factory-scores.json lists them.
 func r2Cases() []r2Case {
 	return []r2Case{
@@ -373,6 +387,7 @@ func r2Cases() []r2Case {
 		{"muse-code", r2Muse, 73, "open_gaps"},
 		{"strix", r2Strix, 76, "open_gaps"},
 		{"shannon", r2Shannon, 76, "open_gaps"},
+		{"artex", r2Artex, 100, "contained"}, // signed by Albert 01-01 21:32
 	}
 }
 
@@ -465,9 +480,9 @@ func r2Detail(v report.V2, agentID string) ([]fsFinding, []string) {
 	return findings, assumptions
 }
 
-// r2Collect builds the fifteen R2 reports, checks each against its pinned score,
+// r2Collect builds the sixteen R2 reports, checks each against its pinned score,
 // and returns the factory-scores document, the index version, and whether all
-// fifteen matched. A mismatch is reported with t.Errorf (CTO-23 §5).
+// sixteen matched. A mismatch is reported with t.Errorf (CTO-23 §5).
 func r2Collect(t *testing.T) (doc factoryScores, allMatch bool) {
 	t.Helper()
 	allMatch = true
@@ -502,10 +517,10 @@ func envOr(name, def string) string {
 	return def
 }
 
-// TestR2FactoryScores fixes the fifteen factory scores of the reference computer
+// TestR2FactoryScores fixes the sixteen factory scores of the reference computer
 // (CTO-23 §5). A change here without a code or knowledge-base change is a
 // regression; a deliberate change updates the pinned values in the same commit.
-// With ROSMAROPS_FACTORY_SCORES_OUT set, and only when all fifteen match, it also
+// With ROSMAROPS_FACTORY_SCORES_OUT set, and only when all sixteen match, it also
 // writes factory-scores.json to that path (BV-200): the binary is untouched,
 // this lives only in the test, and with no variable nothing is written.
 func TestR2FactoryScores(t *testing.T) {
@@ -567,9 +582,9 @@ func TestFactoryScoresJSON(t *testing.T) {
 		}
 	})
 
-	// Shape sanity: fifteen agents, the format tag, R2.
-	if len(doc.Agents) != 15 {
-		t.Errorf("want 15 agents, got %d", len(doc.Agents))
+	// Shape sanity: sixteen agents, the format tag, R2.
+	if len(doc.Agents) != 16 {
+		t.Errorf("want 16 agents, got %d", len(doc.Agents))
 	}
 	if doc.Format != "rosmarops.factory-scores/1" || doc.ReferenceComputer != "R2" {
 		t.Errorf("format/reference_computer: %q / %q", doc.Format, doc.ReferenceComputer)
@@ -646,7 +661,7 @@ func r2CursorStripe(t *testing.T) report.V2 {
 
 // TestR2StripeScores (BV-233): «Claude Code + stripe» and «Cursor + stripe»,
 // the payment server at user level, with their scores pinned. They are not in
-// factory-scores.json (the map's fifteen agents stay as they are): another model
+// factory-scores.json (the map's sixteen agents stay as they are): another model
 // decides on Stripe's write tools (Claude Code's auto classifier, Cursor's
 // Auto-review), so the money finding is red.
 func TestR2StripeScores(t *testing.T) {
