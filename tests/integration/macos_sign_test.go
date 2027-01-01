@@ -452,3 +452,34 @@ func TestMacSigningSecretsComeFromTheEnvironment(t *testing.T) {
 		t.Errorf("%d jobs call macos-sign.yml; want release.yml's macos and the dry run's sign", callers)
 	}
 }
+
+// The rebuild writes its binaries outside the checkout. A binary written
+// inside it is an untracked file: git then reports the tree as modified, and
+// Go stamps every binary built after it with «+dirty» and
+// vcs.modified=true, so the second binary of the loop is no longer the build's.
+func TestMacRebuildWritesOutsideTheCheckout(t *testing.T) {
+	rebuild := job(t, workflowText(t, "macos-sign.yml"), "rebuild")
+	builds := regexp.MustCompile(`go build [^\n]*`).FindAllString(rebuild, -1)
+	if len(builds) == 0 {
+		t.Fatal("the rebuild job has no go build")
+	}
+	for _, b := range builds {
+		if !strings.Contains(b, `-o "$RUNNER_TEMP/rebuilt/$name"`) {
+			t.Errorf("the rebuild writes inside the checkout: %s", b)
+		}
+	}
+	for _, want := range []string{`mkdir -p "$RUNNER_TEMP/rebuilt"`, "path: ${{ runner.temp }}/rebuilt/"} {
+		if !strings.Contains(rebuild, want) {
+			t.Errorf("the rebuild job lacks %q", want)
+		}
+	}
+	for _, line := range strings.Split(rebuild, "\n") {
+		if l := strings.TrimSpace(line); strings.HasPrefix(l, "path:") && !strings.Contains(l, "runner.temp") {
+			t.Errorf("the rebuild uploads from inside the checkout: %s", l)
+		}
+	}
+	// The flags stay those of release.yml's build: no -buildvcs=false.
+	if strings.Contains(rebuild, "-buildvcs") {
+		t.Error("the rebuild must build with release.yml's flags")
+	}
+}

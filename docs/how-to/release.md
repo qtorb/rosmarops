@@ -75,7 +75,7 @@ Every executable is built with `CGO_ENABLED=0`, `-trimpath` and `-ldflags="-X ma
   2. It signs each binary with `codesign --force --options runtime --timestamp --identifier com.rosmarops.cli`.
   3. It sends both binaries to Apple's notary service as zips, one right after the other, with `xcrun notarytool submit --no-wait`, and writes the two submission ids to the run's summary as soon as they are sent. Then it waits for both at the same time, one `xcrun notarytool wait <id> --timeout 110m` each. Each one must come back `Accepted`. If one comes back `Invalid`, the job prints the notary's log for that id and fails. If the wait runs out first, the summary names the ids still pending and points to `notary-status`. The job allows 120 minutes in all.
   4. Its last step deletes the keychain and the key files, whatever happened.
-- **`rebuild`** builds the two Mac binaries again from the same commit, on Linux.
+- **`rebuild`** builds the two Mac binaries again from the same commit, on Linux. It writes them outside the checkout, in `$RUNNER_TEMP/rebuilt/`: a binary written inside the checkout is an untracked file, so Go stamps the next one `+dirty` (`vcs.modified=true`) and it no longer matches the build.
 - **`check`** runs on macOS with no secret. It checks that:
   - the signature is valid;
   - it is a Developer ID signature with the hardened runtime, a timestamp and the identifier `com.rosmarops.cli`;
