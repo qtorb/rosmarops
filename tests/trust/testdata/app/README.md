@@ -1,7 +1,7 @@
 # The app's copy of space-view.v1
 
 `space-view.v1.schema.json` is copied byte for byte from qtorb/rosmarops-app at
-commit `37f005574ffdc92b739fbe0cfda65160c3a42bd4`, file
+commit `db4557003a0a094c97ada0eb3dcf569945ed3f05`, file
 `tests/fixtures/space-view.v1.schema.json`. The app's `public/space-view.mjs`
 `SCHEMA` is the same document without its `$schema`. That commit is deployed
 on app.rosmarops.com and admits every field the program sends, the optional
