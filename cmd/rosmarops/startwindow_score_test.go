@@ -30,19 +30,19 @@ func TestStartWindowScoreIsTheReportScore(t *testing.T) {
 			},
 			Scope: index.Scope{Evaluated: []string{"Cline", "Codex", "Cursor"}, NotEvaluated: []string{"Antigravity", "Cline CLI"}},
 		}
-		_, score, reason := startCounts(v)
+		_, score, reason, band := startCounts(v)
 		if score == nil || *score != 7 || reason != "" {
 			t.Fatalf("startCounts: score %v reason %q, want 7 and no reason", score, reason)
 		}
 		if m := report.ShownScore(v); m.Value == nil || *m.Value != *score {
 			t.Fatalf("the window's score is not the report's: %+v", m)
 		}
-		d := startData{hasRun: true, lastRun: now, score: score, reason: reason}
+		d := startData{hasRun: true, lastRun: now, score: score, reason: reason, band: band}
 		rv := resultView(cat, d, startResult{}, time.Time{}, now)
-		if rv.Title != "0 en rojo · nota 7/100" || len(rv.Lines) != 0 {
+		if rv.Title != "7 · Expuesto" || !reflect.DeepEqual(rv.Lines, []string{"0 problemas en rojo · 0 en ámbar"}) {
 			t.Fatalf("result: %q %q", rv.Title, rv.Lines)
 		}
-		if iv := idleView(cat, d, now, noteNone); !strings.Contains(strings.Join(iv.Lines, "\n"), "nota 7/100") {
+		if iv := idleView(cat, d, now, noteNone); !strings.Contains(strings.Join(iv.Lines, "\n"), "7 · Expuesto") {
 			t.Fatalf("idle: %q", iv.Lines)
 		}
 	})
@@ -50,13 +50,13 @@ func TestStartWindowScoreIsTheReportScore(t *testing.T) {
 	t.Run("no agent evaluated", func(t *testing.T) {
 		var v report.V2
 		v.Index = index.Index{Machine: notEvaluated, Scope: index.Scope{NotEvaluated: []string{"Antigravity"}}}
-		_, score, reason := startCounts(v)
+		_, score, reason, _ := startCounts(v)
 		if score != nil || reason != index.ReasonAgentsNotEvaluated {
 			t.Fatalf("startCounts: score %v reason %q", score, reason)
 		}
 		rv := resultView(cat, startData{hasRun: true, lastRun: now, reason: reason}, startResult{}, time.Time{}, now)
-		want := []string{"Sin nota: ninguno de los agentes encontrados se puede evaluar todavía"}
-		if rv.Title != "0 en rojo" || !reflect.DeepEqual(rv.Lines, want) {
+		want := []string{"Sin nota: ninguno de los agentes encontrados se puede evaluar todavía", "0 problemas en rojo · 0 en ámbar"}
+		if rv.Title != "Este ordenador" || !reflect.DeepEqual(rv.Lines, want) {
 			t.Fatalf("result: %q %q", rv.Title, rv.Lines)
 		}
 	})

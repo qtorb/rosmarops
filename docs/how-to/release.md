@@ -10,6 +10,16 @@ Before every release, review the agent knowledge against the Observatory and set
 
 `release.yml` stops if `ReviewedOn`, at the commit being released, is more than 7 days before the run's day in UTC: «The agent knowledge was last reviewed on <date>, more than 7 days ago: review it before releasing». A review 7 days old still passes. The check is `.github/scripts/knowledge-fresh.sh`, which reads the date from its source line without building anything; it runs in the `tag` job on a manual run and first in `verify` on a tag push. There is no setting to skip it. This is separate from the report's own warning, which tells the person when their program is more than 14 days older than its review.
 
+## 1b. Check that the deployed app accepts the package
+
+The Workspace (app.rosmarops.com) refuses a results package with a field its schema does not know: `findings[]` and `issues[]` admit no other property. So the app must accept a new field before a RosmarOps that sends it is published ([ADR 0101](../decisions/0101-confirmation-window-and-problem-links.md)).
+
+Before releasing a version whose `space-view.v1` package carries a field the last release did not send:
+
+1. Check that `qtorb/rosmarops-app` has merged and deployed the schema with that field: its `space-view.v1.schema.json` on `main`, and the deploy run of «Deploy app.rosmarops.com to the VPS» after that commit.
+2. Copy that schema byte for byte to `tests/trust/testdata/app/space-view.v1.schema.json` and update the commit named in `tests/trust/app_contract_test.go`.
+3. `TestAppSpaceViewContract` and `TestTeamRepositoryAppContract` must pass at the commit being released. While the vendored copy does not admit the new fields they fail, and `ci` stays red, which blocks the release by design. Never weaken them to release.
+
 ## 2. Write the release note
 
 Create `docs/release-notes/vX.Y.Z.md`. The file name is the tag, exactly. The workflow fails without it, and the file becomes the text of the GitHub release. Follow the latest notes in [`docs/release-notes/`](../release-notes/):

@@ -155,7 +155,12 @@ func askStartWindowFront() {
 
 // runStartWindow is RosmarOps opened with no arguments or through
 // rosmarops://run. It writes nothing: no log, no state, no report.
-func runStartWindow() int {
+func runStartWindow() int { return runStartWindowWith(false) }
+
+// runStartWindowWith is the start window; with review, it starts the review
+// at once, as «Review now» does: the person pressed «Check it now» in the
+// confirmation window. A start window already open only comes to the front.
+func runStartWindowWith(review bool) int {
 	slog.SetDefault(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	release, front, ok := lockStartWindow()
 	if !ok {
@@ -167,7 +172,7 @@ func runStartWindow() int {
 	if err != nil {
 		cat, _ = catalog.Load(catalog.DefaultLang)
 	}
-	first := idleView(cat, loadStartData(cat), time.Now(), noteNone)
+	first := idleView(cat, loadStartData(), time.Now(), noteNone)
 	ui, err := newPSStartUI(first)
 	if err == nil && !ui.waitShown(startShowLimit) {
 		err = errStartNotShown
@@ -180,12 +185,16 @@ func runStartWindow() int {
 	}
 	h := &startHost{
 		cat:       cat,
-		load:      func() startData { return loadStartData(cat) },
+		load:      loadStartData,
 		ui:        &firstRendered{startUI: ui},
 		spawn:     spawnStartChild,
 		openSpace: func() { openSpaceURL(spaceURL) },
-		now:       time.Now,
-		frontReq:  front,
+		// The report is a file of this computer: the browser opens it from
+		// disk, and nothing is sent.
+		openReport: func(path string) { openReport(path) },
+		now:        time.Now,
+		frontReq:   front,
+		reviewNow:  review,
 		tick: func() (<-chan time.Time, func()) {
 			t := time.NewTicker(time.Second)
 			return t.C, t.Stop

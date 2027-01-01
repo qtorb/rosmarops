@@ -14,6 +14,7 @@ import (
 
 	"github.com/qtorb/rosmarops/internal/catalog"
 	"github.com/qtorb/rosmarops/internal/platform"
+	"github.com/qtorb/rosmarops/internal/report"
 )
 
 func startCat(t *testing.T, lang string) catalog.Catalog {
@@ -67,31 +68,31 @@ func TestStartWindowViews(t *testing.T) {
 			[]string{"P:check"},
 		},
 		{
-			"2 without a space", idleView(cat, startData{hasRun: true, lastRun: now.Add(-24 * time.Hour), reds: 3, score: intp(72), problems: 5}, now, noteNone),
+			"2 without a space", idleView(cat, startData{hasRun: true, lastRun: now.Add(-24 * time.Hour), reds: 3, score: intp(72), band: "open_gaps", tally: report.ProblemTally{Red: 3, Yellow: 2}}, now, noteNone),
 			"Este ordenador",
-			[]string{"Última revisión: ayer · 3 en rojo · nota 72/100"},
-			[]string{"P:check", "findings", "connect"},
+			[]string{"Última revisión: ayer", "72 · Huecos abiertos · 3 problemas en rojo · 2 en ámbar"},
+			[]string{"P:check", "findings", "connect", "network"},
 		},
 		{
-			"3 with a space", idleView(cat, startData{hasRun: true, lastRun: now.Add(-3 * 24 * time.Hour), reds: 1073, score: intp(41), problems: 2193, space: true}, now, noteNone),
+			"3 with a space", idleView(cat, startData{hasRun: true, lastRun: now.Add(-3 * 24 * time.Hour), reds: 1073, score: intp(7), band: "exposed", tally: report.ProblemTally{Red: 22, Yellow: 20}, space: true}, now, noteNone),
 			"Este ordenador",
-			[]string{"Última revisión: hace 3 días · 1073 en rojo · nota 41/100"},
-			[]string{"P:check", "findings", "space-open"},
+			[]string{"Última revisión: hace 3 días", "7 · Expuesto · 22 problemas en rojo · 20 en ámbar"},
+			[]string{"P:check", "space-open", "network"},
 		},
 		{
 			"2 without a score, no problems", idleView(cat, startData{hasRun: true, lastRun: now, reds: 0}, now, noteNone),
 			"Este ordenador",
-			[]string{"Última revisión: hoy · 0 en rojo"},
-			[]string{"P:check", "connect"},
+			[]string{"Última revisión: hoy", "0 problemas en rojo · 0 en ámbar"},
+			[]string{"P:check", "connect", "network"},
 		},
 		{
-			"2 after cancelling", idleView(cat, startData{hasRun: true, lastRun: now, reds: 2, score: intp(60), problems: 1}, now, noteCancelled),
+			"2 after cancelling", idleView(cat, startData{hasRun: true, lastRun: now, reds: 2, score: intp(60), band: "open_gaps", tally: report.ProblemTally{Red: 1, Yellow: 0}}, now, noteCancelled),
 			"Este ordenador",
-			[]string{"Última revisión: hoy · 2 en rojo · nota 60/100", "Revisión cancelada. El informe anterior no ha cambiado."},
-			[]string{"P:check", "findings", "connect"},
+			[]string{"Última revisión: hoy", "60 · Huecos abiertos · 1 problema en rojo · 0 en ámbar", "Revisión cancelada. El informe anterior no ha cambiado."},
+			[]string{"P:check", "findings", "connect", "network"},
 		},
 		{
-			"2 unreadable", idleView(cat, startData{hasRun: true, lastRun: now, unreadable: true, problems: 4}, now, noteNone),
+			"2 unreadable", idleView(cat, startData{hasRun: true, lastRun: now, unreadable: true, tally: report.ProblemTally{Red: 4, Yellow: 0}}, now, noteNone),
 			"Este ordenador",
 			[]string{"Última revisión: hoy", "No se puede leer el último resultado."},
 			[]string{"P:check", "connect"},
@@ -111,12 +112,12 @@ func TestStartWindowViews(t *testing.T) {
 		})
 	}
 	// The button texts.
-	v := idleView(cat, startData{hasRun: true, lastRun: now, reds: 3, problems: 5}, now, noteNone)
-	if got := []string{v.Primary.Text, v.Secondary[0].Text, v.Secondary[1].Text}; !reflect.DeepEqual(got, []string{"Revisar ahora", "Ver avisos (5)", "Conectar a mi espacio"}) {
+	v := idleView(cat, startData{hasRun: true, lastRun: now, reds: 3, tally: report.ProblemTally{Red: 3, Yellow: 0}}, now, noteNone)
+	if got := []string{v.Primary.Text, v.Secondary[0].Text, v.Secondary[1].Text, v.Secondary[2].Text}; !reflect.DeepEqual(got, []string{"Revisar ahora", "Ver los problemas", "Conectar a mi Workspace", "Escanear mi red"}) {
 		t.Errorf("buttons %q", got)
 	}
-	if got := idleView(cat, startData{hasRun: true, lastRun: now, space: true}, now, noteNone).Secondary[0].Text; got != "Abrir mi espacio" {
-		t.Errorf("open my space: %q", got)
+	if got := idleView(cat, startData{hasRun: true, lastRun: now, space: true}, now, noteNone).Secondary[0].Text; got != "Abrir mi Workspace" {
+		t.Errorf("open my Workspace: %q", got)
 	}
 }
 
@@ -179,39 +180,65 @@ func TestStartWindowChecking(t *testing.T) {
 	}
 }
 
-// State 5: reds and score, what was fixed since the last review and what
-// can be fixed, and the buttons.
+// State 5: the score and its band, the problems, what was fixed since the
+// last review and what a fix removes, and the buttons: with a Workspace
+// that has the results, «Open my Workspace» and the report; when they did
+// not reach it, the report and why; without one, the report, the problems
+// and «Save to my Workspace». The report is never opened on its own.
 func TestStartWindowResult(t *testing.T) {
 	cat := startCat(t, "es")
 	now := time.Date(2026, 12, 30, 18, 0, 0, 0, time.Local)
 	prev := now.Add(-24 * time.Hour)
-	d := startData{hasRun: true, reds: 2, score: intp(72), problems: 5}
-	v := resultView(cat, d, startResult{Fixable: 3, Fixed: 4}, prev, now)
-	if v.Title != "2 en rojo · nota 72/100" || !reflect.DeepEqual(v.Lines, []string{"4 arreglados desde ayer · 3 arreglables"}) {
+	ids := func(v startView) []string {
+		var out []string
+		if v.Primary != nil {
+			out = append(out, "P:"+v.Primary.ID)
+		}
+		for _, b := range v.Secondary {
+			out = append(out, b.ID)
+		}
+		return out
+	}
+	d := startData{hasRun: true, reds: 2, score: intp(7), band: "exposed", tally: report.ProblemTally{Red: 22, Yellow: 20}}
+	v := resultView(cat, d, startResult{Fixable: 3, Fixed: 4, Report: "/r/report.html"}, prev, now)
+	if v.Title != "7 · Expuesto" || !reflect.DeepEqual(v.Lines, []string{"22 problemas en rojo · 20 en ámbar", "4 arreglados desde ayer · 3 arreglables"}) {
 		t.Errorf("5: %q %q", v.Title, v.Lines)
 	}
-	if v.Primary == nil || v.Primary.Text != "Ver avisos" || len(v.Secondary) != 1 || v.Secondary[0].Text != cat.Text("connect.yes", nil) {
-		t.Errorf("5 buttons: %+v %+v", v.Primary, v.Secondary)
+	if got := ids(v); !reflect.DeepEqual(got, []string{"P:report", "findings", "connect"}) || v.Primary.Text != "Abrir el informe" || v.Secondary[0].Text != "Ver los problemas" || v.Secondary[1].Text != cat.Text("connect.yes", nil) {
+		t.Errorf("5 without a Workspace: %v %+v", got, v)
 	}
 	d.space = true
-	if v := resultView(cat, d, startResult{Fixed: 1, Fixable: 1}, prev, now); len(v.Secondary) != 0 || v.Lines[0] != "1 arreglado desde ayer · 1 arreglable" {
-		t.Errorf("5b: %+v", v)
+	v = resultView(cat, d, startResult{Fixed: 1, Fixable: 1, Sent: true, Report: "/r/report.html"}, prev, now)
+	if got := ids(v); !reflect.DeepEqual(got, []string{"P:space-open", "report"}) || v.Lines[1] != "1 arreglado desde ayer · 1 arreglable" {
+		t.Errorf("5 with a Workspace: %v %+v", got, v)
+	}
+	for _, c := range []struct {
+		r    startResult
+		line string
+	}{
+		{startResult{Rejected: true, Report: "/r/report.html"}, cat.Text("report.space_rejected", nil)},
+		{startResult{Report: "/r/report.html"}, cat.Text("report.space_pending", nil)},
+	} {
+		v = resultView(cat, d, c.r, prev, now)
+		if got := ids(v); !reflect.DeepEqual(got, []string{"P:report", "space-open"}) || v.Lines[len(v.Lines)-1] != c.line {
+			t.Errorf("5, not sent: %v %q", got, v.Lines)
+		}
 	}
 	// The first review: nothing fixed «since» anything.
-	if v := resultView(cat, d, startResult{Fixed: 2}, time.Time{}, now); len(v.Lines) != 0 {
+	if v := resultView(cat, d, startResult{Fixed: 2, Sent: true}, time.Time{}, now); len(v.Lines) != 1 {
 		t.Errorf("first review: %q", v.Lines)
 	}
 	// No score: its reason.
-	d = startData{hasRun: true, reds: 2, reason: "coverage", problems: 1}
+	d = startData{hasRun: true, reds: 2, reason: "coverage", tally: report.ProblemTally{Red: 1}}
 	v = resultView(cat, d, startResult{Fixable: 2}, prev, now)
-	if v.Title != "2 en rojo" || len(v.Lines) != 2 || !strings.Contains(v.Lines[0], cat.Text("html.index.reason.coverage", nil)) {
+	if v.Title != "Este ordenador" || len(v.Lines) != 3 || !strings.Contains(v.Lines[0], cat.Text("html.index.reason.coverage", nil)) {
 		t.Errorf("no score: %q %q", v.Title, v.Lines)
 	}
-	// No findings: «Close», and «Save to my space» without a space.
-	d = startData{hasRun: true, reds: 0, score: intp(100)}
-	v = resultView(cat, d, startResult{}, prev, now)
-	if v.Primary != nil || len(v.Secondary) != 2 || v.Secondary[0].ID != startBtnConnect || v.Secondary[1].Text != "Cerrar" {
-		t.Errorf("no findings: %+v", v)
+	// No problems: no «See the problems».
+	d = startData{hasRun: true, reds: 0, score: intp(100), band: "contained"}
+	v = resultView(cat, d, startResult{Report: "/r/report.html"}, prev, now)
+	if got := ids(v); !reflect.DeepEqual(got, []string{"P:report", "connect"}) {
+		t.Errorf("no problems: %v", got)
 	}
 }
 
@@ -344,7 +371,8 @@ func testHost(t *testing.T, d startData) (*startHost, *fakeUI, *spawnLog, chan s
 	h := &startHost{
 		cat: startCat(t, "es"), load: func() startData { return d }, ui: ui, spawn: sp.spawn,
 		openSpace: func() { opened++ }, now: time.Now, frontReq: front,
-		tick: func() (<-chan time.Time, func()) { return make(chan time.Time), func() {} },
+		openReport: func(string) {},
+		tick:       func() (<-chan time.Time, func()) { return make(chan time.Time), func() {} },
 	}
 	return h, ui, sp, front, &opened
 }
@@ -369,7 +397,7 @@ func waitCode(t *testing.T, done chan int) int {
 // Opening the start window and closing it starts no review: only «Review
 // now» does.
 func TestStartWindowNoReviewWithoutPress(t *testing.T) {
-	for _, d := range []startData{{}, {hasRun: true, lastRun: time.Now(), problems: 2}, {hasRun: true, space: true}} {
+	for _, d := range []startData{{}, {hasRun: true, lastRun: time.Now(), tally: report.ProblemTally{Red: 2}}, {hasRun: true, space: true}} {
 		h, ui, sp, front, opened := testHost(t, d)
 		done := runHost(h)
 		ui.waitView(t, func(startView) bool { return true })
@@ -404,7 +432,9 @@ func TestStartWindowNoReviewWithoutPress(t *testing.T) {
 // its result, in front.
 func TestStartWindowReview(t *testing.T) {
 	prev := time.Now().Add(-48 * time.Hour)
-	h, ui, sp, _, _ := testHost(t, startData{hasRun: true, lastRun: prev, reds: 2, score: intp(70), problems: 3})
+	h, ui, sp, _, _ := testHost(t, startData{hasRun: true, lastRun: prev, reds: 2, score: intp(70), band: "open_gaps", tally: report.ProblemTally{Red: 2, Yellow: 1}})
+	reports := make(chan string, 2)
+	h.openReport = func(p string) { reports <- p }
 	done := runHost(h)
 	ui.waitView(t, func(startView) bool { return true })
 	ui.ev <- "press " + startBtnCheck
@@ -417,11 +447,26 @@ func TestStartWindowReview(t *testing.T) {
 	c.out <- "writing"
 	ui.waitView(t, func(v startView) bool { return len(v.Secondary) == 1 && !v.Secondary[0].Enabled })
 	c.out <- "phase report"
-	c.out <- "result " + encodeLine(startResult{Fixable: 1, Fixed: 2})
+	c.out <- "result " + encodeLine(startResult{Fixable: 1, Fixed: 2, Report: "/r/report.html"})
 	c.finish(0)
-	v := ui.waitView(t, func(v startView) bool { return v.Primary != nil && v.Primary.ID == startBtnFindings })
-	if v.Title != "2 en rojo · nota 70/100" || v.Lines[0] != "2 arreglados desde hace 2 días · 1 arreglable" {
+	v := ui.waitView(t, func(v startView) bool { return v.Primary != nil && v.Primary.ID == startBtnReport })
+	if v.Title != "70 · Huecos abiertos" || v.Lines[1] != "2 arreglados desde hace 2 días · 1 arreglable" {
 		t.Errorf("result: %q %q", v.Title, v.Lines)
+	}
+	// The report opens only when the person presses its button.
+	select {
+	case p := <-reports:
+		t.Errorf("the report opened on its own: %s", p)
+	default:
+	}
+	ui.ev <- "press " + startBtnReport
+	select {
+	case p := <-reports:
+		if p != "/r/report.html" {
+			t.Errorf("opened %s", p)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("«Open the report» did not open it")
 	}
 	if !ui.has("front") {
 		t.Error("the result did not come to the front")
@@ -438,7 +483,7 @@ func TestStartWindowReview(t *testing.T) {
 // «Cancel» stops the review, and the window goes back to how it was, saying
 // the previous report did not change.
 func TestStartWindowCancel(t *testing.T) {
-	h, ui, sp, _, _ := testHost(t, startData{hasRun: true, lastRun: time.Now(), reds: 1, problems: 1})
+	h, ui, sp, _, _ := testHost(t, startData{hasRun: true, lastRun: time.Now(), reds: 1, tally: report.ProblemTally{Red: 1}})
 	done := runHost(h)
 	ui.waitView(t, func(startView) bool { return true })
 	ui.ev <- "press " + startBtnCheck
@@ -528,8 +573,8 @@ func TestStartWindowFailed(t *testing.T) {
 // «See findings» and «Connect» hide the start window while their window is
 // open, and show it again with its data read anew.
 func TestStartWindowAside(t *testing.T) {
-	for _, btn := range []string{startBtnFindings, startBtnConnect} {
-		h, ui, sp, _, _ := testHost(t, startData{hasRun: true, problems: 1})
+	for _, btn := range []string{startBtnFindings, startBtnConnect, startBtnNetwork} {
+		h, ui, sp, _, _ := testHost(t, startData{hasRun: true, tally: report.ProblemTally{Red: 1}})
 		loads := 0
 		load := h.load
 		h.load = func() startData { loads++; return load() }
@@ -541,7 +586,7 @@ func TestStartWindowAside(t *testing.T) {
 		ui.waitView(t, func(startView) bool { return true })
 		ui.ev <- "closed"
 		waitCode(t, done)
-		want := map[string]string{startBtnFindings: childFindings, startBtnConnect: childConnect}[btn]
+		want := map[string]string{startBtnFindings: childFindings, startBtnConnect: childConnect, startBtnNetwork: childNetwork}[btn]
 		if !reflect.DeepEqual(sp.actions, []string{want}) || !ui.has("hide") || !ui.has("show") || loads != 2 {
 			t.Errorf("%s: spawned %v, calls %v, loads %d", btn, sp.actions, ui.calls, loads)
 		}
@@ -695,7 +740,7 @@ func TestStartWindowWritesNothing(t *testing.T) {
 	for _, name := range []string{"HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"} {
 		t.Setenv(name, empty)
 	}
-	if d := loadStartData(startCat(t, "en")); d.hasRun || d.space {
+	if d := loadStartData(); d.hasRun || d.space {
 		t.Errorf("a home never reviewed: %+v", d)
 	}
 	if got := startTree(t, empty); len(got) != 1 {
@@ -708,13 +753,12 @@ func TestStartWindowWritesNothing(t *testing.T) {
 	home, _ := os.UserHomeDir()
 	root := filepath.Dir(home)
 	before := startTree(t, root)
-	cat := startCat(t, "en")
-	d := loadStartData(cat)
+	d := loadStartData()
 	if !d.hasRun || d.unreadable || d.lastRun.IsZero() {
 		t.Errorf("data %+v", d)
 	}
 	h, ui, sp, _, _ := testHost(t, d)
-	h.load = func() startData { return loadStartData(cat) }
+	h.load = loadStartData
 	done := runHost(h)
 	ui.waitView(t, func(startView) bool { return true })
 	ui.ev <- "closed"

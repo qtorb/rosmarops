@@ -76,7 +76,7 @@ func TestKitCreateRefusedWhenConnected(t *testing.T) {
 	if !errors.Is(err, errSpaceConnected) {
 		t.Fatalf("err = %v, want errSpaceConnected", err)
 	}
-	if !strings.Contains(out.String(), "connected to your space") {
+	if !strings.Contains(out.String(), "connected to your Workspace") {
 		t.Errorf("notice not shown: %q", out.String())
 	}
 	kitCredentialUnchanged(t, paths.store, cred)
@@ -120,7 +120,7 @@ func TestKitImportRefusedWhenConnected(t *testing.T) {
 	if !errors.Is(err, errSpaceConnected) {
 		t.Fatalf("err = %v, want errSpaceConnected", err)
 	}
-	if !strings.Contains(out.String(), "connected to your space") {
+	if !strings.Contains(out.String(), "connected to your Workspace") {
 		t.Errorf("notice not shown: %q", out.String())
 	}
 	kitCredentialUnchanged(t, paths.store, cred)

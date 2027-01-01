@@ -17,9 +17,9 @@ import (
 func TestReportHeaderAndScopeFollowSendResult(t *testing.T) {
 	const (
 		nothingHeader = "sent nothing off this computer"
-		sentHeader    = "sent only your encrypted results, to your space"
+		sentHeader    = "sent only your encrypted results, to your Workspace"
 		nothingScope  = "sent nothing off this machine"
-		sentScope     = "sent only your encrypted results, to your space"
+		sentScope     = "sent only your encrypted results, to your Workspace"
 	)
 	cases := []struct {
 		name      string
@@ -82,7 +82,7 @@ func TestReportHeaderAndScopeSentSpanish(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const sent = "solo ha enviado tus resultados cifrados, a tu espacio"
+	const sent = "solo ha enviado tus resultados cifrados, a tu Workspace"
 	page := renderHTML(t, "es", v)
 	if !strings.Contains(page, sent) {
 		t.Errorf("es header lacks the sent promise")

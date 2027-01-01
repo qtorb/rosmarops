@@ -152,6 +152,13 @@ var staticKeys = []string{
 	"start.space.connect", "start.checking", "start.checking.agents", "start.checking.projects.one",
 	"start.checking.projects.other", "start.checking.bar", "start.cancel", "start.cancelling", "start.unavailable", "start.cancelled.first",
 	"start.failed", "start.failed.text", "start.fixed.one", "start.fixed.other", "start.result.findings", "start.unreadable",
+	// The start window's figures and buttons once a review is there: the
+	// same problems as the Workspace and the report's header.
+	"start.problems.red.one", "start.problems.red.other", "start.problems.yellow.one", "start.problems.yellow.other",
+	"start.score_band", "start.report", "start.problems.open",
+	// The confirmation window a Workspace link opens (cmd/rosmarops).
+	"decide.reduce.title", "decide.accept.title", "decide.accept.body", "decide.dismiss.title", "decide.dismiss.body",
+	"decide.file", "decide.adds", "decide.accept.done", "decide.dismiss.done", "decide.undone", "decide.many",
 	// BV-271: the team mark (rosmarops usage team on|off)
 	"console.usage_team_on", "console.usage_team_off",
 	// The local network scan (rosmarops network scan, cmd/rosmarops).

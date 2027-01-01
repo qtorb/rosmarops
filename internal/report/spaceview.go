@@ -11,6 +11,7 @@ import (
 
 	"github.com/qtorb/rosmarops/internal/catalog"
 	"github.com/qtorb/rosmarops/internal/graph"
+	"github.com/qtorb/rosmarops/internal/guard"
 	"github.com/qtorb/rosmarops/internal/index"
 	"github.com/qtorb/rosmarops/internal/knowledge"
 	"github.com/qtorb/rosmarops/internal/memory"
@@ -224,11 +225,32 @@ type SVFinding struct {
 	// the finding go away (guard.OfferFor). Always present, false otherwise:
 	// also for a change that only lowers the exposure.
 	Fixable bool `json:"fixable"`
-	// Issue is the key of the finding's problem in issues[]; absent for a
-	// finding the person accepted, which is in no problem.
+	// FixKind is what the finding's fix recipe does in this review: removes
+	// the finding, reduces the exposure without removing it, is already
+	// applied, or there is none (guard.OfferFor). Always present.
+	FixKind string `json:"fix_kind,omitempty"`
+	// TargetAgentID is, for another agent's settings or instructions
+	// (foreign_*), the agent that can be changed, with the id agents[] gives
+	// it; absent when the package does not list that agent.
+	TargetAgentID string `json:"target_agent_id,omitempty"`
+	// Service is, for a credential finding (cred_*), the service's name as
+	// the finding's title writes it; absent when the service is not known.
+	Service string `json:"service,omitempty"`
+	// Issue is the key of the finding's problem in issues[]. A finding the
+	// person accepted keeps the key the same grouping gives it, so it is not
+	// a problem of its own; its problem is in issues[] only while one of its
+	// findings is still pending.
 	Issue string            `json:"issue,omitempty"`
 	Text  map[string]SVText `json:"text"`
 }
+
+// fix_kind values.
+const (
+	FixKindRemoves = "removes"
+	FixKindReduces = "reduces"
+	FixKindApplied = "applied"
+	FixKindNone    = "none"
+)
 
 // SVGuardFixed is one finding fixed with RosmarOps and still fixed, with the
 // same id, rule, agent and texts findings[] would give it.
@@ -704,11 +726,55 @@ func svFindings(v V2, ctxs map[string]htmlCtx, home string) []SVFinding {
 		if f.Accepted != nil {
 			sf.AcceptedDate = f.Accepted.Date
 		}
-		sf.Fixable = guardPlans(f, home)
+		sf.FixKind = fixKindOf(f, home)
+		sf.Fixable = sf.FixKind == FixKindRemoves
+		sf.TargetAgentID = svTargetAgent(f, products)
+		if isCredRule(f.Rule) {
+			sf.Service = serviceNames[f.Params.Service]
+		}
 		sf.Text = svFindingTexts(ctxs, f, home)
 		out = append(out, sf)
 	}
 	return out
+}
+
+// fixKindOf is fix_kind: what the finding's recipe does on this computer in
+// this review, as guard.OfferFor says. A finding with no recipe, or one
+// whose recipe cannot be planned here, is "none".
+func fixKindOf(f rules.Finding, home string) string {
+	if home == "" {
+		return FixKindNone
+	}
+	o, err := guard.OfferFor(f, home, os.Getenv)
+	if err != nil {
+		return FixKindNone
+	}
+	switch o.Kind {
+	case guard.OfferFix:
+		return FixKindRemoves
+	case guard.OfferReduce:
+		return FixKindReduces
+	case guard.OfferApplied:
+		return FixKindApplied
+	}
+	return FixKindNone
+}
+
+// svTargetAgent is target_agent_id: for a finding about another agent's
+// settings or instructions, that agent as agents[] names it. The rule puts
+// the target agent's node among the finding's evidence nodes, after the
+// agent itself; it is the only one of them that is an agent the package
+// lists.
+func svTargetAgent(f rules.Finding, products map[string]string) string {
+	if !isForeignRule(f.Rule) || len(f.Evidence.Nodes) < 2 {
+		return ""
+	}
+	for _, n := range f.Evidence.Nodes[1:] {
+		if id, ok := products[n]; ok && n != f.Evidence.Nodes[0] {
+			return id
+		}
+	}
+	return ""
 }
 
 // svFindingTexts is a finding's four texts in every language of the package.

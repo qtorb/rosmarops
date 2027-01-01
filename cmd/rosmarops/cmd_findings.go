@@ -22,8 +22,12 @@ func newFindingsCmd() *cli.Command {
 		Name: "findings", Short: "cli.cmd.findings.short", Long: "cli.cmd.findings.long", Args: cli.AnyArgs,
 		Flags: []cli.Flag{
 			{Name: "lang", Default: systemLang(), Usage: "cli.flag.lang"},
-			// A rosmarops://fix/<id> link opens the window on that finding.
+			// A rosmarops://fix/<id> link opens the confirmation on that
+			// finding; rosmarops://accept/<id> and rosmarops://dismiss/<id>
+			// open it on that problem.
 			{Name: linkFindingFlag, Hidden: true},
+			{Name: linkAcceptFlag, Hidden: true},
+			{Name: linkDismissFlag, Hidden: true},
 		},
 		Before: integrityCheck,
 		Run:    runFindings,
@@ -48,6 +52,34 @@ func runFindings(inv cli.Invocation) error {
 	stPath, err := state.StatePath()
 	if err != nil {
 		return fmt.Errorf("resolve state path: %w", err)
+	}
+	// From a link, on Windows: the confirmation window on that notice or
+	// problem. Opening it changes nothing: only the person's confirmation
+	// in it writes.
+	linked := inv.Flags[linkFindingFlag] != "" || inv.Flags[linkAcceptFlag] != "" || inv.Flags[linkDismissFlag] != ""
+	if linked && decideWindowAvailable() {
+		lang := inv.Flags["lang"]
+		var d decision
+		var r *decideRefusal
+		switch {
+		case inv.Flags[linkFindingFlag] != "":
+			d, r = loadFixDecision(lang, cfgPath, stPath, inv.Flags[linkFindingFlag])
+		case inv.Flags[linkAcceptFlag] != "":
+			d, r = loadProblemDecision(lang, cfgPath, stPath, guard.ProblemAccept, inv.Flags[linkAcceptFlag])
+		default:
+			d, r = loadProblemDecision(lang, cfgPath, stPath, guard.ProblemDismiss, inv.Flags[linkDismissFlag])
+		}
+		cat, err := catalog.Load(lang)
+		if err != nil {
+			cat, _ = catalog.Load(catalog.DefaultLang)
+		}
+		runDecideWindow(cat, &d, r)
+		return nil
+	}
+	// A problem link anywhere else opens nothing: the links are Windows's.
+	if inv.Flags[linkAcceptFlag] != "" || inv.Flags[linkDismissFlag] != "" {
+		refuseLink()
+		return nil
 	}
 	// From a link: the window opens on that finding only when it is in the
 	// last review and has a fix recipe; otherwise it says so and opens

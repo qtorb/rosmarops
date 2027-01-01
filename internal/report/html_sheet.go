@@ -143,18 +143,27 @@ func (c htmlCtx) evaluated() []rules.OverviewAgent {
 	return out
 }
 
-// renderBar is the top bar (BV-236 §1): the logo, the other languages, and
-// «Your space», filled in brand, with the green dot when connected; it leads
-// to today's «Your space» section.
+// renderBar is the top bar: the logo, the other languages, and the
+// Workspace button, filled in brand. On a computer connected to a Workspace
+// it says «Open my Workspace», with the green dot, and opens the Workspace in
+// the same tab; otherwise it says «Your Workspace» and leads to that section
+// at the end of the page.
 func (c htmlCtx) renderBar() {
-	dot := ""
+	dot, label, href := "", c.t("report.space_h2", nil), "#your-space"
 	if c.v.SpaceConnected {
-		dot = `<i aria-hidden="true"></i>`
+		// The page's second and last link to the Workspace; the other is in
+		// the «Your Workspace» section (tests/trust/no_external_in_html_test.go).
+		dot, label, href = `<i aria-hidden="true"></i>`, c.t("start.space.open", nil), spaceURL
 	}
 	// data-copyfail is C1, for today's copies when the browser refuses to copy.
-	c.w(`<header class="bar" data-copyfail="%s">%s<span class="sp"></span>%s<a class="spacego" href="#your-space">%s%s</a></header>`,
-		c.t("copy.C1", nil), sheetLogo, c.langLinks(), dot, c.t("report.space_h2", nil))
+	c.w(`<header class="bar" data-copyfail="%s">%s<span class="sp"></span>%s<a class="spacego" href="%s">%s%s</a></header>`,
+		c.t("copy.C1", nil), sheetLogo, c.langLinks(), href, dot, label)
 }
+
+// spaceURL is the Workspace's address, the only outside address the report
+// may link to: in the «Your Workspace» section, and in the bar on a
+// connected computer's page.
+const spaceURL = "https://app.rosmarops.com/space"
 
 // osName is the computer's system as the sheet names it: the name of the
 // system the review ran on (the engine knows the system, not its version).

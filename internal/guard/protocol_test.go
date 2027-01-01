@@ -1,6 +1,9 @@
 package guard
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseLink(t *testing.T) {
 	const id = "f_0123456789abcdef"
@@ -95,6 +98,39 @@ func TestIsRunLink(t *testing.T) {
 	} {
 		if IsRunLink(s) {
 			t.Errorf("%q accepted", s)
+		}
+	}
+}
+
+// A problem link is exactly rosmarops://accept/<problem id> or
+// rosmarops://dismiss/<problem id>: anything else opens nothing.
+func TestParseProblemLink(t *testing.T) {
+	const id = "p_0123456789abcdef"
+	for _, c := range []struct {
+		arg, action string
+		ok          bool
+	}{
+		{"rosmarops://accept/" + id, ProblemAccept, true},
+		{"rosmarops://dismiss/" + id, ProblemDismiss, true},
+		{"rosmarops://ACCEPT/" + id, "", false},
+		{"rosmarops://accept/" + id + "/", "", false},
+		{"rosmarops://accept/" + id + "?x=1", "", false},
+		{"rosmarops://accept/" + id + "#x", "", false},
+		{" rosmarops://accept/" + id, "", false},
+		{"rosmarops://accept/p_0123456789ABCDEF", "", false},
+		{"rosmarops://accept/p_0123456789abcde", "", false},
+		{"rosmarops://accept/f_0123456789abcdef", "", false},
+		{"rosmarops://accept/p_0123456789abcde%66", "", false},
+		{"rosmarops://fix/" + id, "", false},
+		{"rosmarops://reject/" + id, "", false},
+		{"rosmarops://accept/", "", false},
+	} {
+		action, got, ok := ParseProblemLink(c.arg)
+		if ok != c.ok || action != c.action || (ok && got != id) {
+			t.Errorf("%q: %q %q %v, want %q %v", c.arg, action, got, ok, c.action, c.ok)
+		}
+		if !IsLink(c.arg) && strings.HasPrefix(c.arg, "rosmarops:") {
+			t.Errorf("%q is not read as a link", c.arg)
 		}
 	}
 }

@@ -114,8 +114,15 @@ func (c htmlCtx) renderR3Head() {
 	for _, line := range EnvTexts(c.v.Environment, c.cat.Text) {
 		env += `<p class="r3-sub">` + html.EscapeString(line) + `</p>`
 	}
-	c.w(`<header class="r3-head"><div><h1>%s</h1>%s<p class="r3-sub">%s</p></div><p class="r3-meta">%s</p></header>`,
-		c.t("html.r3.title", nil), env, c.t("html.r3.sub", nil),
+	// With a Workspace connected, the result and what the person decides
+	// are there: one line under the subtitle says that this page is the
+	// technical detail.
+	sub := `<p class="r3-sub">` + c.t("html.r3.sub", nil) + `</p>`
+	if c.v.SpaceConnected {
+		sub += `<p class="r3-tech">` + c.t("html.technical_detail", nil) + `</p>`
+	}
+	c.w(`<header class="r3-head"><div><h1>%s</h1>%s%s</div><p class="r3-meta">%s</p></header>`,
+		c.t("html.r3.title", nil), env, sub,
 		c.t("html.r3.meta", map[string]string{
 			"date": c.local.Format("2006-01-02 15:04"), "os": osName(c.v.OS),
 			"agents": c.r3Count("html.r3.agents", len(c.v.Index.Scope.Evaluated)), "projects": c.r3Count("html.r3.projects", c.v.repos),
@@ -143,10 +150,6 @@ func (c htmlCtx) r3Findings(n int) string {
 	}
 	return c.cat.Text(key, map[string]string{"n": strconv.Itoa(n), "k": strconv.Itoa(k)})
 }
-
-// r3LinkMark stands for the findings' count in the problems' line until the
-// line has been escaped.
-const r3LinkMark = "\x01"
 
 // r3FindingsHTML is r3Findings, escaped, with the projects that did not
 // finish («{k} projects not finished», the piece after the last « · ») as a
@@ -208,14 +211,20 @@ func (c htmlCtx) renderR3Result(iss []issue) {
 		case m.Unavailable != "":
 			reason = m.Unavailable
 		}
-		c.w(`<p>%s</p></div>`, c.t("html.index.unavailable", map[string]string{"reason": c.cat.Text("html.index.reason."+reason, nil)}))
+		c.w(`<p>%s</p>`, c.t("html.index.unavailable", map[string]string{"reason": c.cat.Text("html.index.reason."+reason, nil)}))
+		c.renderR3Tally()
+		c.w(`</div>`)
 		c.renderR3Start(iss)
 		c.renderR3Done(m)
 		c.w(`</section>`)
 		return
 	}
 	tone := bandTone(m.Band)
-	c.w(`<p class="r3-score %s"><b>%d</b><span>/100 · %s</span></p>`, tone, *m.Value, c.t("band."+m.Band, nil))
+	// The score and its band, as the start window and the Workspace write
+	// them («7 · Exposed»): no «/100» and no class here; the class stays in
+	// the sentence under it.
+	c.w(`<p class="r3-score %s">%s</p>`, tone, c.scoreBandHTML(*m.Value, m.Band))
+	c.renderR3Tally()
 	letter := index.NoClass()
 	if m.Letter != nil {
 		letter = *m.Letter
@@ -252,6 +261,30 @@ func (c htmlCtx) renderR3Result(iss []issue) {
 		c.w(`<p class="r3-note">%s</p>`, c.t("report.dismissed.note", nil))
 	}
 	c.w(`</section>`)
+}
+
+// tallyMark stands for a figure in a catalog phrase until the phrase has
+// been escaped, so the figure can be drawn on its own.
+const tallyMark = "\x02"
+
+// scoreBandHTML is start.score_band with the score in bold.
+func (c htmlCtx) scoreBandHTML(score int, band string) string {
+	text := html.EscapeString(c.cat.Text("start.score_band", map[string]string{"score": tallyMark, "band": c.cat.Text("band."+band, nil)}))
+	return strings.Replace(text, tallyMark, "<b>"+strconv.Itoa(score)+"</b>", 1)
+}
+
+// tallyHTML is one of the two problem counts, with its figure in bold.
+func (c htmlCtx) tallyHTML(key string, n int) string {
+	text := html.EscapeString(c.cat.Plural(key, n, map[string]string{"n": tallyMark}))
+	return strings.Replace(text, tallyMark, "<b>"+strconv.Itoa(n)+"</b>", 1)
+}
+
+// renderR3Tally is the problems in red and in amber, under the score: the
+// same two figures the Workspace and the start window give (Tally).
+func (c htmlCtx) renderR3Tally() {
+	t := Tally(c.v)
+	c.w(`<p class="r3-tally"><span class="red">%s</span><span class="amber">%s</span></p>`,
+		c.tallyHTML("start.problems.red", t.Red), c.tallyHTML("start.problems.yellow", t.Yellow))
 }
 
 // joinNames joins names with commas: the lists of the problems' details.
@@ -395,12 +428,15 @@ func (c htmlCtx) r3RowCounts(iss []issue) (urgent, review, findings int) {
 }
 
 func (c htmlCtx) renderR3Findings(iss []issue) {
-	urgent, review, findings := c.r3RowCounts(iss)
-	counts := c.t("html.r3.counts", map[string]string{
-		"groups": c.r3Count("html.r3.groups", len(iss)), "findings": r3LinkMark,
-		"urgent": c.r3Count("html.r3.urgent", urgent), "review": c.r3Count("html.r3.review", review),
-	})
-	counts = strings.Replace(counts, r3LinkMark, c.r3FindingsHTML(findings), 1)
+	// The list counts problems, as the header does: in red and in amber.
+	// The findings are counted only inside each problem. A project that ran
+	// out of time still says so, after the two figures.
+	t := Tally(c.v)
+	counts := c.tallyHTML("start.problems.red", t.Red) + " · " + c.tallyHTML("start.problems.yellow", t.Yellow)
+	if timedOutProjects(c.v) > 0 {
+		_, _, findings := c.r3RowCounts(iss)
+		counts += " · " + c.r3FindingsHTML(findings)
+	}
 	c.w(`<section class="r3-card" aria-labelledby="r3-h2"><div class="r3-top">%s<p class="r3-counts">%s</p></div>`,
 		c.r3Title(2, "r3-h2", "html.r3.h2"), counts)
 	if len(iss) == 0 {
@@ -631,7 +667,8 @@ func (c htmlCtx) rankedReps(is issue) []rules.Finding {
 func r3Keys() []string {
 	return append([]string{
 		"html.r3.title", "html.r3.sub", "html.r3.meta", "html.r3.h1", "html.r3.h2", "html.r3.h3",
-		"html.r3.result", "html.r3.provisional", "html.r3.counts",
+		"html.r3.result", "html.r3.provisional", "html.r3.counts", "html.technical_detail",
+		"start.score_band", "start.problems.red.one", "start.problems.red.other", "start.problems.yellow.one", "start.problems.yellow.other",
 		"html.r3.agents", "html.r3.agents.one", "html.r3.projects", "html.r3.projects.one",
 		"html.r3.groups", "html.r3.groups.one", "html.r3.findings", "html.r3.findings.one",
 		"html.r3.urgent", "html.r3.urgent.one", "html.r3.review",
@@ -676,6 +713,13 @@ body{background:var(--ds-surface)}
 .r3-score{margin:0;flex:none;display:flex;align-items:baseline;gap:4px;border-radius:10px;padding:8px 14px}
 .r3-score b{font-size:36px;line-height:1;font-weight:700}
 .r3-score span{font-size:15px}
+.r3-tech{margin:4px 0 0;font-size:15px;line-height:1.55;color:#3A3833}
+.r3-tally{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;line-height:1.45;color:#3A3833}
+.r3-tally span{display:inline-flex;align-items:baseline;gap:4px}
+.r3-tally span::before{content:"";display:inline-block;width:24px;height:16px;align-self:center;border-radius:2px}
+.r3-tally .red::before{background:var(--ds-red)}
+.r3-tally .amber::before{background:var(--ds-amber)}
+.r3-tally b{font-size:20px;font-weight:700;color:#1B1A18}
 .r3-score.red{background:var(--ds-red-tint);color:var(--ds-red)}
 .r3-score.amber{background:var(--ds-amber-tint);color:var(--ds-amber)}
 .r3-score.green{background:var(--ds-green-tint);color:var(--ds-green)}

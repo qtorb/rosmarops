@@ -18,6 +18,49 @@ const linkPrefix = LinkScheme + "://fix/"
 // latest report and nothing before or after.
 const networkScanPrefix = LinkScheme + "://network/scan/"
 
+// The Workspace's links to accept or dismiss a problem: the scheme, the
+// action and a problem id, with nothing before or after.
+const (
+	acceptPrefix  = LinkScheme + "://accept/"
+	dismissPrefix = LinkScheme + "://dismiss/"
+)
+
+// The actions of a problem link.
+const (
+	ProblemAccept  = "accept"
+	ProblemDismiss = "dismiss"
+)
+
+// ParseProblemLink is the action and the problem id of a link
+// rosmarops://accept/<id> or rosmarops://dismiss/<id>. ok is false for
+// anything else: another action, the prefix in other letter case, a
+// trailing slash, a query, a fragment, an escaped character, an id that is
+// not a problem id, or anything before or after the link. The link carries
+// only the id: it opens the confirmation window on that problem, which
+// accepts or dismisses nothing until the person confirms there.
+func ParseProblemLink(arg string) (action, id string, ok bool) {
+	for _, p := range []struct{ prefix, action string }{{acceptPrefix, ProblemAccept}, {dismissPrefix, ProblemDismiss}} {
+		if rest, found := strings.CutPrefix(arg, p.prefix); found && IsProblemID(rest) {
+			return p.action, rest, true
+		}
+	}
+	return "", "", false
+}
+
+// IsProblemID reports whether s has the form of a problem id (issues[].id
+// of the Workspace package): "p_" and 16 lowercase hexadecimal digits.
+func IsProblemID(s string) bool {
+	if len(s) != 18 || !strings.HasPrefix(s, "p_") {
+		return false
+	}
+	for _, c := range s[2:] {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
+}
+
 // RunLink is the space's link that opens RosmarOps's start window: the
 // scheme and the action «run», with no code and nothing before or after.
 const RunLink = LinkScheme + "://run"

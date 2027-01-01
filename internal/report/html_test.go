@@ -295,8 +295,18 @@ func TestRenderHTML_YourSpaceAlways(t *testing.T) {
 				t.Errorf("%s: connected, missing %q", lang, want)
 			}
 		}
-		if n := strings.Count(pending, "app.rosmarops.com/space"); n != 1 {
-			t.Errorf("%s: connected, app.rosmarops.com/space appears %d times, want 1", lang, n)
+		// Connected, the bar's button opens the Workspace too, in the same
+		// tab: the address is there twice, once in the bar and once in the
+		// section.
+		if n := strings.Count(pending, "app.rosmarops.com/space"); n != 2 {
+			t.Errorf("%s: connected, app.rosmarops.com/space appears %d times, want 2", lang, n)
+		}
+		bar := `<a class="spacego" href="https://app.rosmarops.com/space"><i aria-hidden="true"></i>` + htmlEscape(cat.Text("start.space.open", nil)) + `</a></header>`
+		if !strings.Contains(pending, bar) {
+			t.Errorf("%s: connected, the bar's button does not open the Workspace in the same tab", lang)
+		}
+		if strings.Contains(notConnected, `class="spacego" href="https://`) || !strings.Contains(notConnected, `class="spacego" href="#your-space"`) {
+			t.Errorf("%s: not connected, the bar's button does not lead to the section", lang)
 		}
 		// Connected and sent: the sent line carries the date.
 		v.SpaceSentDate = "2026-10-25"

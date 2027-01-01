@@ -326,6 +326,12 @@ func driveDismissWindowFix(out io.Reader, fix *fixOffer, reply io.Writer) (findi
 // person left chosen and whether they saved. Any failure to show the window is
 // logged and treated as «Not now».
 func showDismiss(cards []report.FindingCard, cat catalog.Catalog, mapOf func() report.WindowMap) (findingChoice, bool) {
+	// With a Workspace, the problems and what to do with them are there,
+	// with a confirmation window for each: the big window is not shown, and
+	// `rosmarops findings` lists the findings in the console.
+	if workspaceConnectedHook() {
+		return consoleDismiss(cards, cat, mapOf)
+	}
 	ps := winpath.PowerShellExe()
 	if ps == "" {
 		ps = "powershell"
@@ -398,4 +404,12 @@ func showDismiss(cards []report.FindingCard, cat catalog.Catalog, mapOf func() r
 	_ = stdin.Close()
 	waitWindowExit(cmd, "findings", windowExitLimit)
 	return out.ids, out.saved
+}
+
+// workspaceConnectedHook reports whether this computer is connected to a
+// Workspace: the permission in the state and the local credential, never
+// the network. The tests replace it.
+var workspaceConnectedHook = func() bool {
+	paths, err := resolveSpacePaths()
+	return err == nil && isSpaceConnected(paths)
 }

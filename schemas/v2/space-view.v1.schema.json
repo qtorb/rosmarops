@@ -106,6 +106,9 @@
             "pattern": "^(cfg|svc|proj|one):[A-Za-z0-9_.-]{1,100}$"
           },
           "fixable": { "type": "boolean" },
+          "fix_kind": { "enum": ["removes", "reduces", "applied", "none"] },
+          "target_agent_id": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+          "service": { "type": "string", "maxLength": 100 },
           "group": { "enum": ["keys", "agent_config", "agent_instructions", "external_service", "repository", "computer_use", "n8n", "package", "always_on"] },
           "text": {
             "type": "object",
@@ -132,6 +135,7 @@
           "text"
         ],
         "properties": {
+          "id": { "type": "string", "pattern": "^p_[0-9a-f]{16}$" },
           "key": {
             "type": "string",
             "pattern": "^(cfg|svc|proj|one):[A-Za-z0-9_.-]{1,100}$"

@@ -95,6 +95,10 @@ func (c htmlCtx) issueTitleText(is issue) string {
 // level of its findings, how many findings it has and the report's title for
 // it in every language of the package.
 type SVIssue struct {
+	// ID is the problem's id outside the package: "p_" and the first 16
+	// hexadecimal characters of the SHA-256 of its key, stable while the key
+	// is. The Workspace's accept and dismiss links carry it.
+	ID       string                 `json:"id,omitempty"`
 	Key      string                 `json:"key"`
 	Kind     string                 `json:"kind"`
 	Severity string                 `json:"severity"`
@@ -123,20 +127,138 @@ func svIssueKey(is issue) string {
 
 // svIssues are the package's problems, in the report's order, and each
 // finding's problem by finding id. As in the report, only the findings the
-// person has not accepted are in a problem.
+// person has not accepted are in a problem of issues[]; an accepted
+// finding still names the problem it belongs to.
 func svIssues(v V2, ctxs map[string]htmlCtx) ([]SVIssue, map[string]string) {
 	out := []SVIssue{}
-	of := map[string]string{}
-	c := svPickCtx(ctxs)
-	for _, is := range groupIssues(c.pendingFindings(), v.credServices) {
-		si := SVIssue{Key: svIssueKey(is), Kind: is.kind, Severity: issueSeverity(is), Count: len(is.findings), Text: map[string]SVIssueText{}}
+	pending, of := issueKeys(v)
+	for _, is := range pending {
+		si := SVIssue{ID: IssueID(svIssueKey(is)), Key: svIssueKey(is), Kind: is.kind, Severity: issueSeverity(is), Count: len(is.findings), Text: map[string]SVIssueText{}}
 		for lang, lc := range ctxs {
 			si.Text[lang] = SVIssueText{Title: clipRunes(lc.issueTitleText(is), svMax200)}
-		}
-		for _, f := range is.findings {
-			of[f.ID] = si.Key
 		}
 		out = append(out, si)
 	}
 	return out, of
+}
+
+// issueKeys are the problems of the findings still pending, in the report's
+// order, and the problem key of every finding of the review by finding id.
+// A finding the person accepted keeps its problem: the same grouping, over
+// every finding, gives its key, so accepting one finding of a problem does
+// not make a problem of its own. The pending findings' keys are the ones of
+// the pending problems, so those do not change.
+func issueKeys(v V2) ([]issue, map[string]string) {
+	var pendingFs, all []rules.Finding
+	for _, f := range v.Findings {
+		if f.Accepted == nil {
+			pendingFs = append(pendingFs, f)
+		}
+		all = append(all, f)
+	}
+	of := map[string]string{}
+	pending := groupIssues(pendingFs, v.credServices)
+	for _, is := range pending {
+		for _, f := range is.findings {
+			of[f.ID] = svIssueKey(is)
+		}
+	}
+	for _, is := range groupIssues(all, v.credServices) {
+		for _, f := range is.findings {
+			if f.Accepted != nil {
+				of[f.ID] = svIssueKey(is)
+			}
+		}
+	}
+	return pending, of
+}
+
+// ProblemTally is how many problems are in red and how many in amber: the
+// problems of issues[] in the space package, each counted once with the
+// level of its worst finding. The findings the person accepted are in no
+// problem of the tally, and dismissed findings are not in the review. The
+// start window, the report's header and the Workspace count with it, so
+// the three give the same figures.
+type ProblemTally struct {
+	Red, Yellow int
+}
+
+// Tally counts the problems of review v. v needs its graph's credential
+// services (LoadMapGraph, or a review just built) so that keys of one
+// service are one problem, as in the package.
+func Tally(v V2) ProblemTally {
+	var t ProblemTally
+	pending, _ := issueKeys(v)
+	for _, is := range pending {
+		if is.red() {
+			t.Red++
+		} else {
+			t.Yellow++
+		}
+	}
+	return t
+}
+
+// IssueInfo is one problem of a review, found by its id (issues[].id): the
+// report's title for it, the level of its worst finding, and its findings,
+// the pending ones and the accepted ones, in the review's order.
+type IssueInfo struct {
+	Title    string
+	Severity string
+	Pending  []string
+	Accepted []string
+}
+
+// IssueByID is the problem of review v whose id is id. ok is false when no
+// finding of the review is in that problem, so a link with any other id
+// opens nothing. The title and the level are the pending problem's, as the
+// package sends them; a problem with only accepted findings takes them from
+// the same grouping over every finding.
+func IssueByID(v V2, cat catalog.Catalog, home, id string) (IssueInfo, bool) {
+	var out IssueInfo
+	pending, of := issueKeys(v)
+	for _, f := range v.Findings {
+		if key, in := of[f.ID]; in && IssueID(key) == id {
+			if f.Accepted == nil {
+				out.Pending = append(out.Pending, f.ID)
+			} else {
+				out.Accepted = append(out.Accepted, f.ID)
+			}
+		}
+	}
+	if len(out.Pending)+len(out.Accepted) == 0 {
+		return IssueInfo{}, false
+	}
+	c := htmlCtx{v: v, cat: cat, home: home, score: map[string]*index.AgentIndex{}, rows: credRows(v)}
+	pick := func(list []issue) bool {
+		for _, is := range list {
+			if IssueID(svIssueKey(is)) == id {
+				out.Title, out.Severity = c.issueTitleText(is), issueSeverity(is)
+				return true
+			}
+		}
+		return false
+	}
+	if !pick(pending) {
+		pick(groupIssues(v.Findings, v.credServices))
+	}
+	return out, true
+}
+
+// IssueID is a problem's id from its key (issues[].key): "p_" and the first
+// 16 hexadecimal characters of the key's SHA-256.
+func IssueID(key string) string {
+	sum := sha256.Sum256([]byte(key))
+	return "p_" + hex.EncodeToString(sum[:8])
+}
+
+// ProblemIDs are the ids of review v's pending problems (issues[].id), in
+// the package's order.
+func ProblemIDs(v V2) []string {
+	pending, _ := issueKeys(v)
+	out := make([]string, 0, len(pending))
+	for _, is := range pending {
+		out = append(out, IssueID(svIssueKey(is)))
+	}
+	return out
 }

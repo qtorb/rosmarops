@@ -298,13 +298,15 @@ func TestNoise_CountsByRow(t *testing.T) {
 		for _, lang := range []string{"en", "es"} {
 			cat, _ := catalog.Load(lang)
 			page := renderHTML(t, lang, v)
-			// The first screen counts rows too: «{findings} findings» and
-			// the problems' «Findings» column add up to the rows, and the
-			// problems' steps show every row once.
+			// The first screen's line counts problems, in red and in amber,
+			// the same figures as the header (Tally); the problems'
+			// «Findings» column adds up to the rows, and the problems' steps
+			// show every row once.
 			_, counts, _ := strings.Cut(page, `<p class="r3-counts">`)
 			counts, _, _ = strings.Cut(counts, `</p>`)
-			if !strings.Contains(counts, " · "+fmt.Sprint(red+yellow)+" ") {
-				t.Errorf("%s %s: counts %q, want %d rows", name, lang, counts, red+yellow)
+			tally := report.Tally(v)
+			if !strings.HasPrefix(counts, "<b>"+fmt.Sprint(tally.Red)+"</b> ") || !strings.Contains(counts, " · <b>"+fmt.Sprint(tally.Yellow)+"</b> ") {
+				t.Errorf("%s %s: counts %q, want %d in red and %d in amber", name, lang, counts, tally.Red, tally.Yellow)
 			}
 			sum := 0
 			for _, m := range regexp.MustCompile(`<td class="c-c">(\d+)</td>`).FindAllStringSubmatch(page, -1) {

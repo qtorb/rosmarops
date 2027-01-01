@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -40,6 +39,8 @@ const (
 	startBtnFindings  = "findings"
 	startBtnSpaceOpen = "space-open"
 	startBtnConnect   = "connect"
+	startBtnReport    = "report"
+	startBtnNetwork   = "network"
 	startBtnCancel    = "cancel"
 	startBtnClose     = "close"
 )
@@ -53,21 +54,22 @@ const startReposSlowAfter = reposSlowAfter
 // read from the state, the latest report and the space's local credential;
 // reading it writes nothing and opens no socket.
 type startData struct {
-	hasRun     bool      // the state records a finished review
-	lastRun    time.Time // when; zero when it cannot be read
-	unreadable bool      // there is a review but its report cannot be read
-	reds       int       // red findings not accepted, as the report counts them
-	score      *int      // the machine score; nil when there is none
-	reason     string    // why there is no score (index reason code)
-	problems   int       // the open problems the findings window lists
-	space      bool      // this computer is connected to a space
+	hasRun     bool                // the state records a finished review
+	lastRun    time.Time           // when; zero when it cannot be read
+	unreadable bool                // there is a review but its report cannot be read
+	reds       int                 // red findings not accepted, as the report counts them
+	score      *int                // the machine score; nil when there is none
+	reason     string              // why there is no score (index reason code)
+	band       string              // the score's band (index.Band*); "" with no score
+	tally      report.ProblemTally // the problems in red and in amber, as the Workspace counts them
+	space      bool                // this computer is connected to a Workspace
 }
 
 // loadStartData reads the start window's data. It never writes: the state is
 // only read, and so are the configuration, report.v2.json and its graph.
 // The repositories are not searched for: the window reads the report as it
 // was written.
-func loadStartData(cat catalog.Catalog) startData {
+func loadStartData() startData {
 	var d startData
 	stPath, err := state.StatePath()
 	if err != nil {
@@ -102,13 +104,12 @@ func loadStartData(cat catalog.Catalog) startData {
 		d.unreadable = true
 		return d
 	}
-	home, _ := os.UserHomeDir()
-	d.reds, d.score, d.reason = startCounts(v)
+	d.reds, d.score, d.reason, d.band = startCounts(v)
 	withGraph := v
 	if err := withGraph.LoadMapGraph(dataDir); err != nil {
 		slog.Info("start window: the review's graph was not read; keys are not grouped by service", "err", err)
 	}
-	d.problems = openProblems(report.Problems(withGraph, cat, home, report.FindingCards(withGraph, cat, home)))
+	d.tally = report.Tally(withGraph)
 	return d
 }
 
@@ -122,10 +123,9 @@ func startSpaceConnected(stPath string) bool {
 	return isSpaceConnected(spacePaths{store: storePath, state: stPath})
 }
 
-// startCounts are the report's red findings not accepted, as the report's
-// first screen counts them, and the score the report shows (ShownScore) or
-// why there is none.
-func startCounts(v report.V2) (reds int, score *int, reason string) {
+// startCounts are the report's red findings not accepted, the score the
+// report shows (ShownScore) and its band, or why there is none.
+func startCounts(v report.V2) (reds int, score *int, reason, band string) {
 	for _, f := range v.Findings {
 		if f.Severity == rules.SeverityRed && f.Accepted == nil {
 			reds++
@@ -134,21 +134,9 @@ func startCounts(v report.V2) (reds int, score *int, reason string) {
 	m := report.ShownScore(v)
 	if m.Value != nil {
 		n := *m.Value
-		return reds, &n, ""
+		return reds, &n, "", m.Band
 	}
-	return reds, nil, m.Unavailable
-}
-
-// openProblems counts the problems of the findings window that are still
-// open: not accepted and not dismissed.
-func openProblems(ps []report.Problem) int {
-	n := 0
-	for _, p := range ps {
-		if strings.HasPrefix(p.Key, "open/") {
-			n++
-		}
-	}
-	return n
+	return reds, nil, m.Unavailable, ""
 }
 
 // startButton is one of the window's buttons.
@@ -169,6 +157,28 @@ type startView struct {
 	BarName   string        `json:"barname"`
 	Primary   *startButton  `json:"primary"`
 	Secondary []startButton `json:"secondary"`
+	// Notice and Box are the confirmation window's: the notice the
+	// question is about, and the change it makes. The start window's
+	// views have neither.
+	Notice *viewNotice `json:"notice,omitempty"`
+	Box    *viewBox    `json:"box,omitempty"`
+}
+
+// viewNotice is the notice a confirmation is about: its level, the
+// level's name for screen readers, and its title.
+type viewNotice struct {
+	Severity string `json:"severity"`
+	Name     string `json:"name"`
+	Text     string `json:"text"`
+}
+
+// viewBox is the change a confirmation makes: the file that changes, and
+// what it adds, one line per entry.
+type viewBox struct {
+	FileLabel string   `json:"filelabel"`
+	File      string   `json:"file"`
+	AddsLabel string   `json:"addslabel"`
+	Adds      []string `json:"adds"`
 }
 
 func button(cat catalog.Catalog, id, key string, params map[string]string) startButton {
@@ -201,16 +211,26 @@ func startWhen(cat catalog.Catalog, t, now time.Time) string {
 	return cat.Text("start.when.days", map[string]string{"n": strconv.Itoa(days)})
 }
 
-func startScore(cat catalog.Catalog, score *int) string {
-	if score == nil {
+// startScoreBand is «7 · Exposed»: the score and its band, as the report's
+// header and the Workspace write them; "" with no score.
+func startScoreBand(cat catalog.Catalog, d startData) string {
+	if d.score == nil {
 		return ""
 	}
-	return cat.Text("start.score", map[string]string{"score": strconv.Itoa(*score)})
+	return cat.Text("start.score_band", map[string]string{"score": strconv.Itoa(*d.score), "band": cat.Text("band."+d.band, nil)})
 }
 
-func startReds(cat catalog.Catalog, n int) string {
-	return cat.Text("start.reds", map[string]string{"n": strconv.Itoa(n)})
+// startProblems is the problems in red and in amber: the same two figures
+// the Workspace and the report's header give.
+func startProblems(cat catalog.Catalog, t report.ProblemTally) string {
+	return joinPieces(
+		cat.Plural("start.problems.red", t.Red, map[string]string{"n": strconv.Itoa(t.Red)}),
+		cat.Plural("start.problems.yellow", t.Yellow, map[string]string{"n": strconv.Itoa(t.Yellow)}),
+	)
 }
+
+// hasProblems reports whether the latest review has a problem to see.
+func hasProblems(t report.ProblemTally) bool { return t.Red+t.Yellow > 0 }
 
 // startNote is a line the idle states add after a review was cancelled.
 type startNote int
@@ -249,9 +269,12 @@ func idleView(cat catalog.Catalog, d startData, now time.Time, note startNote) s
 	if d.unreadable {
 		v.Lines = append(v.Lines, last, cat.Text("start.unreadable", nil))
 	} else {
-		v.Lines = append(v.Lines, joinPieces(last, startReds(cat, d.reds), startScore(cat, d.score)))
-		if d.problems > 0 {
-			v.Secondary = append(v.Secondary, button(cat, startBtnFindings, "start.findings", map[string]string{"n": strconv.Itoa(d.problems)}))
+		// The last review, then its score, band and problems.
+		v.Lines = append(v.Lines, last, joinPieces(startScoreBand(cat, d), startProblems(cat, d.tally)))
+		// With a Workspace the problems are seen there: the findings
+		// window is only for a computer without one.
+		if !d.space && hasProblems(d.tally) {
+			v.Secondary = append(v.Secondary, button(cat, startBtnFindings, "start.problems.open", nil))
 		}
 	}
 	if note == noteCancelled {
@@ -262,6 +285,11 @@ func idleView(cat catalog.Catalog, d startData, now time.Time, note startNote) s
 		v.Secondary = append(v.Secondary, button(cat, startBtnSpaceOpen, "start.space.open", nil))
 	} else {
 		v.Secondary = append(v.Secondary, button(cat, startBtnConnect, "start.space.connect", nil))
+	}
+	// «Scan my network» opens its own window, which needs the latest
+	// report: only once there is one that can be read.
+	if !d.unreadable {
+		v.Secondary = append(v.Secondary, button(cat, startBtnNetwork, "network.window.scan", nil))
 	}
 	return v
 }
@@ -356,22 +384,35 @@ func startRepos(cat catalog.Catalog, p reviewProgress) string {
 }
 
 // startResult is what only the review that just ended knows: how many of the
-// findings have a fix recipe, and how many findings are gone since the last
-// review. It is not stored: a window opened later does not show it.
+// findings have a fix recipe that removes them, how many findings are gone
+// since the last review, whether its results reached the Workspace, and the
+// report it wrote. It is not stored: a window opened later does not show it.
 type startResult struct {
 	Fixable int `json:"fixable"`
 	Fixed   int `json:"fixed"`
+	// Sent: the results reached the Workspace; Rejected: the Workspace
+	// refused them. Neither, with a Workspace, is still pending.
+	Sent     bool   `json:"sent,omitempty"`
+	Rejected bool   `json:"rejected,omitempty"`
+	Report   string `json:"report,omitempty"`
 }
 
-// resultView is state 5: the reds and the score on top, the findings fixed
-// since the previous review and the fixable ones under them, and the
-// findings window and the connect offer as buttons. prev is when the
-// previous review ran (zero for the first one).
+// resultView is state 5: the score and its band as the title, the problems
+// under it, then the findings fixed since the previous review and the ones a
+// fix removes. With a Workspace that has the results, «Open my Workspace»
+// is the button and the report a secondary one; when the results did not
+// reach it, the report is the button and the line says why. Without a
+// Workspace, the report is the button. The report is never opened on its
+// own. prev is when the previous review ran (zero for the first one).
 func resultView(cat catalog.Catalog, d startData, r startResult, prev, now time.Time) startView {
-	v := startView{Bar: -1, Title: joinPieces(startReds(cat, d.reds), startScore(cat, d.score))}
-	if d.score == nil && d.reason != "" {
-		v.Lines = append(v.Lines, cat.Text("html.index.unavailable", map[string]string{"reason": cat.Text("html.index.reason."+d.reason, nil)}))
+	v := startView{Bar: -1, Title: startScoreBand(cat, d)}
+	if v.Title == "" {
+		v.Title = cat.Text("start.title", nil)
+		if d.reason != "" {
+			v.Lines = append(v.Lines, cat.Text("html.index.unavailable", map[string]string{"reason": cat.Text("html.index.reason."+d.reason, nil)}))
+		}
 	}
+	v.Lines = append(v.Lines, startProblems(cat, d.tally))
 	fixed := ""
 	if r.Fixed > 0 && !prev.IsZero() {
 		when := startWhen(cat, prev, now)
@@ -388,21 +429,35 @@ func resultView(cat catalog.Catalog, d startData, r startResult, prev, now time.
 	case r.Fixable > 1:
 		fixable = cat.Text("guard.map.count", map[string]string{"n": strconv.Itoa(r.Fixable)})
 	}
-	v.Lines = dropEmpty(append(v.Lines, joinPieces(fixed, fixable)))
-	if d.problems > 0 {
-		p := button(cat, startBtnFindings, "start.result.findings", nil)
-		v.Primary = &p
-		if !d.space {
-			v.Secondary = []startButton{button(cat, startBtnConnect, "connect.yes", nil)}
+	v.Lines = append(v.Lines, joinPieces(fixed, fixable))
+	report := button(cat, startBtnReport, "start.report", nil)
+	switch {
+	case d.space && r.Sent:
+		open := button(cat, startBtnSpaceOpen, "start.space.open", nil)
+		v.Primary = &open
+		if r.Report != "" {
+			v.Secondary = []startButton{report}
 		}
-		return v
-	}
-	// No findings: only «Close», and the offer to save to a space when this
-	// computer is not connected. Nothing here says that all is well.
-	if !d.space {
+	case d.space:
+		key := "report.space_pending"
+		if r.Rejected {
+			key = "report.space_rejected"
+		}
+		v.Lines = append(v.Lines, cat.Text(key, nil))
+		if r.Report != "" {
+			v.Primary = &report
+		}
+		v.Secondary = []startButton{button(cat, startBtnSpaceOpen, "start.space.open", nil)}
+	default:
+		if r.Report != "" {
+			v.Primary = &report
+		}
+		if hasProblems(d.tally) {
+			v.Secondary = append(v.Secondary, button(cat, startBtnFindings, "start.problems.open", nil))
+		}
 		v.Secondary = append(v.Secondary, button(cat, startBtnConnect, "connect.yes", nil))
 	}
-	v.Secondary = append(v.Secondary, button(cat, startBtnClose, "network.window.close", nil))
+	v.Lines = dropEmpty(v.Lines)
 	return v
 }
 
@@ -442,6 +497,7 @@ const (
 	childReview   = "review"
 	childFindings = "findings"
 	childConnect  = "connect"
+	childNetwork  = "network"
 )
 
 // startHost runs the start window. Everything it touches from outside is a
@@ -452,15 +508,28 @@ type startHost struct {
 	ui        startUI
 	spawn     func(action string) (startChild, error)
 	openSpace func()
-	now       func() time.Time
-	frontReq  <-chan struct{} // another opening asks to bring the window forward
-	tick      func() (<-chan time.Time, func())
+	// openReport opens the report the last review wrote, in the browser.
+	openReport func(path string)
+	// report is that report's path, once a review in this window wrote it.
+	report   string
+	now      func() time.Time
+	frontReq <-chan struct{} // another opening asks to bring the window forward
+	tick     func() (<-chan time.Time, func())
+	// reviewNow starts a review as soon as the window shows: «Check it
+	// now» in the confirmation window.
+	reviewNow bool
 }
 
 // run shows the window until the person closes it. It returns the exit code.
 func (h *startHost) run() int {
 	d := h.load()
 	h.ui.render(idleView(h.cat, d, h.now(), noteNone))
+	if h.reviewNow {
+		var closed bool
+		if d, closed = h.review(d); closed {
+			return 0
+		}
+	}
 	for {
 		select {
 		case <-h.frontReq:
@@ -479,6 +548,12 @@ func (h *startHost) run() int {
 				d = h.aside(childFindings)
 			case startBtnConnect:
 				d = h.aside(childConnect)
+			case startBtnNetwork:
+				d = h.aside(childNetwork)
+			case startBtnReport:
+				if h.report != "" {
+					h.openReport(h.report)
+				}
 			case startBtnSpaceOpen:
 				h.openSpace()
 			case startBtnClose:
@@ -565,6 +640,7 @@ func (h *startHost) review(before startData) (startData, bool) {
 	case code == exitCancelled || (cancelled && result == nil):
 		h.ui.render(idleView(h.cat, d, h.now(), noteCancelled))
 	case code == 0 && result != nil:
+		h.report = result.Report
 		h.ui.render(resultView(h.cat, d, *result, before.lastRun, h.now()))
 		h.ui.front()
 	case code == 0:

@@ -13,8 +13,8 @@ import (
 	"github.com/qtorb/rosmarops/internal/cli"
 	"github.com/qtorb/rosmarops/internal/config"
 	"github.com/qtorb/rosmarops/internal/graph"
+	"github.com/qtorb/rosmarops/internal/guard"
 	"github.com/qtorb/rosmarops/internal/platform"
-	"github.com/qtorb/rosmarops/internal/problems"
 	"github.com/qtorb/rosmarops/internal/report"
 	"github.com/qtorb/rosmarops/internal/state"
 )
@@ -37,7 +37,7 @@ func startChildArgs(args []string) (string, bool) {
 		return "", false
 	}
 	switch args[1] {
-	case childReview, childFindings, childConnect:
+	case childReview, childFindings, childConnect, childNetwork:
 		return args[1], true
 	}
 	return "", false
@@ -205,6 +205,8 @@ func runStartChild(action string) int {
 	switch action {
 	case childFindings:
 		return childFindingsRun()
+	case childNetwork:
+		return childNetworkRun()
 	case childConnect:
 		return childConnectRun()
 	}
@@ -262,9 +264,9 @@ func childReviewRun() int {
 		abortRun(abortOptions{lang: lang, window: true}, err)
 		return exitRunFailed
 	}
-	if !openReport(htmlPath) {
-		recordProblems(report.DataDir(filepath.Dir(absPath(htmlPath))), problems.Entry{Code: problems.ReportNotOpened, Step: problems.StepNotify, Day: today(time.Now())})
-	}
+	// The report is not opened on its own: the window shows the result,
+	// with a button for the report, and with a Workspace the Workspace is
+	// where the result is seen.
 	// The usage statistics question and the problem list come before the
 	// window shows the result, in the same order as before.
 	reportDir := filepath.Dir(absPath(htmlPath))
@@ -275,7 +277,9 @@ func childReviewRun() int {
 		afterReportUsage(reportDir, lang, runCanAsk())
 		offerProblemsAfterReport(reportDir, lang, true)
 	}
-	startSink.result(reviewResult(cat))
+	r := reviewResult(cat)
+	r.Report = absPath(htmlPath)
+	startSink.result(r)
 	return 0
 }
 
@@ -288,9 +292,11 @@ func reviewResult(cat catalog.Catalog) startResult {
 	v := *lastReviewV2
 	home, _ := os.UserHomeDir()
 	fix := newFixOffer(cat, v, home)
-	r := startResult{Fixed: len(v.Memory.Resolved)}
+	r := startResult{Fixed: len(v.Memory.Resolved), Sent: v.SpaceSentDate != "", Rejected: v.SpaceRejected}
 	for _, f := range v.Findings {
-		if _, ok := fix.plans[f.ID]; ok {
+		// Only a fix that removes the finding counts as fixable: a change
+		// that lowers the exposure leaves it there.
+		if _, ok := fix.plans[f.ID]; ok && fix.kind(f.ID) == guard.OfferFix {
 			r.Fixable++
 		}
 	}
@@ -305,6 +311,25 @@ func childFindingsRun() int {
 	}
 	afterQuestions()
 	if err := runFindings(cli.Invocation{Path: []string{"findings"}, Flags: map[string]string{"lang": systemLang()}}); err != nil {
+		return 1
+	}
+	return 0
+}
+
+// childNetworkRun is «Scan my network»: the «Scan my network» window, as
+// the report's link opens it, with the latest report's code and the
+// integrity check that command has. Opening it scans nothing: the scan
+// still needs «Scan my network» in that window.
+func childNetworkRun() int {
+	if err := integrityCheck([]string{"network", "scan"}); err != nil {
+		return 1
+	}
+	afterQuestions()
+	code, ok := latestReportCodeHook()
+	if !ok {
+		return 0
+	}
+	if err := runNetworkScan(cli.Invocation{Path: []string{"network", "scan"}, Flags: map[string]string{"lang": systemLang(), linkScanFlag: code}}); err != nil {
 		return 1
 	}
 	return 0
