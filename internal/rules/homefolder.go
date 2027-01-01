@@ -59,7 +59,7 @@ func homeFolderFindings(in Input) []Finding {
 		l = sortedUnique(l)
 		fd := Finding{
 			ID: findingID(RuleHomeFolderTrusted, node.ID, k.code), Rule: RuleHomeFolderTrusted, RuleVersion: RuleVersion,
-			Severity: SeverityYellow, Params: Params{Agent: node.Name, Scope: k.code, Count: 1},
+			Severity: SeverityYellow, Params: Params{Agent: node.Name, Scope: k.code, Count: 1, Apps: appsInside(in, k.code)},
 			Evidence: Evidence{
 				Nodes: []string{node.ID}, Edges: []string{}, Locations: l, Assumptions: []string{},
 			},
@@ -69,6 +69,21 @@ func homeFolderFindings(in Input) []Finding {
 		out = append(out, fd)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out
+}
+
+// appsInside are the codes of the personal-data apps whose folder is inside
+// the person's folder code, each once, in the list's order.
+func appsInside(in Input, code string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, a := range in.PersonalApps {
+		if a.App == "" || seen[a.App] || !in.KnownFolders.Inside(code, a.Path) {
+			continue
+		}
+		seen[a.App] = true
+		out = append(out, a.App)
+	}
 	return out
 }
 

@@ -17,7 +17,7 @@ func evaluate(in V2Input, g graph.Graph, fams map[string]string) rules.Result {
 		Graph: g, Base: in.Base, Bases: in.bases(), RepoRoots: in.RepoRoots, Families: fams,
 		Committed: committedOf(in.V1.Findings), Rotated: in.Rotated, Fixtures: in.Fixtures,
 		Dismissed: in.Dismissed, Accepted: in.Accepted,
-		ConfigFile: in.ConfigFile, Now: in.GeneratedAt, ClaudeSettings: in.ClaudeSettings, Home: in.Home, Gemini: in.Gemini, KnownFolders: in.KnownFolders,
+		ConfigFile: in.ConfigFile, Now: in.GeneratedAt, ClaudeSettings: in.ClaudeSettings, Home: in.Home, Gemini: in.Gemini, KnownFolders: in.KnownFolders, PersonalApps: in.PersonalApps,
 		TeamRepos: in.TeamRepos,
 		Hermes:    in.Hermes, Paperclip: in.Paperclip, Orchestrators: in.Orchestrators, Codex: in.Codex, Muse: in.Muse, Strix: in.Strix, Shannon: in.Shannon, Grok: in.Grok, Cline: in.Cline, Antigravity: in.Antigravity, ClaudeDesktop: in.ClaudeDesktop, OpenCode: in.OpenCode,
 		Declared: in.Declared, GrokBot: in.GrokBot, Cursor: in.Cursor, DeclaredAt: in.DeclaredAt,
@@ -61,6 +61,7 @@ func factoryPass(in V2Input, fams map[string]string) *factoryResult {
 	// The folders an agent trusts are what the person chose, not a product
 	// default: the factory pass has none.
 	fin.KnownFolders = knownfolders.Folders{}
+	fin.PersonalApps = nil
 	f := pipeline.Factory(pipeline.Input{Declared: in.Declared, GrokBot: in.GrokBot})
 	fin.Declared, fin.GrokBot = f.Declared, f.GrokBot
 	return passOf(fin, *in.FactoryGraph, fams)

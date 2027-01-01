@@ -164,6 +164,49 @@ var walletNames = map[string]string{
 	agentdirs.WalletSolanaCLI: "Solana CLI", agentdirs.WalletFoundry: "Foundry", agentdirs.WalletHardhat: "Hardhat",
 }
 
+// personalAppNames are the display names of the personal-data apps,
+// product names.
+var personalAppNames = map[string]string{
+	agentdirs.AppSignal: "Signal", agentdirs.AppTelegram: "Telegram Desktop", agentdirs.AppSlack: "Slack",
+	agentdirs.AppDiscord: "Discord", agentdirs.AppChrome: "Chrome", agentdirs.AppEdge: "Edge", agentdirs.AppBrave: "Brave",
+	agentdirs.AppFirefox: "Firefox", agentdirs.AppThunderbird: "Thunderbird", agentdirs.AppOutlook: "Outlook",
+}
+
+// homeAppsKey is home_folder_trusted's sentence naming the personal-data
+// apps inside the trusted folder.
+const homeAppsKey = "html.meaning." + rules.RuleHomeFolderTrusted + ".apps"
+
+// homeAppsText is that sentence, in the page's language, for the HTML
+// report and the space view only; "" for another rule or with no app. The
+// other outputs (the Markdown, the AI export, the findings window) never
+// name the apps.
+func homeAppsText(cat catalog.Catalog, f rules.Finding) string {
+	if !IsHomeFolderRule(f.Rule) || len(f.Params.Apps) == 0 {
+		return ""
+	}
+	names := make([]string, 0, len(f.Params.Apps))
+	for _, a := range f.Params.Apps {
+		if n, ok := personalAppNames[a]; ok {
+			names = append(names, n)
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	return cat.Text(homeAppsKey, map[string]string{"apps": strings.Join(names, ", ")})
+}
+
+// withSentence joins two sentences with a space; either may be empty.
+func withSentence(a, b string) string {
+	switch {
+	case a == "":
+		return b
+	case b == "":
+		return a
+	}
+	return a + " " + b
+}
+
 // walletName is a wallet's display name, its code when it has none.
 func walletName(code string) string {
 	if n, ok := walletNames[code]; ok {
