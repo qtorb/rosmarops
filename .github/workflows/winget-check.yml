@@ -1,5 +1,5 @@
 # Cada ejecución suma una descarga al contador público de GitHub.
-# winget-check (BV-162): validate and install the RosmarOps winget manifests
+# winget-check (BV-162): install the RosmarOps winget manifests
 # on a Windows runner, by hand only (Run workflow). It never runs on push or
 # on a tag — it is a maintainer check before Albert submits the manifests to
 # microsoft/winget-pkgs, which this workflow does NOT do.
@@ -39,10 +39,9 @@ jobs:
 
       - name: winget version
         shell: pwsh
-        # The client version decides which manifest schema versions validate
-        # without warnings (BV-162b). The ManifestVersion in packaging/winget/
-        # must be one this winget knows; printing it here makes the choice
-        # checkable against the run.
+        # Printed so a failed install can be read against the client. This
+        # client does not validate the manifests: wingetcreate does, in
+        # winget-submit.yml, before anything is submitted.
         run: winget --version
 
       - name: The manifests exist
@@ -50,14 +49,6 @@ jobs:
         run: |
           if (-not (Test-Path "$env:MANIFESTS")) { throw "no manifests at $env:MANIFESTS" }
           Get-ChildItem "$env:MANIFESTS"
-
-      - name: winget validate (strict — a warning is a failure)
-        shell: pwsh
-        run: |
-          $out = winget validate --manifest "$env:MANIFESTS" 2>&1 | Out-String
-          Write-Output $out
-          if ($LASTEXITCODE -ne 0) { throw "winget validate exited $LASTEXITCODE" }
-          if ($out -match '(?i)warning') { throw "winget validate reported a warning — treated as a failure (BV-162b)" }
 
       - name: Allow installing from local manifest files
         shell: pwsh
