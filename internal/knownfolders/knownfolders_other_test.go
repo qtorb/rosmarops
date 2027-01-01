@@ -38,3 +38,11 @@ func TestXDGFolders(t *testing.T) {
 		}
 	}
 }
+
+// On macOS and Linux no application data folder is resolved, so no
+// personal-data app's folder is ever asked about.
+func TestNoAppFoldersOffWindows(t *testing.T) {
+	if a := ResolveApps(); a != (AppFolders{}) {
+		t.Errorf("ResolveApps: %+v, want none", a)
+	}
+}

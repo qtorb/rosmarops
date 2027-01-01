@@ -783,7 +783,7 @@ func svFindingTexts(ctxs map[string]htmlCtx, f rules.Finding, home string) map[s
 	for lang, c := range ctxs {
 		steps, paste := svSteps(c, f, home)
 		out[lang] = clampFindingText(SVText{
-			Title: c.titleText(f), WhatItMeans: c.impactText(f),
+			Title: c.titleText(f), WhatItMeans: withSentence(c.impactText(f), homeAppsText(c.cat, f)),
 			Steps: steps, PasteBlock: paste,
 		})
 	}

@@ -100,3 +100,8 @@ func readUserDirs(home string) io.ReadCloser {
 	}
 	return fh
 }
+
+// platformAppFolders: the application data folders are only looked for on
+// Windows, so on macOS and Linux none is resolved and nothing under them is
+// ever asked about.
+func platformAppFolders() AppFolders { return AppFolders{} }

@@ -5,6 +5,7 @@ package knownfolders
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"syscall"
 	"unsafe"
 
@@ -22,6 +23,21 @@ var (
 		Data1: 0xB4BFCC3A, Data2: 0xDB2C, Data3: 0x424C,
 		Data4: [8]byte{0xB0, 0x29, 0x7F, 0xE9, 0x9A, 0x87, 0xC6, 0x41},
 	}
+	// FOLDERID_RoamingAppData {3EB685DB-65F9-4CF6-A03A-E3EF65729F3D},
+	// FOLDERID_LocalAppData {F1B32785-6FBA-4FCF-9D55-7B8E7F157091} and
+	// FOLDERID_Documents {FDD39AD0-238F-46AF-ADB4-6C85480369C7}.
+	folderIDRoamingAppData = syscall.GUID{
+		Data1: 0x3EB685DB, Data2: 0x65F9, Data3: 0x4CF6,
+		Data4: [8]byte{0xA0, 0x3A, 0xE3, 0xEF, 0x65, 0x72, 0x9F, 0x3D},
+	}
+	folderIDLocalAppData = syscall.GUID{
+		Data1: 0xF1B32785, Data2: 0x6FBA, Data3: 0x4FCF,
+		Data4: [8]byte{0x9D, 0x55, 0x7B, 0x8E, 0x7F, 0x15, 0x70, 0x91},
+	}
+	folderIDDocuments = syscall.GUID{
+		Data1: 0xFDD39AD0, Data2: 0x238F, Data3: 0x46AF,
+		Data4: [8]byte{0xAD, 0xB4, 0x6C, 0x85, 0x48, 0x03, 0x69, 0xC7},
+	}
 )
 
 // platformFolders asks Windows for the Downloads and Desktop folders with
@@ -32,6 +48,51 @@ func platformFolders(string) (downloads, desktop string) {
 	downloads, _ = knownFolder(&folderIDDownloads)
 	desktop, _ = knownFolder(&folderIDDesktop)
 	return downloads, desktop
+}
+
+// platformAppFolders asks Windows for the roaming and local application
+// data folders and Documents with SHGetKnownFolderPath, never from the
+// environment. A folder on a network drive is dropped: asking about a path
+// there would open a connection to the server.
+func platformAppFolders() AppFolders {
+	var a AppFolders
+	for _, k := range []struct {
+		id  *syscall.GUID
+		out *string
+	}{{&folderIDRoamingAppData, &a.Roaming}, {&folderIDLocalAppData, &a.Local}, {&folderIDDocuments, &a.Documents}} {
+		if p, err := knownFolder(k.id); err == nil && !onNetworkDrive(p) {
+			*k.out = p
+		}
+	}
+	return a
+}
+
+// driveRemote is GetDriveTypeW's DRIVE_REMOTE.
+const driveRemote = 4
+
+// onNetworkDrive reports a path on a mapped network drive. It asks only
+// about the drive's root, which Windows answers from its own table without
+// reaching the server. A UNC path is dropped by its form, in ResolveApps.
+func onNetworkDrive(p string) bool {
+	vol := filepath.VolumeName(p)
+	if len(vol) != 2 || vol[1] != ':' {
+		return false
+	}
+	kernel32, err := systemDLL("kernel32.dll")
+	if err != nil {
+		return true // cannot tell: treated as the network
+	}
+	defer kernel32.Release()
+	get, err := kernel32.FindProc("GetDriveTypeW")
+	if err != nil {
+		return true
+	}
+	root, err := syscall.UTF16PtrFromString(vol + `\`)
+	if err != nil {
+		return true
+	}
+	t, _, _ := get.Call(uintptr(unsafe.Pointer(root)))
+	return t == driveRemote
 }
 
 // systemDLL loads a DLL by its absolute path in the system folder, never by
