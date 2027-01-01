@@ -86,7 +86,7 @@ func TestPersonalAppsOnlyInThePages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = "Apps with personal data it can reach on this computer: Signal, Telegram Desktop, Discord, Thunderbird."
+	const want = "Apps with personal data within reach on this computer: Signal, Telegram Desktop, Discord, Thunderbird."
 	if !strings.Contains(string(page), want) {
 		t.Errorf("report.en.html lacks %q", want)
 	}

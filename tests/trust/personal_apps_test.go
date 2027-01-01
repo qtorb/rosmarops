@@ -241,7 +241,7 @@ func TestPersonalAppsSentence(t *testing.T) {
 		out["space view"] = string(raw)
 		return out
 	}
-	en := "Apps with personal data it can reach on this computer: Signal, Thunderbird."
+	en := "Apps with personal data within reach on this computer: Signal, Thunderbird."
 	es := "Aplicaciones con datos personales a su alcance en este ordenador: Signal, Thunderbird."
 	with := build(apps)
 	for which, want := range map[string][]string{"en/HTML": {en}, "es/HTML": {es}, "space view": {en, es}} {

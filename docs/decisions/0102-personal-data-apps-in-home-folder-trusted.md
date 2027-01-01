@@ -34,7 +34,7 @@ The reading of these apps, with the sources for each path, is the research note 
 - **What is never done.** Nothing inside a folder is opened, listed or read. A network path is never asked about: a folder Windows places on a mapped network drive or at a `\\server\share` path is dropped before any question, because asking about it would open a connection to that server.
 - **macOS and Linux: nothing.** The list is empty on both, whatever folders it is given, and the application data folders are not resolved there. On a Mac, asking about some of these folders may show a system privacy prompt; that has to be tried on a real Mac before the Mac paths are added.
 - **What the person sees.** When the home folder's finding has at least one app inside that folder, the HTML report and the Workspace add one sentence to «What it means», with the product names joined by commas:
-  - en: «Apps with personal data it can reach on this computer: {apps}.»
+  - en: «Apps with personal data within reach on this computer: {apps}.»
   - es: «Aplicaciones con datos personales a su alcance en este ordenador: {apps}.»
 
   With no app, the sentence is not there. No other text changes. The Markdown report, the AI export and the findings window do not name the apps.

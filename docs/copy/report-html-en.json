@@ -1082,7 +1082,7 @@
   "html.headline.home_folder_trusted.multi": "{agent} trust your {folder}: a session there reaches everything inside it.",
   "html.headline.team_repo_agent_file_uncommitted": "Your copy of {remote} differs from the team's version in agent files ({count}).",
   "html.meaning.home_folder_trusted": "RosmarOps only read the agent's list of trusted folders. It did not list or open anything in that folder.",
-  "html.meaning.home_folder_trusted.apps": "Apps with personal data it can reach on this computer: {apps}.",
+  "html.meaning.home_folder_trusted.apps": "Apps with personal data within reach on this computer: {apps}.",
   "html.meaning.team_repo_agent_file_uncommitted": "RosmarOps compared these files with the last commit of your copy, using git. It does not know whether the change is right or wrong, only that nobody has reviewed it yet.",
   "html.fix.home_folder_trusted": "Remove your {folder} from {agent}'s trusted folders, and open the agent in the folder of the project you are working on.",
   "html.fix.team_repo_agent_file_uncommitted": "Send the change for review in a pull request, or put the files back as they are in the last commit.",
