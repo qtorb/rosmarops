@@ -36,6 +36,22 @@ Albert signed the direction, the card and the texts on 31 December 2026.
   - The start window offers «Scan my network».
 - **The texts say «Workspace»** where they said «space», as signed. Keys and addresses do not change.
 
+## The report's bar opens the Workspace
+
+Albert signed this on 31 December 2026, and only this. It widens the exception of the report's outside links (the signed exception for the «Your space» button).
+
+- The exact address `https://app.rosmarops.com/space` may appear in the report's HTML at most twice:
+  - once inside the «Your Workspace» section;
+  - once in the bar's button (`<header class="bar">`), only on the page of a computer connected to a Workspace.
+- On a connected computer's page, the bar's button says «Open my Workspace» and opens that address in the same tab.
+- Without a Workspace, the bar's button still leads to the section at the end, with its new name.
+- The section stays as it was, with «Workspace» and its button, so the report loses no content.
+- `tests/trust/no_external_in_html_test.go` checks this exact rule, including on a connected page. `TestSpaceLinksRule` shows that the following still fail:
+  - any other outside address;
+  - any other app.rosmarops.com address;
+  - a third appearance;
+  - the address in the bar of a page that is not connected.
+
 ## Deploy order
 
 The app refuses a package with a property its schema does not know. The app must accept the four fields before a RosmarOps that sends them is released. The release how-to has a check for that, and the trust tests `TestAppSpaceViewContract` and `TestTeamRepositoryAppContract` fail until the vendored copy of the app's schema has the fields.
