@@ -2,7 +2,7 @@ package trust_test
 
 // Contract with the app (advisor, signed by Albert 17-11): the space-view
 // packages the program sends validate against the app's own copy of
-// space-view.v1 (testdata/app, from qtorb/rosmarops-app c411b3d). The test
+// space-view.v1 (testdata/app, from qtorb/rosmarops-app 37f0055). The test
 // fails if the program sends something the app does not admit. No network:
 // the copy is vendored.
 //
