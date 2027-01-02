@@ -57,3 +57,54 @@ func TestMatchResolvesLinks(t *testing.T) {
 		t.Errorf("a missing folder: %q", got)
 	}
 }
+
+// Inside is true for a path below the folder, never for the folder itself
+// or a sibling that shares its prefix; case folds on Windows only.
+func TestInside(t *testing.T) {
+	lin := New("linux", "/home/a", "/home/a/Downloads", "", nil)
+	for p, want := range map[string]bool{
+		"/home/a/AppData/Roaming/Signal": true, "/home/a/x/": true, "/home/a": false, "/home/a/": false,
+		"/home/ab/x": false, "/home/A/x": false, "": false, "/other": false,
+	} {
+		if got := lin.Inside(Home, p); got != want {
+			t.Errorf("linux %q: %v, want %v", p, got, want)
+		}
+	}
+	if lin.Inside(Desktop, "/home/a/Desktop/x") {
+		t.Error("an unresolved Desktop contains nothing")
+	}
+	if !lin.Inside(Downloads, "/home/a/Downloads/x") || lin.Inside("other", "/home/a/x") {
+		t.Error("Downloads or an unknown code")
+	}
+	win := New("windows", `C:\Users\A`, "", "", nil)
+	for p, want := range map[string]bool{
+		`C:\Users\A\AppData\Roaming\Signal`: true, `c:/users/a/documents/Outlook Files`: true,
+		`D:\Documents\Outlook Files`: false, `C:\Users\AB\x`: false,
+	} {
+		if got := win.Inside(Home, p); got != want {
+			t.Errorf("windows %q: %v, want %v", p, got, want)
+		}
+	}
+	// A folder reached through a link: its resolved form also counts.
+	res := New("linux", "/link/a", "", "", func(p string) (string, error) {
+		if p == "/link/a" {
+			return "/real/a", nil
+		}
+		return p, nil
+	})
+	if !res.Inside(Home, "/real/a/x") || !res.Inside(Home, "/link/a/x") {
+		t.Error("link and resolved form")
+	}
+}
+
+// A network path is told by its form alone.
+func TestIsUNC(t *testing.T) {
+	for p, want := range map[string]bool{
+		`\\server\share\Documents`: true, `\\?\UNC\server\share`: true, "//server/share": true,
+		`C:\Users\A`: false, "/home/a": false, "": false,
+	} {
+		if got := IsUNC(p); got != want {
+			t.Errorf("%q: %v, want %v", p, got, want)
+		}
+	}
+}

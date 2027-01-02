@@ -28,6 +28,7 @@ type hfScans struct {
 	gemini platform.GeminiScan
 	grok   platform.GrokScan
 	codex  platform.CodexScan
+	apps   []platform.PersonalApp
 }
 
 // hfEvaluate builds the graph of the scans and runs the rules with the
@@ -51,7 +52,7 @@ func hfEvaluate(t *testing.T, s hfScans) []rules.Finding {
 	res := rules.Evaluate(rules.Input{
 		Graph: g, Base: bases[knowledge.ClaudeCodeProduct], Bases: bases, RepoRoots: []string{hfProject}, Home: home, Now: now,
 		ClaudeSettings: &claude, Gemini: s.gemini, Grok: s.grok, Codex: s.codex,
-		KnownFolders: knownfolders.New("linux", home, hfDownloads, hfDesktop, nil),
+		KnownFolders: knownfolders.New("linux", home, hfDownloads, hfDesktop, nil), PersonalApps: s.apps,
 	})
 	var out []rules.Finding
 	for _, fd := range res.Findings {
@@ -310,5 +311,37 @@ func TestHomeFolderTrustedWeighsNothing(t *testing.T) {
 	}
 	if g := index.GroupOf(rules.RuleHomeFolderTrusted); g != index.GroupAgentConfig {
 		t.Errorf("group %q", g)
+	}
+}
+
+// The personal-data apps whose folder is inside the trusted folder are on
+// its finding, each once, in the list's order; an app outside it, or the
+// folder itself, is not. A finding on a folder with none has none.
+func TestHomeFolderTrustedApps(t *testing.T) {
+	apps := []platform.PersonalApp{
+		{App: "signal", Path: home + "/AppData/Roaming/Signal"},
+		{App: "telegram_desktop", Path: home + "/AppData/Roaming/Telegram Desktop/tdata"},
+		{App: "telegram_desktop", Path: home + "/AppData/Roaming/Telegram Desktop UWP/tdata"},
+		// Documents moved off the home folder.
+		{App: "outlook", Path: "/mnt/d/Documents/Outlook Files"},
+		// Not inside: the folder itself.
+		{App: "chrome", Path: home},
+	}
+	fs := hfEvaluate(t, hfScans{claude: hfClaudeTrust(home, hfDownloads), apps: apps})
+	got := map[string][]string{}
+	for _, f := range fs {
+		got[f.Params.Scope] = f.Params.Apps
+	}
+	if want := []string{"signal", "telegram_desktop"}; !reflect.DeepEqual(got[knownfolders.Home], want) {
+		t.Errorf("home: %v, want %v", got[knownfolders.Home], want)
+	}
+	if a, ok := got[knownfolders.Downloads]; !ok || len(a) != 0 {
+		t.Errorf("downloads: %v (present %v), want none", a, ok)
+	}
+	// Without apps the finding is the same, with none.
+	for _, f := range hfEvaluate(t, hfScans{claude: hfClaudeTrust(home)}) {
+		if len(f.Params.Apps) != 0 {
+			t.Errorf("%s: %v", f.ID, f.Params.Apps)
+		}
 	}
 }

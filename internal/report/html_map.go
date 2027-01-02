@@ -389,10 +389,7 @@ func (c htmlCtx) fragment(draw func(c htmlCtx)) string {
 // addFinding records a finding's level 3.
 func (b *mapBuilder) addFinding(f rules.Finding, from, to string) {
 	c := b.c
-	what := c.impact(f)
-	if what == "" {
-		what = html.EscapeString(c.meaningText(f))
-	}
+	what := c.whatItMeansHTML(f)
 	b.findings[f.ID] = mapFinding{
 		Sev: mapSev(f), Title: c.titleText(f), From: from, To: to,
 		Where:   c.fragment(func(s htmlCtx) { s.findingWhere(f) }),

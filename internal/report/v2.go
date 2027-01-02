@@ -539,6 +539,9 @@ type V2Input struct {
 	// optional.
 	Gemini       platform.GeminiScan
 	KnownFolders knownfolders.Folders
+	// PersonalApps are the personal-data apps whose folder exists (Windows
+	// only), for home_folder_trusted's list. In memory only. Optional.
+	PersonalApps []platform.PersonalApp
 
 	// TeamRepos are the clones of team repositories the repository scan
 	// reached (team_repositories in config.json): what

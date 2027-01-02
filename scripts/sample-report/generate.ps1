@@ -36,6 +36,34 @@ if (Test-Path $SampleHome) {
 $runnerNames = @($env:COMPUTERNAME, $env:USERNAME, 'runneradmin', 'D:\a\', 'D:/a/', $env:GITHUB_WORKSPACE) |
     Where-Object { $_ }
 
+# Whether a published page shows a finding from the runner: its category, or
+# the detail after «: » in its title. A detail that is only a drive root
+# (C:\, D:) is not compared: every path on the sample computer starts with
+# one, so it would match a page that shows nothing from the runner. A Defender
+# exclusion on a drive root is still caught by its category.
+function Test-ShowsRunnerFinding([string]$Page, [string]$Category, [string]$Title) {
+    if ($Page.Contains($Category)) { return $true }
+    $detail = ($Title -split ': ', 2)[-1]
+    if (-not $detail -or $detail -match '^[A-Za-z]:[\\/]?$') { return $false }
+    return $Page.Contains($detail)
+}
+
+# The comparison checks itself before anything is made, so a change to it
+# that lets a runner finding through fails here on every run.
+$samplePage = '<code>C:\Users\sample\projects\landing-page\.env</code> D:\ tools'
+foreach ($case in @(
+        @($samplePage, 'av_exclusion_new', 'New Defender exclusion (path): C:\', $false),
+        @($samplePage, 'av_exclusion_new', 'New Defender exclusion (path): D:\', $false),
+        @($samplePage, 'av_exclusion_new', 'New Defender exclusion (path): C:', $false),
+        @('<code>C:\Tools\agent</code>', 'av_exclusion_new', 'New Defender exclusion (path): C:\Tools\agent', $true),
+        @('<td>av_exclusion_new</td>', 'av_exclusion_new', 'New Defender exclusion (path): C:\', $true),
+        @('<td>maintenancetasks</td>', 'scheduled_task_new', 'New scheduled task: maintenancetasks', $true),
+        @($samplePage, 'scheduled_task_new', 'New scheduled task: maintenancetasks', $false))) {
+    if ((Test-ShowsRunnerFinding $case[0] $case[1] $case[2]) -ne $case[3]) {
+        throw "The runner-finding check is wrong for '$($case[2])': expected $($case[3])"
+    }
+}
+
 # --- The sample computer ---------------------------------------------------
 
 Copy-Item -Path $Fixture -Destination $SampleHome -Recurse -Force
@@ -270,8 +298,7 @@ foreach ($lang in $published.Keys) {
         if ($page.IndexOf($n, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $failures.Add("sample-report.$lang.html names the runner ($n)") }
     }
     foreach ($m in $machine) {
-        $detail = ($m.title -split ': ', 2)[-1]
-        if ($page.Contains($m.category) -or ($detail -and $page.Contains($detail))) {
+        if (Test-ShowsRunnerFinding $page $m.category $m.title) {
             $failures.Add("sample-report.$lang.html shows a finding from the runner: $($m.category) $($m.title)")
         }
     }

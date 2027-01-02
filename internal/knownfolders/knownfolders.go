@@ -119,3 +119,71 @@ func cleanSlash(p string) string {
 	}
 	return vol + path.Clean(p)
 }
+
+// Inside reports whether p is inside the folder that code names (Home,
+// Downloads or Desktop), not the folder itself. The folder is compared in
+// canonical form, links resolved; p is only cleaned, never resolved, so
+// nothing is asked of the file system about it.
+func (f Folders) Inside(code, p string) bool {
+	var dir string
+	switch code {
+	case Home:
+		dir = f.Home
+	case Downloads:
+		dir = f.Downloads
+	case Desktop:
+		dir = f.Desktop
+	}
+	if dir == "" || strings.TrimSpace(p) == "" {
+		return false
+	}
+	c := f.plain(p)
+	for _, d := range []string{f.canonical(dir), f.plain(dir)} {
+		if d == "" {
+			continue
+		}
+		prefix := strings.TrimSuffix(d, "/") + "/"
+		if strings.HasPrefix(c, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+// plain is canonical without resolving links.
+func (f Folders) plain(p string) string {
+	p = strings.ReplaceAll(strings.TrimSpace(p), `\`, "/")
+	p = cleanSlash(p)
+	if g := f.system(); g == "windows" || g == "darwin" {
+		p = strings.ToLower(p)
+	}
+	return p
+}
+
+// AppFolders are the folders where Windows apps keep the person's data:
+// the roaming and local application data folders and Documents. A folder
+// that could not be resolved, or that is on the network, is empty. They are
+// only resolved on Windows; elsewhere all three are empty.
+type AppFolders struct {
+	Roaming   string
+	Local     string
+	Documents string
+}
+
+// ResolveApps finds the running system's AppFolders.
+func ResolveApps() AppFolders {
+	a := platformAppFolders()
+	for _, p := range []*string{&a.Roaming, &a.Local, &a.Documents} {
+		if IsUNC(*p) {
+			*p = ""
+		}
+	}
+	return a
+}
+
+// IsUNC reports a network path by its form: \\server\share, or the same
+// with forward slashes (\\?\UNC\… included). Asking about such a path
+// would open a connection to that server.
+func IsUNC(p string) bool {
+	return strings.HasPrefix(p, `\\`) || strings.HasPrefix(p, "//")
+}
