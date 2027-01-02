@@ -117,6 +117,7 @@ var knownAgents = map[string]bool{
 	knowledge.MuseCodeProduct:       true,
 	knowledge.StrixProduct:          true,
 	knowledge.ShannonProduct:        true,
+	knowledge.ArtexProduct:          true,
 }
 
 // ValidAgent reports whether s is one of the known product ids that may be sent
@@ -153,6 +154,7 @@ var agentNames = map[string]string{
 	knowledge.MuseCodeProduct:       "Muse Code",
 	knowledge.StrixProduct:          "Strix",
 	knowledge.ShannonProduct:        "Shannon",
+	knowledge.ArtexProduct:          "ARTEX",
 }
 
 // AgentName is the product's display name for a known agent id, for the

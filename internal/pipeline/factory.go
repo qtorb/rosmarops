@@ -38,6 +38,7 @@ func Factory(in Input) Input {
 	out.OpenCode = factoryOpenCode(in.OpenCode)
 	out.Muse = factoryMuse(in.Muse)
 	out.Strix = FactoryStrix(in.Strix)
+	out.Artex = FactoryArtex(in.Artex)
 	out.ClaudeDesktop = FactoryClaudeDesktop(in.ClaudeDesktop)
 	// BV-251: inbound channels and scheduled tasks are set up by the person,
 	// not defaults: taken out. The memory files stay, like the instruction
@@ -270,6 +271,21 @@ func factoryMuse(s platform.MuseScan) platform.MuseScan {
 	out := s
 	st := s.Settings
 	out.Settings = platform.MuseSettings{Path: st.Path, Status: st.Status, Reason: st.Reason, HasHooks: st.HasHooks}
+	return out
+}
+
+// FactoryArtex is each clone of ARTEX as it comes: the sandbox required, the
+// mark on tool output on, the console on this computer only and no extra
+// folder for the tasks. The .env and the credentials it holds stay.
+func FactoryArtex(s platform.ArtexScan) platform.ArtexScan {
+	out := platform.ArtexScan{Clones: append([]platform.ArtexClone{}, s.Clones...)}
+	for i := range out.Clones {
+		e := &out.Clones[i].Env
+		e.Sandbox, e.BoundaryOff, e.Bind, e.ExtraBinds = platform.ArtexSandboxRequired, false, platform.ArtexBindLoopback, false
+	}
+	if len(out.Clones) == 0 {
+		out.Clones = nil
+	}
 	return out
 }
 

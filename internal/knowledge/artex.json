@@ -1,0 +1,32 @@
+{
+  "product": "artex",
+  "version": "2026-12-31",
+  "entries": [
+    {
+      "id": "bypass_permissions",
+      "type": "permission_mode",
+      "approval": "allow",
+      "target_scope": "bypass_permissions",
+      "source_url": "https://github.com/BaaRai/ARTEX/blob/9ec6a655f6d9b90887e429a800475e20e8e02730/agent/worker.go#L957",
+      "verified": "BaaRai/ARTEX at 9ec6a65 (2026-12-31), the fork that can be read (the original, Autumn-27/ARTEX, is no longer public), read 2026-12-31: every agent runs in the mode bypassPermissions (agent/chat.go:253, agent/mainagent.go:150, agent/planner.go:946, agent/worker.go:957, agent/goals.go:191) and no setting changes it; Autumn-27/norma at 96a7088, permission/permission.go:49-54: «allow everything (except deny rules)». A task made from the web or the API accepts its approval requests by itself unless told otherwise (server/server.go:2664: «Turbo: req.Turbo == nil || *req.Turbo»); that choice is kept in ARTEX's database, which is not read"
+    },
+    {
+      "id": "shell_sandbox",
+      "type": "execute_shell",
+      "approval": "allow",
+      "target_scope": "sandbox",
+      "source_url": "https://github.com/BaaRai/ARTEX/blob/9ec6a655f6d9b90887e429a800475e20e8e02730/sandbox/types.go#L451-L462",
+      "verified": "BaaRai/ARTEX at 9ec6a65 (2026-12-31), sandbox/types.go:451: «Unset/empty defaults to \"required\"», read 2027-01-01: with ARTEX_SANDBOX required each task runs its commands in a worker container of its own, and «ARTEX_SANDBOX=required allows no local fallback» (agent/sandbox.go:1037). The worker sees the task's own folder and the skills folder and nothing else of the computer (sandbox/docker.go:2326-2336), unless the operator adds folders with ARTEX_WORKER_EXTRA_BINDS and ARTEX_WORKER_EXTRA_BIND_ROOTS (sandbox/extra_binds.go:57-58; «empty => every extra bind is refused», sandbox/extra_binds.go:28)"
+    },
+    {
+      "id": "network_approved_scope",
+      "type": "network",
+      "approval": "allow",
+      "target_scope": "approved_scope",
+      "source_url": "https://github.com/BaaRai/ARTEX/blob/9ec6a655f6d9b90887e429a800475e20e8e02730/CHANGELOG.md#L492",
+      "verified": "BaaRai/ARTEX at 9ec6a65 (2026-12-31), CHANGELOG.md:492 and CHANGELOG.md:436, read 2026-12-31: with the sandbox required, only the scope rows the operator approved give a task a way out to the network, and a task with no approved scope has none. The scope of each task is kept in ARTEX's database, which is not read"
+    }
+  ],
+  "mitigations": [],
+  "code_launchers": []
+}

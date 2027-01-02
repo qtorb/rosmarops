@@ -758,6 +758,13 @@ type Platform interface {
 	// key names of ~/.shannon/config.toml, never a value. Nothing on Windows.
 	ListShannon(ctx context.Context) (ShannonScan, error)
 
+	// ListArtex finds the clones of ARTEX among the repositories the review
+	// found: go.mod's module line at each root, and of a clone's .env which
+	// credential keys have a value, ARTEX_SANDBOX, ARTEX_UNTRUSTED_BOUNDARY,
+	// the class of ARTEX_BIND_ADDR and whether extra folders are set. No
+	// other file of a clone is opened.
+	ListArtex(ctx context.Context, repoRoots []string) (ArtexScan, error)
+
 	// ListCodex reads OpenAI Codex's TOML config layers (BV-140, CTO-16 §2):
 	// the user config, the profiles, each repository's .codex/config.toml (in
 	// force only when the user config trusts it) and the system requirements.

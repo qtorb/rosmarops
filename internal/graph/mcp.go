@@ -56,6 +56,7 @@ var clientDisplayNames = map[string]string{
 	agentdirs.MuseCode:         "Muse Code", // scored on macOS and Linux, detected only on Windows
 	agentdirs.Strix:            "Strix",
 	agentdirs.Shannon:          "Shannon", // scored on macOS and Linux; on Windows it runs in WSL2
+	agentdirs.Artex:            "ARTEX",   // recognised by its clone, not by a folder in the home folder
 }
 
 // clientDisplayName returns the display name for a client product, never

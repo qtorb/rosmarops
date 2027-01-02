@@ -34,6 +34,7 @@ type allAgentScans struct {
 	muse        platform.MuseScan
 	strix       platform.StrixScan
 	shannon     platform.ShannonScan
+	artex       platform.ArtexScan
 	instr       platform.InstructionScan
 }
 
@@ -108,6 +109,12 @@ func allAgents(configured bool) allAgentScans {
 			Client: "kilo-code", Name: "fs", Command: "npx", Args: []string{"-y", "fs-mcp"}, ConfigPath: fcHome + "/.config/kilo/kilo.jsonc",
 			ConfigDir: fcHome + "/.config/kilo", Pointer: "/mcp/fs", LoadsMCP: true, Scope: platform.MCPScopeUser, Transport: "stdio",
 		}}
+		// ARTEX with its sandbox off, the mark on tool output off and the
+		// console on every interface: configured capabilities, each with
+		// its rule, and an inbound channel.
+		s.artex = artexScan(func(e *platform.ArtexEnv) {
+			e.Sandbox, e.BoundaryOff, e.Bind, e.ExtraBinds = platform.ArtexSandboxOff, true, platform.ArtexBindAll, true
+		})
 		// Strix with approvals on: a configured permission_mode with its rule.
 		s.strix.Config.Approvals = platform.OptTrue
 		// Cline auto-approval (BV-202 C5): puts the five capabilities at
@@ -119,6 +126,13 @@ func allAgents(configured bool) allAgentScans {
 			Configs: []platform.HermesConfig{cfg},
 			Sources: []platform.MCPSource{{Platform: "hermes", ConfigPath: cfg.Path, ConfigDir: cfg.ConfigDir, Status: st, LoadsMCP: true}},
 		}
+	}
+
+	if !configured {
+		// ARTEX cloned and never set up: no .env.
+		s.artex = platform.ArtexScan{Clones: []platform.ArtexClone{{Root: fcArtexRoot, Env: platform.ArtexEnv{
+			Path: fcArtexEnv, Status: platform.MCPSourceMissing, Sandbox: platform.ArtexSandboxRequired, Bind: platform.ArtexBindLoopback,
+		}}}}
 	}
 
 	// The project's AGENTS.md (every agent that loads it) and GEMINI.md (Gemini).
@@ -179,6 +193,7 @@ func buildAllAgentsGraph(t *testing.T, s allAgentScans) graph.Graph {
 		Muse:          s.muse,
 		Strix:         s.strix,
 		Shannon:       s.shannon,
+		Artex:         s.artex,
 		Instructions:  s.instr,
 		CredFiles:     creds,
 		Extensions:    []platform.VSCodeExtension{{ID: "github.copilot"}, {ID: "saoudrizwan.claude-dev"}},

@@ -1104,3 +1104,138 @@ func TestNoStrixOrShannonKeyInOutputs(t *testing.T) {
 		}
 	}
 }
+
+// TestNoArtexValueInOutputs: a clone of ARTEX on disk with fake keys, an
+// address in ARTEX_BIND_ADDR and a folder in the extra binds. None of the
+// values, the address or the folder appears, whole or by its middle, in the
+// scans, the graph, the report (JSON, Markdown, HTML) of either language or
+// the log. Files the reader must not open are there with a value of their
+// own, which does not appear either.
+func TestNoArtexValueInOutputs(t *testing.T) {
+	home, repo := t.TempDir(), t.TempDir()
+	values := map[string]string{
+		"model key by name":  "ARTEXFAKEaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		"model key by value": "sk-ant-api03-" + strings.Repeat("q7Rw2Lx9Tz4Kp", 7) + "ab-" + "Hn5Vc8Mj3Ys6" + "AA",
+		"database password":  "ARTEXFAKEbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+		"secret key":         "ARTEXFAKEcccccccccccccccccccccccccccccccc",
+		"runner token":       "ARTEXFAKEdddddddddddddddddddddddddddddddd",
+		"bind address":       "artexfake-console.lan.example",
+		"extra bind":         "/srv/ARTEXFAKE-private-evidence-folder",
+		"extra bind root":    "/srv/ARTEXFAKE-private-root-folder",
+		"key file":           "ARTEXFAKEeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+		"panel config":       "ARTEXFAKEffffffffffffffffffffffffffffffff",
+	}
+	files := map[string]string{
+		filepath.Join(repo, "go.mod"): "module " + platform.ArtexModule + "\n\ngo 1.24\n",
+		filepath.Join(repo, ".env"): strings.Join([]string{
+			"ARTEX_LLM_API_KEY=" + values["model key by name"],
+			"ANTHROPIC_API_KEY=" + values["model key by value"],
+			"POSTGRES_PASSWORD=" + values["database password"],
+			"ARTEX_SECRET_KEY='" + values["secret key"] + "'",
+			"ARTEX_RUNNER_TOKEN=\"" + values["runner token"] + "\"",
+			"ARTEX_SANDBOX=off",
+			"ARTEX_UNTRUSTED_BOUNDARY=0",
+			"ARTEX_BIND_ADDR=" + values["bind address"],
+			"ARTEX_WORKER_EXTRA_BINDS=" + values["extra bind"] + ":/evidence:ro",
+			"ARTEX_WORKER_EXTRA_BIND_ROOTS=" + values["extra bind root"],
+		}, "\n") + "\n",
+		filepath.Join(repo, "keys", "jwt.key"):     values["key file"] + "\n",
+		filepath.Join(repo, "data", "config.json"): `{"secret": "` + values["panel config"] + `"}`,
+	}
+	for p, c := range files {
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(c), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	defer slog.SetDefault(prev)
+
+	artex := windows.ReadArtex([]string{repo})
+	if len(artex.Clones) != 1 {
+		t.Fatalf("clones: %+v", artex)
+	}
+	env := artex.Clones[0].Env
+	if len(env.Keys) != 5 || env.Sandbox != platform.ArtexSandboxOff || !env.BoundaryOff || env.Bind != platform.ArtexBindOther || !env.ExtraBinds {
+		t.Fatalf("scan — the test would be vacuous: %+v", env)
+	}
+	t.Setenv("npm_config_userconfig", "")
+	t.Setenv("NPM_CONFIG_USERCONFIG", "")
+	credFiles := credfiles.Collect(home, []string{repo}, func(string) (string, bool) { return "", false })
+
+	salt := []byte("0123456789abcdef0123456789abcdef")
+	claudeDir := filepath.Join(home, ".claude")
+	settings := platform.ClaudeSettingsScan{Files: []platform.ClaudeSettingsFile{{
+		Scope: platform.MCPScopeUser, ConfigPath: filepath.Join(claudeDir, "settings.json"), ConfigDir: claudeDir, Status: platform.MCPSourceRead,
+	}}}
+	res, err := pipeline.Assemble(pipeline.Input{
+		Settings: settings, Artex: artex, CredFiles: credFiles,
+		Provenance: graph.Provenance{EngineVersion: "t", RulesVersion: graph.RulesVersion, KnowledgeVersion: knowledge.Composite, HostID: graph.HostID(salt)},
+		Salt:       salt, RepoRoots: []string{repo}, Home: home, Now: fcNow,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := res.Graph
+	// One credential per key: the Anthropic key by its value, as for any
+	// repository; the other four by their path only.
+	byPath, byValue, channels := 0, 0, 0
+	for _, n := range g.Nodes {
+		switch {
+		case n.Kind == graph.KindCredential && n.IdentifiedBy == graph.IdentifiedByPath && n.Fingerprint == "":
+			byPath++
+		case n.Kind == graph.KindCredential:
+			byValue++
+		case n.Type == graph.ResourceInboundChannel:
+			channels++
+		}
+	}
+	if byPath != 4 || byValue != 1 || channels != 1 {
+		t.Fatalf("%d path credentials, %d by value, %d channels; want 4, 1, 1 — the test would be vacuous", byPath, byValue, channels)
+	}
+	bases, err := knowledge.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, _ := report.BuildV2(report.V2Input{
+		Graph: &g, GraphSHA256: strings.Repeat("0", 64), Base: bases[knowledge.ClaudeCodeProduct], Bases: bases,
+		RepoRoots: []string{repo}, V1: report.Build("0.1.0-dev", nil, nil, 0, 0, 0, 0, nil), GeneratedAt: fcNow,
+		ClaudeSettings: &settings, Home: home,
+	})
+	js, err := report.RenderV2JSON(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gj, err := graph.Encode(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	outputs := map[string]string{
+		"scans":          fmt.Sprintf("%+v %+v", artex, credFiles),
+		"graph":          string(gj),
+		"report.v2.json": string(js),
+		"log":            buf.String(),
+	}
+	for _, lang := range []string{"en", "es"} {
+		cat, err := catalog.Load(lang)
+		if err != nil {
+			t.Fatal(err)
+		}
+		outputs["markdown "+lang] = report.RenderV2Markdown(v, cat, fcNow.Location())
+		outputs["html "+lang] = report.RenderHTML(v, cat, home, fcNow.Location())
+	}
+	if !strings.Contains(outputs["graph"], "#/ARTEX_BIND_ADDR") || !strings.Contains(outputs["html en"], "ARTEX") {
+		t.Fatal("the outputs do not show ARTEX — the test would be vacuous")
+	}
+	for name, val := range values {
+		for where, out := range outputs {
+			if leaks(out, val) {
+				t.Errorf("[%s] %s contains the value", name, where)
+			}
+		}
+	}
+}

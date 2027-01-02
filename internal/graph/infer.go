@@ -166,6 +166,9 @@ func Infer(g Graph, repoRoots []string, home string) (Graph, error) {
 			inferred = append(in.reaches(g.Nodes), in.writes(g.Nodes)...)
 		case knowledge.ShannonProduct:
 			inferred = p.shannonInference(client, repoRoots).reaches(g.Nodes)
+		case knowledge.ArtexProduct:
+			reaches, writes := p.artexInference(client, g.Nodes)
+			inferred = append(reaches, writes...)
 		case knowledge.GrokBotProduct:
 			in := p.grokBotInference(client)
 			inferred = append(in.reaches(g.Nodes), in.writes(g.Nodes)...)

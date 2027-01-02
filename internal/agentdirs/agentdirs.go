@@ -84,6 +84,9 @@ const (
 	MuseCode         = "muse-code"
 	Strix            = "strix"
 	Shannon          = "shannon"
+	// Artex has no folder in the home folder and no marker here: it is
+	// found among the repositories of the review, by its go.mod.
+	Artex = "artex"
 )
 
 // Env reads environment variables; readscope.LookupEnv outside tests.
